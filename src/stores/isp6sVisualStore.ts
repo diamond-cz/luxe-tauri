@@ -32,6 +32,7 @@ const DEFAULT: Isp6sAeVisual = {
   chart_map_tab:              "MainT",
   tone_chart_map_tab:         "LTM",
   tone_lce_curve_ratio:       50,
+  tone_lce_formula_collapsed: [],
   image_table_kind_filter:    "all",
   tone_image_table_kind_filter: "all",
 };
@@ -53,7 +54,6 @@ function withoutRemovedImageInfo(next: Isp6sAeVisual): Isp6sAeVisual {
 interface VisualState {
   visual: Isp6sAeVisual;
   selectionSyncEnabled: boolean;
-  toneLceFormulaExpanded: { curve: boolean; targetWeight: boolean; target: boolean };
   toggleToneLceFormula: (card: "curve" | "targetWeight" | "target") => void;
   setVisual: (next: Isp6sAeVisual) => void;
   patch:     (patch: Partial<Isp6sAeVisual>) => void;
@@ -64,10 +64,11 @@ export const useIsp6sVisualStore = create<VisualState>()(
   immer((set) => ({
     visual: DEFAULT,
     selectionSyncEnabled: true,
-    // Keep formula visibility across page remounts for the current app session.
-    toneLceFormulaExpanded: { curve: true, targetWeight: true, target: true },
     toggleToneLceFormula: (card) => set((s) => {
-      s.toneLceFormulaExpanded[card] = !s.toneLceFormulaExpanded[card];
+      const collapsed = s.visual.tone_lce_formula_collapsed ??= [];
+      const index = collapsed.indexOf(card);
+      if (index < 0) collapsed.push(card);
+      else collapsed.splice(index, 1);
     }),
     setVisual: (next) => set((s) => {
       // Merge defaults with whatever came from state.toml so newly-added

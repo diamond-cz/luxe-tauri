@@ -4,6 +4,16 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-01：LCE 公式栏折叠状态在应用重启后恢复
+
+**亮点**：`src/stores/isp6sVisualStore.ts` 将 Curve、Target Weight、Target 的折叠选择统一放入 `visual.tone_lce_formula_collapsed`；三个组件直接读取同一持久化字段。同步更新 `src/types/ipc.ts`、Rust `state_schema.rs` 的字段与默认值，旧 TOML 缺字段时全部展开。`useShellBootstrap.ts` 在恢复 visual 后订阅变化，立即经已有 `saveStateSection` 串行队列提交，后端保留 200ms 合并写盘；移除 `Isp6sAeVisual.tsx` 的页面保存定时器，复用退出时 `flushStateNow` 的等待链路。功能说明更新于 `docs/features/TONE_LCE_TARGET.md`。
+
+**痛点**：原 `toneLceFormulaExpanded` 是独立于 visual 的会话内存，按钮变化不会进入 TOML，重启固定初始化为展开。只把字段加入前端仍会被 Rust 反序列化丢弃；此外，原页面 200ms 定时器在切页时被清理，立即关闭时也可能尚未提交，退出 flush 无法等待未进入队列的状态。
+
+**闭坑**：重启需恢复的 UI 选择必须同时进入 Zustand visual、双端契约和 TOML，不能维护第二份会话副本。保存订阅必须在 hydrate 后、导航前安装，避免把默认值写回历史配置；只对 visual 引用变化提交，瞬时 selectionSyncEnabled 不保存，shell 卸载须解除订阅。折叠状态与图表分割比例独立，切换各卡片不修改此前排队快照；同组 Target 继续只折叠公式栏。新增 JSON/TOML 测试覆盖全部八种组合、旧配置默认值和无关布局字段保留。
+
+**验证**：先添加回归测试，在旧实现上确认四个针对性测试失败；修复后 Node `22.23.5` 执行 `node --test --test-reporter=spec scripts/tone-lce-target.test.mjs scripts/workspace-persistence.test.mjs`，32 项通过。新增启动/关闭测试执行实际 shell hook、store、IPC 串行队列及退出封装，只模拟 Tauri 边界；阻塞首个保存请求后验证快速连续操作的最后状态先写入、再 flush、最后退出，并用新 store 恢复与检查卸载解绑。Node22 执行 `sync:test` 对应七个脚本全部通过；Node22 下 `npm run typecheck`、`rustfmt --check --edition 2021 src-tauri/src/config/tone_lce_layout_tests.rs`、schema 的 `rustfmt --emit stdout --edition 2021 --config skip_children=true` 无写入语法解析及 `git diff --check` 通过。未运行 Rust/Tauri 本地编译，新增 Rust TOML 往返测试待 CI 执行；未修改用户真实 state.toml、未验收 Windows 安装包的关闭/重启、未生成桌面截图，未提交、推送或发布。
+
 ### 2026-11-23：启动校验历史导入文件并隐藏不存在的路径
 
 **亮点**：新增 `src/services/restoreMtkFiles.ts`，通过已有 `isFile` IPC去重并行检查 `mtk.cpp_paths` 全部工作区、独立CA-LTM、旧版AE `cpp_path` 与DP路径。`useShellBootstrap.ts` 在hydrate/导航/显示之前等待检查，确认缺失或空白项从恢复状态剔除，参数卡片及其tooltip/复制入口自然显示为未导入，不先闪现无效路径。结果改变时复用 `saveStateSection("mtk", ...)` 队列保存，全部有效则复用原对象且不额外保存。

@@ -132,6 +132,7 @@ export interface Isp6sAeVisual {
   chart_map_tab:              string;
   tone_chart_map_tab:         string;
   tone_lce_curve_ratio?:      number;
+  tone_lce_formula_collapsed?: ("curve" | "targetWeight" | "target")[];
   image_table_kind_filter:    "all" | "scene" | "portrait";
   tone_image_table_kind_filter: "all" | "scene" | "portrait";
 }

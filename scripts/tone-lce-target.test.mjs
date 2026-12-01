@@ -351,14 +351,37 @@ test('chart headers expose independent formula-row toggles and place data before
   assertExpanded([false, true]);
   render()[1].props.children[0].props.onToggle();
   assertExpanded([false, false]);
-  // Updating saved layout preferences must not reset session visibility.
-  visualStore.getState().setVisual(savedVisual);
+  const collapsedVisual = structuredClone(visualStore.getState().visual);
+  assert.deepEqual(collapsedVisual.tone_lce_formula_collapsed, ['curve', 'targetWeight']);
+  // Rehydrate the persisted snapshot, as on a new application launch.
+  visualStore.getState().setVisual(collapsedVisual);
   assertExpanded([false, false]);
   render()[0].props.children[0].props.onToggle();
   assertExpanded([true, false]);
   render()[1].props.children[0].props.onToggle();
   assertExpanded([true, true]);
-  assert.deepEqual(visualStore.getState().visual, savedVisual, 'formula toggles do not change TOML preferences');
+  assert.deepEqual(visualStore.getState().visual, savedVisual, 'reopening both formulas restores the original preferences');
+});
+
+test('LCE formula visibility restores independently in fresh stores and defaults for old state', () => {
+  const cards = ['curve', 'targetWeight', 'target'];
+  for (let mask = 0; mask < 8; mask++) {
+    const { useIsp6sVisualStore: store } = load('../src/stores/isp6sVisualStore.ts');
+    const before = store.getState().visual;
+    const collapsed = cards.filter((_, index) => mask & (1 << index));
+    collapsed.forEach(card => store.getState().toggleToneLceFormula(card));
+    assert.deepEqual(store.getState().visual.tone_lce_formula_collapsed, collapsed);
+    assert.deepEqual(before.tone_lce_formula_collapsed, [], 'toggles cannot mutate earlier queued snapshots');
+    const saved = JSON.parse(JSON.stringify(store.getState().visual));
+    const { useIsp6sVisualStore: reopened } = load('../src/stores/isp6sVisualStore.ts');
+    reopened.getState().setVisual(saved);
+    assert.deepEqual(reopened.getState().visual, saved);
+    reopened.getState().patch({ tone_lce_curve_ratio: 63.5 });
+    assert.deepEqual(reopened.getState().visual.tone_lce_formula_collapsed, collapsed, 'resizing cannot reset formula choices');
+    delete saved.tone_lce_formula_collapsed;
+    reopened.getState().setVisual(saved);
+    assert.deepEqual(reopened.getState().visual.tone_lce_formula_collapsed, [], 'missing old preference means all expanded');
+  }
 });
 
 test('Target owns its calculation row, Ratio, LVTarget and Prob without nesting Cal in LVTarget', () => {
@@ -414,8 +437,8 @@ test('Target owns its calculation row, Ratio, LVTarget and Prob without nesting 
   assert.equal(nodes(collapsed, 'ToneLceCalCard').length, 0, 'collapse unmounts formula and its source popover');
   assert.equal(nodes(collapsed, 'ToneLceValueGrid').length, 2);
   assert.equal(nodes(collapsed, 'ToneLceProbCard').length, 1);
-  assert.deepEqual(visualStore.getState().toneLceFormulaExpanded, { curve: true, targetWeight: true, target: false });
-  visualStore.getState().setVisual(savedVisual);
+  assert.deepEqual(visualStore.getState().visual.tone_lce_formula_collapsed, ['target']);
+  visualStore.getState().setVisual(structuredClone(visualStore.getState().visual));
   assert.equal(ToneLceTargetCard(props).props.children[1].props.hidden, true);
   collapsed.props.children[0].props.onToggle();
   const reopened = ToneLceTargetCard(props);

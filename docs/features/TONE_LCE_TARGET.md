@@ -23,7 +23,7 @@ FinalTarget = round((LVTarget × LVProb + LumaFlatTarget × (1000 − LVProb)) /
 
 - 每一级重算值传给下一级，不以 EXIF 的已混合结果作为原始输入，也不在中间目标阶段做显示舍入。保留原页面概率和最终值的 `Math.round` 约定；没有设备算法源码证据时，不声称与固件的整数截断、后续限制或平滑完全一致。
 - 公式栏位于外层 Target 标题下的第二栏，直接复用 Normal Target 的 `DerivedTargetFormula` 与 `FormulaHeader`：上方依次展示三条公式，下方按“来源 / LVTarget / LVProb / LumaFlatTarget / 最终值”列出 EXIF、参数计算两行，不再显示独立的 Cal 彩色标题或常驻数字代入块。右上角问号打开数据来源对比，完整推导内保留两侧代入值及 `SW_LCE_LumaFlatProb`、`SW_LCE_LumaFlatTarget`、`SW_LCE_FinalTarget` 的记录对照，差值方向为“重算 − EXIF”。其下仍依次为 Ratio、LVTarget 和 Prob 内部参数卡片。显示最多两位小数，不回写计算输入；Normal Target 等现有调用保留原本的显示精度。
-- Target 标题右侧复用 `ToneLceChartHeader` 的上下箭头，只展开/隐藏公式与计算摘要，下方 Ratio、LVTarget、Prob 不折叠。默认展开，通过 `useIsp6sVisualStore.toneLceFormulaExpanded.target` 记忆本次应用会话内的切页状态，独立于 Curve、Weight，不写 TOML。按钮使用已有五语言文案、`aria-expanded` 和唯一 `aria-controls`；折叠时卸载公式子组件，一并关闭问号弹层，重新展开按最新参数计算。
+- Target 标题右侧复用 `ToneLceChartHeader` 的上下箭头，只展开/隐藏公式与计算摘要，下方 Ratio、LVTarget、Prob 不折叠。默认展开，通过 `useIsp6sVisualStore.visual.tone_lce_formula_collapsed` 中的 `target` 项保存折叠状态，独立于 Curve、Weight，切页与应用重启后恢复。按钮使用已有五语言文案、`aria-expanded` 和唯一 `aria-controls`；折叠时卸载公式子组件，一并关闭问号弹层，重新展开按最新参数计算。
 - 参数计算只替换 `LVTarget` 为当前 Tone.cpp 草稿中 LVTarget 卡片第一行 LVTarget（`[0][0][0][0][3]`）的表格插值，与该卡片标题结果共用同一预览行、`targetBracket` 和 `interpolateFields`，不读取 MaxLceGain 或 MaxFinalTarget。LVProb、LumaProb、FlatProb、LumaTarget、FlatTarget 继续取 EXIF 关键字，两侧共用重算后的 LumaFlatProb、LumaFlatTarget。参数缺失时参数侧显示 `-`，不能回退到 EXIF 的 LVTarget。
 - LVTarget 卡片的数值输入通过 `ToneNumberCell → onPreview → ToneLceTargetCard` 实时预览。有效数字在输入时立即覆盖对应预览单元格，标题插值、参数计算摘要及来源详情同步变化；原始表格行和 Tone.cpp 草稿在 Enter/失焦前保持原值，不触发源码替换、解析、保存或额外 IPC。空文本、未完成负号/指数及非有限值保留最后一个有效预览，不当作零；零、小数、完整科学计数法及有效十六进制可以预览。
 - Enter/失焦提交仍调用原 `onCommit`，右键源码跳转先提交；Escape 清除预览并恢复未提交前的值。预览只持有一个单元格，失焦后清除，组件卸载后释放；草稿/文件替换生成新字段身份时旧预览自动失效，聚焦中的输入同步到新字段，不能将旧文字提交到新源码。MaxLceGain、MaxFinalTarget 修改可预览其自身标题结果，最终值仍只消费第一行 LVTarget。
@@ -35,7 +35,14 @@ FinalTarget = round((LVTarget × LVProb + LumaFlatTarget × (1000 − LVProb)) /
 
 LCE 标签页首行左右分别为 `LCE Curve` 与 `LCE Target Weight`，独立于下方 Target 卡片，使用可记忆比例的横向分割器。当前卡片依次为标题栏40px、可折叠第二栏144px、图表区，原底栏表格已移到标题下第二栏。两张卡片统一使用项目主题标题、语义背景/边框/轻阴影。曲线标题仅保留 LCE Curve，实际来源保留在节点/单元格提示中。下方 Target 包含 Ratio、Target 参数表及 Cal，原编辑/保存/热力图/源码跳转继续保留。
 
-`ToneLceChartHeader.tsx` 在各自标题右侧提供 Fluent 上/下箭头按钮，分别显示/隐藏本卡片第二栏。默认展开，折叠只隐藏公式与数据；不改变左右分割比例或另一张卡片的展开状态。单侧折叠时共用外框仍保持对齐，两侧都折叠时整体高度随之缩减。按钮包含五语言 aria-label/title、aria-expanded 和指向唯一公式栏的 aria-controls，不新增持久化字段。
+`ToneLceChartHeader.tsx` 在各自标题右侧提供 Fluent 上/下箭头按钮，分别显示/隐藏本卡片第二栏。默认展开，折叠只隐藏公式与数据；不改变左右分割比例或另一张卡片的展开状态。单侧折叠时共用外框仍保持对齐，两侧都折叠时整体高度随之缩减。按钮包含五语言 aria-label/title、aria-expanded 和指向唯一公式栏的 aria-controls。
+
+三张卡片的折叠状态统一保存到 `isp6s_ae_visual.tone_lce_formula_collapsed`，卡片键依次为 `curve`、`targetWeight`、`target`；仅数组中的卡片折叠，空数组或旧 TOML 缺少字段时全部展开。`toggleToneLceFormula` 直接更新持久化 visual，启动时由 `setVisual` 恢复，不再维护独立的会话副本。`useShellBootstrap.ts` 在恢复后订阅 visual，将每次变化立即提交到 `saveStateSection` 串行队列，后端继续按 200ms 合并磁盘写入；切页不会取消保存，关闭窗口经现有 `flushStateNow` 等待队列及落盘。示例：
+
+```toml
+[isp6s_ae_visual]
+tone_lce_formula_collapsed = ["curve", "targetWeight"]
+```
 
 第二栏仅包含数据表，2026-11-16 按用户要求移除 Curve 的 `Gain = O − P` 和 Weight 的 Target 概率混合说明行及对应分隔线；保留 Gain 数据、权重表、图表、提示和标题栏折叠功能，Target 卡片中的 Cal 计算说明仍保留。表格参考 Back Scene Target 公式栏：仅横向细分隔线、数值加粗，移除纵向网格和交替底色。行列标题与右侧目标关键字使用项目 `--fontFamilyBase` 无衬线字体、600字重及 `--colorNeutralForeground2`，提高可辨识度；数值保留原等宽字体。截图已清理，当前样式以实现和本文说明为准。
 
@@ -78,7 +85,7 @@ Luma = (1 − v) × (1 − p)
 
 2026-11-15 布局调整：ToneMap 的 LTM/LCE/GMA/DCE/CA-LTM 与 AE Basic 的 MainT/HS 等共用 `ImagePane/chartMapTabStyles.ts`，激活项使用品牌色实心背景、非激活项使用中性背景和边框。LCE Curve 与 LCE Target Weight 从 Target 内移到 LCE 标签页首行，通过 `ToneLceCharts.tsx` 横向 PanelGroup 和公共 ResizeHandle 调整左右比例；Target 下的 Ratio、Target 参数表与 Cal 保持原有编辑/热力图/源码跳转逻辑。
 
-左右默认 50/50，各自最小 25%，最大 75%。比例保存为 `isp6s_ae_visual.tone_lce_curve_ratio`，经既有 Zustand visual 状态和 200ms 串行持久化入口写入 TOML，切页和应用重启后恢复；旧配置缺字段默认 50，前端对非有限数值回退 50、超界值限制到 25..75。此设置独立于工作区列宽、图片详情分割器及 AE Basic 布局，不写 localStorage。
+左右默认 50/50，各自最小 25%，最大 75%。比例保存为 `isp6s_ae_visual.tone_lce_curve_ratio`，经既有 Zustand visual 状态、应用层订阅和串行保存队列写入 TOML，后端按 200ms 合并磁盘写入，切页和应用重启后恢复；旧配置缺字段默认 50，前端对非有限数值回退 50、超界值限制到 25..75。此设置独立于工作区列宽、图片详情分割器及 AE Basic 布局，不写 localStorage。
 
 图表总高度计算为 `42px + var(--tone-lce-formula-height) + var(--tone-lce-plot-height)`；图体预算使用 `clamp(220px, 32vh, 340px)`，只随窗口可用高度变化，不随左右列宽或分割比例改变。至少一栏展开时保留144px公式预算，两栏都折叠时通过CSS :has切换为0，整体缩短144px；极窄时公式文字自然换行，优先保证完整可读。分割器只改变横向可用空间，透明抓取区域、键盘调整和TOML比例记忆保留。
 

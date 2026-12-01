@@ -76,6 +76,7 @@ test('shell waits for path validation before showing saved imports and ignores r
     const noop = () => {};
     const silentStore = selector => selector(new Proxy({}, { get: () => noop }));
     silentStore.getState = () => new Proxy({}, { get: () => noop });
+    silentStore.subscribe = () => noop;
     const unlisten = async () => noop;
     const win = { show: async () => {}, onCloseRequested: unlisten, onResized: unlisten, onMoved: unlisten };
     const writes = [], routes = [];
@@ -124,6 +125,91 @@ test('shell waits for path validation before showing saved imports and ignores r
       cleanup();
     }
   }
+});
+
+test('shell queues visual changes before immediate close, restores them on restart and unsubscribes', async () => {
+  const calls = [];
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const { DEFAULT_VISUAL } = loadModule('../src/stores/isp6sVisualStore.ts');
+  const initialMtk = loadModule('../src/stores/mtkStore.ts').useMtkStore.getState().mtk;
+  let disk = { main_window: {}, settings: { language: 0, auto_update: false }, shortcuts: {},
+    mtk: initialMtk, isp6s_ae_visual: DEFAULT_VISUAL, last_route: '/mtk' };
+  async function boot() {
+    const visual = loadModule('../src/stores/isp6sVisualStore.ts').useIsp6sVisualStore;
+    const mtk = loadModule('../src/stores/mtkStore.ts').useMtkStore;
+    let memory = structuredClone(disk);
+    const client = { call: async (command, args) => {
+      calls.push(command);
+      if (command === 'load_state') return structuredClone(disk);
+      if (command === 'save_state_section') {
+        await gate;
+        memory[args.section] = structuredClone(args.value);
+      }
+      if (command === 'flush_state_now') disk = structuredClone(memory);
+      if (command === 'resolve_close_decision') return 'quit';
+    } };
+    const io = loadModule('../src/ipc/stateIo.ts', { './client': client });
+    const shell = loadModule('../src/ipc/shell.ts', { '@/ipc/client': client, './stateIo': io });
+    let effect, close;
+    const noop = () => {};
+    const silentStore = selector => selector(new Proxy({}, { get: () => noop }));
+    silentStore.getState = () => new Proxy({}, { get: () => noop });
+    const unlisten = async () => noop;
+    const win = { show: async () => {}, onCloseRequested: async callback => { close = callback; return noop; },
+      onResized: unlisten, onMoved: unlisten };
+    const { useShellBootstrap } = loadModule('../src/hooks/useShellBootstrap.ts', {
+      react: { useEffect: callback => { effect = callback; }, useRef: value => ({ current: value }) },
+      '@tauri-apps/api/window': { getCurrentWindow: () => win },
+      '@tauri-apps/api/app': { getVersion: async () => '0.2.19' },
+      '@tauri-apps/api/event': { listen: unlisten },
+      '@/ipc/stateIo': { ...io, currentAvailRect: async () => ({}), computeAdaptiveGeometry: async () => ({}), applyWindowGeometry: async () => {} },
+      '@/ipc/shell': shell,
+      '@/stores/windowStore': { useWindowStore: silentStore },
+      '@/stores/settingsStore': { useSettingsStore: silentStore },
+      '@/stores/shortcutStore': { useShortcutStore: silentStore },
+      '@/stores/mtkStore': { useMtkStore: mtk },
+      '@/stores/isp6sVisualStore': { useIsp6sVisualStore: visual },
+      '@/stores/poetryStore': { usePoetryStore: silentStore },
+      '@/services/runUpdateCheck': {}, '@/stores/updateStore': { useUpdateStore: silentStore },
+      '@/ipc/memory': {}, '@/locales/i18n': { bootstrapI18n: async () => {} },
+      '@/locales': { localeAt: () => 'zh_CN' }, '@/ipc/client': {},
+      '@tauri-apps/plugin-notification': {},
+      '@/services/imageSyncService': { startImageSyncListener: unlisten },
+      '@/services/restoreMtkFiles': { validateMtkFilePaths: async value => value },
+    });
+    useShellBootstrap({});
+    const cleanup = effect();
+    await turn();
+    assert.equal(typeof close, 'function', 'shell must finish booting');
+    return { visual, cleanup, close };
+  }
+  const first = await boot();
+  assert.ok(!calls.includes('save_state_section'), 'hydration must not overwrite saved preferences');
+  calls.length = 0;
+  for (const card of ['curve', 'targetWeight', 'target', 'targetWeight']) first.visual.getState().toggleToneLceFormula(card);
+  first.visual.getState().patch({ tone_lce_curve_ratio: 63.5 });
+  first.visual.getState().setSelectionSyncEnabled(false);
+  let prevented = false;
+  const closing = first.close({ preventDefault: () => { prevented = true; } });
+  assert.equal(prevented, true);
+  await turn();
+  assert.ok(!calls.includes('flush_state_now'), 'close must wait for queued visual writes');
+  assert.ok(!calls.includes('quit_app'));
+  release();
+  await closing;
+  assert.equal(calls.filter(command => command === 'save_state_section').length, 5, 'one write per visual change, none for transient selection sync');
+  assert.deepEqual(calls.slice(-2), ['flush_state_now', 'quit_app']);
+  assert.deepEqual(disk.isp6s_ae_visual.tone_lce_formula_collapsed, ['curve', 'target']);
+  assert.equal(disk.isp6s_ae_visual.tone_lce_curve_ratio, 63.5);
+  first.cleanup();
+  const count = calls.length;
+  first.visual.getState().toggleToneLceFormula('curve');
+  await turn();
+  assert.equal(calls.length, count, 'shell cleanup must detach the visual subscription');
+  const reopened = await boot();
+  assert.deepEqual(reopened.visual.getState().visual, disk.isp6s_ae_visual);
+  reopened.cleanup();
 });
 
 // Execute the actual restore/import callbacks while leaving UI and Tauri outside.

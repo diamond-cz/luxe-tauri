@@ -9,7 +9,6 @@ import { loadImageToml, type ExifParseProgress, type ImageEntry } from "@/ipc/im
 import { replaceWorkspaceImageMetadata, ImageExifTaskError, parseWorkspaceImageExif } from "@/services/imageExifService";
 import { ImageExifOverwriteDialog } from "./TablePane/ImageExifOverwriteDialog";
 import type { ToastKind } from "@/components/common/Toast";
-import { saveStateSection } from "@/ipc/stateIo";
 import { useMtkStore, DEFAULT_IMAGE_DIR_STATE } from "@/stores/mtkStore";
 import { useIsp6sVisualStore } from "@/stores/isp6sVisualStore";
 import type { IspId } from "../ispTabs";
@@ -297,15 +296,6 @@ export function Isp6sAeVisual({
 
   const visual   = useIsp6sVisualStore((s) => s.visual);
   const patchVis = useIsp6sVisualStore((s) => s.patch);
-
-  /* Debounced visual-state persistence. */
-  useEffect(() => {
-    const t = setTimeout(() => {
-      saveStateSection("isp6s_ae_visual", visual)
-        .catch((err) => console.warn("save visual", err));
-    }, 200);
-    return () => clearTimeout(t);
-  }, [visual]);
 
   useEffect(() => {
     let cancelled = false;

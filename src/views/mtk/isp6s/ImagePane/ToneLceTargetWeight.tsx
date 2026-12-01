@@ -13,10 +13,10 @@ const segments = [
 
 const numberText = (value: number) => Number.isFinite(value) ? String(value) : "-";
 
-/** Fixed, three-segment SVG; no image decoding, observers, chart library or persistent state. */
+/** Fixed, three-segment SVG; formula visibility uses the shared visual preferences. */
 export function ToneLceTargetWeight({ calculation }: { calculation: LceTargetCalculation }) {
   const { t } = useTranslation();
-  const expanded = useIsp6sVisualStore((state) => state.toneLceFormulaExpanded.targetWeight);
+  const expanded = useIsp6sVisualStore((state) => !state.visual.tone_lce_formula_collapsed?.includes("targetWeight"));
   const toggleFormula = useIsp6sVisualStore((state) => state.toggleToneLceFormula);
   const formulaId = useId();
   const { weights, lumaProb, flatProb, recordedLumaFlatProb, lvProb,

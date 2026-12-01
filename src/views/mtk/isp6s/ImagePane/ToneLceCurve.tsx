@@ -12,7 +12,7 @@ export function ToneLceCurve({ tomlData }: { tomlData: Record<string, string> })
   const { t } = useTranslation();
   const curve = buildLceCurve(tomlData);
   const [hover, setHover] = useState<number | null>(null);
-  const expanded = useIsp6sVisualStore((state) => state.toneLceFormulaExpanded.curve);
+  const expanded = useIsp6sVisualStore((state) => !state.visual.tone_lce_formula_collapsed?.includes("curve"));
   const toggleFormula = useIsp6sVisualStore((state) => state.toggleToneLceFormula);
   const formulaId = useId();
   const svgRef = useRef<SVGSVGElement>(null);

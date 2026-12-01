@@ -302,6 +302,7 @@ pub struct Isp6sAeVisual {
     pub tone_chart_map_tab:                            String,
     #[serde(default = "default_tone_lce_curve_ratio")]
     pub tone_lce_curve_ratio:                          f32,
+    #[serde(default)] pub tone_lce_formula_collapsed: Vec<String>,
     #[serde(default = "default_image_table_kind_filter")]
     pub image_table_kind_filter:                        String,
     #[serde(default = "default_image_table_kind_filter")]
@@ -369,6 +370,7 @@ impl Default for Isp6sAeVisual {
             chart_map_tab: default_chart_map_tab(),
             tone_chart_map_tab: default_tone_chart_map_tab(),
             tone_lce_curve_ratio: default_tone_lce_curve_ratio(),
+            tone_lce_formula_collapsed: vec![],
             image_table_kind_filter: default_image_table_kind_filter(),
             tone_image_table_kind_filter: default_image_table_kind_filter(),
         }

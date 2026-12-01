@@ -92,6 +92,13 @@ export function useShellBootstrap(handlers: ShellHandlers) {
         void saveStateSection("mtk", restoredMtk).catch((error) => console.warn("save validated MTK paths", error));
       }
       useIsp6sVisualStore.getState().setVisual(root.isp6s_ae_visual);
+      // Queue visual changes immediately so navigation or a quick exit cannot
+      // discard a pending view timer. The backend still debounces disk writes.
+      unlisteners.push(useIsp6sVisualStore.subscribe((next, previous) => {
+        if (next.visual !== previous.visual) {
+          void saveStateSection("isp6s_ae_visual", next.visual).catch((error) => console.warn("save visual", error));
+        }
+      }));
       const route = ["/home", "/mtk", "/qualcomm", "/unisoc", "/settings"].includes(root.last_route ?? "")
         ? root.last_route! : "/home";
       handlersRef.current.onNavigate?.(route);

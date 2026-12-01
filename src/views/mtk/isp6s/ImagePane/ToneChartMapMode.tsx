@@ -739,7 +739,7 @@ function ToneNumberCell({ field, fallback, active, heat, hitCount, showCount, on
 
 function ToneLceTargetCard(props: ToneTableProps & { position: LceImagePosition }) {
   const { tables, position } = props;
-  const expanded = useIsp6sVisualStore((state) => state.toneLceFormulaExpanded.target);
+  const expanded = useIsp6sVisualStore((state) => !state.visual.tone_lce_formula_collapsed?.includes("target"));
   const toggleFormula = useIsp6sVisualStore((state) => state.toggleToneLceFormula);
   const formulaId = useId();
   const [preview, setPreview] = useState<{ field: FieldEntry; value: string } | null>(null);
