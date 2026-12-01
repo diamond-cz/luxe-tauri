@@ -9,7 +9,8 @@ on:
       - "src-tauri/src/image_sync/protocol.rs"
       - "src-tauri/src/webview_lifecycle.rs"
       - "scripts/*webview*"
-      - "scripts/plugin-lifecycle.test.ps1"
+      - "scripts/plugin-lifecycle*.ps1"
+      - "scripts/ensure-webview2.ps1"
       - "src-tauri/resources/translations/**"
       - "src/services/imageSync*.ts"
       - "scripts/image-sync.test.mjs"
@@ -25,7 +26,8 @@ on:
       - "src-tauri/src/image_sync/protocol.rs"
       - "src-tauri/src/webview_lifecycle.rs"
       - "scripts/*webview*"
-      - "scripts/plugin-lifecycle.test.ps1"
+      - "scripts/plugin-lifecycle*.ps1"
+      - "scripts/ensure-webview2.ps1"
       - "src-tauri/resources/translations/**"
       - "src/services/imageSync*.ts"
       - "scripts/image-sync.test.mjs"
@@ -78,9 +80,25 @@ jobs:
       - name: Build native-view backend
         run: cargo build --locked --release --manifest-path plugins/luxe-image-sync/native/Cargo.toml --target x86_64-pc-windows-msvc
 
-      - name: Verify headless bridge, repeated UI teardown and host EOF
+      - name: Ensure WebView2 Runtime for native UI verification
         shell: pwsh
-        run: ./scripts/plugin-lifecycle.test.ps1 -Executable plugins/luxe-image-sync/native/target/x86_64-pc-windows-msvc/release/luxe-image-sync.exe -Cycles 20
+        run: ./scripts/ensure-webview2.ps1 -InstallIfMissing
+
+      - name: Verify headless bridge, repeated UI teardown and host EOF
+        id: lifecycle
+        shell: pwsh
+        run: ./scripts/plugin-lifecycle.test.ps1 -Executable plugins/luxe-image-sync/native/target/x86_64-pc-windows-msvc/release/luxe-image-sync.exe -Cycles 20 -DiagnosticsDirectory "${{ runner.temp }}/luxe-lifecycle-diagnostics"
+
+      - name: Preserve failed lifecycle diagnostics and the tested executable
+        if: failure() && steps.lifecycle.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: luxe-image-sync-lifecycle-diagnostics
+          path: |
+            ${{ runner.temp }}/luxe-lifecycle-diagnostics/
+            plugins/luxe-image-sync/native/target/x86_64-pc-windows-msvc/release/luxe-image-sync.exe
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Assemble and verify plugin package
         shell: pwsh

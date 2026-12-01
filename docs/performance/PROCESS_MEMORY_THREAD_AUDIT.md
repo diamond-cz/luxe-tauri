@@ -38,6 +38,18 @@ Apply 通过 Windows 进程句柄固定进程身份，重新核对创建时间�
 - `.github/workflows/plugin.yml` 在构建后运行真实产物 `scripts/plugin-lifecycle.test.ps1`，独立 profile 下验证无 UI 的 Named Pipe 选图/ACK、20 次窗口打开/关闭及关闭后继续同步，最后在窗口打开时关闭宿主 stdin，等待原生进程及该 profile 全部 WebView2 退出。
 - 不能在未经新构建实测时宣称插件内存已减少某个固定数值；本轮实际执行的本地验证见经验账本。
 
+### GitHub 插件运行验证失败的后续排查
+
+运行 [Build HiViewer plugin #31](https://github.com/diamond-cz/luxe-tauri/actions/runs/46635359010) 对应提交 `209debaf`，原生协议测试和 release 构建均通过；生命周期验证步骤约 35 秒后失败，未进入打包发布。GitHub API 可读取步骤状态，但日志下载接口对当前凭据返回 403，检查注解只有 exit code 1。不能仅凭时长确定是哪一个窗口/进程断言失败。
+
+代码检查确认两个验证缺口：原工作流未检查 WebView2 Runtime；脚本用 `ReadToEndAsync()` 收集 stderr，只有原生进程退出后才能取得结果，异步建窗失败可能被显示为等待窗口超时。Windows runner 上安装 Edge 浏览器不能替代 WebView2 Runtime 的明确检查；Runtime 缺失是需要排除的候选原因，尚未证实就是 #31 的原始异常。
+
+后续工作流先执行 `scripts/ensure-webview2.ps1`，按微软文档检查机器/用户注册表中的有效 Runtime 版本，仅在 GitHub runner 缺失时下载安装经微软签名验证的 bootstrapper。该脚本不会在本机自动安装 Runtime。
+
+`plugin-lifecycle-helpers.ps1` 提供最多 64 KiB 的持续 stderr 采集、精确 profile 匹配和带健康检查的等待函数。生命周期脚本保留全部 20 轮窗口销毁及零残留断言，额外记录阶段、原始错误、协议响应和进程快照；失败时上传 `luxe-image-sync-lifecycle-diagnostics`，包括本次 CI 构建的 EXE，避免后续无法获得失败证据。清理异常仅作为警告，不能覆盖首个失败原因。
+
+本地 helper 行为测试可验证子进程仍存活时捕获 stderr、缓冲上限、原生建窗错误立即报告、精确 profile 选择和 Runtime 版本校验；不替代 Windows runner 上新产物的 UI 测试。具体 #31 的失败断言仍待原始日志或下一次带诊断的 CI 确认，未跳过失败步骤或声称运行验收已通过。
+
 ## 结论
 
 截图中的同名进程主要来自两套独立的 WebView2 运行环境：LUXE 主程序，以及 HiViewer 启动的 LUXE 图片联动插件。每套环境都有 browser、renderer、GPU、network、storage 和 crashpad 进程，同名并不表示职责重复。

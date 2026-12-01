@@ -53,6 +53,13 @@ test('WebView recovery selector excludes active parents, other users/profiles an
   assert.match(result.stdout, /assertions passed/);
 });
 
+test('lifecycle diagnostics detect native failure before exit and validate exact profiles and runtime versions', { skip: process.platform !== 'win32' }, () => {
+  const result = spawnSync('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-File',
+    path.join(root, 'scripts/plugin-lifecycle-helpers.test.ps1')], { encoding: 'utf8', timeout: 30000 });
+  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+  assert.match(result.stdout, /Lifecycle helper assertions passed/);
+});
+
 test('package checker rejects the original hidden-only command regression and missing refresh declaration', t => {
   const f = fixture(t);
   for (const commands of [

@@ -4,6 +4,16 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-01：插件 CI 生命周期失败的 Runtime 前置检查与实时诊断
+
+**亮点**：`.github/workflows/plugin.yml` 在原生 UI 验证前执行 `scripts/ensure-webview2.ps1`，按微软注册表契约检测 Runtime，缺失时仅在 GitHub runner 下载经 Microsoft Authenticode 验证的官方 bootstrapper。新增 `plugin-lifecycle-helpers.ps1`，以 C# 异步读取器持续保留最多 64 KiB stderr，无需等待子进程 EOF；等待条件同时检查原生异常。`plugin-lifecycle.test.ps1` 增加阶段、协议记录、进程/窗口快照和清理错误隔离，失败时上传诊断及所测 EXE，继续保留全部 20 轮和零残留断言。
+
+**痛点**：GitHub #31 的协议测试和构建均通过，运行验证约 35 秒后失败；API 日志下载返回 403，注解只有 exit code 1，不能仅凭截图断言具体失败点。原脚本 ReadToEndAsync 仅在进程退出后才能取结果，异步建窗失败的 stderr 无法及时暴露；原工作流也没有检查 WebView2 Runtime。缺少 Runtime 是候选原因，尚未证明是 #31 的实际异常；Edge 浏览器预装不等于 Runtime 可用。
+
+**闭坑**：保持生命周期失败阻断打包发布，不能通过 continue-on-error、跳过 UI 验证或放宽零残留要求获得绿色构建。实时日志使用 .NET reader 避免 PowerShell 回调跨线程的 runspace 问题，缓冲有上限，profile 按完整 --user-data-dir 匹配。失败前捕获快照，finally 内清理错误不能替换首个异常；失败产物只包含隔离测试数据和 CI 二进制。Runtime 安装只对 GitHub runner 授权，不修改开发机运行环境。
+
+**验证**：读取 #31 的步骤/注解及空产物列表，日志 403 仍未解除；Windows PowerShell 执行 helper 行为测试，覆盖活跃子进程 stderr、64 KiB 上限、实际 Assert-PluginHealthy 的即时失败、等待超时、精确 profile 和有效/无效 Runtime 版本。Node 22.23.5 下 `npm run plugin:test` 9 项通过；PowerShell 语法与工作流 YAML、Runtime 检查/验证/失败上传顺序和原生命周期断言保留检查通过，`git diff --check` 通过。未本地编译 Rust/Tauri、未安装 Runtime、未执行新 CI 产物 UI 验证或声明 #31 根因已最终确认；未提交、推送或发布。
+
 ### 2026-12-01：修正共享退出模块使用未启用的 Tauri 窗口 API
 
 **亮点**：`src-tauri/src/webview_lifecycle.rs` 将 `app.windows()` 改为稳定的 `app.webview_windows()`，枚举项目实际使用的 WebviewWindow 并保留原销毁/分阶段退出逻辑；主程序及插件通过共享模块同时修正，无须启用额外 feature 或改动依赖版本。
