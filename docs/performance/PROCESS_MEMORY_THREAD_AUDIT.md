@@ -50,6 +50,8 @@ Apply 通过 Windows 进程句柄固定进程身份，重新核对创建时间�
 
 本地 helper 行为测试可验证子进程仍存活时捕获 stderr、缓冲上限、原生建窗错误立即报告、精确 profile 选择和 Runtime 版本校验；不替代 Windows runner 上新产物的 UI 测试。具体 #31 的失败断言仍待原始日志或下一次带诊断的 CI 确认，未跳过失败步骤或声称运行验收已通过。
 
+后续提交 `b465114` 已按用户要求推送并触发[插件构建 #32](https://github.com/diamond-cz/luxe-tauri/actions/runs/46648754484)：同步/插件测试、Rust 测试、release 编译和 Runtime 检查通过，生命周期验证仍失败，未进入正式打包发布。失败产物 `luxe-image-sync-lifecycle-diagnostics` 已生成；GitHub CLI 当前凭据无效，下载返回 401，尚未读取该产物中的具体断言及 stderr。因此 Runtime 缺失仍不能作为已确认根因，需恢复有效读取权限后继续定位。该次构建事实详见经验账本。
+
 ## 结论
 
 截图中的同名进程主要来自两套独立的 WebView2 运行环境：LUXE 主程序，以及 HiViewer 启动的 LUXE 图片联动插件。每套环境都有 browser、renderer、GPU、network、storage 和 crashpad 进程，同名并不表示职责重复。

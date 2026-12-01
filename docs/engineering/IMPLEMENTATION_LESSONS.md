@@ -4,6 +4,16 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-01：提交 CI 诊断修复并执行插件构建 #32
+
+**亮点**：按用户授权将前节八个文件提交为 `b465114`（修复插件CI运行环境检查与生命周期失败诊断），推送至 origin/main，自动触发 [插件构建 #32](https://github.com/diamond-cz/luxe-tauri/actions/runs/46648754484)。CI 中同步/插件测试、Rust 原生测试、release 构建及新增 WebView2 Runtime 检查均通过。生命周期验证失败后，新增失败保存步骤生成 `luxe-image-sync-lifecycle-diagnostics`，产物列表确认存在，后续可获取所测 EXE 与失败快照。
+
+**痛点**：生命周期验证仍失败，因此 Runtime 检查没有解决此次运行中的实际问题，不能将前节的候选原因写成已确认根因。跟踪过程中 GitHub run 查询返回匿名 API 限流；`gh auth status` 进一步确认当前 diamond-cz 凭据无效，直接下载已知诊断产物返回 HTTP 401 Requires authentication。Git push 使用独立凭据并已成功，不能以 push 成功推断 gh 的 Actions 下载权限正常。
+
+**闭坑**：不重复触发同一提交的构建，不跳过失败验收或发布未经验证的 0.1.9；本次仍未进入正式打包发布。诊断产物保留 7 天，需恢复有效的 GitHub CLI/Actions 读取凭据后继续分析具体失败断言；不得用新的身份或代理绕过限流/认证。本条仅记录已发生结果，未读取的诊断内容不作推断。
+
+**验证**：提交前 `git diff --cached --check` 通过，远端 fetch 后 HEAD 与 origin/main 无分歧；commit/push 成功，run #32 的 headSha 为 `b46511435834e2e8188c075fe48fd1475c105996`。`gh run watch` 观察上述通过步骤及生命周期失败，artifact API 返回存在的诊断产物；诊断下载 HTTP 401，未取得文件、未运行该 CI EXE，也未声称构建/发布整体通过。用户任务的提交、推送与触发构建已执行，原生命周期问题仍待诊断。
+
 ### 2026-12-01：插件 CI 生命周期失败的 Runtime 前置检查与实时诊断
 
 **亮点**：`.github/workflows/plugin.yml` 在原生 UI 验证前执行 `scripts/ensure-webview2.ps1`，按微软注册表契约检测 Runtime，缺失时仅在 GitHub runner 下载经 Microsoft Authenticode 验证的官方 bootstrapper。新增 `plugin-lifecycle-helpers.ps1`，以 C# 异步读取器持续保留最多 64 KiB stderr，无需等待子进程 EOF；等待条件同时检查原生异常。`plugin-lifecycle.test.ps1` 增加阶段、协议记录、进程/窗口快照和清理错误隔离，失败时上传诊断及所测 EXE，继续保留全部 20 轮和零残留断言。
