@@ -43,6 +43,14 @@ test('plugin has an invocable open command and declares the hidden refresh metho
   }
   const config = JSON.parse(fs.readFileSync(path.join(root, 'plugins/luxe-image-sync/native/tauri.conf.json'), 'utf8'));
   assert.equal(config.app.windows[0].visible, false, 'background start must not show a window');
+  assert.equal(config.app.windows[0].create, false, 'background bridge must not initialize WebView2');
+});
+
+test('WebView recovery selector excludes active parents, other users/profiles and recent processes', { skip: process.platform !== 'win32' }, () => {
+  const result = spawnSync('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-File',
+    path.join(root, 'scripts/webview-process-policy.test.ps1')], { encoding: 'utf8', timeout: 30000 });
+  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+  assert.match(result.stdout, /assertions passed/);
 });
 
 test('package checker rejects the original hidden-only command regression and missing refresh declaration', t => {

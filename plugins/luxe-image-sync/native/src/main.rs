@@ -13,7 +13,10 @@ mod plugin_update;
 #[path = "../../../../src-tauri/src/image_sync/protocol.rs"]
 mod protocol;
 mod selection_queue;
+mod status_window;
 mod viewer_snapshot;
+#[path = "../../../../src-tauri/src/webview_lifecycle.rs"]
+mod webview_lifecycle;
 use protocol::{
     is_absolute_windows_path, parse_message, read_bounded_line, SyncEnvelope, PIPE_NAME,
 };
@@ -28,6 +31,7 @@ struct BridgeState {
     snapshot: RwLock<ViewerSnapshot>,
     update_progress: Mutex<Option<plugin_update::UpdateProgress>>,
     host_update: Arc<host_update::HostUpdate>,
+    shutting_down: std::sync::atomic::AtomicBool,
 }
 
 impl Default for BridgeState {
@@ -39,6 +43,7 @@ impl Default for BridgeState {
             snapshot: RwLock::new(ViewerSnapshot::default()),
             update_progress: Mutex::new(None),
             host_update: Arc::new(host_update::HostUpdate::default()),
+            shutting_down: std::sync::atomic::AtomicBool::new(false),
         }
     }
 }
@@ -269,11 +274,7 @@ fn start_host_protocol(app: tauri::AppHandle, state: Arc<BridgeState>) {
                     };
                     let method = message.get("method").and_then(Value::as_str);
                     if valid_snapshot && method == Some("view/open") {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.show();
-                            let _ = window.unminimize();
-                            let _ = window.set_focus();
-                        }
+                        status_window::open(&app, state.clone());
                     }
                     send_host_message(
                         &stdout,
@@ -302,7 +303,11 @@ fn start_host_protocol(app: tauri::AppHandle, state: Arc<BridgeState>) {
             }
         }
         stdout.disconnect();
-        std::process::exit(0);
+        state
+            .shutting_down
+            .store(true, std::sync::atomic::Ordering::Release);
+        // Let Tauri release native windows and WebView2 controllers first.
+        app.exit(0);
     });
 }
 
@@ -431,7 +436,7 @@ fn start_pipe_bridge(_app: tauri::AppHandle, _state: Arc<BridgeState>) {}
 fn main() {
     let state = Arc::new(BridgeState::default());
     let protocol_state = state.clone();
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .manage(state.clone())
         .invoke_handler(tauri::generate_handler![
             select_image,
@@ -445,12 +450,31 @@ fn main() {
             start_pipe_bridge(app.handle().clone(), protocol_state.clone());
             Ok(())
         })
-        .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let _ = window.hide();
-            }
-        })
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("failed to run LUXE image sync plugin");
+    let mut exit = webview_lifecycle::WebviewExit::default();
+    app.run(move |app, event| {
+        if let tauri::RunEvent::ExitRequested { code, api, .. } = event {
+            if code.is_some() {
+                state
+                    .shutting_down
+                    .store(true, std::sync::atomic::Ordering::Release);
+            }
+            if state
+                .shutting_down
+                .load(std::sync::atomic::Ordering::Acquire)
+                && status_window::is_opening()
+            {
+                // The in-flight builder destroys any late-created window and
+                // reissues exit when its guard drops. Don't exit underneath it.
+                api.prevent_exit();
+                return;
+            }
+            // Closing the last optional UI releases its WebView, while the
+            // Rust bridge stays alive until an explicit exit/host shutdown.
+            if !exit.allow_exit(app, code, true) {
+                api.prevent_exit();
+            }
+        }
+    });
 }

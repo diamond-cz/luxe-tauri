@@ -4,6 +4,36 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-01：修正共享退出模块使用未启用的 Tauri 窗口 API
+
+**亮点**：`src-tauri/src/webview_lifecycle.rs` 将 `app.windows()` 改为稳定的 `app.webview_windows()`，枚举项目实际使用的 WebviewWindow 并保留原销毁/分阶段退出逻辑；主程序及插件通过共享模块同时修正，无须启用额外 feature 或改动依赖版本。
+
+**痛点**：上一轮实现误用 Tauri 2.12.4 中受 `#[cfg(feature = "unstable")]` 约束的 `Manager::windows()`，主程序与插件的 Cargo features 都未启用 unstable，用户本地编译因此报 E0599。Manager 导入未使用警告是方法不可用的伴随现象；rustfmt 只能检查语法与格式，不能验证方法是否存在，先前静态检查未覆盖此类类型错误。
+
+**闭坑**：查阅 Rust API 时须同时核对锁定版本、定义前的 cfg 条件与调用端启用的 features。两个项目当前只创建 WebviewWindow，使用稳定枚举 API 即可；保留 `use tauri::Manager`，它为 webview_windows 提供 trait 方法。不得通过抑制警告或盲目启用 unstable 掩盖 API 误用；Rust 编译与现有生命周期测试仍须在 CI 执行。
+
+**验证**：`rustfmt --check --edition 2021 src-tauri/src/webview_lifecycle.rs` 通过；读取两个 Cargo.lock/Cargo.toml，确认 Tauri 均为 2.12.4 且未启用 unstable，读取本机锁定版本源码确认 webview_windows、WebviewWindow::destroy 和 label 可用；检索两个项目确认无剩余 `app.windows()` 调用，窗口创建入口均使用 WebviewWindow。Context7 官方文档交叉核对与 `git diff --check` 通过。未本地运行 cargo build/check/test 或 tauri:dev，未将格式检查表述为 Rust 编译/桌面退出验收通过；前一轮其他未提交改动完整保留。
+
+### 2026-12-01：清理历史孤立 Crashpad、分阶段退出和插件按需 WebView
+
+**亮点**：新增 `scripts/recover-webview-processes.ps1`，默认审查，按当前用户 SID、三个精确 profile、Crashpad 类型、存活时间和父进程创建身份筛选；Apply 使用固定进程句柄重新校验后终止/等待，不按名称全机清理。用户授权后实际清理 LUXE 8 个、HiViewer 1,370 个，共 1,378 个历史进程，全部返回 retired，复查候选为 0。新增 `src-tauri/src/webview_lifecycle.rs` 供主程序和插件复用，显式退出先销毁窗口，保留退出码，托盘重启等待窗口释放后才请求真正 restart。插件源码升至 0.1.9，`create:false` 配合 `status_window.rs` 仅在 view/open 建窗、关闭销毁，Rust 桥接/快照/更新独立常驻，复用 get_bridge_state 恢复界面。
+
+**痛点**：Tauri 2.12.4 的 `prevent_exit` 对真正的 RESTART_EXIT_CODE 无效，仅在退出回调里请求销毁仍可能直接重启，必须在此前通过普通退出意图分阶段处理。Windows WebView2 不宜在同步事件回调中 build，建窗改用一个原子门闩限制的 blocking 任务；宿主在建窗中途断开时需等待该任务释放迟到窗口并重发退出。插件旧代码直接 std::process::exit，跳过正常窗口释放；旧窗口关闭也只是 hide，所以纯后台仍有完整 WebView 成本。历史残留的全部根因尚未证实，尤其 HiViewer 产品属于其他仓库。
+
+**闭坑**：清理未知用户/父进程/创建时间的条目必须跳过；终止用同一句柄防 PID 复用，已出现清理后 PID 被其他进程重用，不能只按 PID 判断失败。不要把 Apply 放进应用启动流程或关闭活跃 browser/renderer。最后状态窗口关闭只防止应用退出，不阻止窗口本身销毁；显式宿主退出必须终止后台。原子门闩在所有建窗返回路径释放，退出中拒绝/回收迟到窗口。真正 restart 只在窗口已销毁后触发，TOML flush 与多开保持原契约。插件 manifest/Cargo/lock/Tauri 版本同步，不覆盖已发布 0.1.8 包。
+
+**验证**：先只读生成 1,378 候选清单，再执行 Apply，每项均确认进程句柄已退出；再次只读扫描候选 0，按创建时间复查原进程身份全部消失。Node 22.23.5 执行 plugin-package/image-sync 两脚本共 26 项通过，其中实际 PowerShell 筛选测试覆盖失效/存活/复用/未知父进程、其他用户/profile、近期条目及非 Crashpad；`npm run sync:test` 159 项通过。新增 Rust 文件与插件 main 的 rustfmt --check 通过，主程序既有 lib/tray 保持局部改动并用 rustfmt --emit stdout/skip_children 无写入解析；三份 PowerShell 语法、四处插件版本、文档链接和 git diff --check 通过。插件 CI 已接入真实产物的无 UI Named Pipe 选图/ACK、20 轮双次打开/关闭/继续后台同步、带窗口 EOF 与纯后台 shutdown/子进程退出测试；新增共享 Rust 状态机测试也交给 CI。未本地编译 Rust/Tauri，未运行新产物桌面循环、未安装 0.1.9 或声称已减少固定内存量；当前旧实例保持原运行版本，未提交、推送或发布。
+
+### 2026-12-01：LUXE、联动插件与 WebView2 进程/线程只读检查
+
+**亮点**：通过 CIM 的父 PID、创建时间和 WebView2 profile 区分 LUXE、插件与 HiViewer；用 `GetThreadDescription` 核对两个 LUXE 与插件各有 20 个 Tokio worker，结合锁定的 Tauri 2.12.4 默认 runtime 实现解释线程来源。新增 `docs/performance/PROCESS_MEMORY_THREAD_AUDIT.md` 并更新索引，记录截图复算、现场约 12 秒采样、按需创建插件 UI 和并发预算的验收条件；一次性脚本和采样仅保留在忽略目录 `.tmp-process-audit/`。
+
+**痛点**：截图的同名 WebView2 来自两组不同职责进程，后台联动插件本身也是 Tauri，隐藏窗口仍有完整浏览器成本。现场还同时运行安装版和调试版 LUXE；HiViewer profile 有 1,370 个父进程失效的 Crashpad 条目，合计工作集约 1,466 MiB，LUXE profile 另有 8 个。两类各抽样最早/最晚条目，共 12 个，Windows API 返回 STILL_ACTIVE；具体残留根因尚未定位，不能归因于本次前端改动或直接等同业务泄漏。首次枚举输出过多，后续改为本地保存明细、仅输出分组汇总。
+
+**闭坑**：工作集含共享页、私有提交量含非驻留内存，不能相加或把线程栈预留算作实际 RSS。异步任务不等于 OS 线程，限制 Tokio worker 不会减少 Chromium 自管线程；主程序 ACK 仍依赖 JavaScript，不能直接暂停主 WebView。历史残留需按 profile 与进程身份定位，不能全机杀 WebView2；按需插件窗口需保留 Rust 桥接/更新/关闭契约，属于后续实现。多实例是已支持行为，不能无条件启用单实例。
+
+**验证**：执行只读 `.tmp-process-audit/measure.ps1`，3 次采样首末间隔 11.953 秒；执行 `python .\\.tmp-process-audit\\details.py` 查询线程名及 12 个残留进程退出码。原生宿主在此区间 CPU 和内存基本不变；不能外推为长时间无泄漏。读取产品代码、锁文件、本地 Tauri runtime 源码，并经 Context7 核对 Microsoft WebView2/Tokio 文档；`git diff --check` 通过。未修改运行状态或产品代码，未本地编译、主动负载压测、退出循环验收、实现优化、提交或发布；本轮文档变更不重复执行前端/Rust 测试。
+
 ### 2026-12-01：LCE 公式栏折叠状态在应用重启后恢复
 
 **亮点**：`src/stores/isp6sVisualStore.ts` 将 Curve、Target Weight、Target 的折叠选择统一放入 `visual.tone_lce_formula_collapsed`；三个组件直接读取同一持久化字段。同步更新 `src/types/ipc.ts`、Rust `state_schema.rs` 的字段与默认值，旧 TOML 缺字段时全部展开。`useShellBootstrap.ts` 在恢复 visual 后订阅变化，立即经已有 `saveStateSection` 串行队列提交，后端保留 200ms 合并写盘；移除 `Isp6sAeVisual.tsx` 的页面保存定时器，复用退出时 `flushStateNow` 的等待链路。功能说明更新于 `docs/features/TONE_LCE_TARGET.md`。

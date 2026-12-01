@@ -12,6 +12,7 @@ pub mod source_text;
 pub mod state;
 pub mod tray;
 pub mod window_geom;
+mod webview_lifecycle;
 
 use std::sync::Arc;
 
@@ -166,12 +167,16 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
 
-    app.run(|app_handle, event| {
-        if let RunEvent::ExitRequested { .. } = event {
+    let mut exit = webview_lifecycle::WebviewExit::default();
+    app.run(move |app_handle, event| {
+        if let RunEvent::ExitRequested { code, api, .. } = event {
             if let Some(state) = app_handle.try_state::<AppState>() {
                 let store: Arc<StateStore> = Arc::clone(&state.state_store);
                 let rt = tauri::async_runtime::handle();
                 let _ = rt.block_on(async move { store.flush_now().await });
+            }
+            if !exit.allow_exit(app_handle, code, false) {
+                api.prevent_exit();
             }
         }
     });

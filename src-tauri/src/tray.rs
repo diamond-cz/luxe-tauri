@@ -70,8 +70,8 @@ fn restore_main_window(app: &AppHandle) {
 
 fn handle_tray_action(app: &AppHandle, kind: &str) {
     if kind == ID_RESTART {
-        // This emits ExitRequested, where the state store is flushed.
-        app.request_restart();
+        // Tauri's real restart cannot be prevented; release WebViews first.
+        crate::webview_lifecycle::request_restart(app);
         return;
     }
     if kind == ID_QUIT {

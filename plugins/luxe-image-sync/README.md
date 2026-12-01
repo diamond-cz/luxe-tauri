@@ -1,6 +1,20 @@
 # LUXE 图片联动插件
 
-当前插件版本 **0.1.8**，仅支持 Windows x64。HiViewer 通过 `native-view` 快照推送图片路径，LUXE 将路径映射到已扫描工作区中的图片 index；两个应用的列表排序可以不同，不直接复制数字 index。
+## 0.1.9：后台桥接与状态窗口按需创建
+
+当前源码版本为 0.1.9；需由 GitHub Actions 构建并安装新 `.hvp` 后生效，以下改动不改变已经运行的旧版插件。
+
+- `viewer/start`、`viewer/update`、`updater/open` 仅运行 Rust stdio/Named Pipe 桥接与更新任务，启动时 `main` 窗口配置为 `create: false`，不创建隐藏 WebView。
+- `view/open` 才异步创建唯一状态窗口；创建期间合并重复打开请求，已打开时恢复并聚焦。创建入口使用受限 blocking 任务，避免 Windows WebView2 在同步事件回调中建窗的死锁。
+- 关闭状态窗口会销毁窗口及 WebView，Rust 桥接、ACK、最新快照和更新任务继续运行。再次打开通过原 `get_bridge_state` 恢复最新状态；关闭窗口不再表示隐藏并保留整套 WebView2。
+- 宿主 EOF 或 `plugin/shutdown` 改为请求 Tauri 有序退出，先销毁窗口再退出事件循环，移除直接 `std::process::exit`。退出期间拒绝迟到的窗口创建。
+- CI 的 `scripts/plugin-lifecycle.test.ps1` 使用独立临时 WebView profile，验证无 UI 时的真实 Named Pipe 选图/ACK、20 次开关窗口及每轮后台继续选图、带窗口的 EOF 退出和子进程回收。此测试只能对 CI 构建产物执行，尚未将接线等同于实测通过。
+
+主程序的退出及托盘重启也复用 `src-tauri/src/webview_lifecycle.rs`。Tauri 的原生 restart 请求不能被 `prevent_exit` 拦截，因此托盘先提交普通的退出意图，待窗口销毁后才请求真正重启。保留 TOML flush 与多实例行为，不按名称终止 WebView2。
+
+历史孤立 Crashpad 的审查与一次性清理入口见 [进程检查报告](../../docs/performance/PROCESS_MEMORY_THREAD_AUDIT.md#2026-12-01-清理与生命周期优化)。以下旧版本安装与更新说明保留其历史版本边界；0.1.9 包名为 `luxe-image-sync-0.1.9-windows-x86_64.hvp`。
+
+当前插件源码版本 **0.1.9**，仅支持 Windows x64。HiViewer 通过 `native-view` 快照推送图片路径，LUXE 将路径映射到已扫描工作区中的图片 index；两个应用的列表排序可以不同，不直接复制数字 index。
 
 ## 0.1.8：卡片内更新与启用即联动
 
