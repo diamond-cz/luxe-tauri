@@ -52,6 +52,10 @@ Apply 通过 Windows 进程句柄固定进程身份，重新核对创建时间�
 
 后续提交 `b465114` 已按用户要求推送并触发[插件构建 #32](https://github.com/diamond-cz/luxe-tauri/actions/runs/46648754484)：同步/插件测试、Rust 测试、release 编译和 Runtime 检查通过，生命周期验证仍失败，未进入正式打包发布。失败产物 `luxe-image-sync-lifecycle-diagnostics` 已生成；GitHub CLI 当前凭据无效，下载返回 401，尚未读取该产物中的具体断言及 stderr。因此 Runtime 缺失仍不能作为已确认根因，需恢复有效读取权限后继续定位。该次构建事实详见经验账本。
 
+用户恢复系统登录后，使用沙箱外 gh 读取 #32 日志及产物，确认失败在 `cycle-1-open`，stderr 为 `could not open image-sync status window: runtime error: failed to send message to the webview`。第 0 轮 HWND 刚出现约 14ms 即被 WM_CLOSE 关闭，随后第二次开窗失败；快照中插件仍存活、无可见窗、无该 profile WebView2。下载同一 CI EXE，以独立 profile/空图片快照复现了“原生 HWND 刚可见即关闭 → 第二次打开失败”，不是 Runtime 缺失。
+
+修复将创建状态和关闭状态协调，构建时同时 visible(false)/focused(false)，构建返回后才显示聚焦；初始化中关闭记录为待关闭，释放构建任务时再销毁。CI 正常开关测试等待实际 ready 诊断信号，不再把 HWND 可见等同完整 WebView 已构建；保留 20 轮和零残留要求。新增 Rust 状态机测试覆盖并发打开、创建中关闭和关闭期间重开。修复后的验证结果见经验账本及新 CI 运行，旧 EXE 的复现不代表新实现已验收。
+
 ## 结论
 
 截图中的同名进程主要来自两套独立的 WebView2 运行环境：LUXE 主程序，以及 HiViewer 启动的 LUXE 图片联动插件。每套环境都有 browser、renderer、GPU、network、storage 和 crashpad 进程，同名并不表示职责重复。

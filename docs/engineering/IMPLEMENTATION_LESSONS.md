@@ -4,6 +4,16 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-01：定位插件第二次开窗失败与创建/关闭竞态
+
+**亮点**：用户恢复 gh 登录后，沙箱外成功下载 #32 失败产物和日志，定位 `cycle-1-open` 的 `failed to send message to the webview`；原生进程存活、可见窗口和 WebView2 数量均为零。使用同一 CI EXE、隔离 profile/空快照本地复现：首次 HWND 出现后立即 WM_CLOSE，第二次开窗报同样错误。`status_window.rs` 新增 opening/closing/close_requested 状态，创建时显式 focused(false)/visible(false)，仅在 build 完成后显示聚焦，创建中关闭延后至构建任务释放；关闭中不重用旧窗口。CI 使用仅诊断环境启用的 ready 信号等待 WebView 构建完成后执行正常关窗，保留 20 轮和进程回收断言。
+
+**痛点**：原脚本以 EnumWindows 的可见 HWND 判断整个 WebView 已就绪，#32 第一轮约 14ms 内就发送 WM_CLOSE；可见的原生窗口和异步 WebView controller 初始化不是同一完成点。原逻辑只有单一 OPENING 门闩，缺少关闭状态和初始化关闭协调。延迟两秒的对照仍遇到首次构建尚未完成，不能用任意 sleep 当就绪条件。Runtime 缺失的先前猜测已被现场证据替代；实际 Runtime 检查已通过。
+
+**闭坑**：Windows 上 focused(false) 同时影响原生窗和 WebView，visible(false) 本身只控制原生窗，不能假定配置隐藏就不会出现早期 HWND。建窗仍在单个受限 blocking 任务，不能迁入同步事件回调。用户关闭继续销毁而非隐藏，Rust 后台和 EOF/shutdown 保持；并发 opening、deferred close、closing/reopen 新增 Rust 行为测试交给 CI。固定等待时长、放松零残留或忽略原生 stderr 都不能修复竞态。
+
+**验证**：读取 GitHub #32 原日志、protocol.jsonl、snapshot.json 和 stderr；`python .tmp-process-audit/reproduce_ci32.py` 使用 CI 二进制，在独立 profile 重现相同失败并正常 EOF 退出，无本地 Rust/Tauri 编译。新增 Rust 文件 rustfmt 检查与脚本检查结果以本轮最终记录为准；修复后的原生产物循环验收需新 CI 构建，未将旧 EXE 的复现写成修复已通过。下载的 EXE、profile 与复现输出均在忽略目录，不提交用户状态或二进制。
+
 ### 2026-12-01：提交 CI 诊断修复并执行插件构建 #32
 
 **亮点**：按用户授权将前节八个文件提交为 `b465114`（修复插件CI运行环境检查与生命周期失败诊断），推送至 origin/main，自动触发 [插件构建 #32](https://github.com/diamond-cz/luxe-tauri/actions/runs/46648754484)。CI 中同步/插件测试、Rust 原生测试、release 构建及新增 WebView2 Runtime 检查均通过。生命周期验证失败后，新增失败保存步骤生成 `luxe-image-sync-lifecycle-diagnostics`，产物列表确认存在，后续可获取所测 EXE 与失败快照。

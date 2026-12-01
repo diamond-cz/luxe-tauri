@@ -450,6 +450,7 @@ fn main() {
             start_pipe_bridge(app.handle().clone(), protocol_state.clone());
             Ok(())
         })
+        .on_window_event(status_window::on_window_event)
         .build(tauri::generate_context!())
         .expect("failed to run LUXE image sync plugin");
     let mut exit = webview_lifecycle::WebviewExit::default();

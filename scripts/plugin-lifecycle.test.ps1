@@ -87,6 +87,7 @@ $start.FileName=(Resolve-Path -LiteralPath $Executable).Path
 $start.UseShellExecute=$false; $start.CreateNoWindow=$true
 $start.RedirectStandardInput=$true; $start.RedirectStandardOutput=$true; $start.RedirectStandardError=$true
 $start.EnvironmentVariables['WEBVIEW2_USER_DATA_FOLDER']=$testRoot
+$start.EnvironmentVariables['LUXE_PLUGIN_LIFECYCLE_TRACE']='1'
 $process=New-Object Diagnostics.Process
 $process.StartInfo=$start
 $pipe=$null; $reader=$null; $writer=$null
@@ -120,10 +121,12 @@ try {
     if ((Profile-Processes).Count -ne 0) { throw 'background startup created WebView2' }
     for ($cycle=0; $cycle -lt $Cycles; $cycle++) {
         Set-Stage "cycle-$cycle-open"
+        $readyCount=([regex]::Matches($errors.Text, '\[luxe-status-window\] ready')).Count
         $snapshot.currentPath=$null
         $snapshot.sequence++
         $null=Send-Host $process (10+$cycle) 'view/open' @{viewer=$snapshot}
         $null=Send-Host $process (300+$cycle) 'view/open' @{viewer=$snapshot}
+        Wait-Until { ([regex]::Matches($errors.Text, '\[luxe-status-window\] ready')).Count -gt $readyCount } 'WebView construction completed'
         Wait-Until { @( [LuxeStatusWindowProbe]::Visible($process.Id) ).Count -eq 1 } 'one status window'
         $windows=@([LuxeStatusWindowProbe]::Visible($process.Id))
         Set-Stage "cycle-$cycle-close"
@@ -143,8 +146,10 @@ try {
     }
     # EOF is a separate shutdown path, including when a window is still open.
     Set-Stage 'EOF-open-window'
+    $readyCount=([regex]::Matches($errors.Text, '\[luxe-status-window\] ready')).Count
     $snapshot.sequence++
     $null=Send-Host $process 1000 'view/open' @{viewer=$snapshot}
+    Wait-Until { ([regex]::Matches($errors.Text, '\[luxe-status-window\] ready')).Count -gt $readyCount } 'WebView construction before EOF completed'
     Wait-Until { @( [LuxeStatusWindowProbe]::Visible($process.Id) ).Count -eq 1 } 'window before EOF'
     $expectExit=$true
     $process.StandardInput.Close()
