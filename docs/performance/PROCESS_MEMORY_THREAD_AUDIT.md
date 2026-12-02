@@ -60,6 +60,8 @@ Apply 通过 Windows 进程句柄固定进程身份，重新核对创建时间�
 
 另核实 Runtime 使用的 --user-data-dir 为指定目录下的 `EBWebView`。原测试精确匹配父目录而漏检全部进程；现改用实际目录并增加“开窗后必须检测到至少一个 WebView2 进程”断言，再验证关窗后归零，避免空通过。诊断现在保留全部窗口类及实际 Runtime profile；完整 CI 仍需验证管道选图/ACK 与更新发布链路。
 
+最终结果：修复提交 `b012d19` 的[插件构建 #34](https://github.com/diamond-cz/luxe-tauri/actions/runs/46786045241) 全部通过。Windows runner 上 Runtime 131.0.2903.86，Rust 26 测试通过，实际 EXE 完成无 UI Named Pipe 选图/ACK、20 轮双次打开/销毁及进程组释放、每次关闭后继续后台同步、带窗 EOF 以及纯后台显式 shutdown。构建和发布 job 均成功，[插件 0.1.9](https://github.com/diamond-cz/luxe-tauri/releases/tag/luxe-image-sync-v0.1.9) 的 `.hvp` 与摘要已发布并更新稳定目录。本轮未在用户 HiViewer 中从包安装或长期运行测内存；CI 自动化验收与这些桌面验收项分别记录。
+
 ## 结论
 
 截图中的同名进程主要来自两套独立的 WebView2 运行环境：LUXE 主程序，以及 HiViewer 启动的 LUXE 图片联动插件。每套环境都有 browser、renderer、GPU、network、storage 和 crashpad 进程，同名并不表示职责重复。

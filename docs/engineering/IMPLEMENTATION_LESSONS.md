@@ -4,6 +4,16 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-02：插件 #34 全部生命周期验收通过并发布 0.1.9
+
+**亮点**：用户恢复 gh 登录后，先将创建/关闭保护提交为 `a6de824`，再基于 #33 实际窗口/进程证据将探针修复提交为 `b012d19`。推送触发 [插件构建 #34](https://github.com/diamond-cz/luxe-tauri/actions/runs/46786045241)，build-plugin 与 publish-plugin 均 success；发布 [luxe-image-sync-v0.1.9](https://github.com/diamond-cz/luxe-tauri/releases/tag/luxe-image-sync-v0.1.9)，包含 9,728,466 字节 `.hvp`、SHA-256 文件和安装文档，稳定插件目录更新步骤通过。现有按需 WebView 与 Rust 常驻桥接契约未削弱。
+
+**痛点**：此前两次失败被错误的 Win32 窗口归属和 UDF 精确匹配掩盖；仅添加 Runtime 检查没有修复本因。认证修复后仍需沙箱外执行 gh 才能读取系统 keyring。本次最终证据纠正前面的 Runtime 猜测及不完整的初始化竞态解释：Tao Thread Event Target 不能接收产品关窗操作，进程检查必须使用自动追加的 EBWebView。
+
+**闭坑**：每轮同时验证开窗后存在该 profile 的 WebView2、关闭后归零，以及后台仍能收发选图/ACK。只匹配 Tauri Window 类，诊断保留辅助窗信息，不通过 count>=1 或放宽回收要求绕过失败。发布成功是原生产物自动化和包校验结果，不等同于用户机器 HiViewer 从包安装、真实工作区或长期内存验证；未在本轮覆盖用户正在运行的程序。
+
+**验证**：Node 22 本地 `npm run plugin:test` 9 项通过，PowerShell 语法与 `git diff --check` 通过；下载 #33 CI EXE 的本地隔离 20 轮窗/子进程释放及带窗 EOF 已通过。#34 日志确认 Rust 26 测试通过、Runtime 131.0.2903.86 检测通过，最终输出 `Native plugin lifecycle passed: headless Named Pipe selection/ACK, 20 UI cycles, EOF with an open UI, explicit headless shutdown`；每轮包括重复 open、WebView ready、实际进程检测、窗口销毁/进程组退出及后台继续选图。插件打包/checksums 验证与发布 job 通过，Release API 确认非草稿 0.1.9 包已上传，digest 为 `sha256:6a2622dc54fac1edc8ff4420cd1f4edc4a08c774037a79e3ab3652448c8bb23e`。未本地编译 Rust/Tauri，未从 .hvp 安装到用户 HiViewer 或做新截图/长时压力测试。最终文档记录单独提交，不重复触发插件构建。
+
 ### 2026-12-02：确认 Tao 辅助窗被误关及 WebView profile 漏检
 
 **亮点**：下载 #33 产物并枚举窗口类型，确认可见窗包含真正的 `Tauri Window` 和内部 `Tao Thread Event Target`，两者同属插件进程。`plugin-lifecycle-helpers.ps1` 将 Win32 探针集中并按 PID/可见性/精确窗口类筛选用户窗，诊断保留全部窗口的类/标题/句柄。`plugin-lifecycle.test.ps1` 仅向状态窗投递 WM_CLOSE，profile 改为实际 `$testRoot/EBWebView`，每轮先确认开窗时检测到 WebView2 再检查关闭后为零。helper 行为测试覆盖辅助窗、隐藏/其他进程窗及 profile 自动追加目录。
