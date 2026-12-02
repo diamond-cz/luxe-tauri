@@ -13,6 +13,25 @@ $inventory=@(
 $matched=@(Select-LifecycleProfileProcess $inventory $profile)
 if (($matched.ProcessId -join ',') -ne '1,5') { throw 'profile matching was not exact and case-insensitive' }
 
+# Runtime command lines use the appended EBWebView directory, not its parent.
+$actualProfile=Join-Path $profile 'EBWebView'
+$runtimeInventory=@(
+    [pscustomobject]@{ProcessId=6; Name='msedgewebview2.exe'; CommandLine="app --user-data-dir=`"$actualProfile`""},
+    [pscustomobject]@{ProcessId=7; Name='msedgewebview2.exe'; CommandLine="app --user-data-dir=`"$actualProfile-other`""}
+)
+if (@(Select-LifecycleProfileProcess $runtimeInventory $profile).Count) { throw 'parent directory must not match runtime profile' }
+if ((@(Select-LifecycleProfileProcess $runtimeInventory $actualProfile).ProcessId -join ',') -ne '6') { throw 'actual runtime profile not matched' }
+
+if (-not [LuxeStatusWindowProbe]::IsStatusWindow(123,123,'Tauri Window',$true)) { throw 'visible status window excluded' }
+foreach ($case in @(
+    @(123,123,'Tao Thread Event Target',$true),
+    @(123,123,'Chrome_WidgetWin_0',$true),
+    @(123,123,'Tauri Window',$false),
+    @(456,123,'Tauri Window',$true)
+)) {
+    if ([LuxeStatusWindowProbe]::IsStatusWindow($case[0],$case[1],$case[2],$case[3])) { throw 'auxiliary/hidden/foreign window selected' }
+}
+
 $script:attempts=0
 Wait-LifecycleCondition -Condition { $script:attempts++; $script:attempts -eq 2 } -Description 'eventual ready' -Seconds 1
 try {

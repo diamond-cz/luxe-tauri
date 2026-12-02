@@ -3,24 +3,6 @@
 param([Parameter(Mandatory=$true)][string]$Executable, [int]$Cycles=20, [string]$DiagnosticsDirectory)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'plugin-lifecycle-helpers.ps1')
-Add-Type -TypeDefinition @'
-using System;
-using System.Collections.Generic;
-using System.Runtime.InteropServices;
-public static class LuxeStatusWindowProbe {
-    delegate bool Callback(IntPtr window, IntPtr unused);
-    [DllImport("user32.dll")] static extern bool EnumWindows(Callback callback, IntPtr unused);
-    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
-    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
-    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint msg, IntPtr w, IntPtr l);
-    public static IntPtr[] Visible(int pid) {
-        var found=new List<IntPtr>();
-        EnumWindows((window, unused)=> { uint owner; GetWindowThreadProcessId(window, out owner);
-            if(owner==pid && IsWindowVisible(window)) found.Add(window); return true; }, IntPtr.Zero);
-        return found.ToArray();
-    }
-}
-'@
 function Wait-Until([scriptblock]$Condition, [string]$Description, [int]$Seconds=30) {
     Write-Host "[$stage] Waiting: $Description"
     Wait-LifecycleCondition -Condition $Condition -Description "$stage / $Description" -Seconds $Seconds -CheckHealth { Assert-PluginHealthy }
@@ -29,7 +11,7 @@ function Assert-PluginHealthy {
     if ($running -and -not $expectExit -and $process.HasExited) {
         throw "Plugin exited during $stage with code $($process.ExitCode). Stderr: $($errors.Text)"
     }
-    if ($errors -and $errors.Text -match 'could not open image-sync status window:|panicked at') {
+    if ($errors -and $errors.Text -match 'could not (?:open|close) image-sync status window:|panicked at') {
         throw "Native failure during ${stage}: $($errors.Text)"
     }
 }
@@ -44,8 +26,9 @@ function Write-LifecycleDiagnostics([string]$Reason) {
     $owned=@(Profile-Processes)
     $native=if ($running) { @{ id=$process.Id; exited=$process.HasExited
         exitCode=if ($process.HasExited) { $process.ExitCode } else { $null }
-        visibleWindows=@([LuxeStatusWindowProbe]::Visible($process.Id) | ForEach-Object { $_.ToInt64() }) } } else { $null }
-    @{ stage=$stage; reason=$Reason; profile=$testRoot; native=$native
+        visibleWindows=@([LuxeStatusWindowProbe]::Visible($process.Id) | ForEach-Object { $_.ToInt64() })
+        allWindows=@([LuxeStatusWindowProbe]::Snapshot($process.Id)) } } else { $null }
+    @{ stage=$stage; reason=$Reason; profile=$testRoot; runtimeProfile=$webviewProfile; native=$native
         webviews=@($owned | Select-Object ProcessId,ParentProcessId,CreationDate,CommandLine) } |
         ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $DiagnosticsDirectory 'snapshot.json') -Encoding utf8
     Write-Host "Lifecycle diagnostics: stage=$stage; profile processes=$($owned.Count); directory=$DiagnosticsDirectory"
@@ -75,12 +58,15 @@ function Send-Host($Process, [int]$Id, [string]$Method, $Parameters) {
     throw 'native response was lost among events'
 }
 $testRoot=Join-Path ([IO.Path]::GetTempPath()) ('luxe-lifecycle-' + [guid]::NewGuid().ToString('N'))
+# WebView2 appends EBWebView to WEBVIEW2_USER_DATA_FOLDER. Match the actual
+# --user-data-dir, otherwise zero-process assertions would pass vacuously.
+$webviewProfile=Join-Path $testRoot 'EBWebView'
 [IO.Directory]::CreateDirectory($testRoot) | Out-Null
 if (-not $DiagnosticsDirectory) { $DiagnosticsDirectory=Join-Path $testRoot 'diagnostics' }
 [IO.Directory]::CreateDirectory($DiagnosticsDirectory) | Out-Null
 function Profile-Processes {
     $inventory=@(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'")
-    Select-LifecycleProfileProcess -Inventory $inventory -Profile $testRoot
+    Select-LifecycleProfileProcess -Inventory $inventory -Profile $webviewProfile
 }
 $start=New-Object Diagnostics.ProcessStartInfo
 $start.FileName=(Resolve-Path -LiteralPath $Executable).Path
@@ -128,6 +114,7 @@ try {
         $null=Send-Host $process (300+$cycle) 'view/open' @{viewer=$snapshot}
         Wait-Until { ([regex]::Matches($errors.Text, '\[luxe-status-window\] ready')).Count -gt $readyCount } 'WebView construction completed'
         Wait-Until { @( [LuxeStatusWindowProbe]::Visible($process.Id) ).Count -eq 1 } 'one status window'
+        Wait-Until { @(Profile-Processes).Count -gt 0 } 'WebView2 processes detected for the open status window'
         $windows=@([LuxeStatusWindowProbe]::Visible($process.Id))
         Set-Stage "cycle-$cycle-close"
         if (-not [LuxeStatusWindowProbe]::PostMessage($windows[0], 0x10, [IntPtr]::Zero, [IntPtr]::Zero)) {

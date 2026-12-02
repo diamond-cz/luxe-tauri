@@ -4,6 +4,16 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-02：确认 Tao 辅助窗被误关及 WebView profile 漏检
+
+**亮点**：下载 #33 产物并枚举窗口类型，确认可见窗包含真正的 `Tauri Window` 和内部 `Tao Thread Event Target`，两者同属插件进程。`plugin-lifecycle-helpers.ps1` 将 Win32 探针集中并按 PID/可见性/精确窗口类筛选用户窗，诊断保留全部窗口的类/标题/句柄。`plugin-lifecycle.test.ps1` 仅向状态窗投递 WM_CLOSE，profile 改为实际 `$testRoot/EBWebView`，每轮先确认开窗时检测到 WebView2 再检查关闭后为零。helper 行为测试覆盖辅助窗、隐藏/其他进程窗及 profile 自动追加目录。
+
+**痛点**：#33 原生构建已完成并发出 ready，但脚本等待恰好一个可见窗失败；snapshot 实际有两个 HWND。#32 可见计数刚好为一的瞬间选到 Tao 消息辅助窗并发送 WM_CLOSE，会破坏其事件投递而导致后续 `failed to send message to the webview`。前节仅依据时间先将其描述为异步创建/关闭竞态，证据不完整；本节补正为测试目标识别错误是可复现的直接原因，保留创建中关闭保护作为防御。Runtime 实际使用 `WEBVIEW2_USER_DATA_FOLDER/EBWebView`，旧精确匹配父目录令快照错误显示零进程，不能算回收证据。
+
+**闭坑**：不能把任意同 PID 且 WS_VISIBLE 的 HWND 当产品窗口，必须排除 Tao 线程消息窗；不能通过放宽窗口数量断言继续随机关闭某个 HWND。内存/进程零断言须有正向检测保证，profile 匹配仍使用精确规范路径而非任意字符串前缀。保持完整 20 轮和所有进程类别的退出要求，不忽略 crashpad；ready 必须表示实际构建完成而不是原生句柄出现。
+
+**验证**：使用下载的 #33 原生 EXE，在独立 profile/空图片快照运行 `.tmp-process-audit/inspect_ci33.py`，实际读取 Tauri Window 与 Tao Thread Event Target，以及 Runtime 的 EBWebView 命令行。`python .tmp-process-audit/verify_ci33_windows.py` 精确选择状态窗、等待 ready 并检查属于该插件的 WebView2 子进程，20 轮开关/释放及带窗 EOF 退出通过，耗时 19.219 秒；该轮未测本机真实用户工作区或替代 CI 的管道选图/ACK。无本地 Rust/Tauri 编译。helper 测试、插件 Node 测试及后续完整 CI 结果以本轮追加记录为准；未将旧零进程快照或前节初步竞态解释作为最终结论。
+
 ### 2026-12-01：定位插件第二次开窗失败与创建/关闭竞态
 
 **亮点**：用户恢复 gh 登录后，沙箱外成功下载 #32 失败产物和日志，定位 `cycle-1-open` 的 `failed to send message to the webview`；原生进程存活、可见窗口和 WebView2 数量均为零。使用同一 CI EXE、隔离 profile/空快照本地复现：首次 HWND 出现后立即 WM_CLOSE，第二次开窗报同样错误。`status_window.rs` 新增 opening/closing/close_requested 状态，创建时显式 focused(false)/visible(false)，仅在 build 完成后显示聚焦，创建中关闭延后至构建任务释放；关闭中不重用旧窗口。CI 使用仅诊断环境启用的 ready 信号等待 WebView 构建完成后执行正常关窗，保留 20 轮和进程回收断言。
