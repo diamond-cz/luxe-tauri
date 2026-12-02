@@ -4,6 +4,46 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-02：修正 NS EVD Darkest/Brightest 的参数路径
+
+**亮点**：`ChartMapMode.tsx` 将 `NS_NORT_EVD_DARKEST_PATH` 改为 `[0][3][1].33`，`NS_NORT_EVD_BRIGHTEST_PATH` 改为 `[0][3][1].32`，补充NorT卡片来源回退路径。加载器持有正确标量字段后，原 `NsNorTEvdDefineTable`、预览投影、保存标记和源码跳转自动沿同一个 `FieldEntry` 修正；不新增IPC、持久化结构或计算公式。保留本轮之前图表与BT表格布局修改。
+
+**痛点**：实际可见的Darkest/Brightest下方输入使用 `nsEvdIntervalFields`，原来分别绑定 `.5/.6`；另有 `.23` 的旧定义数据但并未传给这两个可见输入，仅改该旧数据也不能修复用户看到的单元格。相同120数值不足以识别左右映射，因此新增120/360不对称fixture验证。新增缺失字段测试初次按“-”断言失败，实际数字输入缺失时使用空字符串且只读，已按现有显示契约修正测试。
+
+**闭坑**：Darkest对应较大序号33、Brightest对应32，不能按路径排序重排列；两列分别编辑不得改写另一列或 `.23`。缺失时保持空白/只读，不借用旧路径或另一列。数据源修正必须同时覆盖实际组件传参、右键paths、草稿token替换与保存标记，不能只替换屏幕文本。图片NS_EVD继续来自原EXIF输入，不用编辑百分比伪造图片亮度分布。
+
+**验证**：Node22下 `npm run typecheck` 通过，`npm run sync:test` 173项全部通过；新增2项行为测试覆盖真实加载、组件左右单元格120/360、右键路径、180/480分别提交与投影、保存后修改标记清除、parser快照不变及两种缺失路径只读。`python .tmp-ns-mix/check-evd-paths.py` 在深浅主题的完整组件中验证 `.33/.32` 输入与左右位置、无旧 `.5/.6` 输入、实际右键回传paths、分别提交/后台重解析和Escape恢复，无pageerror；截图/结果在忽略目录 `.tmp-ns-mix/`。未本地编译Rust/Tauri，未对用户真实AE.cpp或原生安装包验收；未提交/推送。
+
+### 2026-12-02：NS BT 测光百分比表移到 Flat THD 下方
+
+**亮点**：`ChartMapMode.tsx` 的BT参数左列改为纵向排列，复用原 `NsNorTParamTable` 显示Flat THD与BrightTone Y Metering%，底部新增用户指定的 `1000base,20=highest 2%` 说明行；右列按相同行高提供空白标题/数据/说明单元格，不新增输入或数据来源。新增样式继续使用现有主题变量，保留前面概率图布局修改。
+
+**痛点**：原 `nsBtParamStackStyle` 使用 `display: contents`，两个子表直接落入父网格左右列，不能只调换组件顺序实现上下堆叠。改为左侧真实flex列，并给右侧空白网格匹配26px数据行和24px说明行；避免保留旧右侧表造成重复输入。
+
+**闭坑**：固定示例20代表千分基数中的最高2%，不能把实际Pcnt%参数改成20或动态替换用户指定说明。`.26` / `.27`原字段、编辑预览/提交/撤销及源码跳转继续复用；空白格aria-hidden且不含可聚焦输入。说明样式需在被复用的样式常量声明后初始化，避免模块初始化的时序错误。
+
+**验证**：Node22下 `npm run typecheck` 通过；`python .tmp-ns-mix/check-bt-table.py` 在深浅两主题、960/1280/1500三种宽度检查Flat/Metering上下相接、同宽对齐、说明位于下方、右侧为空且无输入、无横向溢出，实际Pcnt%输入205提交/后台重解析和300预览/Escape恢复205均通过，无pageerror。新截图 `ns-bt-metering-stacked-light.png` / `dark.png` 位于忽略目录 `.tmp-ns-mix/`。未新增布局镜像测试、未重复运行计算测试；未本地编译Rust/Tauri，未在用户原生窗口/真实AE.cpp验收，未提交/推送。
+
+### 2026-12-02：恢复 NS 概率图充分占用卡片高度的纵轴
+
+**亮点**：`ChartMapMode.tsx` 将两张概率图参数表从单独占行改为右上角浮放，viewport使用标题下方完整高度，恢复220px最小图体高度并缩小纵轴顶部留白；保留按实际宽高绘图及移除重复名称的行为。`compactOverlay` 限制参数表宽度，概率标注重新启用参数表碰撞检查，按实际166px宽度和窄容器收缩值避让；候选位置仍碰撞时下移到参数表下方。没有增加观察器或后台任务，现有尺寸比较与卸载清理继续复用。
+
+**痛点**：上一版只验证无溢出与文字不重复，未约束纵轴占图体的比例；参数表占用约50px，加上最小高度170px和上下边距，BT纵轴缩到约50–60px，用户截图显示曲线扁平。该方案不符合用户要求的近似原430×200视觉高度，本轮明确替代上一节的参数表文档流布局。仅拉高SVG或继续缩放不能同时恢复纵轴与文字可读性，需要释放被参数表消耗的纵向空间。
+
+**闭坑**：图表纵轴必须从卡片标题附近延伸至底部刻度区，不再为右上参数表预留整行。最小图体220px，尺寸变化不能因图体固有比例反向改变viewport；参数表/概率标注保持避让，编辑、跳转、混合计算和EXIF来源不变。截图验收除边界外还要测量纵轴高度并检查非零概率曲线；24组布局中实测纵轴线高度均超过图体70%。上一节“参数表与SVG不重叠”是旧方案验证，不再作为当前布局断言。
+
+**验证**：Node22执行 `npm run typecheck` 与 `node --test --test-reporter=spec scripts/face-link-target.test.mjs`（64项）通过。更新 `python .tmp-ns-mix/check-layout.py` 在两主题、DPR1/1.5及六种宽高共24组中检查纵轴高度/图体≥70%、SVG实际尺寸、浮动表位置及文字边界；另覆盖原截图NS_EVD6299/BV−4063、远端/满概率、输入提交、源码跳转、观察器三轮释放/恢复，无pageerror。`check-drag.py` 两主题真实分割条拖动、`check.py` 混合/预览/撤销/重解析回归通过。新截图 `ns-prob-tall-axis-current-*` 保存在忽略目录 `.tmp-ns-mix/`；此前 `ns-prob-responsive-*` 属于被替代布局。未本地编译Rust/Tauri，未在用户原生安装包/真实参数文件中重新验收；未提交/推送。
+
+### 2026-12-02：NS 平坦与天空概率图去除重复名称并适配容器
+
+**亮点**：`ChartMapMode.tsx` 的 `NsProbabilityCurveChart` 增加 `showTitle` / `fitContainer`，由 NorT/BT Area 显式启用，不再在SVG内重复卡片名称。参数表通过 `NsProbabilityCurveValueGrid.inFlow` 独立占用右上方空间，曲线viewport使用剩余宽高；移除这两图的620px最大宽度和固定viewBox缩放，按实际像素更新坐标、保留可读字号，减少左侧及横轴数据范围留白。当前值标注约束到viewport，相邻端点刻度过近时错行。原BV/CDF图默认布局继续保留，混合公式和数据来源不变。
+
+**痛点**：原SVG内部标题重复外部卡片名称，固定430×200坐标系、56px左边距和共享minHeight/maxWidth导致删除文字仍保留大块空白；绝对定位的实际参数表宽166px，而原碰撞计算只按108px判断，不能继续依赖此假定实现自适应。改为参数表与绘图区上下分配空间，避免曲线和标注被表格覆盖；SVG绝对填充被观察viewport，使viewBox更新不反向改变容器固有尺寸。
+
+**闭坑**：`ResizeObserver`只观察当前viewport、跳过零尺寸、比较宽高后再setState，折叠卸载必须disconnect，恢复后重新测量；不能对全部图表取消标题或设置preserveAspectRatio=none拉伸文字。截图圈出的是重复名称，坐标轴线/横轴名称/端点/概率值仍保留。参数输入的aria-label、字段编辑/源码跳转、EXIF/参数混合入口保持原契约。布局最小高度保留可读刻度空间，不以裁切文本模拟适配。
+
+**验证**：Node22下 `npm run typecheck` 及 `node --test --test-reporter=spec scripts/face-link-target.test.mjs`（64项）通过。`python .tmp-ns-mix/check-layout.py` 使用实际组件，在深浅主题、DPR1/1.5、宽200/280/360/460/620/960与高220/262/320/360/480的六种组合共24场景验证SVG与viewport宽高一致、无重复名称、参数表与SVG不重叠、全部文字在视口内；另测中间/高概率/远端当前值、输入提交与源码跳转，以及三轮卸载/重建后的观察器归零/恢复。`check-drag.py` 在完整ChartMapMode两主题中真实拖动两张Area分割条，SVG随实际宽度变化；`check.py` 原两阶段混合/共享预览/撤销/提交重解析回归通过，无pageerror。实际组件截图与结果保存在忽略目录 `.tmp-ns-mix/`。未本地编译Rust/Tauri、未在原生安装包或用户真实参数文件验收；未提交/推送。
+
 ### 2026-12-02：NS NorT/BT 显示图片THD对照并补齐BT两阶段混合
 
 **亮点**：`ChartMapMode.tsx` 的 Night Scene 两条THD箭头左值分别精确读取 `AE_TAG_NS_NORMAL_FINAL_THD` / `AE_TAG_NS_BT_FINAL_THD`，右值统一使用参数混合结果。NorT/BT Area 标题后第二栏直接展示符号公式、实际代入值和一位小数结果；BT显式展示平坦混合中间值 `NS_BrightTone_THD'` 和随后天空混合。`calculateNsAreaComputation` 为 Area、Target、Normal参数及目录应用共用入口。新增 `previewNsNorTSourceFromDraft` 复用现有字段投影，使共享BV/FlatTHD/平坦概率的聚焦预览和提交草稿同步影响两张卡片，移除只回传最终数字的独立NS预览状态；图片EXIF与原parser快照保持不变。

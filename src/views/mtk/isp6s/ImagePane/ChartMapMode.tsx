@@ -479,8 +479,8 @@ const NS_EVD_KEY = "AE_TAG_NS_EVD";
 const NS_LOWBND_THD_PATH = "[0][3][1].30" as const;
 const NS_LOWBND_THD_LIMIT_PATH = "[0][3][1].31" as const;
 const NS_DT_DARK_Y_PATH = "[0][3][1].29" as const;
-const NS_NORT_EVD_DARKEST_PATH = "[0][3][1].5" as const;
-const NS_NORT_EVD_BRIGHTEST_PATH = "[0][3][1].6" as const;
+const NS_NORT_EVD_DARKEST_PATH = "[0][3][1].33" as const;
+const NS_NORT_EVD_BRIGHTEST_PATH = "[0][3][1].32" as const;
 const NS_NORT_NS_EN_PATH = "[0][3][1].23" as const;
 const NS_NORT_NS_PCNT_PATH = "[0][3][1].24" as const;
 const NS_NORT_FLAT_THD_PATH = "[0][3][1].26" as const;
@@ -5401,6 +5401,8 @@ function NsProbabilityCurveChart({
   editorRowLabels,
   sourceFields,
   showPercentage = false,
+  showTitle = true,
+  fitContainer = false,
   sourceJumpLabelPrefix = "NS.Probability",
   onCellPreview,
   onCellCommit,
@@ -5416,12 +5418,32 @@ function NsProbabilityCurveChart({
   editorRowLabels: readonly [string, string];
   sourceFields: FieldEntry[];
   showPercentage?: boolean;
+  showTitle?: boolean;
+  fitContainer?: boolean;
   sourceJumpLabelPrefix?: string;
   onCellPreview?: (target: NsProbabilityCurveCellTarget, value: string) => void;
   onCellCommit?: (target: NsProbabilityCurveCellTarget, value: string) => boolean | void;
   onSourceJump?: (label: string, spec: CardSourceSpec, details?: ChartSourceJumpDetails) => void;
 }) {
-  const chart = { width: 430, height: 200, left: 56, right: 28, top: 34, bottom: 40 };
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const [viewport, setViewport] = useState({ width: 430, height: 200 });
+  useLayoutEffect(() => {
+    const element = viewportRef.current;
+    if (!fitContainer || !element) return;
+    const update = () => {
+      const width = Math.round(element.clientWidth);
+      const height = Math.round(element.clientHeight);
+      if (width <= 0 || height <= 0) return;
+      setViewport((previous) => previous.width === width && previous.height === height ? previous : { width, height });
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    update();
+    return () => observer.disconnect();
+  }, [fitContainer]);
+  const chart = fitContainer
+    ? { ...viewport, left: 16, right: 28, top: 6, bottom: 48 }
+    : { width: 430, height: 200, left: 56, right: 28, top: 34, bottom: 40 };
   const plotW = chart.width - chart.left - chart.right;
   const plotH = chart.height - chart.top - chart.bottom;
   const activeCurve = curve && isFiniteNsProbabilityCurve(curve) ? curve : null;
@@ -5431,7 +5453,7 @@ function NsProbabilityCurveChart({
   const yValues = activeCurve ? [activeCurve.y0, activeCurve.y1, currentYValue, 1024].filter(Number.isFinite) : [1024];
   const rawXMin = xValues.length > 0 ? Math.min(...xValues) : 0;
   const rawXMax = xValues.length > 0 ? Math.max(...xValues) : 1024;
-  const xPadRatio = curveId === "cdf" ? 0.12 : 0.28;
+  const xPadRatio = fitContainer ? 0.14 : curveId === "cdf" ? 0.12 : 0.28;
   const xPad = Math.max(1, (rawXMax - rawXMin) * xPadRatio);
   const xMin = rawXMin === rawXMax ? rawXMin - 1 : rawXMin - xPad;
   const xMax = rawXMin === rawXMax ? rawXMax + 1 : rawXMax + xPad;
@@ -5449,7 +5471,8 @@ function NsProbabilityCurveChart({
   const currentReadoutWidth = Math.max(62, currentReadoutLabel.length * 7.5);
   const currentReadoutHeight = 14;
   const currentX = xToPx(clamp(currentValue, xMin, xMax));
-  const currentReadoutTopX = clamp(currentX, chart.left + currentReadoutWidth / 2, chart.width - currentReadoutWidth / 2);
+  const currentReadoutTopX = clamp(currentX, (fitContainer ? 8 : chart.left) + currentReadoutWidth / 2,
+    chart.width - currentReadoutWidth / 2 - (fitContainer ? 8 : 0));
   const pointCollisionBounds = endpoints
     ? [
         { x: currentX, y: currentY },
@@ -5463,8 +5486,8 @@ function NsProbabilityCurveChart({
       }))
     : [];
   const editorBounds = {
-    left: chart.width - 4 - 108,
-    right: chart.width - 4,
+    left: chart.width - (fitContainer ? 8 + Math.min(166, chart.width - 16) : 4 + 108),
+    right: chart.width - (fitContainer ? 8 : 4),
     top: 4,
     bottom: 4 + 44,
   };
@@ -5482,7 +5505,7 @@ function NsProbabilityCurveChart({
       return {
         y,
         bounds,
-        overlapsEditor: rectsOverlap(bounds, editorBounds),
+        overlapsEditor: Boolean(curve) && rectsOverlap(bounds, editorBounds),
         overlapsPoint: pointCollisionBounds.some((pointBounds) => rectsOverlap(bounds, pointBounds)),
       };
     })
@@ -5500,17 +5523,25 @@ function NsProbabilityCurveChart({
     currentReadoutWidth,
     currentReadoutHeight,
   );
-  const sideReadoutOverlapsEditor = rectsOverlap(sideReadoutRightBounds, editorBounds);
+  const sideReadoutOverlapsEditor = Boolean(curve) && rectsOverlap(sideReadoutRightBounds, editorBounds);
   const canPlaceReadoutRight = currentX + 14 + currentReadoutWidth <= chart.width - 8 && !sideReadoutOverlapsEditor;
   const currentReadoutAnchor: "middle" | "start" | "end" = canPlaceReadoutAbove
     ? "middle"
     : canPlaceReadoutRight ? "start" : "end";
   const currentReadoutX = canPlaceReadoutAbove
     ? currentReadoutTopX
-    : clamp(currentX + (canPlaceReadoutRight ? 12 : -12), chart.left + 8, chart.width - 8);
-  const currentReadoutY = canPlaceReadoutAbove
+    : fitContainer
+      ? canPlaceReadoutRight
+        ? clamp(currentX + 12, 8, chart.width - currentReadoutWidth - 8)
+        : clamp(currentX - 12, currentReadoutWidth + 8, chart.width - 8)
+      : clamp(currentX + (canPlaceReadoutRight ? 12 : -12), chart.left + 8, chart.width - 8);
+  const candidateReadoutY = canPlaceReadoutAbove
     ? currentReadoutTopY
     : sideReadoutY;
+  const currentReadoutY = fitContainer && curve && rectsOverlap(
+    nsProbabilityReadoutBounds(currentReadoutX, candidateReadoutY, currentReadoutAnchor, currentReadoutWidth, currentReadoutHeight),
+    editorBounds,
+  ) ? Math.max(candidateReadoutY, editorBounds.bottom + currentReadoutHeight + 4) : candidateReadoutY;
   const curvePath = endpoints
     ? [
         [xMin, endpoints.left.y],
@@ -5519,11 +5550,18 @@ function NsProbabilityCurveChart({
         [xMax, endpoints.right.y],
       ].map(([x, y], index) => `${index === 0 ? "M" : "L"} ${xToPx(x)} ${yPointToPx(y)}`).join(" ")
     : "";
+  const currentValueLabel = `${currentLabel}:${formatComputedNumber(currentValue)}`;
+  const currentValueWidth = currentValueLabel.length * 7.5;
+  const currentValueX = fitContainer
+    ? clamp(currentX, currentValueWidth / 2 + 8, chart.width - currentValueWidth / 2 - 8)
+    : currentX;
+  const staggerTicks = fitContainer && activeCurve
+    && Math.abs(xToPx(activeCurve.x1) - xToPx(activeCurve.x0))
+      < (formatComputedNumber(activeCurve.x0).length + formatComputedNumber(activeCurve.x1).length) * 3.5 + 8;
 
-  return (
-    <div style={nsProbabilityChartPanelStyle}>
-      <svg viewBox={`0 0 ${chart.width} ${chart.height}`} style={chartSvgStyle} role="img" aria-label={`${title} chart`}>
-        <text x={12} y={18} textAnchor="start" style={chartTitleTextStyle}>{title}</text>
+  const chartSvg = (
+      <svg viewBox={`0 0 ${chart.width} ${chart.height}`} style={fitContainer ? nsProbabilityFitSvgStyle : chartSvgStyle} role="img" aria-label={`${title} chart`}>
+        {showTitle && <text x={12} y={18} textAnchor="start" style={chartTitleTextStyle}>{title}</text>}
         <line x1={chart.left} y1={axisY} x2={chart.left} y2={chart.top + 8} style={b2dAxisLineStyle} />
         <line x1={chart.left} y1={axisY} x2={chart.left + plotW + 10} y2={axisY} style={b2dAxisLineStyle} />
         <path d={`M ${chart.left} ${chart.top + 2} L ${chart.left - 4} ${chart.top + 10} L ${chart.left + 4} ${chart.top + 10} Z`} style={b2dArrowStyle} />
@@ -5542,8 +5580,8 @@ function NsProbabilityCurveChart({
                 <line x1={chart.left} y1={currentY} x2={currentX} y2={currentY} style={nsProbabilityCurrentGuideLineStyle} />
                 <line x1={currentX} y1={currentY} x2={currentX} y2={axisY} style={nsProbabilityCurrentGuideLineStyle} />
                 <circle cx={currentX} cy={currentY} r={3.6} style={nsProbabilityCurrentPointStyle} />
-                <text x={currentX} y={axisY + 25} textAnchor="middle" style={nsProbabilityCurrentValueTextStyle}>
-                  {currentLabel}:{formatComputedNumber(currentValue)}
+                <text x={currentValueX} y={axisY + (fitContainer ? 40 : 25)} textAnchor="middle" style={nsProbabilityCurrentValueTextStyle}>
+                  {currentValueLabel}
                 </text>
                 <text x={currentReadoutX} y={currentReadoutY} textAnchor={currentReadoutAnchor} style={nsProbabilityCurrentValueTextStyle}>
                   {currentReadoutLabel}
@@ -5551,7 +5589,7 @@ function NsProbabilityCurveChart({
               </>
             )}
             <text x={xToPx(activeCurve.x0)} y={axisY + 13} textAnchor="middle" style={chartAxisTextStyle}>{formatComputedNumber(activeCurve.x0)}</text>
-            <text x={xToPx(activeCurve.x1)} y={axisY + 13} textAnchor="middle" style={chartAxisTextStyle}>{formatComputedNumber(activeCurve.x1)}</text>
+            <text x={xToPx(activeCurve.x1)} y={axisY + (staggerTicks ? 26 : 13)} textAnchor="middle" style={chartAxisTextStyle}>{formatComputedNumber(activeCurve.x1)}</text>
           </>
         ) : (
           <text x={chart.left + plotW / 2} y={chart.top + plotH / 2} textAnchor="middle" style={chartAxisTextStyle}>
@@ -5560,8 +5598,10 @@ function NsProbabilityCurveChart({
         )}
         <text x={chart.width - 12} y={axisY - 7} textAnchor="end" style={b2dXAxisLabelStyle}>{xAxisLabel}</text>
       </svg>
-      {curve && (
+  );
+  const editor = curve && (
         <NsProbabilityCurveValueGrid
+          compactOverlay={fitContainer}
           curveId={curveId}
           curve={curve}
           editable={editable}
@@ -5572,12 +5612,19 @@ function NsProbabilityCurveChart({
           onCellCommit={onCellCommit}
           onSourceJump={onSourceJump}
         />
-      )}
+  );
+  return (
+    <div style={fitContainer ? nsProbabilityFitPanelStyle : nsProbabilityChartPanelStyle}>
+      {fitContainer ? <>
+        <div ref={viewportRef} style={nsProbabilityViewportStyle}>{chartSvg}</div>
+        {editor}
+      </> : <>{chartSvg}{editor}</>}
     </div>
   );
 }
 
 function NsProbabilityCurveValueGrid({
+  compactOverlay = false,
   curveId,
   curve,
   editable,
@@ -5588,6 +5635,7 @@ function NsProbabilityCurveValueGrid({
   onCellCommit,
   onSourceJump,
 }: {
+  compactOverlay?: boolean;
   curveId: NsProbabilityCurveId;
   curve: NsProbabilityCurve;
   editable: boolean;
@@ -5603,7 +5651,7 @@ function NsProbabilityCurveValueGrid({
     { label: rowLabels[1], fields: ["y0", "y1"] },
   ];
   return (
-    <div style={nsProbabilityCurveEditorStyle}>
+    <div style={compactOverlay ? { ...nsProbabilityCurveEditorStyle, ...nsProbabilityOverlayEditorStyle } : nsProbabilityCurveEditorStyle}>
       {rows.map((row) => (
         <Fragment key={row.label}>
           <div style={nsProbabilityCurveEditorLabelStyle}>{row.label}</div>
@@ -5918,6 +5966,8 @@ function NsNorTAreaCard({
       : [
           NS_NORT_BV_PATH,
           NS_NORT_THD_PATH,
+          NS_NORT_EVD_DARKEST_PATH,
+          NS_NORT_EVD_BRIGHTEST_PATH,
           NS_NORT_NS_PCNT_PATH,
           NS_NORT_FLAT_THD_PATH,
           NS_NORT_FLAT_PROB_X0_PATH,
@@ -6103,7 +6153,19 @@ function NsNorTAreaCard({
                               : undefined}
                           />
                         )}
+                        {isBt && <div style={nsBtMeteringNoteStyle}>1000base,20=highest 2%</div>}
                       </div>
+                      {isBt && (
+                        <div aria-hidden="true" style={nsBtParamBlankTableStyle}>
+                          <div style={nsNorTParamTitleStyle} />
+                          <div style={nsNorTParamLabelStyle} />
+                          <div style={nsNorTParamLabelStyle} />
+                          <div style={nsNorTParamTitleStyle} />
+                          <div style={nsNorTParamLabelStyle} />
+                          <div style={nsNorTParamLabelStyle} />
+                          <div style={nsNorTEvdDefineNoteStyle} />
+                        </div>
+                      )}
                       {nsEvdDefine && (
                         <NsNorTEvdDefineTable
                           intervalDarkestValue={nsEvdDefine.intervalDarkest.field?.value ?? formatInputNumber(nsEvdDefine.intervalDarkest.value)}
@@ -6146,6 +6208,8 @@ function NsNorTAreaCard({
                 </div>
                 {probabilityCurve && <NsProbabilityCurveChart
                   title={probTitle}
+                  showTitle={false}
+                  fitContainer
                   xAxisLabel={probXAxisLabel}
                   currentLabel={probXAxisLabel}
                   currentValue={probabilityInput}
@@ -14250,7 +14314,17 @@ const nsBtParamTablesStyle: CSSProperties = {
 };
 
 const nsBtParamStackStyle: CSSProperties = {
-  display: "contents",
+  display: "flex",
+  flexDirection: "column",
+  minWidth: 0,
+  borderRight: nsNorTParamTableBorder,
+};
+
+const nsBtParamBlankTableStyle: CSSProperties = {
+  display: "grid",
+  gridTemplateColumns: "minmax(76px, 1fr) minmax(58px, 0.56fr)",
+  gridTemplateRows: "repeat(4, 26px) minmax(24px, 1fr)",
+  minWidth: 0,
 };
 
 const nsNorTParamStackStyle: CSSProperties = {
@@ -14332,6 +14406,14 @@ const nsNorTEvdDefineNoteStyle: CSSProperties = {
   color: "var(--colorNeutralForeground2)",
   fontSize: 10,
   fontWeight: 500,
+};
+
+const nsBtMeteringNoteStyle: CSSProperties = {
+  ...nsNorTEvdDefineNoteStyle,
+  minHeight: 24,
+  padding: "3px 4px",
+  overflowWrap: "anywhere",
+  textAlign: "center",
 };
 
 const nsNorTParamTitleStyle: CSSProperties = {
@@ -14856,6 +14938,38 @@ const nsProbabilityCurveEditorStyle: CSSProperties = {
   background: "var(--colorNeutralBackground1)",
   boxShadow: "0 1px 3px rgba(0, 0, 0, 0.08)",
   zIndex: 1,
+};
+
+const nsProbabilityFitPanelStyle: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  position: "relative",
+  flex: "1 1 auto",
+  width: "100%",
+  minWidth: 0,
+  minHeight: 220,
+};
+
+const nsProbabilityOverlayEditorStyle: CSSProperties = {
+  right: 8,
+  width: "min(166px, calc(100% - 16px))",
+  gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+};
+
+const nsProbabilityViewportStyle: CSSProperties = {
+  position: "relative",
+  flex: "1 1 0",
+  minHeight: 220,
+  minWidth: 0,
+};
+
+const nsProbabilityFitSvgStyle: CSSProperties = {
+  position: "absolute",
+  inset: 0,
+  width: "100%",
+  height: "100%",
+  display: "block",
+  background: "var(--colorNeutralBackground1)",
 };
 
 const nsProbabilityCurveEditorLabelStyle: CSSProperties = {

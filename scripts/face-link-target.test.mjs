@@ -908,6 +908,73 @@ test('NS loaders separate shared flat probability from BT sky probability and us
   assert.equal(bright.finalThd, 81.875, 'sky stage consumes the flat-mixed value, without rounding');
 });
 
+test('NS EVD Darkest reads/edits/jumps to scalar .33 and Brightest to .32, preserving the other column', async () => {
+  const fixture = nsFixture(), lines = fixture.draft.split('\n');
+  for (const [path, value] of [['[0][3][1].33', '120'], ['[0][3][1].32', '360']]) {
+    const entry = fixture.groups.get(path)?.[0];
+    assert.ok(entry, `required scalar ${path}`);
+    entry.value = value; entry.column_end = entry.column_start + value.length;
+    lines[entry.line - 1] = `${value},`;
+  }
+  fixture.draft = lines.join('\n');
+  const queries = [];
+  const api = loadSelected(chartPath, [
+    'loadNsNorTSource', 'previewNsNorTSourceFromDraft', 'nsTableHasUnsavedChanges', 'NsNorTEvdDefineTable',
+  ], {
+    cppGetFieldsAtPath: async (_, path) => { queries.push(path); return fixture.groups.get(path) ?? []; },
+    EditableNumberTableCell: 'Cell',
+  });
+  const source = await api.loadNsNorTSource('AE.cpp');
+  assert.deepEqual(source.nsEvdIntervalValues, [120, 360]);
+  assert.deepEqual(source.nsEvdIntervalFields.map(field => field.path), ['[0][3][1].33', '[0][3][1].32']);
+  assert.equal(queries.includes('[0][3][1].5') || queries.includes('[0][3][1].6'), false);
+  let draft = fixture.draft;
+  const jumps = [];
+  const render = nsDtHarness('NsNorTAreaCard');
+  const props = { source, bvValue: '5', nsEvdValue: '5', nsNormalFinalThdValue: '120', sourceDraftText: draft,
+    onSourceDraftTextChange: value => { draft = value; }, onSourceJump: (...args) => jumps.push(args) };
+  const cells = () => nodesOfType(api.NsNorTEvdDefineTable(nodesOfType(render(props), 'EvdDefine')[0].props), 'Cell');
+  assert.deepEqual(cells().map(cell => [cell.props.ariaLabel, cell.props.value]), [
+    ['[0][3][1].33', '120'], ['[0][3][1].32', '360'],
+  ]);
+  for (const cell of cells()) cell.props.onSourceJump(cell.props.value);
+  assert.deepEqual(jumps.map(jump => jump[1].paths), [['[0][3][1].33'], ['[0][3][1].32']]);
+  cells()[0].props.onPreview('180');
+  assert.equal(cells()[0].props.onCommit('180'), true);
+  let projected = api.previewNsNorTSourceFromDraft(source, draft);
+  assert.deepEqual(projected.nsEvdIntervalValues, [180, 360]);
+  props.source = projected; props.sourceDraftText = draft;
+  assert.equal(cells()[1].props.onCommit('480'), true);
+  projected = api.previewNsNorTSourceFromDraft(source, draft);
+  assert.deepEqual(projected.nsEvdIntervalValues, [180, 480]);
+  assert.deepEqual(projected.nsEvdDefineValues, source.nsEvdDefineValues, 'unrelated .23 fields must stay unchanged');
+  assert.equal(api.nsTableHasUnsavedChanges(projected, draft, fixture.draft), true);
+  assert.equal(api.nsTableHasUnsavedChanges(projected, draft, draft), false);
+  assert.deepEqual(source.nsEvdIntervalValues, [120, 360], 'parser snapshot remains immutable');
+});
+
+test('missing NS EVD .33/.32 stays unavailable instead of using old .5/.6 or the opposite column', async () => {
+  const fixture = nsFixture();
+  for (const missing of ['[0][3][1].33', '[0][3][1].32']) {
+    const api = loadSelected(chartPath, ['loadNsNorTSource', 'NsNorTEvdDefineTable'], {
+      cppGetFieldsAtPath: async (_, path) => path === missing ? [] : fixture.groups.get(path) ?? [],
+      EditableNumberTableCell: 'Cell',
+    });
+    const source = await api.loadNsNorTSource('AE.cpp');
+    const index = missing.endsWith('.33') ? 0 : 1;
+    assert.equal(source.nsEvdIntervalFields[index], null);
+    assert.ok(Number.isNaN(source.nsEvdIntervalValues[index]));
+    const render = nsDtHarness('NsNorTAreaCard');
+    const props = nodesOfType(render({ source, bvValue: '5', nsEvdValue: '5', sourceDraftText: fixture.draft,
+      onSourceDraftTextChange() {} }), 'EvdDefine')[0].props;
+    const cells = nodesOfType(api.NsNorTEvdDefineTable(props), 'Cell');
+    assert.equal(cells[index].props.ariaLabel, missing);
+    assert.equal(cells[index].props.value, '', 'missing numeric field is blank and read-only');
+    assert.equal(cells[index].props.editable, false);
+    assert.equal(cells[1 - index].props.editable, true);
+  }
+});
+
 test('NS two-stage mixing handles zero/full probabilities and rejects missing active inputs', () => {
   const { calculateNsAreaComputation: calculate } = loadSelected(chartPath, ['calculateNsAreaComputation']);
   const curve = prob => ({ x0: 0, x1: 10, y0: prob, y1: prob });
@@ -1137,6 +1204,7 @@ function nsDtHarness(componentName = 'NsDtAreaCard') {
   };
   const component = loadSelected(chartPath, [componentName], { ...hooks,
     useMemo: fn => fn(),
+    NsNorTEvdDefineTable: 'EvdDefine',
     Panel: 'Panel', PanelGroup: 'PanelGroup', ResizeHandle: 'ResizeHandle',
     NsNorTParamTable: 'Param', NsDtLowBndChart: 'Chart', ChevronUp24Regular: 'Up', ChevronDown24Regular: 'Down', Code24Regular: 'Code',
   })[componentName];
