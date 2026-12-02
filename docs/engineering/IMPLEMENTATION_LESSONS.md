@@ -4,6 +4,16 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-02：NS NorT/BT 显示图片THD对照并补齐BT两阶段混合
+
+**亮点**：`ChartMapMode.tsx` 的 Night Scene 两条THD箭头左值分别精确读取 `AE_TAG_NS_NORMAL_FINAL_THD` / `AE_TAG_NS_BT_FINAL_THD`，右值统一使用参数混合结果。NorT/BT Area 标题后第二栏直接展示符号公式、实际代入值和一位小数结果；BT显式展示平坦混合中间值 `NS_BrightTone_THD'` 和随后天空混合。`calculateNsAreaComputation` 为 Area、Target、Normal参数及目录应用共用入口。新增 `previewNsNorTSourceFromDraft` 复用现有字段投影，使共享BV/FlatTHD/平坦概率的聚焦预览和提交草稿同步影响两张卡片，移除只回传最终数字的独立NS预览状态；图片EXIF与原parser快照保持不变。
+
+**痛点**：原箭头左值为表格插值THD，无法与图片最终THD比较；原BT将天空概率放在 `flatProb` 中且仅混合一次，遗漏了EVD驱动的平坦概率阶段。平坦概率为零时两种算法一致，单用原截图验算会漏掉问题。共享字段原来只在正在编辑的子卡片内预览，新增BT依赖平坦概率后必须投影到两份来源，否则上方结果与另一Area会不一致。浏览器验证脚本初次使用参数路径查找概率输入超时，实际aria-label包含 `bv.y1.` 前缀，修正定位后通过，未改产品标签绕过测试。
+
+**闭坑**：NorT与BT的Pflat均使用图片NS_EVD，BT的Psky使用图片BV，原值除1024且中间结果不舍入；BT第二步必须消费第一次混合值。BT的 `flatProb` / `skyProb` 各有真实曲线字段，天空编辑/跳转/保存不能落到平坦参数。箭头左值缺失时显示 `-`，不能借别名或计算值填补。聚焦预览只改变数值、保留已提交字段文本供Escape，提交后才更新字段文本；原文件身份变化不复用旧预览。复用现有主题变量和换行样式，不新增IPC、缓存、后台任务或依赖。
+
+**验证**：新增6项Node行为测试，覆盖真实加载路径、EVD/BV独立输入、两阶段非整数精度、0/1024/缺失/无效曲线、共享预览与提交/撤销、精确EXIF关键字与冲突别名、Area第二栏实际JSX及目录Normal_new的818.75/806.25结果，扩展保存测试覆盖天空曲线四个字段。Node22下 `npm run typecheck` 通过，`npm run sync:test` 171项全部通过。`python .tmp-ns-mix/check.py` 使用最新完整组件和模拟IPC，在深浅主题通过 `2092 → 2092.1` / `726 → 725.9` 对照、共享FlatTHD预览与Escape、非零平坦概率联动、Enter提交/后台重解析、天空概率独立预览/撤销、折叠后公式保留及1450/720/420宽度公式无溢出，无浏览器pageerror；结果及截图位于忽略目录 `.tmp-ns-mix/`。未本地编译Rust/Tauri，未使用用户真实AE.cpp/图片或验收Windows原生窗口，未提交/推送。
+
 ### 2026-12-02：NS DT 参数预览贯通 Night Scene / Normal / 列表计算
 
 **亮点**：`ChartMapMode.tsx` 新增 `calculateNsTargetTerm`，统一 Night Scene Target、Normal 参数值及 `loadFaceLinkTargetCalculator` 的 NS 分支计算；DT 使用参数 `[0][3][1].30` 同时作为乘数 THD 和限幅下界、`.31` 为上界，CWV/Y 继续来自图片。`NsDtAreaCard.onBoundsChange` 传递聚焦预览，父级按来源快照引用隔离；`previewNsDtSourceFromDraft` 复用现有 hsDraftProjection，不修改原字段坐标、不新增全局缓存或 IPC。DT 主结果、THD、范围和最大分支随输入即时重算，参数下游 Normal_new/BackTar_new/FLinkTar_new 共享修复；EXIF 原值不变。功能契约补入 `docs/features/FACE_TABLE_HEATMAP.md`。

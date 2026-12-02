@@ -887,6 +887,160 @@ function nsFixture() {
   return { groups, fields, draft: lines.join('\n') };
 }
 
+test('NS loaders separate shared flat probability from BT sky probability and use EVD/BV independently', async () => {
+  const fixture = nsFixture();
+  const api = loadSelected(chartPath, ['loadNsNorTSource', 'loadNsBTSource', 'calculateNsAreaComputation'], {
+    cppGetFieldsAtPath: async (_, path) => fixture.groups.get(path) ?? [],
+  });
+  const nort = await api.loadNsNorTSource('AE.cpp'), bt = await api.loadNsBTSource('AE.cpp');
+  assert.equal(bt.flatProb.fields.y1.path, '[0][3][1].37');
+  assert.equal(bt.skyProb.fields.y1.path, '[0][3][1].46');
+  assert.deepEqual(bt.flatProb, nort.flatProb);
+  assert.equal(nort.skyProb, undefined);
+  const normalValue = api.calculateNsAreaComputation(nort, 7.5, 2.5);
+  assert.equal(normalValue.interpolatedThd, 70);
+  assert.equal(normalValue.finalThd, 72.5);
+  const bright = api.calculateNsAreaComputation(bt, 7.5, 2.5);
+  assert.equal(bright.interpolatedThd, 90);
+  assert.equal(bright.interpolatedProb, 256, 'flat probability uses NS_EVD=2.5');
+  assert.equal(bright.interpolatedSkyProb, 768, 'sky probability uses BV=7.5');
+  assert.equal(bright.flatMixedThd, 87.5);
+  assert.equal(bright.finalThd, 81.875, 'sky stage consumes the flat-mixed value, without rounding');
+});
+
+test('NS two-stage mixing handles zero/full probabilities and rejects missing active inputs', () => {
+  const { calculateNsAreaComputation: calculate } = loadSelected(chartPath, ['calculateNsAreaComputation']);
+  const curve = prob => ({ x0: 0, x1: 10, y0: prob, y1: prob });
+  const source = { bvValues: [0, 10], thdValues: [800, 1000], flatSettings: { flatThd: { value: 200 } } };
+  for (const [flat, sky, expected] of [[0, 0, 900], [0, 1024, 200], [1024, 0, 200], [512, 256, 462.5]]) {
+    const input = { ...source, flatProb: curve(flat), skyProb: curve(sky) };
+    assert.equal(calculate(input, 5, 2).finalThd, expected, `flat=${flat}, sky=${sky}`);
+  }
+  const input = { ...source, flatProb: curve(512), skyProb: curve(256) };
+  for (const [area, bv, evd] of [
+    [null, 5, 2], [input, NaN, 2], [input, 5, NaN],
+    [{ ...input, flatProb: { ...curve(512), x1: 0 } }, 5, 2],
+    [{ ...input, skyProb: { ...curve(256), y1: NaN } }, 5, 2],
+    [{ ...input, flatSettings: { flatThd: { value: NaN } } }, 5, 2],
+  ]) assert.ok(Number.isNaN(calculate(area, bv, evd).finalThd));
+  assert.equal(calculate({ ...input, flatSettings: { flatThd: { value: 0 } } }, 5, 2).finalThd, 337.5);
+});
+
+test('NS shared field previews update both areas while keeping committed tokens available for Escape', async () => {
+  const fixture = nsFixture();
+  const api = loadSelected(chartPath, [
+    'loadNsNorTSource', 'loadNsBTSource', 'previewNsNorTSourceFromDraft', 'calculateNsAreaComputation',
+    'replaceNsNorTCellInSourceText',
+  ], { cppGetFieldsAtPath: async (_, path) => fixture.groups.get(path) ?? [] });
+  const nort = await api.loadNsNorTSource('AE.cpp'), bt = await api.loadNsBTSource('AE.cpp');
+  const originals = structuredClone([nort, bt]);
+  const preview = { field: nort.flatProb.fields.y1, value: '512' };
+  const normalPreview = api.previewNsNorTSourceFromDraft(nort, fixture.draft, preview);
+  const brightPreview = api.previewNsNorTSourceFromDraft(bt, fixture.draft, preview);
+  assert.equal(normalPreview.flatProb.y1, 512);
+  assert.equal(brightPreview.flatProb.y1, 512);
+  assert.equal(normalPreview.flatProb.fields.y1.value, '1024', 'focused input must still be cancellable');
+  assert.equal(brightPreview.skyProb.y1, 1024, 'shared flat probability cannot overwrite sky probability');
+  assert.equal(api.calculateNsAreaComputation(brightPreview, 7.5, 2.5).finalThd, 82.1875);
+  assert.equal(api.previewNsNorTSourceFromDraft(nort, fixture.draft), nort, 'cancel returns to committed source');
+  const draft = api.replaceNsNorTCellInSourceText(fixture.draft, nort, preview.field, preview.value);
+  for (const source of [nort, bt]) {
+    const committed = api.previewNsNorTSourceFromDraft(source, draft);
+    assert.equal(committed.flatProb.y1, 512);
+    assert.equal(committed.flatProb.fields.y1.value, '512');
+  }
+  const flatPreview = { field: bt.flatSettings.flatThd.field, value: '20' };
+  for (const source of [nort, bt]) assert.equal(api.previewNsNorTSourceFromDraft(source, fixture.draft, flatPreview).flatSettings.flatThd.value, 20);
+  const onlyNorT = { field: nort.thdFields[0], value: '20' };
+  assert.equal(api.previewNsNorTSourceFromDraft(bt, fixture.draft, onlyNorT), bt);
+  assert.equal(api.previewNsNorTSourceFromDraft(null, draft, preview), null);
+  assert.deepEqual([nort, bt], originals, 'loaded source snapshots are immutable');
+});
+
+function chartLocalValue(name, globals) {
+  const parsed = ts.createSourceFile(chartPath, readFileSync(new URL(chartPath, import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let declaration;
+  const visit = node => {
+    if (ts.isVariableDeclaration(node) && node.name.getText(parsed) === name) declaration = node;
+    ts.forEachChild(node, visit);
+  };
+  visit(parsed); assert.ok(declaration, name);
+  const code = ts.transpileModule(`return ${declaration.initializer.getText(parsed)};`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  return new Function(...Object.keys(globals), code)(...Object.values(globals));
+}
+
+test('Night Scene arrows read exact final-THD EXIF keys independently of aliases and interpolated values', () => {
+  const api = loadSelected(chartPath, ['NS_TARGET_INPUTS', 'readTomlValue', 'readFirstTomlValue', 'NightSceneTargetCard'], {
+    useState: initial => [initial, () => {}], useEffect: () => {},
+    useSensors: () => [], useSensor: () => null, PointerSensor: null,
+    DndContext: 'Dnd', SortableContext: 'Sort', SortableHsTargetTermCard: 'Term',
+    closestCenter: null, rectSortingStrategy: null, ChevronUp24Regular: 'Up', ChevronDown24Regular: 'Down',
+  });
+  const tomlData = { NS_OE_THD: '999', NS_BrightTone_THD: '888', AE_TAG_NS_NORMAL_FINAL_THD: '2092', AE_TAG_NS_BT_FINAL_THD: '726',
+    NS_Y: '2980', NS_BrightTone_Y: '892' };
+  const original = structuredClone(tomlData);
+  const props = { cwvValue: '435', lowBndBounds: { low: 16, limit: 280 },
+    areaComputations: { NorT: { interpolatedThd: 1111, finalThd: 2092.1 }, BT: { interpolatedThd: 741.7, finalThd: 725.9 } } };
+  const render = data => api.NightSceneTargetCard({ ...props, inputs: chartLocalValue('nsTargetInputs', { ...api, tomlData: data, useMemo: fn => fn() }) });
+  const tree = render(tomlData);
+  const term = id => visibleText(nodesOfType(tree, 'Term').find(node => node.props.id === id));
+  assert.match(term('NorT'), /NS_OE_THD: 2092 -> 2092\.1/);
+  assert.match(term('BT'), /NS_BT_THD: 726 -> 725\.9/);
+  assert.match(term('BT'), /THD726Y892/);
+  for (const key of ['AE_TAG_NS_NORMAL_FINAL_THD', 'AE_TAG_NS_BT_FINAL_THD']) {
+    const missing = { ...tomlData }; delete missing[key];
+    assert.match(visibleText(render(missing)), key.includes('NORMAL') ? /NS_OE_THD: - -> 2092\.1/ : /NS_BT_THD: - -> 725\.9/);
+  }
+  assert.deepEqual(tomlData, original);
+});
+
+test('NS area second rows expose flat mixing and the subsequent BT sky stage with live values', async () => {
+  const fixture = nsFixture();
+  const api = loadSelected(chartPath, ['loadNsNorTSource', 'loadNsBTSource'], {
+    cppGetFieldsAtPath: async (_, path) => fixture.groups.get(path) ?? [],
+  });
+  for (const [tone, source, expected] of [
+    ['normal', await api.loadNsNorTSource('AE.cpp'), 'NS_OE_THD = NS_Normal_THD'],
+    ['bt', await api.loadNsBTSource('AE.cpp'), "NS_BrightTone_THD' = NS_BrightTone_THD"],
+  ]) {
+    const render = nsDtHarness('NsNorTAreaCard');
+    const tree = render({ tone, source, bvValue: '7.5', nsEvdValue: '2.5', nsNormalFinalThdValue: '726' });
+    const secondRow = tree.props.children[1];
+    assert.ok(visibleText(secondRow).includes(expected));
+    assert.match(visibleText(secondRow), /NS_Flat_Prob \/ 1024/);
+    assert.match(visibleText(secondRow), /× 256 \/ 1024/);
+    if (tone === 'bt') {
+      assert.match(visibleText(secondRow), /NS_BT_THD = NS_BrightTone_THD' − \(NS_BrightTone_THD' − NS_Flat_THD\) × NS_SKY_BV_Prob \/ 1024/);
+      assert.match(visibleText(secondRow), /= 87\.5 − \(87\.5 − 80\.0\) × 768 \/ 1024 = 81\.9/);
+    }
+  }
+});
+
+test('NS directory application uses both BT stages and preserves recorded EXIF', async () => {
+  const fixture = nsFixture();
+  const constantProbability = { x0: 0, x1: 10, y0: 1024, y1: 1024 };
+  const api = loadSelected(chartPath, ['loadFaceLinkTargetCalculator'], {
+    cppGetFieldsAtPath: async (_, path) => fixture.groups.get(path) ?? [],
+    loadFaceFbtSource: async () => source,
+    loadMainTargetThreshold: async () => null, loadMainTargetMidCurve: async () => null,
+    loadHsWeightSource: () => hsPipeline.loadHsWeightSource('base'),
+    loadHsBrightAreaSource: () => hsPipeline.loadHsBrightAreaSource('base'),
+    loadHsMiddleAreaSource: () => hsPipeline.loadHsMiddleAreaSource('base'),
+    loadHsDarkAreaSource: () => hsPipeline.loadHsDarkAreaSource('base'),
+    loadNsLowBndBounds: async () => ({ low: 0, limit: 1000 }),
+    loadNsProbabilityCurveSource: async () => ({ bv: constantProbability, cdf: constantProbability }),
+  });
+  const calculate = await api.loadFaceLinkTargetCalculator('AE.cpp');
+  const data = { ...fixtureData, AE_TAG_REALBVX1000: '7.5', AE_TAG_NS_EVD: '2.5', NS_Y: '1000000',
+    AE_TAG_NS_NORMAL_FINAL_THD: '2092', AE_TAG_NS_BT_FINAL_THD: '726' };
+  const original = structuredClone(data);
+  assert.equal(calculate(data, 'AE_TAG_REALBVX1000').normal.calculated, 818.75);
+  assert.equal(calculate({ ...data, AE_TAG_NS_EVD: '7.5' }, 'AE_TAG_REALBVX1000').normal.calculated, 806.25);
+  assert.deepEqual(data, original);
+});
+
 test('NS DT uses parameter THD for raw target and clamp, including the screenshot case', () => {
   const { calculateNsTargetTerm: calculate } = loadSelected(chartPath, ['calculateNsTargetTerm']);
   const input = { id: 'DT', thd: '160', y: '68' };
@@ -982,6 +1136,7 @@ function nsDtHarness(componentName = 'NsDtAreaCard') {
     },
   };
   const component = loadSelected(chartPath, [componentName], { ...hooks,
+    useMemo: fn => fn(),
     Panel: 'Panel', PanelGroup: 'PanelGroup', ResizeHandle: 'ResizeHandle',
     NsNorTParamTable: 'Param', NsDtLowBndChart: 'Chart', ChevronUp24Regular: 'Up', ChevronDown24Regular: 'Down', Code24Regular: 'Code',
   })[componentName];
@@ -1073,6 +1228,7 @@ test('NS save covers probability curves and both area tables, including focused 
     ...['interval', 'pcnt'].flatMap(row => source.nsEvdDefineFields.map((_, index) => ({ kind: 'evdDefine', row, index }))),
     ...Object.entries(source.flatSettings).filter(([, setting]) => setting.field).map(([id]) => ({ kind: 'flatSetting', id })),
     ...['x0', 'x1', 'y0', 'y1'].map(fieldId => ({ kind: 'flatProb', fieldId })),
+    ...(source.skyProb ? ['x0', 'x1', 'y0', 'y1'].map(fieldId => ({ kind: 'skyProb', fieldId })) : []),
   ];
   for (const [source, targets, preview, getField, replace, update] of [
     [probability, curveTargets, api.previewNsProbabilitySourceTarget, api.getNsProbabilityTargetField, api.replaceNsProbabilityCellInSourceText,

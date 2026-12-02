@@ -245,8 +245,9 @@ type NsNorTCellTarget =
   | { kind: "thdTable"; row: "bv" | "thd"; index: number }
   | { kind: "evdDefine"; row: "interval" | "pcnt"; index: number }
   | { kind: "flatSetting"; id: NsNorTFlatSettingId }
-  | { kind: "flatProb"; fieldId: NsProbabilityCurveFieldId };
+  | { kind: "flatProb" | "skyProb"; fieldId: NsProbabilityCurveFieldId };
 type NsNorTFlatSettingId = "nsEn" | "nsPcnt" | "flatThd";
+interface NsAreaCellPreview { field: FieldEntry; value: string }
 
 interface NsNorTSource {
   bvPath: string;
@@ -267,6 +268,7 @@ interface NsNorTSource {
     field: FieldEntry | null;
   }>;
   flatProb: NsProbabilityCurve;
+  skyProb?: NsProbabilityCurve;
   fields: FieldEntry[];
 }
 
@@ -274,6 +276,8 @@ interface NsAreaComputation {
   interpolatedThd: number;
   flatThd: number;
   interpolatedProb: number;
+  flatMixedThd: number;
+  interpolatedSkyProb: number;
   finalThd: number;
 }
 
@@ -608,6 +612,7 @@ const NS_TARGET_INPUTS: Array<{
   yLabel: string;
   thdKeys: string[];
   yKeys: string[];
+  recordedThdKey?: string;
 }> = [
   {
     id: "NorT",
@@ -616,6 +621,7 @@ const NS_TARGET_INPUTS: Array<{
     thdLabel: "NS_OE_THD",
     yLabel: "NS_Y",
     thdKeys: ["NS_OE_THD", "AE_TAG_NS_NORMAL_FINAL_THD"],
+    recordedThdKey: "AE_TAG_NS_NORMAL_FINAL_THD",
     yKeys: ["NS_Y", "AE_TAG_NS_NORMAL_Y"],
   },
   {
@@ -626,6 +632,7 @@ const NS_TARGET_INPUTS: Array<{
     thdLabel: "NS_BrightTone_THD",
     yLabel: "NS_BrightTone_Y",
     thdKeys: ["NS_BrightTone_THD", "AE_TAG_NS_BT_FINAL_THD"],
+    recordedThdKey: "AE_TAG_NS_BT_FINAL_THD",
     yKeys: ["NS_BrightTone_Y", "AE_TAG_NS_BT_Y"],
   },
   {
@@ -965,10 +972,10 @@ export function ChartMapMode({
     identity: string | null;
     values: Partial<Record<HsWeightToneId, number>>;
   }>({ identity: null, values: {} });
-  const [liveNsAreaComputations, setLiveNsAreaComputations] = useState<{
+  const [nsAreaCellPreview, setNsAreaCellPreview] = useState<{
     identity: string | null;
-    values: Partial<Record<NsAreaToneId, NsAreaComputation>>;
-  }>({ identity: null, values: {} });
+    preview: NsAreaCellPreview | null;
+  }>({ identity: null, preview: null });
   const [liveNsProbability, setLiveNsProbability] = useState<{
     identity: string | null;
     value: number;
@@ -1152,8 +1159,14 @@ export function ChartMapMode({
     : nsLowBndBounds.identity === sourceIdentity ? nsLowBndBounds.bounds : null,
   [currentNsDtSource, liveNsDtBounds, nsLowBndBounds, sourceIdentity]);
   const currentNsProbabilitySource = nsProbabilitySource.identity === sourceIdentity ? nsProbabilitySource.source : null;
-  const currentNsNorTSource = nsNorTSource.identity === sourceIdentity ? nsNorTSource.source : null;
-  const currentNsBTSource = nsBTSource.identity === sourceIdentity ? nsBTSource.source : null;
+  const currentNsNorTSource = useMemo(() => previewNsNorTSourceFromDraft(
+    nsNorTSource.identity === sourceIdentity ? nsNorTSource.source : null, sourceDraftText,
+    nsAreaCellPreview.identity === sourceIdentity ? nsAreaCellPreview.preview : null,
+  ), [nsNorTSource, sourceIdentity, sourceDraftText, nsAreaCellPreview]);
+  const currentNsBTSource = useMemo(() => previewNsNorTSourceFromDraft(
+    nsBTSource.identity === sourceIdentity ? nsBTSource.source : null, sourceDraftText,
+    nsAreaCellPreview.identity === sourceIdentity ? nsAreaCellPreview.preview : null,
+  ), [nsBTSource, sourceIdentity, sourceDraftText, nsAreaCellPreview]);
   const currentFaceFbtSource = faceFbtSource.identity === sourceIdentity ? faceFbtSource.source : null;
   const currentHsBrightAreaSource = useMemo(() => previewHsAreaSourceFromDraft(
     hsSourceIdentity === sourceIdentity ? hsBrightAreaSource : null, sourceDraftText,
@@ -1330,22 +1343,19 @@ export function ChartMapMode({
     () => NS_TARGET_INPUTS.map((input) => ({
       ...input,
       thd: readFirstTomlValue(tomlData, input.thdKeys),
+      recordedThd: input.recordedThdKey ? readTomlValue(tomlData, input.recordedThdKey) : null,
       y: readFirstTomlValue(tomlData, input.yKeys),
       targetValue: input.targetValueKey ? readTomlValue(tomlData, input.targetValueKey) : null,
     })),
     [tomlData],
   );
-  const baseNsAreaComputations = useMemo<Record<NsAreaToneId, NsAreaComputation>>(() => {
+  const nsAreaComputations = useMemo<Record<NsAreaToneId, NsAreaComputation>>(() => {
     const bv = parseFiniteNumber(imageBvValue);
     return {
       NorT: calculateNsAreaComputation(currentNsNorTSource, bv, parseFiniteNumber(nsEvdValue)),
-      BT: calculateNsAreaComputation(currentNsBTSource, bv, bv),
+      BT: calculateNsAreaComputation(currentNsBTSource, bv, parseFiniteNumber(nsEvdValue)),
     };
   }, [currentNsBTSource, currentNsNorTSource, imageBvValue, nsEvdValue]);
-  const nsAreaComputations = useMemo<Record<NsAreaToneId, NsAreaComputation>>(() => ({
-    ...baseNsAreaComputations,
-    ...(liveNsAreaComputations.identity === sourceIdentity ? liveNsAreaComputations.values : {}),
-  }), [baseNsAreaComputations, liveNsAreaComputations, sourceIdentity]);
   const baseNsProbability = useMemo(() => {
     const bv = parseFiniteNumber(imageBvValue);
     const cdf = parseFiniteNumber(nsCdfValue);
@@ -1504,14 +1514,8 @@ export function ChartMapMode({
       return { identity, values: { ...values, [id]: value } };
     });
   }, [sourceIdentity]);
-  const updateLiveNsAreaComputation = useCallback((id: NsAreaToneId, computation: NsAreaComputation) => {
-    setLiveNsAreaComputations((current) => {
-      const identity = sourceIdentity;
-      const values = current.identity === identity ? current.values : {};
-      const previous = values[id];
-      if (current.identity === identity && sameNsAreaComputation(previous, computation)) return current;
-      return { identity, values: { ...values, [id]: computation } };
-    });
+  const updateNsAreaCellPreview = useCallback((preview: NsAreaCellPreview | null) => {
+    setNsAreaCellPreview({ identity: sourceIdentity, preview });
   }, [sourceIdentity]);
   const updateLiveHsWeightWetValues = useCallback((values: Partial<Record<HsWeightToneId, number>>) => {
     setLiveHsWeightWetValues((current) => {
@@ -1524,14 +1528,6 @@ export function ChartMapMode({
   const updateLiveHsBrightThdValue = useCallback((value: number) => updateLiveHsAreaThdValue("BT", value), [updateLiveHsAreaThdValue]);
   const updateLiveHsMiddleThdValue = useCallback((value: number) => updateLiveHsAreaThdValue("MT", value), [updateLiveHsAreaThdValue]);
   const updateLiveHsDarkThdValue = useCallback((value: number) => updateLiveHsAreaThdValue("DT", value), [updateLiveHsAreaThdValue]);
-  const updateLiveNsNorTComputation = useCallback(
-    (computation: NsAreaComputation) => updateLiveNsAreaComputation("NorT", computation),
-    [updateLiveNsAreaComputation],
-  );
-  const updateLiveNsBTComputation = useCallback(
-    (computation: NsAreaComputation) => updateLiveNsAreaComputation("BT", computation),
-    [updateLiveNsAreaComputation],
-  );
   const updateLiveNsProbability = useCallback((value: number) => {
     setLiveNsProbability((current) => {
       const identity = sourceIdentity;
@@ -2180,7 +2176,7 @@ export function ChartMapMode({
           onSourceDraftTextChange={onSourceDraftTextChange}
           onSaveSourceDraft={onSaveSourceDraft}
           onSourceJump={onSourceJump}
-          onComputationChange={updateLiveNsNorTComputation}
+          onSourcePreviewChange={updateNsAreaCellPreview}
           initialExpanded={!collapsed}
           onExpandedChange={(expanded) => setNsCardExpanded(cardId, expanded)}
         />
@@ -2200,7 +2196,7 @@ export function ChartMapMode({
           onSourceDraftTextChange={onSourceDraftTextChange}
           onSaveSourceDraft={onSaveSourceDraft}
           onSourceJump={onSourceJump}
-          onComputationChange={updateLiveNsBTComputation}
+          onSourcePreviewChange={updateNsAreaCellPreview}
           initialExpanded={!collapsed}
           onExpandedChange={(expanded) => setNsCardExpanded(cardId, expanded)}
         />
@@ -2782,6 +2778,10 @@ async function loadNsBTSource(filePath: string): Promise<NsNorTSource> {
     thdFields,
     nsPcntFields,
     flatThdFields,
+    flatProbX0Fields,
+    flatProbY0Fields,
+    flatProbX1Fields,
+    flatProbY1Fields,
     skyProbX0Fields,
     skyProbY0Fields,
     skyProbX1Fields,
@@ -2791,6 +2791,10 @@ async function loadNsBTSource(filePath: string): Promise<NsNorTSource> {
     loadFieldEntriesAtPath(filePath, NS_BT_THD_PATH),
     loadFieldEntriesAtPath(filePath, NS_BT_NS_PCNT_PATH),
     loadFieldEntriesAtPath(filePath, NS_NORT_FLAT_THD_PATH),
+    loadFieldEntriesAtPath(filePath, NS_NORT_FLAT_PROB_X0_PATH),
+    loadFieldEntriesAtPath(filePath, NS_NORT_FLAT_PROB_Y0_PATH),
+    loadFieldEntriesAtPath(filePath, NS_NORT_FLAT_PROB_X1_PATH),
+    loadFieldEntriesAtPath(filePath, NS_NORT_FLAT_PROB_Y1_PATH),
     loadFieldEntriesAtPath(filePath, NS_BT_SKY_PROB_X0_PATH),
     loadFieldEntriesAtPath(filePath, NS_BT_SKY_PROB_Y0_PATH),
     loadFieldEntriesAtPath(filePath, NS_BT_SKY_PROB_X1_PATH),
@@ -2801,6 +2805,10 @@ async function loadNsBTSource(filePath: string): Promise<NsNorTSource> {
   const columnCount = Math.max(numericBvFields.length, numericThdFields.length, 1);
   const nsPcntField = firstNumericFieldEntry(nsPcntFields);
   const flatThdField = firstNumericFieldEntry(flatThdFields);
+  const flatProbX0Field = firstNumericFieldEntry(flatProbX0Fields);
+  const flatProbY0Field = firstNumericFieldEntry(flatProbY0Fields);
+  const flatProbX1Field = firstNumericFieldEntry(flatProbX1Fields);
+  const flatProbY1Field = firstNumericFieldEntry(flatProbY1Fields);
   const skyProbX0Field = firstNumericFieldEntry(skyProbX0Fields);
   const skyProbY0Field = firstNumericFieldEntry(skyProbY0Fields);
   const skyProbX1Field = firstNumericFieldEntry(skyProbX1Fields);
@@ -2839,6 +2847,13 @@ async function loadNsBTSource(filePath: string): Promise<NsNorTSource> {
       },
     },
     flatProb: {
+      x0: parseFiniteNumber(flatProbX0Field?.value),
+      x1: parseFiniteNumber(flatProbX1Field?.value),
+      y0: parseFiniteNumber(flatProbY0Field?.value),
+      y1: parseFiniteNumber(flatProbY1Field?.value),
+      fields: { x0: flatProbX0Field, x1: flatProbX1Field, y0: flatProbY0Field, y1: flatProbY1Field },
+    },
+    skyProb: {
       x0: parseFiniteNumber(skyProbX0Field?.value),
       x1: parseFiniteNumber(skyProbX1Field?.value),
       y0: parseFiniteNumber(skyProbY0Field?.value),
@@ -2855,6 +2870,10 @@ async function loadNsBTSource(filePath: string): Promise<NsNorTSource> {
       ...thdFields,
       nsPcntField,
       flatThdField,
+      flatProbX0Field,
+      flatProbY0Field,
+      flatProbX1Field,
+      flatProbY1Field,
       skyProbX0Field,
       skyProbY0Field,
       skyProbX1Field,
@@ -3107,7 +3126,7 @@ export async function loadFaceLinkTargetCalculator(filePath: string | null) {
     const nsCwv = hsCwv;
     const nsTerms = NS_TARGET_INPUTS.map((input) => {
       const computation = input.id === "NorT" ? calculateNsAreaComputation(nsNorT, bv, value(NS_EVD_KEY))
-        : input.id === "BT" ? calculateNsAreaComputation(nsBT, bv, bv) : null;
+        : input.id === "BT" ? calculateNsAreaComputation(nsBT, bv, value(NS_EVD_KEY)) : null;
       return calculateNsTargetTerm(nsCwv, {
         id: input.id,
         thd: readFirstTomlValue(tomlData, input.thdKeys),
@@ -3747,29 +3766,24 @@ function interpolateNsProbabilityCurve(curve: NsProbabilityCurve, xValue: number
 function calculateNsAreaComputation(
   source: NsNorTSource | null,
   bv: number,
-  probabilityInput: number,
+  nsEvd: number,
 ): NsAreaComputation {
   const interpolatedThd = source ? interpolateNumericCurve(bv, source.bvValues, source.thdValues) : NaN;
   const flatThd = source?.flatSettings.flatThd.value ?? NaN;
   const interpolatedProb = source && isFiniteNsProbabilityCurve(source.flatProb)
-    ? interpolateNsProbabilityCurve(source.flatProb, probabilityInput)
+    ? interpolateNsProbabilityCurve(source.flatProb, nsEvd)
     : NaN;
   const probabilityRatio = normaliseNsProbability(interpolatedProb);
-  const finalThd = Number.isFinite(interpolatedThd) && Number.isFinite(flatThd) && Number.isFinite(probabilityRatio)
+  const flatMixedThd = Number.isFinite(interpolatedThd) && Number.isFinite(flatThd) && Number.isFinite(probabilityRatio)
     ? interpolatedThd - (interpolatedThd - flatThd) * probabilityRatio
     : NaN;
-  return { interpolatedThd, flatThd, interpolatedProb, finalThd };
-}
-
-function sameNsAreaComputation(
-  left: NsAreaComputation | undefined,
-  right: NsAreaComputation,
-): boolean {
-  return Boolean(left
-    && Object.is(left.interpolatedThd, right.interpolatedThd)
-    && Object.is(left.flatThd, right.flatThd)
-    && Object.is(left.interpolatedProb, right.interpolatedProb)
-    && Object.is(left.finalThd, right.finalThd));
+  const interpolatedSkyProb = source?.skyProb ? interpolateNsProbabilityCurve(source.skyProb, bv) : NaN;
+  const finalThd = source?.skyProb
+    ? Number.isFinite(flatMixedThd) && Number.isFinite(interpolatedSkyProb)
+      ? flatMixedThd - (flatMixedThd - flatThd) * normaliseNsProbability(interpolatedSkyProb)
+      : NaN
+    : flatMixedThd;
+  return { interpolatedThd, flatThd, interpolatedProb, flatMixedThd, interpolatedSkyProb, finalThd };
 }
 
 function cssPixelValue(value: string | null | undefined): number {
@@ -5001,6 +5015,7 @@ function NightSceneTargetCard({
   areaComputations: Record<NsAreaToneId, NsAreaComputation>;
   inputs: Array<(typeof NS_TARGET_INPUTS)[number] & {
     thd: string | null;
+    recordedThd: string | null;
     y: string | null;
     targetValue: string | null;
   }>;
@@ -5150,7 +5165,7 @@ function NightSceneTargetCard({
                     title=""
                     style={nsTargetDerivedThdStyle}
                   >
-                    NS_OE_THD: {formatOneDecimalNumber(term.areaComputation?.interpolatedThd ?? NaN)} -&gt; {formatOneDecimalNumber(term.areaComputation?.finalThd ?? NaN)}
+                    NS_OE_THD: {formatComputedNumber(parseFiniteNumber(term.recordedThd))} -&gt; {formatOneDecimalNumber(term.areaComputation?.finalThd ?? NaN)}
                   </div>
                 )}
                 {term.id === "BT" && (
@@ -5158,7 +5173,7 @@ function NightSceneTargetCard({
                     title=""
                     style={nsTargetDerivedThdStyle}
                   >
-                    NS_BT_THD: {formatOneDecimalNumber(term.areaComputation?.interpolatedThd ?? NaN)} -&gt; {formatOneDecimalNumber(term.areaComputation?.finalThd ?? NaN)}
+                    NS_BT_THD: {formatComputedNumber(parseFiniteNumber(term.recordedThd))} -&gt; {formatOneDecimalNumber(term.areaComputation?.finalThd ?? NaN)}
                   </div>
                 )}
                 <div style={nsTargetMetricRowsStyle}>
@@ -5778,7 +5793,7 @@ function NsNorTAreaCard({
   onSourceDraftTextChange,
   onSaveSourceDraft,
   onSourceJump,
-  onComputationChange,
+  onSourcePreviewChange,
   initialExpanded,
   onExpandedChange,
 }: {
@@ -5793,7 +5808,7 @@ function NsNorTAreaCard({
   onSourceDraftTextChange?: (text: string) => void;
   onSaveSourceDraft?: () => Promise<void>;
   onSourceJump?: (label: string, spec: CardSourceSpec, details?: ChartSourceJumpDetails) => void;
-  onComputationChange?: (computation: NsAreaComputation) => void;
+  onSourcePreviewChange?: (preview: NsAreaCellPreview | null) => void;
   initialExpanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
 }) {
@@ -5818,16 +5833,15 @@ function NsNorTAreaCard({
   const bv = parseFiniteNumber(bvValue);
   const nsEvd = parseFiniteNumber(nsEvdValue);
   const sourceFinalThd = parseFiniteNumber(nsNormalFinalThdValue);
-  const computation = calculateNsAreaComputation(editableSource, bv, isBt ? bv : nsEvd);
+  const computation = calculateNsAreaComputation(editableSource, bv, nsEvd);
   const {
     interpolatedThd,
     flatThd,
     interpolatedProb,
+    flatMixedThd,
+    interpolatedSkyProb,
     finalThd: computedFinalThd,
   } = computation;
-  useEffect(() => {
-    onComputationChange?.({ interpolatedThd, flatThd, interpolatedProb, finalThd: computedFinalThd });
-  }, [computedFinalThd, flatThd, interpolatedProb, interpolatedThd, onComputationChange]);
   const nsEvdDefine = editableSource && !isBt
     ? {
         intervalDarkest: {
@@ -5864,9 +5878,24 @@ function NsNorTAreaCard({
   const probTitle = isBt ? "NS_SKY_BV_Prob" : "NS_Flat_Prob";
   const probXAxisLabel = isBt ? "BV" : "NS_EVD";
   const probRowLabels = isBt ? (["bv", "prob"] as const) : (["ns_evd", "prob"] as const);
-  const formulaTitle = isBt
-    ? `NS_BT_THD = NS_BrightTone_THD - (NS_BrightTone_THD - u4FlatThd) x NS_Sky_Prob = ${formatOneDecimalNumber(interpolatedThd)} - (${formatOneDecimalNumber(interpolatedThd)} - ${formatOneDecimalNumber(flatThd)}) x ${formatNsProbabilityPercent(interpolatedProb)} = ${formatOneDecimalNumber(computedFinalThd)}`
-    : `NS_OE_THD = NS_Normal_THD - (NS_Normal_THD - u4FlatThd) x NS_Flat_Prob = ${formatOneDecimalNumber(interpolatedThd)} - (${formatOneDecimalNumber(interpolatedThd)} - ${formatOneDecimalNumber(flatThd)}) x ${formatNsProbabilityPercent(interpolatedProb)} = ${formatOneDecimalNumber(computedFinalThd)}`;
+  const chartProbability = isBt ? interpolatedSkyProb : interpolatedProb;
+  const probabilityCurve = isBt ? editableSource?.skyProb : editableSource?.flatProb;
+  const probabilityTargetKind = isBt ? "skyProb" : "flatProb";
+  const mixStages = [{
+    resultLabel: isBt ? "NS_BrightTone_THD'" : "NS_OE_THD",
+    inputLabel: thdPanelTitle,
+    inputValue: interpolatedThd,
+    probabilityLabel: "NS_Flat_Prob",
+    probability: interpolatedProb,
+    result: flatMixedThd,
+  }, ...(isBt ? [{
+    resultLabel: "NS_BT_THD",
+    inputLabel: "NS_BrightTone_THD'",
+    inputValue: flatMixedThd,
+    probabilityLabel: "NS_SKY_BV_Prob",
+    probability: interpolatedSkyProb,
+    result: computedFinalThd,
+  }] : [])];
   const canEdit = Boolean(onSourceDraftTextChange && sourceDraftText !== null && sourceDraftText !== undefined);
   const activeThdIndexes = editableSource ? locateLinearInterpolationIndexes(bv, editableSource.bvValues) : new Set<number>();
   const sourcePaths = editableSource?.fields.length
@@ -5877,6 +5906,10 @@ function NsNorTAreaCard({
           NS_BT_THD_PATH,
           NS_BT_NS_PCNT_PATH,
           NS_NORT_FLAT_THD_PATH,
+          NS_NORT_FLAT_PROB_X0_PATH,
+          NS_NORT_FLAT_PROB_Y0_PATH,
+          NS_NORT_FLAT_PROB_X1_PATH,
+          NS_NORT_FLAT_PROB_Y1_PATH,
           NS_BT_SKY_PROB_X0_PATH,
           NS_BT_SKY_PROB_Y0_PATH,
           NS_BT_SKY_PROB_X1_PATH,
@@ -5901,6 +5934,8 @@ function NsNorTAreaCard({
     if (!isSourceNumberText(trimmed)) return;
     cellPreviewRef.current = editableSource && getNsNorTTargetField(editableSource, target)?.value.trim() === trimmed
       ? null : { target, value: trimmed };
+    const field = editableSource && getNsNorTTargetField(editableSource, target);
+    onSourcePreviewChange?.(field && cellPreviewRef.current ? { field, value: trimmed } : null);
     setEditableSource((current) => current ? previewNsNorTSourceTarget(current, target, trimmed) : current);
   };
 
@@ -5915,6 +5950,7 @@ function NsNorTAreaCard({
     cellPreviewRef.current = null;
     sourceDraftTextRef.current = nextText;
     onSourceDraftTextChange?.(nextText);
+    onSourcePreviewChange?.(null);
     setEditableSource((current) => current ? updateNsNorTSourceTarget(current, target, field, trimmed) : current);
     return true;
   };
@@ -5952,20 +5988,26 @@ function NsNorTAreaCard({
           </button>
         </div>
       </div>
-      <div style={nsNorTSummaryStyle}>
-        <strong style={hsWeightSelectedPointStyle}>
-          {isBt
-            ? `BV ${formatComputedNumber(bv)}`
-            : `BV ${formatComputedNumber(bv)} / NS_EVD ${formatComputedNumber(nsEvd)}`}
-        </strong>
-        <span style={nsNorTOeReadoutStyle}>
-          <span>{readoutLabel}:</span>
-          <span style={hsWeightWetValueStyle}>{formatComputedNumber(sourceFinalThd)}</span>
-          <span>|</span>
-          <HoverTooltip content={formulaTitle} positioning="above-center" wrap maxWidth={640} inline>
+      <div style={nsAreaFormulaStyle}>
+        <div style={nsAreaFormulaHeaderStyle}>
+          <strong style={hsWeightSelectedPointStyle}>
+            BV {formatComputedNumber(bv)} / NS_EVD {formatComputedNumber(nsEvd)}
+          </strong>
+          <span style={nsNorTOeReadoutStyle}>
+            <span>{readoutLabel}:</span>
+            <span style={hsWeightWetValueStyle}>{formatComputedNumber(sourceFinalThd)}</span>
+            <span>-&gt;</span>
             <span style={hsWeightInterpolatedValueStyle}>{formatOneDecimalNumber(computedFinalThd)}</span>
-          </HoverTooltip>
-        </span>
+          </span>
+        </div>
+        {mixStages.map((stage) => (
+          <div key={stage.resultLabel} style={nsAreaMixStageStyle}>
+            <div>{stage.resultLabel} = {stage.inputLabel} − ({stage.inputLabel} − NS_Flat_THD) × {stage.probabilityLabel} / 1024</div>
+            <div>
+              = {formatOneDecimalNumber(stage.inputValue)} − ({formatOneDecimalNumber(stage.inputValue)} − {formatOneDecimalNumber(flatThd)}) × {formatComputedNumber(stage.probability)} / 1024 = <strong style={hsWeightInterpolatedValueStyle}>{formatOneDecimalNumber(stage.result)}</strong>
+            </div>
+          </div>
+        ))}
       </div>
       {expanded && (
         editableSource ? (
@@ -6100,24 +6142,24 @@ function NsNorTAreaCard({
               <div style={nsProbabilityChartCardStyle}>
                 <div style={nsNorTPanelHeaderStyle}>
                   <span>{probTitle}</span>
-                  <strong>{formatNsProbabilityReadout(interpolatedProb)}</strong>
+                  <strong>{formatNsProbabilityReadout(chartProbability)}</strong>
                 </div>
-                <NsProbabilityCurveChart
+                {probabilityCurve && <NsProbabilityCurveChart
                   title={probTitle}
                   xAxisLabel={probXAxisLabel}
                   currentLabel={probXAxisLabel}
                   currentValue={probabilityInput}
                   curveId="bv"
-                  curve={editableSource.flatProb}
+                  curve={probabilityCurve}
                   editable={canEdit}
                   editorRowLabels={probRowLabels}
                   showPercentage
                   sourceFields={editableSource.fields}
                   sourceJumpLabelPrefix={isBt ? "NS.BT.NS_SKY_BV_Prob" : "NS.NorT.NS_Flat_Prob"}
-                  onCellPreview={(target, nextValue) => previewCell({ kind: "flatProb", fieldId: target.fieldId }, nextValue)}
-                  onCellCommit={(target, nextValue) => updateCell({ kind: "flatProb", fieldId: target.fieldId }, nextValue)}
+                  onCellPreview={(target, nextValue) => previewCell({ kind: probabilityTargetKind, fieldId: target.fieldId }, nextValue)}
+                  onCellCommit={(target, nextValue) => updateCell({ kind: probabilityTargetKind, fieldId: target.fieldId }, nextValue)}
                   onSourceJump={onSourceJump}
-                />
+                />}
               </div>
             </Panel>
           </PanelGroup>
@@ -12412,7 +12454,7 @@ function nsTableHasUnsavedChanges(
 ): boolean {
   if (!source || !draftText || !savedText) return false;
   const pending: Array<{ value: number; field: FieldEntry | null | undefined }> = [];
-  const curves = "bv" in source ? [source.bv, source.cdf] : [source.flatProb];
+  const curves = "bv" in source ? [source.bv, source.cdf] : [source.flatProb, ...(source.skyProb ? [source.skyProb] : [])];
   for (const curve of curves) {
     for (const id of NS_PROBABILITY_CURVE_FIELD_ORDER) pending.push({ value: curve[id], field: curve.fields[id] });
   }
@@ -12494,7 +12536,7 @@ function getNsNorTTargetField(source: NsNorTSource, target: NsNorTCellTarget): F
       : source.nsEvdDefineFields[target.index] ?? null;
   }
   if (target.kind === "flatSetting") return source.flatSettings[target.id].field;
-  return source.flatProb.fields[target.fieldId] ?? null;
+  return source[target.kind]?.fields[target.fieldId] ?? null;
 }
 
 function previewNsNorTSourceTarget(source: NsNorTSource, target: NsNorTCellTarget, value: string): NsNorTSource {
@@ -12528,10 +12570,12 @@ function previewNsNorTSourceTarget(source: NsNorTSource, target: NsNorTCellTarge
       },
     };
   }
+  const curve = source[target.kind];
+  if (!curve) return source;
   return {
     ...source,
-    flatProb: {
-      ...source.flatProb,
+    [target.kind]: {
+      ...curve,
       [target.fieldId]: numericValue,
     },
   };
@@ -12560,13 +12604,16 @@ function updateNsNorTSourceTarget(
         },
       ]),
   ) as NsNorTSource["flatSettings"];
-  const nextFlatProb = { ...nextSource.flatProb, fields: { ...nextSource.flatProb.fields } };
-  for (const fieldId of NS_PROBABILITY_CURVE_FIELD_ORDER) {
-    const candidate = nextFlatProb.fields[fieldId];
-    if (!sameFieldEntry(candidate, field)) continue;
-    nextFlatProb.fields[fieldId] = updateField(candidate);
-    if (Number.isFinite(numericValue)) nextFlatProb[fieldId] = numericValue;
-  }
+  const updateCurve = (curve: NsProbabilityCurve): NsProbabilityCurve => {
+    const next = { ...curve, fields: { ...curve.fields } };
+    for (const fieldId of NS_PROBABILITY_CURVE_FIELD_ORDER) {
+      const candidate = next.fields[fieldId];
+      if (!sameFieldEntry(candidate, field)) continue;
+      next.fields[fieldId] = updateField(candidate);
+      if (Number.isFinite(numericValue)) next[fieldId] = numericValue;
+    }
+    return next;
+  };
 
   return {
     ...nextSource,
@@ -12579,8 +12626,48 @@ function updateNsNorTSourceTarget(
     nsEvdIntervalFields: nextSource.nsEvdIntervalFields.map(updateField),
     nsEvdDefineFields: nextSource.nsEvdDefineFields.map(updateField),
     flatSettings: nextFlatSettings,
-    flatProb: nextFlatProb,
+    flatProb: updateCurve(nextSource.flatProb),
+    skyProb: nextSource.skyProb ? updateCurve(nextSource.skyProb) : undefined,
     fields: nextSource.fields.map((item) => sameFieldEntry(item, field) ? { ...item, value } : item),
+  };
+}
+
+function previewNsNorTSourceFromDraft(
+  source: NsNorTSource | null,
+  draftText: string | null | undefined,
+  preview: NsAreaCellPreview | null = null,
+): NsNorTSource | null {
+  if (!source) return null;
+  const draft = hsDraftProjection(source.fields, draftText);
+  const previewValue = parseFiniteNumber(preview?.value);
+  const hasPreview = preview && Number.isFinite(previewValue)
+    && source.fields.some((field) => sameFieldEntry(field, preview.field));
+  if (!draft && !hasPreview) return source;
+  // A focused preview changes numeric inputs, but keeps committed field text so
+  // Escape can restore it. Committed draft tokens update both value and metadata.
+  const field = (entry: FieldEntry | null) => draft ? draft.field(entry) : entry;
+  const value = (original: number, entry: FieldEntry | null | undefined) =>
+    hasPreview && sameFieldEntry(entry, preview.field) ? previewValue : draft ? draft.value(original, entry) : original;
+  const curve = (input: NsProbabilityCurve): NsProbabilityCurve => ({
+    ...input,
+    x0: value(input.x0, input.fields.x0), x1: value(input.x1, input.fields.x1),
+    y0: value(input.y0, input.fields.y0), y1: value(input.y1, input.fields.y1),
+    fields: { x0: field(input.fields.x0), x1: field(input.fields.x1), y0: field(input.fields.y0), y1: field(input.fields.y1) },
+  });
+  return {
+    ...source,
+    bvValues: source.bvValues.map((item, index) => value(item, source.bvFields[index])),
+    thdValues: source.thdValues.map((item, index) => value(item, source.thdFields[index])),
+    bvFields: source.bvFields.map(field), thdFields: source.thdFields.map(field),
+    nsEvdIntervalValues: source.nsEvdIntervalValues.map((item, index) => value(item, source.nsEvdIntervalFields[index])),
+    nsEvdDefineValues: source.nsEvdDefineValues.map((item, index) => value(item, source.nsEvdDefineFields[index])),
+    nsEvdIntervalFields: source.nsEvdIntervalFields.map(field), nsEvdDefineFields: source.nsEvdDefineFields.map(field),
+    flatSettings: Object.fromEntries(Object.entries(source.flatSettings).map(([id, setting]) => [
+      id, { ...setting, value: value(setting.value, setting.field), field: field(setting.field) },
+    ])) as NsNorTSource["flatSettings"],
+    flatProb: curve(source.flatProb),
+    skyProb: source.skyProb ? curve(source.skyProb) : undefined,
+    fields: draft?.fields ?? source.fields,
   };
 }
 
@@ -14057,6 +14144,29 @@ const nsNorTSummaryStyle: CSSProperties = {
   alignItems: "center",
   justifyContent: "space-between",
   gap: 10,
+};
+
+const nsAreaFormulaStyle: CSSProperties = {
+  ...thresholdFormulaStyle,
+  flexDirection: "column",
+  alignItems: "stretch",
+  gap: 8,
+};
+
+const nsAreaFormulaHeaderStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  flexWrap: "wrap",
+  gap: 10,
+  minWidth: 0,
+};
+
+const nsAreaMixStageStyle: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 3,
+  minWidth: 0,
+  overflowWrap: "anywhere",
 };
 
 const nsNorTOeReadoutStyle: CSSProperties = {
