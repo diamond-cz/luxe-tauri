@@ -973,6 +973,9 @@ export function ChartMapMode({
     identity: string | null;
     value: number;
   }>({ identity: null, value: NaN });
+  const [liveNsDtBounds, setLiveNsDtBounds] = useState<{
+    source: NsDtSource | null; bounds: NsLowBndBounds | null;
+  }>({ source: null, bounds: null });
   const [mainThdValue, setMainThdValue] = useState(NaN);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -1139,8 +1142,15 @@ export function ChartMapMode({
   const currentHsWeightSource = useMemo(() => previewHsWeightSourceFromDraft(
     hsSourceIdentity === sourceIdentity ? hsWeightSource : null, sourceDraftText,
   ), [hsSourceIdentity, hsWeightSource, sourceIdentity, sourceDraftText]);
-  const currentNsLowBndBounds = nsLowBndBounds.identity === sourceIdentity ? nsLowBndBounds.bounds : null;
-  const currentNsDtSource = nsDtSource.identity === sourceIdentity ? nsDtSource.source : null;
+  const currentNsDtSource = useMemo(() => previewNsDtSourceFromDraft(
+    nsDtSource.identity === sourceIdentity ? nsDtSource.source : null, sourceDraftText,
+  ), [nsDtSource, sourceIdentity, sourceDraftText]);
+  const currentNsLowBndBounds = useMemo(() => currentNsDtSource
+    ? liveNsDtBounds.source === currentNsDtSource && liveNsDtBounds.bounds
+      ? liveNsDtBounds.bounds
+      : { low: currentNsDtSource.thdValue, limit: currentNsDtSource.limitValue }
+    : nsLowBndBounds.identity === sourceIdentity ? nsLowBndBounds.bounds : null,
+  [currentNsDtSource, liveNsDtBounds, nsLowBndBounds, sourceIdentity]);
   const currentNsProbabilitySource = nsProbabilitySource.identity === sourceIdentity ? nsProbabilitySource.source : null;
   const currentNsNorTSource = nsNorTSource.identity === sourceIdentity ? nsNorTSource.source : null;
   const currentNsBTSource = nsBTSource.identity === sourceIdentity ? nsBTSource.source : null;
@@ -1474,12 +1484,7 @@ export function ChartMapMode({
         : input.id === "BT"
           ? nsAreaComputations.BT
           : null;
-      const calculationThd = areaComputation?.finalThd ?? parseFiniteNumber(input.thd);
-      const y = parseFiniteNumber(input.y);
-      const rawTarget = Number.isFinite(nsCwv) && Number.isFinite(calculationThd) && Number.isFinite(y) && y !== 0
-        ? nsCwv * calculationThd / y
-        : NaN;
-      return input.id === "DT" ? clampNsLowBndTarget(rawTarget, currentNsLowBndBounds) : rawTarget;
+      return calculateNsTargetTerm(nsCwv, input, currentNsLowBndBounds, areaComputation).target;
     });
     const nsTarget = nsTerms.reduce((max, value) => Number.isFinite(value) ? Math.max(max, value) : max, -Infinity);
     return {
@@ -1534,6 +1539,13 @@ export function ChartMapMode({
       return { identity, value };
     });
   }, [sourceIdentity]);
+  const updateLiveNsDtBounds = useCallback((bounds: NsLowBndBounds | null) => {
+    setLiveNsDtBounds((current) => {
+      if (current.source === currentNsDtSource && Object.is(current.bounds?.low, bounds?.low)
+        && Object.is(current.bounds?.limit, bounds?.limit)) return current;
+      return { source: currentNsDtSource, bounds };
+    });
+  }, [currentNsDtSource]);
   const mainTCardOrder = useMemo(
     () => sanitiseMainTMetricOrder(visual.chart_main_t_card_order),
     [visual.chart_main_t_card_order],
@@ -2201,6 +2213,7 @@ export function ChartMapMode({
           source={currentNsDtSource}
           imageThdValue={nsDtImageThdValue}
           imageLimitValue={nsDtImageLimitValue}
+          onBoundsChange={updateLiveNsDtBounds}
           sourceDraftText={sourceDraftText}
           onSourceDraftTextChange={onSourceDraftTextChange}
           onSourceJump={onSourceJump}
@@ -2529,6 +2542,22 @@ async function loadNsDtSource(filePath: string): Promise<NsDtSource> {
     thdField,
     limitField,
     fields: [...darkYFields, ...thdFields, ...limitFields].sort(compareFieldEntries),
+  };
+}
+
+function previewNsDtSourceFromDraft(source: NsDtSource | null, draftText: string | null | undefined): NsDtSource | null {
+  if (!source) return null;
+  const draft = hsDraftProjection(source.fields, draftText);
+  if (!draft) return source;
+  return {
+    ...source,
+    darkYValue: draft.value(source.darkYValue, source.darkYField),
+    thdValue: draft.value(source.thdValue, source.thdField),
+    limitValue: draft.value(source.limitValue, source.limitField),
+    darkYField: draft.field(source.darkYField),
+    thdField: draft.field(source.thdField),
+    limitField: draft.field(source.limitField),
+    fields: draft.fields,
   };
 }
 
@@ -3044,7 +3073,6 @@ export async function loadFaceLinkTargetCalculator(filePath: string | null) {
     : [null, null, null, null, null, null, null, null, null, null, null, null];
   return (tomlData: Record<string, string>, bvKey: string, useParameterFdszRaForExif = false) => {
     const value = (key: string) => parseFiniteNumber(readTomlValue(tomlData, key));
-    const firstValue = (keys: string[]) => parseFiniteNumber(readFirstTomlValue(tomlData, keys));
     const cwv = parseFiniteNumber(readFirstTomlValue(tomlData, FACE_CWV_KEYS));
     const bv = value(bvKey);
     const normalExif = calculateNormalTargetFormula(readNormalTargetFormulaSource(tomlData)).finalTarget;
@@ -3080,11 +3108,11 @@ export async function loadFaceLinkTargetCalculator(filePath: string | null) {
     const nsTerms = NS_TARGET_INPUTS.map((input) => {
       const computation = input.id === "NorT" ? calculateNsAreaComputation(nsNorT, bv, value(NS_EVD_KEY))
         : input.id === "BT" ? calculateNsAreaComputation(nsBT, bv, bv) : null;
-      const thd = computation?.finalThd ?? firstValue(input.thdKeys);
-      const y = firstValue(input.yKeys);
-      const target = Number.isFinite(nsCwv) && Number.isFinite(thd) && Number.isFinite(y) && y !== 0
-        ? nsCwv * thd / y : NaN;
-      return input.id === "DT" ? clampNsLowBndTarget(target, nsBounds) : target;
+      return calculateNsTargetTerm(nsCwv, {
+        id: input.id,
+        thd: readFirstTomlValue(tomlData, input.thdKeys),
+        y: readFirstTomlValue(tomlData, input.yKeys),
+      }, nsBounds, computation).target;
     });
     const nsTarget = nsTerms.reduce((max, target) => Number.isFinite(target) ? Math.max(max, target) : max, -Infinity);
     const cdf = value(NS_STS_CDF_KEY);
@@ -3670,6 +3698,21 @@ function clampNsLowBndTarget(value: number, bounds: NsLowBndBounds | null): numb
   const min = Math.min(bounds.low, bounds.limit);
   const max = Math.max(bounds.low, bounds.limit);
   return clamp(value, min, max);
+}
+
+function calculateNsTargetTerm(
+  cwv: number,
+  input: { id: NsTargetTermId; thd: string | null; y: string | null },
+  bounds: NsLowBndBounds | null,
+  areaComputation: NsAreaComputation | null,
+) {
+  // DT's parameter THD is also its lower bound; EXIF THD/target are recorded
+  // comparison values and cannot substitute for the edited AE.cpp parameter.
+  const thd = input.id === "DT" ? bounds?.low ?? NaN : areaComputation?.finalThd ?? parseFiniteNumber(input.thd);
+  const y = parseFiniteNumber(input.y);
+  const rawTarget = Number.isFinite(cwv) && Number.isFinite(thd) && Number.isFinite(y) && y > 0
+    ? cwv * thd / y : NaN;
+  return { thd, y, rawTarget, target: input.id === "DT" ? clampNsLowBndTarget(rawTarget, bounds) : rawTarget };
 }
 
 function isFiniteNsProbabilityCurve(curve: NsProbabilityCurve): boolean {
@@ -4989,19 +5032,18 @@ function NightSceneTargetCard({
       : input.id === "BT"
         ? areaComputations.BT
         : null;
-    const calculationThd = areaComputation?.finalThd ?? thd;
+    const calculation = calculateNsTargetTerm(cwvNumber, input, lowBndBounds, areaComputation);
+    const calculationThd = calculation.thd;
     const keywordTarget = Number.isFinite(cwvNumber) && Number.isFinite(thd) && Number.isFinite(y) && y !== 0
       ? cwvNumber * thd / y
       : NaN;
-    const target = Number.isFinite(cwvNumber) && Number.isFinite(calculationThd) && Number.isFinite(y) && y !== 0
-      ? cwvNumber * calculationThd / y
-      : NaN;
-    const clampedTarget = input.id === "DT" ? clampNsLowBndTarget(target, lowBndBounds) : target;
+    const target = calculation.rawTarget;
+    const clampedTarget = calculation.target;
     const clamped = Number.isFinite(target) && Number.isFinite(clampedTarget) && target !== clampedTarget;
     const missing = [
       Number.isFinite(cwvNumber) ? null : "CWV",
       Number.isFinite(calculationThd) ? null : input.id === "NorT" ? "NS_OE_THD" : input.id === "BT" ? "NS_BT_THD" : input.thdLabel,
-      Number.isFinite(y) ? null : input.yLabel,
+      Number.isFinite(y) && y > 0 ? null : input.yLabel,
       input.id === "DT" && !hasFiniteNsLowBndBounds(lowBndBounds) ? "LOWBND_Range" : null,
     ].filter((item): item is string => Boolean(item));
     const targetLabelText = input.id === "NorT"
@@ -5124,9 +5166,9 @@ function NightSceneTargetCard({
                     <span>CWV</span>
                     <strong>{formatRoundedNumber(cwvNumber)}</strong>
                   </div>
-                  <div style={hsTargetMetricRowStyle("thd", !Number.isFinite(term.thd), active)}>
+                  <div style={hsTargetMetricRowStyle("thd", !Number.isFinite(term.calculationThd), active)}>
                     <span>THD</span>
-                    <strong>{formatRoundedNumber(term.thd)}</strong>
+                    <strong>{formatRoundedNumber(term.calculationThd)}</strong>
                   </div>
                   <div style={hsTargetMetricRowStyle("y", !Number.isFinite(term.y), active)}>
                     <span>Y</span>
@@ -5618,6 +5660,7 @@ function EditableNumberTableCell({
   const [draftValue, setDraftValue] = useState(value);
   const [focused, setFocused] = useState(false);
   const committedDraftRef = useRef<string | null>(null);
+  const discardOnBlurRef = useRef(false);
   const state = { editable, active, focused, draftValue };
 
   useEffect(() => {
@@ -5663,7 +5706,8 @@ function EditableNumberTableCell({
         onFocus={() => setFocused(true)}
         onBlur={() => {
           setFocused(false);
-          commitDraft();
+          if (discardOnBlurRef.current) discardOnBlurRef.current = false;
+          else commitDraft();
         }}
         onChange={(event) => updateDraft(event.target.value)}
         onContextMenu={(event) => {
@@ -5679,6 +5723,7 @@ function EditableNumberTableCell({
           }
           if (event.key === "Escape") {
             event.preventDefault();
+            discardOnBlurRef.current = true;
             resetDraft();
             event.currentTarget.blur();
           }
@@ -6125,6 +6170,7 @@ function NsDtAreaCard({
   source,
   imageThdValue,
   imageLimitValue,
+  onBoundsChange,
   sourceDraftText,
   onSourceDraftTextChange,
   onSourceJump,
@@ -6135,6 +6181,7 @@ function NsDtAreaCard({
   source: NsDtSource | null;
   imageThdValue: string | null;
   imageLimitValue: string | null;
+  onBoundsChange?: (bounds: NsLowBndBounds | null) => void;
   sourceDraftText?: string | null;
   onSourceDraftTextChange?: (text: string) => void;
   onSourceJump?: (label: string, spec: CardSourceSpec, details?: ChartSourceJumpDetails) => void;
@@ -6161,6 +6208,11 @@ function NsDtAreaCard({
 
   const canEdit = Boolean(onSourceDraftTextChange && sourceDraftText !== null && sourceDraftText !== undefined);
   const sourceValues = editableSource ?? source;
+  const low = sourceValues?.thdValue ?? NaN;
+  const limit = sourceValues?.limitValue ?? NaN;
+  useEffect(() => {
+    onBoundsChange?.(sourceValues ? { low, limit } : null);
+  }, [low, limit, Boolean(sourceValues), onBoundsChange]);
   const sourcePaths = sourceValues?.fields.length
     ? Array.from(new Set(sourceValues.fields.map((field) => field.path)))
     : [NS_DT_DARK_Y_PATH, NS_LOWBND_THD_PATH, NS_LOWBND_THD_LIMIT_PATH];
@@ -6188,6 +6240,7 @@ function NsDtAreaCard({
   });
 
   const previewCell = (id: NsDtCellId, nextValue: string) => {
+    if (!isSourceNumberText(nextValue.trim())) return;
     const value = parseFiniteNumber(nextValue);
     if (!Number.isFinite(value)) return;
     cellPreviewRef.current = parseFiniteNumber(getSourceField(id)?.value) === value ? null : { id, value };
@@ -6199,6 +6252,7 @@ function NsDtAreaCard({
 
   const updateCell = (id: NsDtCellId, nextValue: string): boolean => {
     if (!editableSource) return false;
+    if (!isSourceNumberText(nextValue.trim())) return false;
     const value = parseFiniteNumber(nextValue);
     const field = getSourceField(id);
     if (!Number.isFinite(value) || !field) return false;
@@ -12604,7 +12658,7 @@ function previewHsWeightSourceTarget(source: HsWeightSource, target: HsWeightCel
 }
 
 // Project a draft in one pass, retaining parser field coordinates and the loaded
-// snapshot. Both the HS page and Normal Target consume this same projection.
+// snapshot. HS, NS DT and Normal Target consume this same projection.
 function hsDraftProjection(fields: FieldEntry[], draftText: string | null | undefined) {
   if (!draftText) return null;
   const key = (field: FieldEntry) => `${field.path}\u0000${field.line}\u0000${field.index}`;

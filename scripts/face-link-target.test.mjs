@@ -701,7 +701,8 @@ const hsPipeline = loadSelected(chartPath, ['loadFaceLinkTargetCalculator', 'loa
   loadFaceFbtSource: async () => ({ ...source, cwrBounds: { low: 0, high: 5000 } }),
   loadMainTargetThreshold: async () => ['BV', 'Base', 'Exp'].map((label, i) => ({ label, values: [String([0, 50, 0][i])] })),
   loadMainTargetMidCurve: async () => null,
-  loadNsLowBndBounds: async () => ({ low: 0, limit: 1000 }),
+  loadNsLowBndBounds: async path => path.startsWith('ns-dt-')
+    ? { low: Number(path.slice(6)), limit: 280 } : { low: 0, limit: 1000 },
   loadNsProbabilityCurveSource: async () => ({ bv: { x0: 0, x1: 10, y0: 512, y1: 512 }, cdf: { x0: 0, x1: 10, y0: 1024, y1: 1024 } }),
   loadNsNorTSource: async () => areaSource, loadNsBTSource: async () => areaSource,
 });
@@ -885,6 +886,173 @@ function nsFixture() {
   }
   return { groups, fields, draft: lines.join('\n') };
 }
+
+test('NS DT uses parameter THD for raw target and clamp, including the screenshot case', () => {
+  const { calculateNsTargetTerm: calculate } = loadSelected(chartPath, ['calculateNsTargetTerm']);
+  const input = { id: 'DT', thd: '160', y: '68' };
+  const before = calculate(432, input, { low: 160, limit: 280 }, null);
+  close(before.rawTarget, 432 * 160 / 68);
+  assert.equal(before.target, 280);
+  const after = calculate(432, input, { low: 16, limit: 280 }, null);
+  assert.equal(after.thd, 16, 'EXIF THD cannot overwrite edited parameter');
+  close(after.rawTarget, 432 * 16 / 68);
+  close(after.target, 101.6470588235294);
+  assert.equal(calculate(432, input, { low: 16, limit: 80 }, null).target, 80);
+  assert.equal(calculate(1, input, { low: 16, limit: 280 }, null).target, 16);
+  assert.equal(calculate(432, input, { low: 0, limit: 280 }, null).target, 0);
+  assert.equal(calculate(432, input, { low: 280, limit: 16 }, null).target, 280);
+  for (const bounds of [null, { low: NaN, limit: 280 }, { low: 16, limit: NaN }]) {
+    assert.ok(Number.isNaN(calculate(432, input, bounds, null).target));
+  }
+  for (const y of [null, '-', '0', '-1']) {
+    assert.ok(Number.isNaN(calculate(432, { ...input, y }, { low: 16, limit: 280 }, null).target));
+  }
+  assert.equal(calculate(432, { id: 'NorT', thd: '160', y: '68' }, null, { finalThd: 20 }).thd, 20);
+});
+
+test('DT draft projection updates threshold and limit before reparse without mutating source', async () => {
+  const fixture = nsFixture();
+  const api = loadSelected(chartPath, ['loadNsDtSource', 'previewNsDtSourceFromDraft', 'replaceSourceFieldInSourceText'], {
+    cppGetFieldsAtPath: async (_, path) => fixture.groups.get(path) ?? [],
+  });
+  const source = await api.loadNsDtSource('AE.cpp');
+  assert.equal(api.previewNsDtSourceFromDraft(source, fixture.draft), source);
+  const draft = api.replaceSourceFieldInSourceText(fixture.draft, source.fields, source.thdField, '16');
+  const updated = api.previewNsDtSourceFromDraft(source, draft);
+  assert.equal(updated.thdValue, 16);
+  assert.equal(updated.thdField.value, '16');
+  assert.equal(source.thdValue, 40);
+  const limited = api.replaceSourceFieldInSourceText(draft, source.fields, source.limitField, '280');
+  assert.equal(api.previewNsDtSourceFromDraft(source, limited).limitValue, 280);
+  assert.equal(api.previewNsDtSourceFromDraft(null, limited), null);
+  assert.equal(api.previewNsDtSourceFromDraft(source, null), source);
+});
+
+test('Night Scene Target renders edited DT metrics and keeps the larger BT as Max', () => {
+  const { NightSceneTargetCard } = loadSelected(chartPath, ['NightSceneTargetCard'], {
+    useState: initial => [initial, () => {}], useEffect: () => {},
+    useSensors: () => [], useSensor: () => null, PointerSensor: null,
+    DndContext: 'Dnd', SortableContext: 'Sort', SortableHsTargetTermCard: 'Term',
+    closestCenter: null, rectSortingStrategy: null, ChevronUp24Regular: 'Up', ChevronDown24Regular: 'Down',
+  });
+  const props = { cwvValue: '432', lowBndBounds: { low: 16, limit: 280 },
+    areaComputations: { NorT: { finalThd: 295.6 / 432 * 3056 }, BT: { finalThd: 349.9 / 432 * 896 } },
+    inputs: [
+      { id: 'NorT', label: 'NorT', thd: '2091', y: '3056', thdLabel: 'NS_OE_THD', yLabel: 'NS_Y' },
+      { id: 'BT', label: 'BT', thd: '726', y: '896', thdLabel: 'NS_BT_THD', yLabel: 'NS_BT_Y', targetValue: '350' },
+      { id: 'DT', label: 'DT', thd: '160', y: '68', thdLabel: 'NS_LOWBND_THD', yLabel: 'NS_LOWBND_Y', targetValue: '280' },
+    ] };
+  const tree = NightSceneTargetCard(props);
+  const terms = nodesOfType(tree, 'Term');
+  assert.match(visibleText(terms.find(term => term.props.id === 'DT')), /101\.6\[16\.0, 280\.0\].*THD16Y68/);
+  assert.match(visibleText(terms.find(term => term.props.id === 'DT')), /Inactive/);
+  assert.match(visibleText(terms.find(term => term.props.id === 'BT')), /Max/);
+  assert.equal(tree.props.children[1].props.children[1].props.children, '349.9', 'DT update need not change total when BT remains largest');
+});
+
+test('NS DT applied list calculator shares the parameter threshold while preserving EXIF', async () => {
+  const data = { ...fixtureData, AE_TAG_CWV: '432', NS_LOWBND_THD: '160', NS_LOWBND_Y: '68',
+    NS_Y: '1000000', NS_BrightTone_Y: '1000000' };
+  const original = structuredClone(data);
+  const before = (await hsPipeline.loadFaceLinkTargetCalculator('ns-dt-160'))(data, 'AE_TAG_REALBVX1000');
+  const after = (await hsPipeline.loadFaceLinkTargetCalculator('ns-dt-16'))(data, 'AE_TAG_REALBVX1000');
+  close(before.normal.calculated - after.normal.calculated, (280 - 432 * 16 / 68) / 2);
+  assert.equal(after.normal.exif, before.normal.exif);
+  assert.deepEqual(data, original);
+});
+
+function nsDtHarness(componentName = 'NsDtAreaCard') {
+  const slots = [], deps = [];
+  let index = 0, dirty = false, effects = [];
+  const hooks = {
+    useState(initial) {
+      const at = index++;
+      if (!(at in slots)) slots[at] = initial;
+      return [slots[at], value => {
+        const next = typeof value === 'function' ? value(slots[at]) : value;
+        if (!Object.is(next, slots[at])) { slots[at] = next; dirty = true; }
+      }];
+    },
+    useRef(initial) { const at = index++; return slots[at] ??= { current: initial }; },
+    useEffect(effect, dependencies) {
+      const at = index++;
+      if (!deps[at] || dependencies.some((value, i) => !Object.is(value, deps[at][i]))) {
+        deps[at] = dependencies; effects.push(effect);
+      }
+    },
+  };
+  const component = loadSelected(chartPath, [componentName], { ...hooks,
+    Panel: 'Panel', PanelGroup: 'PanelGroup', ResizeHandle: 'ResizeHandle',
+    NsNorTParamTable: 'Param', NsDtLowBndChart: 'Chart', ChevronUp24Regular: 'Up', ChevronDown24Regular: 'Down', Code24Regular: 'Code',
+  })[componentName];
+  return props => {
+    let tree;
+    for (let turns = 0; turns < 10; turns++) {
+      index = 0; dirty = false; effects = []; tree = component(props);
+      effects.forEach(effect => effect());
+      if (!dirty) return tree;
+    }
+    throw new Error('DT component did not settle');
+  };
+}
+
+test('Escape restores numeric preview without blur committing the cancelled value', () => {
+  const render = nsDtHarness('EditableNumberTableCell');
+  const previews = [], commits = [];
+  const props = { value: '160', editable: true, ariaLabel: 'Dark THD', frameStyle: () => ({}), inputStyle: () => ({}),
+    onPreview: value => previews.push(value), onCommit: value => commits.push(value), commitPreviewedValue: true };
+  const input = () => nodesOfType(render(props), 'input')[0].props;
+  input().onChange({ target: { value: '16' } });
+  const editing = input();
+  assert.equal(editing.value, '16');
+  editing.onKeyDown({ key: 'Escape', preventDefault() {}, currentTarget: { blur: () => editing.onBlur() } });
+  assert.deepEqual(commits, []);
+  assert.deepEqual(previews, ['16', '160']);
+  assert.equal(input().value, '160');
+  input().onChange({ target: { value: '32' } });
+  input().onBlur();
+  assert.deepEqual(commits, ['32'], 'a subsequent ordinary blur still commits');
+});
+
+test('DT callbacks propagate focused preview, commit, cancel and parser refresh to live bounds', async () => {
+  const fixture = nsFixture();
+  const api = loadSelected(chartPath, ['loadNsDtSource', 'previewNsDtSourceFromDraft'], {
+    cppGetFieldsAtPath: async (_, path) => fixture.groups.get(path) ?? [],
+  });
+  const source = await api.loadNsDtSource('AE.cpp');
+  const render = nsDtHarness();
+  let bounds, draft = fixture.draft;
+  const props = { source, sourceDraftText: draft, imageThdValue: '160', imageLimitValue: '280',
+    onBoundsChange: value => { bounds = value; }, onSourceDraftTextChange: value => { draft = value; } };
+  const cell = (props, label) => nodesOfType(render(props), 'Param').find(node => node.props.label === label).props;
+  cell(props, 'Dark THD').onPreview('16');
+  render(props);
+  assert.equal(bounds.low, 16);
+  assert.equal(draft, fixture.draft);
+  for (const invalid of ['', '-', '1e', '16oops']) cell(props, 'Dark THD').onPreview(invalid);
+  render(props);
+  assert.equal(bounds.low, 16, 'partial input cannot become zero or a valid numeric prefix');
+  const reparsed = { ...props, source: { ...source } };
+  render(reparsed);
+  assert.equal(bounds.low, 16, 'earlier parser reply cannot erase focused preview');
+  cell(reparsed, 'Dark THD').onPreview('40');
+  render(reparsed);
+  assert.equal(bounds.low, 40);
+  cell(reparsed, 'Dark THD').onPreview('16');
+  assert.equal(cell(reparsed, 'Dark THD').onCommit('16'), true);
+  assert.notEqual(draft, fixture.draft);
+  const committed = { ...props, source: api.previewNsDtSourceFromDraft(source, draft), sourceDraftText: draft };
+  render(committed);
+  assert.equal(bounds.low, 16);
+  cell(committed, 'Up Limit').onPreview('80');
+  render(committed);
+  assert.deepEqual(bounds, { low: 16, limit: 80 });
+  cell(committed, 'Pcnt%').onPreview('500');
+  render(committed);
+  assert.deepEqual(bounds, { low: 16, limit: 80 }, 'percentile alone cannot invent a new recorded Y');
+  render({ ...props, source: null });
+  assert.equal(bounds, null);
+});
 
 test('NS save covers probability curves and both area tables, including focused previews', async () => {
   const fixture = nsFixture();

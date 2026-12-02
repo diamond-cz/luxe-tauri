@@ -4,6 +4,16 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-02：NS DT 参数预览贯通 Night Scene / Normal / 列表计算
+
+**亮点**：`ChartMapMode.tsx` 新增 `calculateNsTargetTerm`，统一 Night Scene Target、Normal 参数值及 `loadFaceLinkTargetCalculator` 的 NS 分支计算；DT 使用参数 `[0][3][1].30` 同时作为乘数 THD 和限幅下界、`.31` 为上界，CWV/Y 继续来自图片。`NsDtAreaCard.onBoundsChange` 传递聚焦预览，父级按来源快照引用隔离；`previewNsDtSourceFromDraft` 复用现有 hsDraftProjection，不修改原字段坐标、不新增全局缓存或 IPC。DT 主结果、THD、范围和最大分支随输入即时重算，参数下游 Normal_new/BackTar_new/FLinkTar_new 共享修复；EXIF 原值不变。功能契约补入 `docs/features/FACE_TABLE_HEATMAP.md`。
+
+**痛点**：旧 DT 输入只更新子卡片，父级没有接收回调，上方 DT 的 raw 始终读取 EXIF 旧 THD；即使提交后范围已由参数重载，乘数仍旧，因此大于上界的结果继续被夹到280，看起来没有变化。另两处复制的 Normal/目录计算也用旧图片 THD，只修视觉组件会使应用结果不一致。真实浏览器复测还发现共享数值输入 Escape 后立即 blur 使用旧闭包提交16，撤销变成提交；增加 discardOnBlurRef 避免这次提交。
+
+**闭坑**：计算链为 `CWV × parameterTHD / recordedY` 再夹到参数范围，不能把 EXIF target 或旧 THD 替代编辑结果，不能显示舍入后回填计算。Y非正/缺失、THD/Limit缺失须返回不可用；零 THD 有效，反向范围保留原归一化。NS 总值取三个分支最大值，DT从280变101.6时若BT349.9仍最大，总值不变属于正确行为。保留每卡一格预览/过期解析隔离；DarkY百分比缺少原始分布时不猜测新Y。公用Escape修复需验证后续普通失焦仍正常提交。
+
+**验证**：新增6项 Node 行为测试，覆盖截图432×16/68=101.6470588…、限幅/缺失/零/反向/Y、草稿投影、实际DT组件回调与旧解析快照、Night Scene JSX 的THD/结果与BT Max、目录Normal_new/EXIF隔离及共享Escape+blur。专项6项通过；Node22下 `npm run typecheck` 和 `npm run sync:test`（165项）全部通过，`git diff --check` 及功能文档本地链接检查通过。`python .tmp-ns-dt/check.py` 使用最新完整 ChartMapMode、Fluent 深浅主题、真实输入与模拟IPC/后台重解析，验证未提交即280→101.6、Escape恢复、Enter提交和重解析保留、Limit=80/撤销、THD=0/撤销、图片THD160不变，无pageerror；截图和结果位于忽略目录 `.tmp-ns-dt/`。未本地编译Rust/Tauri，未修改用户AE.cpp/图片或在Windows安装包验收，未提交/推送/发布。
+
 ### 2026-12-02：插件 #34 全部生命周期验收通过并发布 0.1.9
 
 **亮点**：用户恢复 gh 登录后，先将创建/关闭保护提交为 `a6de824`，再基于 #33 实际窗口/进程证据将探针修复提交为 `b012d19`。推送触发 [插件构建 #34](https://github.com/diamond-cz/luxe-tauri/actions/runs/46786045241)，build-plugin 与 publish-plugin 均 success；发布 [luxe-image-sync-v0.1.9](https://github.com/diamond-cz/luxe-tauri/releases/tag/luxe-image-sync-v0.1.9)，包含 9,728,466 字节 `.hvp`、SHA-256 文件和安装文档，稳定插件目录更新步骤通过。现有按需 WebView 与 Rust 常驻桥接契约未削弱。
