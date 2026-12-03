@@ -4,6 +4,46 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-03：缩短NS BT计量表标题
+
+**亮点**：`ChartMapMode.tsx` 的BT `meteringTitle` 改为 `NS BT Y Metering%`，复用原四行共享网格和标题样式；功能文档同步当前名称。
+
+**痛点**：原 `NS BrightTone Y Metering%` 在约538px的三组表中容易换行，占用更多行高。
+
+**闭坑**：缩写仅用于用户可见标题，参数 `[0][3][1].27`、编辑/跳转与计算接线继续使用原入口；不因标题改名重命名字段或调整其来源。
+
+**验证**：`npm run typecheck` 通过；`python .tmp-ns-mix/check-bt-short-title.py` 在完整组件/模拟IPC、深浅主题及780/900/1000三宽度验证新标题、无裁切、第三行严格对齐，无pageerror，截图位于忽略目录 `.tmp-ns-mix/ns-bt-short-title-*`。未本地编译Rust/Tauri，未在Windows原生窗口或用户真实数据中验收；本轮仅改显示文案，未重复运行计算测试，未提交/推送。
+
+### 2026-12-03：平坦概率表单元格标签缩短
+
+**亮点**：`ChartMapMode.tsx` 的共享 `NsFlatProbabilityTable` 将行标签改为 `EVD / Prob`，列标签改为 `EVD_L / EVD_H`，NorT与BT同步生效，表格标题保留 `NS flat Prob`。
+
+**痛点**：原单元格标签含重复NS前缀，窄列下更易换行。
+
+**闭坑**：本次仅修改可见标签，保留参数字段、输入aria-label、源码跳转标签与计算逻辑。
+
+**验证**：`npm run typecheck` 通过；未运行桌面交互验收。
+
+### 2026-12-03：NS BT三组四行布局与共享平坦概率编辑
+
+**亮点**：`ChartMapMode.tsx` 的BT参数区复用NorT四行subgrid、表头与单层细圆角边框。左组移除百分比说明行，中组复用 `NsFlatProbabilityTable`，右组将原Skysup标题改为 `NS SKY BV Prob` 并删除重复标题；右组第二行保留 `.42` 的原文编辑，天空概率两行移至第三/四行。`NsSkyBvTable` 变为带名称外层table内的rowgroup。`NsFlatProbabilityTable.sourceLabel/lastGroup` 区分BT跳转标签与中列分隔线；直接消费BT现有 `flatProb` 和预览/提交回调，不复制曲线数据。两张Area默认参数/曲线比例统一65/35、参数最小60%，沿用各自保存key；删除废弃的BT两列堆栈和说明样式。
+
+**痛点**：BT旧布局把两张参数表和说明堆在左侧，Skysup与独立天空标题/两行数值堆在右侧，共五行，无法直接套四行共享布局；仅新增平坦概率列会留下重复标题和不对齐的第五行。移除的是重复标题与说明，不能删除Skysup参数本身或将 `.42` 混入天空曲线数字序列。已有Skysup测试仍断言旧标题，首次专项测试因此失败；按本次明确的标题改名更新断言后完整回归通过。
+
+**闭坑**：四行必须共同继承父轨道，右侧Skysup标签占前两列、数值占第三列，天空rowgroup只覆盖第三/四行；中列由 `lastGroup=false` 画一条右分隔线，最右组不重复画边框。BT平坦概率仍用NS_EVD和 `.34/.36/.35/.37`，天空用图片BV和 `.43/.45/.44/.46`，不能因相邻展示而互换。平坦编辑应同时重算NorT/BT，天空曲线只消费天空参数；完整精度与混合阶段顺序保留。Skysup仍原文编辑、无悬浮提示、可保存并按当前token源码跳转，不能为了改布局绕开原field/byte列处理。
+
+**验证**：Node22下 `npm run typecheck` 通过，`npm run sync:test` 185项全部通过；扩展既有概率表行为测试覆盖BT平坦四字段的预览/提交/跳转与 `NS.BT` 标签，更新Skysup标题断言。`python .tmp-ns-mix/check-bt-layout.py` 使用完整组件/模拟IPC，在深浅主题×DPR1/1.5×780/1000/1450三宽度及最小参数比例检查三组四行上下边界误差≤0.05px、单层边线、无溢出；逐个验证十个数值及Skysup的预览/撤销/Enter提交/重解析/右键token和聚焦保存。BT平坦y1预览512时，NorT曲线及两侧THD更新、天空曲线保持原参数，撤销恢复、提交后两卡表格一致，无pageerror。截图与结果保存在忽略目录 `.tmp-ns-mix/ns-bt-four-rows-*` / `bt-layout-results.json`。未本地编译Rust/Tauri，未在Windows原生窗口或用户真实AE.cpp/图片中验收，未提交/推送。
+
+### 2026-12-03：NS NorT三组参数表共享行高与单层边框
+
+**亮点**：`ChartMapMode.tsx` 的 `nsNorTParamTablesStyle` 统一定义四行 `minmax(28px, auto)`，左侧Flat THD/Metering、中间EVD、右侧平坦概率表通过CSS subgrid共享行轨道，左侧各参数表占两行。窄列换行时同行同步增高，编辑控件沿用原组件和字段回调。新增 `nsNorTGroupedTableBorder / nsNorTGroupedTitleStyle / nsNorTGroupedValueCellFrameStyle`，组合表只画一层语义令牌细外框、单侧组间分隔线及6px圆角，表头底色统一；右列和底行不叠加边框。分组样式仅用于NorT，BT/DT继续使用原普通参数表样式，不增加观察器、IPC或依赖。
+
+**痛点**：原左侧两张52px表之间有10px gap，EVD也使用26/26/10/26/26五行，右侧概率表则把114px高度分配给四行，三组独立计算高度使第三、四行横线错开。父外框、各组外框与单元格右/下边线同时绘制，组合处出现粗细不一和双线；仅把总高度设置成相同数值不能保证对应行对齐。
+
+**闭坑**：保持四行由父网格统一分配，不能向左侧堆栈或EVD重新加入间隔/固定总高；使用subgrid时左侧两张表各占两行，另外两组覆盖全部四行。内部分隔线只绘制一次，焦点继续内嵌，避免边框变化挤动列宽。窄列应换行并同步增高，不裁掉标题。数值仍传原field.value，概率预览/撤销/提交与源码跳转必须保留，不能为视觉对齐替换已有输入或数据映射。
+
+**验证**：Node22下 `npm run typecheck` 与 `node --test --test-reporter=spec scripts/face-link-target.test.mjs`（78项）通过。`python .tmp-ns-mix/check-nort-alignment.py` 在完整组件/模拟IPC中，覆盖深浅主题×DPR1/1.5×780/1000/1450三宽度及参数侧最小分隔比例，逐行检查三组标题、标签、输入框上下边界误差≤0.05px，连续无间隔，边框单层且无内容溢出。另逐个验证八个数值输入的聚焦、Escape撤销、Enter提交/重解析和右键源码token，概率预览继续改变右侧曲线，无pageerror。截图与结果保存在忽略目录 `.tmp-ns-mix/ns-nort-aligned-*` / `nort-alignment-results.json`。未本地编译Rust/Tauri，未在Windows原生窗口或用户真实AE.cpp/图片中验收，未提交/推送。
+
 ### 2026-12-03：NS DT三表垂直居中、百分比括号与Dark Y图片值
 
 **亮点**：`ChartMapMode.tsx` 的 `nsDtTableStackStyle` 使用flex扩展与 `justifyContent: center`，将三张表整体置于标题下方内容区中央，复用原尺寸观察器测量三表首尾跨度，纵轴高度仍与表格总高一致。百分比括号终点与绿色区域右边界共用 `greenRightX`，包括内部Dark Y标记，文字按完整跨度居中。父组件通过 `nsDtImageYValue → NsDtAreaCard.imageYValue → NsDtLowBndChart.imageY` 单独传递图片 `AE_TAG_NS_DT_Y`，显示 `Dark Y 68` 等真实值；不新增IPC、缓存或观察器。功能契约同步至 `docs/features/FACE_TABLE_HEATMAP.md`。

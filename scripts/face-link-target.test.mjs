@@ -927,7 +927,7 @@ test('NS BT Skysup display loads the exact .42 scalar as raw text without numeri
     assert.equal(cell.props.value, value);
     assert.equal(cell.props.title, undefined, 'raw value cannot produce a hover preview');
     assert.equal(cell.props.editable, false, 'editing requires a source draft callback');
-    assert.match(visibleText(tree), /NS Skysup enns_skysup_en/);
+    assert.match(visibleText(tree), /NS SKY BV Probns_skysup_en/);
     assert.equal(field.value, value);
   }
 });
@@ -960,12 +960,13 @@ test('NS editable flat/sky tables route preview, commit and source jumps to thei
   });
   const Cell = loadSelected(chartPath, ['NsProbabilityTableValueCell'], { EditableNumberTableCell: 'Cell' }).NsProbabilityTableValueCell;
   const normal = await api.loadNsNorTSource('AE.cpp'), bright = await api.loadNsBTSource('AE.cpp');
-  for (const [component, curve, source, paths] of [
-    [api.NsFlatProbabilityTable, normal.flatProb, normal, ['.34', '.36', '.35', '.37']],
-    [api.NsSkyBvTable, bright.skyProb, bright, ['.43', '.45', '.44', '.46']],
+  for (const [component, curve, source, paths, sourceLabel] of [
+    [api.NsFlatProbabilityTable, normal.flatProb, normal, ['.34', '.36', '.35', '.37'], 'NS.NorT'],
+    [api.NsFlatProbabilityTable, bright.flatProb, bright, ['.34', '.36', '.35', '.37'], 'NS.BT'],
+    [api.NsSkyBvTable, bright.skyProb, bright, ['.43', '.45', '.44', '.46'], 'NS.BT'],
   ]) {
     const jumps = [], previews = [], commits = [];
-    const props = { curve, sourceFields: source.fields, editable: true, onSourceJump: (...args) => jumps.push(args),
+    const props = { curve, sourceFields: source.fields, sourceLabel, editable: true, onSourceJump: (...args) => jumps.push(args),
       onCellPreview: (...args) => previews.push(args), onCellCommit: (...args) => { commits.push(args); return true; } };
     const tree = component(props);
     const inputs = nodesOfType(tree, 'ProbabilityCell').map(node => Cell(node.props));
@@ -981,6 +982,7 @@ test('NS editable flat/sky tables route preview, commit and source jumps to thei
     assert.deepEqual(commits, previews);
     assert.deepEqual(jumps.map(jump => jump[1].paths[0]), paths.map(path => `[0][3][1]${path}`));
     for (const [i, jump] of jumps.entries()) {
+      assert.ok(jump[0].startsWith(`${sourceLabel}.`));
       const field = source.fields.find(field => field.path === `[0][3][1]${paths[i]}`);
       assert.equal(jump[2].selection.line, field.line);
       assert.equal(jump[2].selection.value, inputs[i].props.value);

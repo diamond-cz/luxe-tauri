@@ -5943,7 +5943,7 @@ function NsNorTAreaCard({
   const thdPanelTitle = isBt ? "NS_BrightTone_THD" : "NS_Normal_THD";
   const thdTableTitle = isBt ? "NS BrightTone THD" : "NS Normal THD";
   const thdSourceJumpLabel = isBt ? "NS.BT.NS_BrightTone_THD" : "NS.NorT.NS_Normal_THD";
-  const meteringTitle = isBt ? "NS BrightTone Y Metering%" : "NS Normal Y Metering%";
+  const meteringTitle = isBt ? "NS BT Y Metering%" : "NS Normal Y Metering%";
   const meteringSourceJumpLabel = isBt ? "NS.BT.ns_pcnt" : "NS.NorT.ns_pcnt";
   const flatThdSourceJumpLabel = isBt ? "NS.BT.ns_flat_thd" : "NS.NorT.ns_flat_thd";
   const probTitle = isBt ? "NS_SKY_BV_Prob" : "NS_Flat_Prob";
@@ -6079,7 +6079,7 @@ function NsNorTAreaCard({
       {expanded && (
         editableSource ? (
           <PanelGroup direction="horizontal" autoSaveId={isBt ? "isp6s-ns-bt-split-v2" : "isp6s-ns-nort-split-v2"} className="flex h-full w-full min-w-0 items-stretch">
-            <Panel defaultSize={isBt ? 50 : 65} minSize={isBt ? 40 : 60} className="min-w-0">
+            <Panel defaultSize={65} minSize={60} className="min-w-0">
               <div style={nsNorTPanelStyle}>
                 <div style={nsNorTPanelHeaderStyle}>
                   <span>{thdPanelTitle}</span>
@@ -6130,12 +6130,12 @@ function NsNorTAreaCard({
                     ))}
                   </div>
                   {(flatThdSetting || nsPcntSetting || nsEvdDefine) && (
-                    <div style={isBt ? nsBtParamTablesStyle : nsNorTParamTablesStyle}>
-                      <div style={isBt ? nsBtParamStackStyle : nsNorTParamStackStyle}>
+                    <div style={nsNorTParamTablesStyle}>
+                      <div style={nsNorTParamStackStyle}>
                         {flatThdSetting && (
                           <NsNorTParamTable
                             title="NS Flat THD"
-                            compact={!isBt}
+                            compact
                             label="Flat THD"
                             value={flatThdSetting.field?.value ?? formatInputNumber(flatThdSetting.value)}
                             editable={canEdit && Boolean(flatThdSetting.field)}
@@ -6155,7 +6155,8 @@ function NsNorTAreaCard({
                         {nsPcntSetting && (
                           <NsNorTParamTable
                             title={meteringTitle}
-                            compact={!isBt}
+                            compact
+                            lastRow
                             label="Pcnt%"
                             value={nsPcntSetting.field?.value ?? formatInputNumber(nsPcntSetting.value)}
                             editable={canEdit && Boolean(nsPcntSetting.field)}
@@ -6172,45 +6173,7 @@ function NsNorTAreaCard({
                               : undefined}
                           />
                         )}
-                        {isBt && <div style={nsBtMeteringNoteStyle}>1000base,20=highest 2%</div>}
                       </div>
-                      {isBt && (
-                        <div style={nsBtParamSideTableStyle}>
-                          <div style={nsNorTParamTitleStyle}>NS Skysup en</div>
-                          <div style={nsNorTParamLabelStyle}>ns_skysup_en</div>
-                          <EditableNumberTableCell
-                            ariaLabel={NS_BT_SKYSUP_EN_PATH}
-                            value={skySuppressionValue}
-                            editable={canEdit && Boolean(editableSource.skySuppressionField)}
-                            validateValue={isNsSourceScalarText}
-                            inputMode="text"
-                            frameStyle={({ focused }) => nsNorTParamValueCellFrameStyle(focused)}
-                            inputStyle={({ editable }) => nsNorTParamValueCellInputStyle(editable)}
-                            onPreview={(value) => setSkySuppressionPreview(value === skySuppressionValue ? null : value)}
-                            onCommit={updateSkySuppression}
-                            onSourceJump={editableSource.skySuppressionField && editableSource.skySuppressionField.line > 0 && onSourceJump ? (value) => {
-                              const field = editableSource.skySuppressionField!;
-                              const current = locateNsSkySuppressionToken(sourceDraftTextRef.current, { ...field, value });
-                              onSourceJump("NS.BT.ns_skysup_en", { paths: [field.path], jump_to: "first", highlight: "ranges" }, {
-                                selection: { line: field.line, value, ordinal: 0,
-                                  columnStart: current?.columnStart ?? field.column_start,
-                                  columnEnd: current?.columnEnd ?? field.column_end },
-                              });
-                            } : undefined}
-                            commitBeforeSourceJump
-                            commitPreviewedValue
-                          />
-                          <div style={nsNorTParamTitleStyle}>NS SKY BV Prob</div>
-                          <NsSkyBvTable
-                            curve={editableSource.skyProb ?? null}
-                            sourceFields={nsNumericSourceFields(editableSource)}
-                            editable={canEdit}
-                            onCellPreview={(fieldId, value) => previewCell({ kind: "skyProb", fieldId }, value)}
-                            onCellCommit={(fieldId, value) => updateCell({ kind: "skyProb", fieldId }, value)}
-                            onSourceJump={onSourceJump}
-                          />
-                        </div>
-                      )}
                       {nsEvdDefine && (
                         <NsNorTEvdDefineTable
                           intervalDarkestValue={nsEvdDefine.intervalDarkest.field?.value ?? formatInputNumber(nsEvdDefine.intervalDarkest.value)}
@@ -6239,15 +6202,51 @@ function NsNorTAreaCard({
                             : undefined}
                         />
                       )}
-                      {!isBt && (
-                        <NsFlatProbabilityTable
-                          curve={editableSource.flatProb}
-                          sourceFields={nsNumericSourceFields(editableSource)}
-                          editable={canEdit}
-                          onCellPreview={(fieldId, value) => previewCell({ kind: "flatProb", fieldId }, value)}
-                          onCellCommit={(fieldId, value) => updateCell({ kind: "flatProb", fieldId }, value)}
-                          onSourceJump={onSourceJump}
-                        />
+                      <NsFlatProbabilityTable
+                        curve={editableSource.flatProb}
+                        sourceFields={nsNumericSourceFields(editableSource)}
+                        sourceLabel={sourceLabel}
+                        lastGroup={!isBt}
+                        editable={canEdit}
+                        onCellPreview={(fieldId, value) => previewCell({ kind: "flatProb", fieldId }, value)}
+                        onCellCommit={(fieldId, value) => updateCell({ kind: "flatProb", fieldId }, value)}
+                        onSourceJump={onSourceJump}
+                      />
+                      {isBt && (
+                        <div role="table" aria-label="NS SKY BV Prob" style={nsBtParamSideTableStyle}>
+                          <div style={nsNorTGroupedTitleStyle}>NS SKY BV Prob</div>
+                          <div style={{ ...nsNorTEvdDefineHeaderCellStyle, gridColumn: "span 2" }}>ns_skysup_en</div>
+                          <EditableNumberTableCell
+                            ariaLabel={NS_BT_SKYSUP_EN_PATH}
+                            value={skySuppressionValue}
+                            editable={canEdit && Boolean(editableSource.skySuppressionField)}
+                            validateValue={isNsSourceScalarText}
+                            inputMode="text"
+                            frameStyle={({ focused }) => nsNorTGroupedValueCellFrameStyle(focused, true)}
+                            inputStyle={({ editable }) => nsNorTParamValueCellInputStyle(editable)}
+                            onPreview={(value) => setSkySuppressionPreview(value === skySuppressionValue ? null : value)}
+                            onCommit={updateSkySuppression}
+                            onSourceJump={editableSource.skySuppressionField && editableSource.skySuppressionField.line > 0 && onSourceJump ? (value) => {
+                              const field = editableSource.skySuppressionField!;
+                              const current = locateNsSkySuppressionToken(sourceDraftTextRef.current, { ...field, value });
+                              onSourceJump("NS.BT.ns_skysup_en", { paths: [field.path], jump_to: "first", highlight: "ranges" }, {
+                                selection: { line: field.line, value, ordinal: 0,
+                                  columnStart: current?.columnStart ?? field.column_start,
+                                  columnEnd: current?.columnEnd ?? field.column_end },
+                              });
+                            } : undefined}
+                            commitBeforeSourceJump
+                            commitPreviewedValue
+                          />
+                          <NsSkyBvTable
+                            curve={editableSource.skyProb ?? null}
+                            sourceFields={nsNumericSourceFields(editableSource)}
+                            editable={canEdit}
+                            onCellPreview={(fieldId, value) => previewCell({ kind: "skyProb", fieldId }, value)}
+                            onCellCommit={(fieldId, value) => updateCell({ kind: "skyProb", fieldId }, value)}
+                            onSourceJump={onSourceJump}
+                          />
+                        </div>
                       )}
                     </div>
                   )}
@@ -6255,7 +6254,7 @@ function NsNorTAreaCard({
               </div>
             </Panel>
             <ResizeHandle direction="horizontal" size={8} />
-            <Panel defaultSize={isBt ? 50 : 35} minSize={20} className="min-w-0">
+            <Panel defaultSize={35} minSize={20} className="min-w-0">
               <div style={nsProbabilityChartCardStyle}>
                 <div style={nsNorTPanelHeaderStyle}>
                   <span>{probTitle}</span>
@@ -14407,10 +14406,12 @@ const nsNorTTableWrapStyle: CSSProperties = {
 
 const nsNorTCurveTableBorder = "1px solid color-mix(in srgb, var(--colorNeutralForeground1) 46%, var(--colorNeutralStroke2))";
 const nsNorTParamTableBorder = "1px solid color-mix(in srgb, var(--colorNeutralForeground1) 40%, var(--colorNeutralStroke2))";
+const nsNorTGroupedTableBorder = "1px solid var(--colorNeutralStroke1)";
 
 const nsNorTParamTablesStyle: CSSProperties = {
   display: "grid",
   gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.3fr)",
+  gridTemplateRows: "repeat(4, minmax(28px, auto))",
   alignItems: "stretch",
   gap: 0,
   marginTop: 10,
@@ -14418,54 +14419,36 @@ const nsNorTParamTablesStyle: CSSProperties = {
   minWidth: 0,
   boxSizing: "border-box",
   alignSelf: "center",
-  border: nsNorTParamTableBorder,
+  border: nsNorTGroupedTableBorder,
+  borderRadius: 6,
   background: "var(--colorNeutralBackground1)",
   overflow: "hidden",
-};
-
-const nsBtParamTablesStyle: CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-  alignItems: "stretch",
-  gap: 0,
-  marginTop: 10,
-  width: "100%",
-  minWidth: 0,
-  boxSizing: "border-box",
-  alignSelf: "center",
-  border: nsNorTParamTableBorder,
-  background: "var(--colorNeutralBackground1)",
-  overflow: "hidden",
-};
-
-const nsBtParamStackStyle: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  minWidth: 0,
-  borderRight: nsNorTParamTableBorder,
 };
 
 const nsBtParamSideTableStyle: CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "minmax(76px, 1fr) minmax(58px, 0.56fr)",
-  gridTemplateRows: "repeat(4, 26px) minmax(24px, 1fr)",
+  gridRow: "1 / -1",
+  gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+  gridTemplateRows: "subgrid",
   minWidth: 0,
 };
 
 const nsSkyBvTableStyle: CSSProperties = {
   display: "grid",
   gridColumn: "1 / -1",
-  gridRow: "4 / 6",
+  gridRow: "3 / 5",
   gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-  gridTemplateRows: "26px minmax(24px, 1fr)",
+  gridTemplateRows: "subgrid",
   minWidth: 0,
 };
 
 const nsNorTParamStackStyle: CSSProperties = {
   display: "grid",
-  gridTemplateRows: "auto auto",
-  gap: 10,
+  gridRow: "1 / -1",
+  gridTemplateRows: "subgrid",
+  gap: 0,
   minWidth: 0,
+  borderRight: nsNorTGroupedTableBorder,
 };
 
 function nsNorTParamTableStyle(minWidth: number): CSSProperties {
@@ -14486,23 +14469,22 @@ function nsNorTParamTableStyle(minWidth: number): CSSProperties {
 
 const nsNorTEvdDefineTableStyle: CSSProperties = {
   display: "grid",
+  gridRow: "1 / -1",
   gridTemplateColumns: "minmax(0, 0.85fr) repeat(2, minmax(0, 1fr))",
-  gridTemplateRows: "26px 26px 10px 26px 26px",
+  gridTemplateRows: "subgrid",
   width: "100%",
   minWidth: 0,
-  height: 114,
   justifySelf: "stretch",
   boxSizing: "border-box",
   overflow: "hidden",
-  border: nsNorTParamTableBorder,
+  borderRight: nsNorTGroupedTableBorder,
   background: "var(--colorNeutralBackground1)",
-  boxShadow: "0 1px 0 color-mix(in srgb, var(--colorNeutralForeground1) 8%, transparent)",
 };
 
 const nsFlatProbabilityTableStyle: CSSProperties = {
   ...nsNorTEvdDefineTableStyle,
   gridTemplateColumns: "minmax(0, 1.1fr) repeat(2, minmax(0, 1fr))",
-  gridTemplateRows: "26px repeat(3, minmax(26px, 1fr))",
+  borderRight: "none",
 };
 
 const nsNorTEvdDefineHeaderCellStyle: CSSProperties = {
@@ -14511,26 +14493,15 @@ const nsNorTEvdDefineHeaderCellStyle: CSSProperties = {
   justifyContent: "center",
   minWidth: 0,
   boxSizing: "border-box",
-  padding: "0 2px",
-  borderRight: nsNorTParamTableBorder,
-  borderBottom: nsNorTParamTableBorder,
+  padding: "4px 3px",
+  borderRight: nsNorTGroupedTableBorder,
+  borderBottom: nsNorTGroupedTableBorder,
   background: "var(--colorNeutralBackground1)",
   color: "var(--colorNeutralForeground1)",
   fontSize: 11,
-  lineHeight: "12px",
+  lineHeight: "14px",
   fontWeight: 500,
   overflowWrap: "anywhere",
-};
-
-const nsNorTEvdDefineBlankHeaderCellStyle: CSSProperties = {
-  ...nsNorTEvdDefineHeaderCellStyle,
-};
-
-const nsNorTEvdDefineSpacerStyle: CSSProperties = {
-  gridColumn: "1 / -1",
-  minWidth: 0,
-  borderBottom: nsNorTParamTableBorder,
-  background: "var(--colorNeutralBackground1)",
 };
 
 const nsNorTEvdDefineNoteStyle: CSSProperties = {
@@ -14547,14 +14518,6 @@ const nsNorTEvdDefineNoteStyle: CSSProperties = {
   fontWeight: 600,
 };
 
-const nsBtMeteringNoteStyle: CSSProperties = {
-  ...nsNorTEvdDefineNoteStyle,
-  minHeight: 24,
-  padding: "3px 4px",
-  overflowWrap: "anywhere",
-  textAlign: "center",
-};
-
 const nsNorTParamTitleStyle: CSSProperties = {
   gridColumn: "1 / -1",
   display: "flex",
@@ -14568,6 +14531,25 @@ const nsNorTParamTitleStyle: CSSProperties = {
   fontSize: 12,
   fontWeight: 500,
 };
+
+const nsNorTGroupedTitleStyle: CSSProperties = {
+  ...nsNorTParamTitleStyle,
+  boxSizing: "border-box",
+  padding: "4px 6px",
+  borderBottom: nsNorTGroupedTableBorder,
+  background: "var(--colorNeutralBackground2)",
+  lineHeight: "16px",
+  textAlign: "center",
+  overflowWrap: "anywhere",
+};
+
+function nsNorTGroupedValueCellFrameStyle(focused: boolean, lastColumn: boolean, lastRow = false): CSSProperties {
+  return {
+    ...nsNorTParamValueCellFrameStyle(focused),
+    borderRight: lastColumn ? "none" : nsNorTGroupedTableBorder,
+    borderBottom: lastRow ? "none" : nsNorTGroupedTableBorder,
+  };
+}
 
 const nsNorTParamLabelStyle: CSSProperties = {
   display: "flex",
@@ -14672,6 +14654,7 @@ function nsNorTRowHeaderStyle(_strong: boolean): CSSProperties {
 function NsNorTParamTable({
   title,
   compact = false,
+  lastRow = false,
   label,
   value,
   editable,
@@ -14683,6 +14666,7 @@ function NsNorTParamTable({
 }: {
   title: string;
   compact?: boolean;
+  lastRow?: boolean;
   label: string;
   value: string;
   editable: boolean;
@@ -14693,14 +14677,18 @@ function NsNorTParamTable({
   onSourceJump?: (value: string) => void;
 }) {
   return (
-    <div style={{ ...nsNorTParamTableStyle(minWidth), ...(compact ? { gridTemplateColumns: "minmax(0, 1fr) minmax(0, 0.65fr)" } : {}) }}>
-      <div style={{ ...nsNorTParamTitleStyle, ...(compact ? { fontSize: 11, lineHeight: "12px", padding: "0 2px" } : {}) }}>{title}</div>
-      <div style={{ ...nsNorTParamLabelStyle, ...(compact ? { fontSize: 11, padding: "0 2px" } : {}) }}>{label}</div>
+    <div style={{ ...nsNorTParamTableStyle(minWidth), ...(compact ? {
+      gridTemplateColumns: "minmax(0, 1fr) minmax(0, 0.65fr)", gridRow: "span 2", gridTemplateRows: "subgrid",
+      height: "auto", border: "none", boxShadow: "none",
+    } : {}) }}>
+      <div style={compact ? nsNorTGroupedTitleStyle : nsNorTParamTitleStyle}>{title}</div>
+      <div style={{ ...nsNorTParamLabelStyle, ...(compact ? { fontSize: 11, padding: "4px 3px", lineHeight: "14px",
+        borderRight: nsNorTGroupedTableBorder, borderBottom: lastRow ? "none" : nsNorTGroupedTableBorder } : {}) }}>{label}</div>
       <EditableNumberTableCell
         value={value}
         editable={editable}
         ariaLabel={valueAriaLabel}
-        frameStyle={({ focused }) => nsNorTParamValueCellFrameStyle(focused)}
+        frameStyle={({ focused }) => compact ? nsNorTGroupedValueCellFrameStyle(focused, true, lastRow) : nsNorTParamValueCellFrameStyle(focused)}
         inputStyle={({ editable: cellEditable }) => nsNorTParamValueCellInputStyle(cellEditable)}
         onPreview={onPreview}
         onCommit={onCommit}
@@ -14719,7 +14707,7 @@ interface NsProbabilityTableEditProps {
 }
 
 function NsProbabilityTableValueCell({ fieldId, field, value, ariaLabel, sourceLabel, sourceFields, onSourceJump,
-  editable = false, onCellPreview, onCellCommit, lastRow = false,
+  editable = false, onCellPreview, onCellCommit, lastRow = false, grouped = false, lastColumn = false,
 }: NsProbabilityTableEditProps & {
   fieldId: NsProbabilityCurveFieldId;
   field: FieldEntry | null | undefined;
@@ -14729,12 +14717,14 @@ function NsProbabilityTableValueCell({ fieldId, field, value, ariaLabel, sourceL
   sourceFields: FieldEntry[];
   onSourceJump?: Props["onSourceJump"];
   lastRow?: boolean;
+  grouped?: boolean;
+  lastColumn?: boolean;
 }) {
   return <EditableNumberTableCell
     ariaLabel={ariaLabel}
     value={field?.value ?? formatInputNumber(value)}
     editable={editable && Boolean(field)}
-    frameStyle={({ focused }) => ({ ...nsNorTParamValueCellFrameStyle(focused), borderRight: nsNorTParamTableBorder,
+    frameStyle={({ focused }) => grouped ? nsNorTGroupedValueCellFrameStyle(focused, lastColumn, lastRow) : ({ ...nsNorTParamValueCellFrameStyle(focused), borderRight: nsNorTParamTableBorder,
       borderBottom: lastRow ? "none" : nsNorTParamTableBorder })}
     inputStyle={({ editable }) => nsNorTParamValueCellInputStyle(editable)}
     onPreview={(value) => onCellPreview?.(fieldId, value)}
@@ -14756,13 +14746,13 @@ function NsSkyBvTable({ curve, sourceFields = [], onSourceJump, ...editing }: Ns
     { label: "prob", fields: ["y0", "y1"] },
   ];
   return (
-    <div role="table" aria-label="NS SKY BV Prob" style={nsSkyBvTableStyle}>
+    <div role="rowgroup" style={nsSkyBvTableStyle}>
       {rows.map((row, rowIndex) => (
         <div key={row.label} role="row" style={{ display: "contents" }}>
-          <div role="rowheader" style={{ ...nsNorTParamLabelStyle, borderBottom: rowIndex === 0 ? nsNorTParamTableBorder : "none" }}>
+          <div role="rowheader" style={{ ...nsNorTEvdDefineHeaderCellStyle, borderBottom: rowIndex === 0 ? nsNorTGroupedTableBorder : "none" }}>
             {row.label}
           </div>
-          {row.fields.map((fieldId) => (
+          {row.fields.map((fieldId, columnIndex) => (
             <div
               key={fieldId}
               role="cell"
@@ -14772,7 +14762,7 @@ function NsSkyBvTable({ curve, sourceFields = [], onSourceJump, ...editing }: Ns
                 {...editing}
                 fieldId={fieldId} field={curve?.fields[fieldId]} value={curve?.[fieldId] ?? NaN}
                 ariaLabel={`NS SKY BV Prob.${fieldId}`} sourceLabel={`NS.BT.NS_SKY_BV_Prob.${fieldId}`}
-                sourceFields={sourceFields} onSourceJump={onSourceJump} lastRow={rowIndex === 1}
+                sourceFields={sourceFields} onSourceJump={onSourceJump} grouped lastColumn={columnIndex === 1} lastRow={rowIndex === 1}
               />
             </div>
           ))}
@@ -14782,33 +14772,36 @@ function NsSkyBvTable({ curve, sourceFields = [], onSourceJump, ...editing }: Ns
   );
 }
 
-function NsFlatProbabilityTable({ curve, sourceFields, onSourceJump, ...editing }: NsProbabilityTableEditProps & {
+function NsFlatProbabilityTable({ curve, sourceFields, onSourceJump, sourceLabel = "NS.NorT", lastGroup = true, ...editing }: NsProbabilityTableEditProps & {
   curve: NsProbabilityCurve;
   sourceFields: FieldEntry[];
   onSourceJump?: Props["onSourceJump"];
+  sourceLabel?: string;
+  lastGroup?: boolean;
 }) {
   const rows: Array<{ label: string; fields: NsProbabilityCurveFieldId[] }> = [
-    { label: "NS EVD", fields: ["x0", "x1"] },
-    { label: "NS flat Prob", fields: ["y0", "y1"] },
+    { label: "EVD", fields: ["x0", "x1"] },
+    { label: "Prob", fields: ["y0", "y1"] },
   ];
   return (
-    <div role="table" aria-label="NS flat Prob" style={nsFlatProbabilityTableStyle}>
-      <div style={{ ...nsNorTParamTitleStyle, background: "color-mix(in srgb, var(--colorPaletteBlueBackground2) 32%, var(--colorNeutralBackground1))" }}>NS flat Prob</div>
+    <div role="table" aria-label="NS flat Prob" style={{ ...nsFlatProbabilityTableStyle, borderRight: lastGroup ? "none" : nsNorTGroupedTableBorder }}>
+      <div style={nsNorTGroupedTitleStyle}>NS flat Prob</div>
       <div role="row" style={{ display: "contents" }}>
-        {["Interval", "NS_EVD_L", "NS_EVD_H"].map((label) => (
-          <div key={label} role="columnheader" style={nsNorTEvdDefineHeaderCellStyle}>{label}</div>
+        {["Interval", "EVD_L", "EVD_H"].map((label, index) => (
+          <div key={label} role="columnheader" style={{ ...nsNorTEvdDefineHeaderCellStyle,
+            borderRight: index === 2 ? "none" : nsNorTGroupedTableBorder }}>{label}</div>
         ))}
       </div>
-      {rows.map((row) => (
+      {rows.map((row, rowIndex) => (
         <div key={row.label} role="row" style={{ display: "contents" }}>
-          <div role="rowheader" style={nsNorTEvdDefineHeaderCellStyle}>{row.label}</div>
-          {row.fields.map((fieldId) => (
+          <div role="rowheader" style={{ ...nsNorTEvdDefineHeaderCellStyle, borderBottom: rowIndex === 1 ? "none" : nsNorTGroupedTableBorder }}>{row.label}</div>
+          {row.fields.map((fieldId, columnIndex) => (
             <div key={fieldId} role="cell" style={{ display: "contents" }}>
               <NsProbabilityTableValueCell
                 {...editing}
                 fieldId={fieldId} field={curve.fields[fieldId]} value={curve[fieldId]}
-                ariaLabel={`NS flat Prob.${fieldId}`} sourceLabel={`NS.NorT.NS_Flat_Prob.${fieldId}`}
-                sourceFields={sourceFields} onSourceJump={onSourceJump}
+                ariaLabel={`NS flat Prob.${fieldId}`} sourceLabel={`${sourceLabel}.NS_Flat_Prob.${fieldId}`}
+                sourceFields={sourceFields} onSourceJump={onSourceJump} grouped lastColumn={columnIndex === 1} lastRow={rowIndex === 1}
               />
             </div>
           ))}
@@ -14847,17 +14840,16 @@ function NsNorTEvdDefineTable({
 }) {
   return (
     <div style={nsNorTEvdDefineTableStyle}>
-      <div style={nsNorTParamTitleStyle}>NS EVD define</div>
-      <div style={nsNorTEvdDefineBlankHeaderCellStyle}>Interval</div>
+      <div style={nsNorTGroupedTitleStyle}>NS EVD define</div>
+      <div style={nsNorTEvdDefineHeaderCellStyle}>Interval</div>
       <div style={nsNorTEvdDefineHeaderCellStyle}>Darkest</div>
-      <div style={nsNorTEvdDefineHeaderCellStyle}>Brightest</div>
-      <div style={nsNorTEvdDefineSpacerStyle} />
+      <div style={{ ...nsNorTEvdDefineHeaderCellStyle, borderRight: "none" }}>Brightest</div>
       <div style={nsNorTEvdDefineHeaderCellStyle}>Pcnt%</div>
       <EditableNumberTableCell
         value={intervalDarkestValue}
         editable={intervalDarkestEditable}
         ariaLabel={intervalDarkestAriaLabel}
-        frameStyle={({ focused }) => ({ ...nsNorTParamValueCellFrameStyle(focused), borderRight: nsNorTParamTableBorder })}
+        frameStyle={({ focused }) => nsNorTGroupedValueCellFrameStyle(focused, false)}
         inputStyle={({ editable: cellEditable }) => nsNorTParamValueCellInputStyle(cellEditable)}
         onPreview={onIntervalDarkestPreview}
         onCommit={onIntervalDarkestCommit}
@@ -14869,7 +14861,7 @@ function NsNorTEvdDefineTable({
         value={intervalBrightestValue}
         editable={intervalBrightestEditable}
         ariaLabel={intervalBrightestAriaLabel}
-        frameStyle={({ focused }) => nsNorTParamValueCellFrameStyle(focused)}
+        frameStyle={({ focused }) => nsNorTGroupedValueCellFrameStyle(focused, true)}
         inputStyle={({ editable: cellEditable }) => nsNorTParamValueCellInputStyle(cellEditable)}
         onPreview={onIntervalBrightestPreview}
         onCommit={onIntervalBrightestCommit}
@@ -14877,7 +14869,7 @@ function NsNorTEvdDefineTable({
         commitBeforeSourceJump={Boolean(onIntervalBrightestSourceJump)}
         commitPreviewedValue={Boolean(onIntervalBrightestSourceJump)}
       />
-      <div style={{ ...nsNorTEvdDefineNoteStyle, lineHeight: "12px", overflowWrap: "anywhere", textAlign: "center" }}>1000 base,300=30%)</div>
+      <div style={{ ...nsNorTEvdDefineNoteStyle, padding: "4px", lineHeight: "16px", overflowWrap: "anywhere", textAlign: "center" }}>1000 base,300=30%)</div>
     </div>
   );
 }
