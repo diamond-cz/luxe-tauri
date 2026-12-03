@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { tabButtonStyle, tabStripWrapStyle } from "./chartMapTabStyles";
 import {
   DndContext, closestCenter, PointerSensor,
@@ -29,6 +29,7 @@ import { FaceLinkFormula } from "./FaceLinkFormula";
 import { BackSceneTargetFormula, FaceTargetFormula, NormalTargetFormula } from "./DerivedTargetFormula";
 import { FormulaHelpPopover } from "./FormulaHeader";
 import { NsAreaFormulaDetails } from "./NsAreaFormulaDetails";
+import { NsProbabilityFormulaDetails } from "./NsProbabilityFormulaDetails";
 
 type ChartTabId = "MainT" | "HS" | "NS" | "ABL" | "Face" | "Face_FLT" | "Touch";
 type StepperDirection = "up" | "down";
@@ -1343,6 +1344,10 @@ export function ChartMapMode({
     () => readTomlValue(tomlData, "AE_TAG_NS_DT_LIMIT"),
     [tomlData],
   );
+  const nsDtImageYValue = useMemo(
+    () => readTomlValue(tomlData, "AE_TAG_NS_DT_Y"),
+    [tomlData],
+  );
   const nsTargetInputs = useMemo(
     () => NS_TARGET_INPUTS.map((input) => ({
       ...input,
@@ -2213,6 +2218,7 @@ export function ChartMapMode({
           source={currentNsDtSource}
           imageThdValue={nsDtImageThdValue}
           imageLimitValue={nsDtImageLimitValue}
+          imageYValue={nsDtImageYValue}
           onBoundsChange={updateLiveNsDtBounds}
           sourceDraftText={sourceDraftText}
           onSourceDraftTextChange={onSourceDraftTextChange}
@@ -5242,6 +5248,7 @@ function NsProbabilityCard({
   initialExpanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
 }) {
+  const { t } = useTranslation();
   const [expanded, setExpanded] = useState(initialExpanded ?? true);
   const [editableSource, setEditableSource] = useState(source);
   const cellPreviewRef = useRef<{ target: NsProbabilityCurveCellTarget; value: string } | null>(null);
@@ -5332,23 +5339,20 @@ function NsProbabilityCard({
           </button>
         </div>
       </div>
-      <div style={thresholdFormulaStyle}>
+      <div style={nsNorTSummaryStyle}>
         <strong style={hsWeightSelectedPointStyle}>
           BV {formatComputedNumber(bv)} / CDF {formatComputedNumber(cdf)}
         </strong>
-        <span style={nsProbabilityFormulaTextStyle}>
+        <span style={nsNorTOeReadoutStyle}>
           <span>NS Prob:</span>
           <span style={hsWeightWetValueStyle}>{formatComputedNumber(sourceProb)}</span>
-          <span>|[BV_P:</span>
-          <span style={hsWeightWetValueStyle}>{formatComputedNumber(sourceBvProb)}</span>
-          <span>|</span>
-          <span style={hsWeightInterpolatedValueStyle}>{formatOneDecimalNumber(bvProb)}</span>
-          <span>,CDF_P:</span>
-          <span style={hsWeightWetValueStyle}>{formatComputedNumber(sourceCdfProb)}</span>
-          <span>|</span>
-          <span style={hsWeightInterpolatedValueStyle}>{formatOneDecimalNumber(cdfProb)}</span>
-          <span>]|</span>
+          <span>-&gt;</span>
           <span style={hsWeightInterpolatedValueStyle}>{formatOneDecimalNumber(computedProb)}</span>
+          <FormulaHelpPopover label={`NS Probability · ${t("ns_area.details")}`} width={760}>
+            <NsProbabilityFormulaDetails source={editableSource} bv={bv} cdf={cdf}
+              recorded={{ bv: sourceBvProb, cdf: sourceCdfProb, probability: sourceProb }}
+              calculated={{ bv: bvProb, cdf: cdfProb, probability: computedProb }} />
+          </FormulaHelpPopover>
         </span>
       </div>
       {expanded && <div style={nsProbabilityBodyStyle}>
@@ -6328,6 +6332,7 @@ function NsDtAreaCard({
   source,
   imageThdValue,
   imageLimitValue,
+  imageYValue,
   onBoundsChange,
   sourceDraftText,
   onSourceDraftTextChange,
@@ -6339,6 +6344,7 @@ function NsDtAreaCard({
   source: NsDtSource | null;
   imageThdValue: string | null;
   imageLimitValue: string | null;
+  imageYValue: string | null;
   onBoundsChange?: (bounds: NsLowBndBounds | null) => void;
   sourceDraftText?: string | null;
   onSourceDraftTextChange?: (text: string) => void;
@@ -6346,6 +6352,8 @@ function NsDtAreaCard({
   initialExpanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
 }) {
+  const { t } = useTranslation();
+  const tableStackRef = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(initialExpanded ?? true);
   const [editableSource, setEditableSource] = useState(source);
   const cellPreviewRef = useRef<{ id: NsDtCellId; value: number } | null>(null);
@@ -6471,26 +6479,18 @@ function NsDtAreaCard({
         </div>
       </div>
       <div style={nsNorTSummaryStyle}>
-        <strong style={hsWeightSelectedPointStyle}>
-          参数: THD {sourceThd} / Limit {sourceLimit}
-        </strong>
-        <span style={nsNorTOeReadoutStyle}>
-          <span>图片: THD</span>
-          <span style={hsWeightWetValueStyle}>{imageThd}</span>
-          <span>|</span>
-          <span>Limit</span>
-          <span style={hsWeightInterpolatedValueStyle}>{imageLimit}</span>
-        </span>
+        <span style={nsDtSummaryTextStyle}>{t("ns_dt.image_exif")}: THD {imageThd} / Limit {imageLimit}</span>
+        <span style={nsDtSummaryTextStyle}>{t("ns_dt.parameter")}: THD {sourceThd} / Limit {sourceLimit}</span>
       </div>
       {expanded && (
-        <PanelGroup direction="horizontal" autoSaveId="isp6s-ns-dt-split-v2" className="flex h-full w-full min-w-0 items-stretch">
+        <PanelGroup direction="horizontal" autoSaveId="isp6s-ns-dt-split-v2" className="flex w-full min-w-0 items-stretch" style={{ height: "auto" }}>
           <Panel defaultSize={50} minSize={36} className="min-w-0">
             <div style={nsDtPanelStyle}>
               <div style={nsNorTPanelHeaderStyle}>
                 <span>NS_LOWBND_THD</span>
                 <strong>{formatComputedNumber(getSourceValue("thd"))}</strong>
               </div>
-              <div style={nsDtTableStackStyle}>
+              <div ref={tableStackRef} style={nsDtTableStackStyle}>
                 <NsNorTParamTable
                   title="NS DarkY Metering%"
                   label="Pcnt%"
@@ -6535,6 +6535,8 @@ function NsDtAreaCard({
                 <strong>{formatNsDtPcntPercent(getSourceValue("darkY"))}</strong>
               </div>
               <NsDtLowBndChart
+                tableStackRef={tableStackRef}
+                imageY={parseFiniteNumber(imageYValue)}
                 darkY={getSourceValue("darkY")}
                 thd={getSourceValue("thd")}
                 limit={getSourceValue("limit")}
@@ -6548,65 +6550,94 @@ function NsDtAreaCard({
 }
 
 function NsDtLowBndChart({
+  imageY,
   darkY,
   thd,
   limit,
+  tableStackRef,
 }: {
+  imageY: number;
   darkY: number;
   thd: number;
   limit: number;
+  tableStackRef?: RefObject<HTMLDivElement>;
 }) {
-  const chart = { width: 650, height: 208, left: 32, right: 28, top: 20, bottom: 36 };
-  const plotW = chart.width - chart.left - chart.right;
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const gradientId = useId();
+  const [viewport, setViewport] = useState({ width: 650, axisHeight: 176 });
+  useLayoutEffect(() => {
+    const element = viewportRef.current;
+    if (!element) return;
+    const table = tableStackRef?.current;
+    const update = () => {
+      const width = Math.round(element.clientWidth);
+      if (width <= 0) return;
+      const cells = table ? Array.from(table.children) as HTMLElement[] : [];
+      const first = cells[0]?.getBoundingClientRect(), last = cells[cells.length - 1]?.getBoundingClientRect();
+      const axisHeight = first && last ? Math.round(last.bottom - first.top) : 176;
+      if (axisHeight <= 0) return;
+      setViewport((previous) => previous.width === width && previous.axisHeight === axisHeight ? previous : { width, axisHeight });
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    if (table) observer.observe(table);
+    update();
+    return () => observer.disconnect();
+  }, [tableStackRef]);
+  const chart = { width: viewport.width, height: viewport.axisHeight + 56, left: 28, right: 26, top: 20, bottom: 36 };
+  const plotW = Math.max(1, chart.width - chart.left - chart.right);
+  const plotH = viewport.axisHeight;
   const axisY = chart.height - chart.bottom;
   const yTop = chart.top;
   const maxValue = Math.max(1, ...[darkY, thd, limit].filter(Number.isFinite));
   const darkYRatio = Number.isFinite(darkY) ? clamp(darkY / maxValue, 0, 1) : 0;
   const darkYX = chart.left + clamp(0.14 + darkYRatio * 0.28, 0.14, 0.46) * plotW;
-  const greenRightX = clamp(chart.left + 0.52 * plotW, darkYX + 110, chart.left + 0.62 * plotW);
-  const curveEndX = chart.left + plotW - 12;
-  const rightPeakX = chart.left + plotW - 76;
-  const rightValleyX = chart.left + plotW - 150;
+  const greenRightX = chart.left + 0.53 * plotW;
+  const x = (ratio: number) => chart.left + ratio * plotW;
+  const y = (ratio: number) => axisY - ratio * plotH;
+  // Shared horizontal tangents at the valley and rear peak keep the second
+  // half smooth at every container width; this remains a metering schematic.
   const curvePath = [
     `M ${chart.left} ${axisY}`,
-    `C ${chart.left + 48} ${axisY - 92}, ${chart.left + 120} ${axisY - 124}, ${chart.left + 170} ${axisY - 96}`,
-    `C ${chart.left + 234} ${axisY - 60}, ${chart.left + 260} ${axisY - 4}, ${chart.left + 336} ${axisY - 1}`,
-    `C ${chart.left + 410} ${axisY - 2}, ${rightValleyX - 34} ${axisY - 28}, ${rightValleyX} ${axisY - 36}`,
-    `C ${rightValleyX + 22} ${axisY - 42}, ${rightPeakX - 12} ${axisY - 32}, ${rightPeakX} ${axisY - 32}`,
-    `C ${curveEndX - 42} ${axisY - 32}, ${curveEndX - 12} ${axisY - 24}, ${curveEndX} ${axisY - 8}`,
+    `C ${x(0.07)} ${y(0.38)}, ${x(0.13)} ${y(0.68)}, ${x(0.20)} ${y(0.68)}`,
+    `C ${x(0.27)} ${y(0.68)}, ${x(0.39)} ${y(0)}, ${x(0.53)} ${y(0)}`,
+    `C ${x(0.67)} ${y(0)}, ${x(0.78)} ${y(0.20)}, ${x(0.88)} ${y(0.20)}`,
+    `C ${x(0.98)} ${y(0.20)}, ${x(0.99)} ${y(0.16)}, ${x(0.99)} ${y(0.06)}`,
   ].join(" ");
 
   return (
     <div style={nsDtChartPanelStyle}>
-      <svg viewBox={`0 0 ${chart.width} ${chart.height}`} style={chartSvgStyle} role="img" aria-label="NS LOWBND preview chart">
-        <defs>
-          <linearGradient id="ns-dt-lowbnd-zone" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="#dff7cf" stopOpacity="0.9" />
-            <stop offset="100%" stopColor="#eaf7df" stopOpacity="0.74" />
-          </linearGradient>
-        </defs>
-        <rect x={chart.left - 18} y={chart.top - 14} width={plotW + 34} height={chart.height - 20} rx={8} style={nsDtChartOuterFrameStyle} />
-        <rect x={chart.left} y={yTop} width={greenRightX - chart.left} height={axisY - yTop} style={nsDtChartZoneStyle} />
-        <line x1={chart.left} y1={axisY} x2={chart.left} y2={yTop - 10} style={nsDtAxisLineStyle} />
-        <line x1={chart.left} y1={axisY} x2={chart.left + plotW - 12} y2={axisY} style={nsDtAxisLineStyle} />
-        <path d={`M ${chart.left} ${yTop - 14} L ${chart.left - 5} ${yTop - 4} L ${chart.left + 5} ${yTop - 4} Z`} style={nsDtAxisArrowStyle} />
-        <path d={`M ${chart.left + plotW - 3} ${axisY} L ${chart.left + plotW - 15} ${axisY - 5} L ${chart.left + plotW - 15} ${axisY + 5} Z`} style={nsDtAxisArrowStyle} />
-        <path d={curvePath} style={nsDtDistributionCurveStyle} />
-        <line x1={darkYX} y1={yTop} x2={darkYX} y2={axisY} style={nsDtDarkYLineStyle} />
-        <path d={`M ${chart.left} ${axisY + 8} C ${chart.left + 18} ${axisY + 17}, ${darkYX - 18} ${axisY + 17}, ${darkYX} ${axisY + 8}`} style={nsDtDarkBracketCurveStyle} />
-        <text x={chart.left + 10} y={chart.top + 12} textAnchor="start" style={nsDtAxisLabelStyle}>
-          Pixels #
-        </text>
-        <text x={darkYX - 8} y={chart.top + 10} textAnchor="end" style={nsDtGreenLabelStyle}>
-          Dark Y
-        </text>
-        <text x={chart.left + plotW - 2} y={axisY + 12} textAnchor="start" style={nsDtAxisLabelStyle}>
-          Y
-        </text>
-        <text x={(chart.left + darkYX) / 2} y={axisY + 26} textAnchor="middle" style={nsDtAxisLabelStyle}>
-          {formatNsDtPcntPercent(darkY)}
-        </text>
-      </svg>
+      <div ref={viewportRef} style={{ width: "100%", minWidth: 0, height: chart.height }}>
+        <svg viewBox={`0 0 ${chart.width} ${chart.height}`} style={{ display: "block", width: "100%", height: "100%" }} role="img" aria-label="NS LOWBND preview chart">
+          <defs>
+            <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="var(--colorPaletteGreenBackground1)" stopOpacity="0.9" />
+              <stop offset="100%" stopColor="var(--colorPaletteGreenBackground1)" stopOpacity="0.6" />
+            </linearGradient>
+          </defs>
+          <rect x={chart.left - 18} y={chart.top - 14} width={plotW + 34} height={chart.height - 10} rx={8} style={nsDtChartOuterFrameStyle} />
+          <rect x={chart.left} y={yTop} width={greenRightX - chart.left} height={axisY - yTop} style={{ ...nsDtChartZoneStyle, fill: `url(#${gradientId})` }} />
+          <line x1={chart.left} y1={axisY} x2={chart.left} y2={yTop} style={nsDtAxisLineStyle} />
+          <line x1={chart.left} y1={axisY} x2={chart.left + plotW - 12} y2={axisY} style={nsDtAxisLineStyle} />
+          <path d={`M ${chart.left} ${yTop - 10} L ${chart.left - 4} ${yTop} L ${chart.left + 4} ${yTop} Z`} style={nsDtAxisArrowStyle} />
+          <path d={`M ${chart.left + plotW - 3} ${axisY} L ${chart.left + plotW - 15} ${axisY - 5} L ${chart.left + plotW - 15} ${axisY + 5} Z`} style={nsDtAxisArrowStyle} />
+          <path d={curvePath} style={nsDtDistributionCurveStyle} />
+          <line x1={darkYX} y1={yTop} x2={darkYX} y2={axisY} style={nsDtDarkYLineStyle} />
+          <path d={`M ${chart.left} ${axisY + 4} L ${chart.left} ${axisY + 8} C ${chart.left + 18} ${axisY + 17}, ${greenRightX - 18} ${axisY + 17}, ${greenRightX} ${axisY + 8} L ${greenRightX} ${axisY + 4}`} style={nsDtDarkBracketCurveStyle} />
+          <text x={chart.left + 10} y={chart.top + 12} textAnchor="start" style={nsDtAxisLabelStyle}>
+            Pixels #
+          </text>
+          <text x={greenRightX + 8} y={chart.top + 10} textAnchor="start" style={nsDtGreenLabelStyle}>
+            Dark Y {formatComputedNumber(imageY)}
+          </text>
+          <text x={chart.left + plotW - 2} y={axisY + 12} textAnchor="start" style={nsDtAxisLabelStyle}>
+            Y
+          </text>
+          <text x={(chart.left + greenRightX) / 2} y={axisY + 26} textAnchor="middle" style={nsDtAxisLabelStyle}>
+            {formatNsDtPcntPercent(darkY)}
+          </text>
+        </svg>
+      </div>
     </div>
   );
 }
@@ -15114,21 +15145,6 @@ const nsProbabilityChartCardStyle: CSSProperties = {
   background: "var(--colorNeutralBackground1)",
 };
 
-const nsProbabilityFormulaTextStyle: CSSProperties = {
-  flex: "1 1 auto",
-  marginLeft: "auto",
-  color: "var(--colorNeutralForeground2)",
-  fontSize: 13,
-  textAlign: "right",
-  display: "inline-flex",
-  alignItems: "baseline",
-  justifyContent: "flex-end",
-  flexWrap: "wrap",
-  columnGap: 3,
-  rowGap: 2,
-  minWidth: 0,
-};
-
 const nsProbabilityChartPanelStyle: CSSProperties = {
   display: "flex",
   flexDirection: "column",
@@ -15305,9 +15321,18 @@ const nsDtPanelStyle: CSSProperties = {
   background: "var(--colorNeutralBackground1)",
 };
 
+const nsDtSummaryTextStyle: CSSProperties = {
+  color: "var(--colorBrandForeground1)",
+  fontFamily: "ui-monospace, Consolas, monospace",
+  fontSize: 13,
+  fontWeight: 600,
+};
+
 const nsDtTableStackStyle: CSSProperties = {
   display: "flex",
   flexDirection: "column",
+  flex: "1 0 auto",
+  justifyContent: "center",
   gap: 10,
   width: "100%",
   minWidth: 0,
@@ -15318,7 +15343,7 @@ const nsDtTableStackStyle: CSSProperties = {
 
 const nsDtChartPanelStyle: CSSProperties = {
   display: "flex",
-  alignItems: "center",
+  alignItems: "flex-start",
   justifyContent: "center",
   minWidth: 0,
   flex: "1 1 auto",
@@ -15334,8 +15359,7 @@ const nsDtChartOuterFrameStyle: CSSProperties = {
 };
 
 const nsDtChartZoneStyle: CSSProperties = {
-  fill: "url(#ns-dt-lowbnd-zone)",
-  stroke: "#49c821",
+  stroke: "var(--colorPaletteGreenForeground1)",
   strokeWidth: 1.2,
 };
 
@@ -15359,9 +15383,8 @@ const nsDtDistributionCurveStyle: CSSProperties = {
 };
 
 const nsDtDarkYLineStyle: CSSProperties = {
-  stroke: "#49c821",
+  stroke: "var(--colorPaletteGreenForeground1)",
   strokeWidth: 2.6,
-  filter: "drop-shadow(0 1px 1px rgba(73, 200, 33, 0.35))",
 };
 
 const nsDtDarkBracketCurveStyle: CSSProperties = {
@@ -15377,7 +15400,7 @@ const nsDtAxisLabelStyle: CSSProperties = {
 };
 
 const nsDtGreenLabelStyle: CSSProperties = {
-  fill: "#2db600",
+  fill: "var(--colorPaletteGreenForeground1)",
   fontSize: 10,
   fontWeight: 750,
 };

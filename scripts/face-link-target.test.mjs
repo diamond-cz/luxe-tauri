@@ -1292,6 +1292,70 @@ test('all five locales provide matching NS calculation help strings', () => {
   for (const locale of locales) {
     const resource = JSON.parse(readFileSync(new URL(`../src-tauri/resources/translations/${locale}.json`, import.meta.url), 'utf8'));
     for (const key of keys) assert.ok(resource[`ns_area.${key}`]?.trim(), `${locale}: ${key}`);
+    for (const key of ['ns_probability.summary','ns_probability.bv_interpolation','ns_probability.cdf_interpolation','ns_probability.blend',
+      'ns_dt.image_exif','ns_dt.parameter']) assert.ok(resource[key]?.trim(), `${locale}: ${key}`);
+  }
+});
+
+test('NS Probability header compares recorded EXIF with interpolated probability, and help follows edits', async () => {
+  const fixture = nsFixture();
+  const api = loadSelected(chartPath, ['loadNsProbabilityCurveSource'], {
+    cppGetFieldsAtPath: async (_, path) => fixture.groups.get(path) ?? [],
+  });
+  const source = await api.loadNsProbabilityCurveSource('AE.cpp');
+  const render = nsDtHarness('NsProbabilityCard');
+  let computed;
+  const props = { source, bvValue: '2.5', cdfValue: '7.5', probValue: '123', bvProbValue: '100', cdfProbValue: '200',
+    sourceDraftText: fixture.draft, onSourceDraftTextChange() {}, onComputedChange: value => { computed = value; } };
+  const tree = render(props), summary = tree.props.children[1];
+  assert.match(visibleText(summary), /NS Prob:123->192\.0/);
+  assert.equal(nodesOfType(summary, 'FormulaHelpPopover').length, 1);
+  assert.equal(computed, 192);
+  const helpers = loadSelected('../src/views/mtk/isp6s/ImagePane/NsAreaFormulaDetails.tsx', ['nsFormulaNumber','probabilityTrace']);
+  const { NsProbabilityFormulaDetails } = loadSelected('../src/views/mtk/isp6s/ImagePane/NsProbabilityFormulaDetails.tsx', ['NsProbabilityFormulaDetails'], {
+    ...helpers, useTranslation: () => ({ t }),
+  });
+  const content = NsProbabilityFormulaDetails(nodesOfType(summary, 'NsProbabilityFormulaDetails')[0].props);
+  assert.match(visibleText(content), /256 × 768 \/ 1024192\.0/);
+  assert.match(visibleText(content), /EXIF100\.0200\.0123\.0/);
+  const chart = nodesOfType(tree, 'ProbabilityChart')[0];
+  chart.props.onCellPreview({ curveId: 'bv', fieldId: 'y1' }, '512');
+  const updated = render(props);
+  assert.match(visibleText(updated.props.children[1]), /NS Prob:123->96\.0/);
+  assert.equal(computed, 96);
+  assert.equal(props.probValue, '123');
+});
+
+test('NS DT summary uses image EXIF on the left and current parameter bounds on the right', () => {
+  const render = nsDtHarness('NsDtAreaCard');
+  const tree = render({ source: { thdValue: 16, limitValue: 28, darkYValue: 500, fields: [] },
+    imageThdValue: '160', imageLimitValue: '280' });
+  const summary = tree.props.children[1];
+  assert.equal(visibleText(summary.props.children[0]), '图片EXIF: THD 160 / Limit 280');
+  assert.equal(visibleText(summary.props.children[1]), '参数: THD 16 / Limit 28');
+  assert.deepEqual(summary.props.children[0].props.style, summary.props.children[1].props.style);
+  const missing = render({ source: null, imageThdValue: null, imageLimitValue: null });
+  assert.match(visibleText(missing.props.children[1]), /图片EXIF: THD - \/ Limit -参数: THD - \/ Limit -/);
+});
+
+test('NS DT Dark Y label reads the exact image key independently of metering parameters and aliases', () => {
+  const { readTomlValue } = loadSelected(chartPath, ['readTomlValue']);
+  const { NsDtLowBndChart } = loadSelected(chartPath, ['NsDtLowBndChart'], {
+    useRef: () => ({ current: null }), useId: () => 'dt-y-fixture',
+    useState: initial => [initial, () => {}], useLayoutEffect: () => {},
+  });
+  const render = nsDtHarness();
+  for (const [value, expected] of [['68', '68'], ['0', '0'], ['135.5', '135.5'], [undefined, '-'], ['invalid', '-']]) {
+    const tomlData = { NS_LOWBND_Y: '999', AE_TAG_NS_DT_Y: value };
+    const imageYValue = chartLocalValue('nsDtImageYValue', { tomlData, readTomlValue, useMemo: fn => fn() });
+    const props = { source: { thdValue: 160, limitValue: 280, darkYValue: 500, fields: [] },
+      imageThdValue: '160', imageLimitValue: '280', imageYValue };
+    const chart = () => nodesOfType(render(props), 'Chart')[0].props;
+    assert.equal(visibleText(nodesOfType(NsDtLowBndChart(chart()), 'text')[1]), `Dark Y ${expected}`);
+    nodesOfType(render(props), 'Param')[0].props.onPreview('250');
+    assert.equal(chart().darkY, 250);
+    assert.equal(visibleText(nodesOfType(NsDtLowBndChart(chart()), 'text')[1]), `Dark Y ${expected}`);
+    assert.equal(tomlData.NS_LOWBND_Y, '999', 'a conflicting legacy alias must not replace the requested label source');
   }
 });
 
@@ -1415,6 +1479,8 @@ function nsDtHarness(componentName = 'NsDtAreaCard') {
   const component = loadSelected(chartPath, [componentName], { ...hooks,
     useMemo: fn => fn(),
     useTranslation: () => ({ t }), FormulaHelpPopover: 'FormulaHelpPopover', NsAreaFormulaDetails: 'NsAreaFormulaDetails',
+    NsProbabilityFormulaDetails: 'NsProbabilityFormulaDetails',
+    NsProbabilityCurveChart: 'ProbabilityChart',
     ...(componentName === 'NsNorTAreaCard' ? { EditableNumberTableCell: 'ScalarCell' } : {}),
     NsNorTEvdDefineTable: 'EvdDefine',
     Panel: 'Panel', PanelGroup: 'PanelGroup', ResizeHandle: 'ResizeHandle',

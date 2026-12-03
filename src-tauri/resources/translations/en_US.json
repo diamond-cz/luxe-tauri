@@ -1,4 +1,10 @@
 {
+  "ns_probability.summary": "NS probability comparison",
+  "ns_probability.bv_interpolation": "BV probability interpolation",
+  "ns_probability.cdf_interpolation": "CDF probability interpolation",
+  "ns_probability.blend": "Combined NS probability",
+  "ns_dt.image_exif": "Image EXIF",
+  "ns_dt.parameter": "Parameters",
   "ns_area.summary": "Threshold comparison",
   "ns_area.steps_table": "Calculation overview",
   "ns_area.step": "Step",

@@ -1,4 +1,10 @@
 {
+  "ns_probability.summary": "NS 機率計算對照",
+  "ns_probability.bv_interpolation": "BV 機率內插",
+  "ns_probability.cdf_interpolation": "CDF 機率內插",
+  "ns_probability.blend": "合成 NS 機率",
+  "ns_dt.image_exif": "圖片EXIF",
+  "ns_dt.parameter": "參數",
   "ns_area.summary": "閾值計算對照",
   "ns_area.steps_table": "計算過程",
   "ns_area.step": "步驟",

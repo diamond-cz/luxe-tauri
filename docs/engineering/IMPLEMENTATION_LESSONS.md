@@ -4,6 +4,26 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-03：NS DT三表垂直居中、百分比括号与Dark Y图片值
+
+**亮点**：`ChartMapMode.tsx` 的 `nsDtTableStackStyle` 使用flex扩展与 `justifyContent: center`，将三张表整体置于标题下方内容区中央，复用原尺寸观察器测量三表首尾跨度，纵轴高度仍与表格总高一致。百分比括号终点与绿色区域右边界共用 `greenRightX`，包括内部Dark Y标记，文字按完整跨度居中。父组件通过 `nsDtImageYValue → NsDtAreaCard.imageYValue → NsDtLowBndChart.imageY` 单独传递图片 `AE_TAG_NS_DT_Y`，显示 `Dark Y 68` 等真实值；不新增IPC、缓存或观察器。功能契约同步至 `docs/features/FACE_TABLE_HEATMAP.md`。
+
+**痛点**：表格栈原只取内容高度而贴顶，图表含轴外标注的高度使左侧底部留白集中；括号原只到内部标记线，遗漏绿色区域尾段。原图只写Dark Y，没有图片亮度值。新增数值沿用左侧锚点时，在约181px最窄图宽与 `Pixels #` 重叠；移至内部标记线右侧后截图又发现绿色区域边界穿过数值，最终放到绿色区域右边界外侧，重新检查深浅主题截图。
+
+**闭坑**：表格居中只能改变上下留白，轴高测量必须取首表top至末表bottom，不能取已扩展的整个栈高造成布局反馈。括号与百分比中心必须共用绿色区域边界，不能再次只用内部标记线坐标。Dark Y数值严格取 `AE_TAG_NS_DT_Y`，与参数Pcnt%、THD、Limit及 `NS_LOWBND_Y` 别名隔离；零显示0，缺失/无效显示“-”，切图更新，编辑参数不伪造新图片亮度。该数值只用于标注，不更改现有Target的Y来源优先顺序或计算逻辑。
+
+**验证**：Node22下 `npm run typecheck` 通过；`node --test --test-reporter=spec scripts/face-link-target.test.mjs` 78项通过，新增精确EXIF值/冲突别名/0/小数/缺失/无效与参数预览隔离的行为用例。`python .tmp-ns-mix/check-dt-centering.py` 在完整组件/模拟IPC、深浅主题×DPR1/1.5×三种窗口宽度/最窄图体/分隔条拖动共20布局中，表格中心误差0px，轴高与176px表高误差≤1px，括号终点与绿色区域边界误差≤0.1px；标注无重叠或裁切。另验证图片值切换、缺失/无效/零与参数500→250预览/Escape，Dark Y保持图片68，无pageerror。截图及结果位于忽略目录 `.tmp-ns-mix/ns-dt-centered-*` / `dt-centering-results.json`。未本地编译Rust/Tauri、未在Windows原生窗口或用户真实AE.cpp/图片中验收；未提交/推送。
+
+### 2026-12-03：NS Probability/DT摘要统一与Y Metering曲线适配
+
+**亮点**：`ChartMapMode.tsx` 的Probability摘要复用NorT/BT样式，右侧显示 `NS Prob: 图片EXIF值 -> 当前参数计算值` 和居中问号。新增 `NsProbabilityFormulaDetails.tsx`，复用 `FormulaHelpPopover` 及导出的 `probabilityTrace`，以短公式、EXIF/参数/差值表和BV插值/CDF插值/合成三步表说明结果，编辑预览与重解析沿用原链路。DT摘要左侧改为图片EXIF、右侧为参数，两边共用字体、字重和语义色。`NsDtLowBndChart` 按实际宽度及左侧三表总高生成绘图区，四段比例Bezier保证连接点切线一致；DT分割面板改为内容自适应高度，底部百分比完整放在外框内。新增文案补齐五语言，维护契约同步到 `docs/features/FACE_TABLE_HEATMAP.md`。
+
+**痛点**：原Probability把两条曲线的记录值/计算值挤在常显栏，难以识别最终概率的两种来源；DT原摘要先参数后图片且文字样式不同。计量图原650×208固定坐标再缩放，轴高度随宽度变化，曲线后半段使用固定偏移拼接，连接不平滑。验证夹具曾强制260px面板高，导致新图底部标注被裁，不能用这样的截图判断产品完整显示；移除强制高度，产品同时覆盖分割组件默认100%高度为auto，按内容自然撑开。此图缺少真实像素分布，平滑调整只作用于示意图。
+
+**闭坑**：Probability左值只读 `AE_TAG_NS_PROB`，右值用完整精度的 `BV Prob × CDF Prob / 1024`，显示舍入不回写计算；缺失不能借另一来源填补。DT两侧必须分别读图片与当前参数，不能把用户举例中的28写死或截断参数。问号仅点击/键盘打开且内容按需挂载。观察器只观察本图和表格栈，零尺寸忽略、测量值变化才setState、卸载disconnect；使用 `useId` 隔离SVG渐变，不新增IPC或缓存。图宽变化只重排坐标，轴高保持表格实测值；容器必须留出轴高以外的箭头、比例文字和边框空间。
+
+**验证**：Node22下 `npm run typecheck` 通过，`npm run sync:test` 184项全部通过，新增两项行为用例验证Probability的EXIF123→参数192.0及编辑后96.0、三步代入、DT图片160/280与参数16/28隔离和字体一致，扩展五语言键检查。`python .tmp-ns-mix/check-prob-dt.py` 使用完整组件与模拟IPC，在深浅主题×DPR1/1.5×780/1080/1450三宽度共12布局中验证轴高与表格176px总高误差≤1px、所有SVG文字和图体未裁切、曲线横向单调与连接处C1连续；另验证真实分隔条拖动、折叠后观察器减少一个且展开恢复、概率预览/撤销/Enter提交重解析、EXIF隔离、五语言帮助及Enter/Escape/关闭交互，无pageerror。深浅截图和结果保存在忽略目录 `.tmp-ns-mix/ns-dt-smooth-*`、`ns-prob-help-*`、`prob-dt-results.json`。未本地编译Rust/Tauri，未在Windows原生窗口或用户真实AE.cpp/图片中验收，未提交/推送。
+
 ### 2026-12-03：NS问号按钮对齐与公式帮助表格化
 
 **亮点**：`ChartMapMode.tsx` 将THD对照值的inline-flex从baseline改为center，问号按钮与文字共享同一水平中心线。`NsAreaFormulaDetails.tsx` 改用Face Normal Target相同的简短公式、细横线、常规正文表头与加粗结果样式：上方列FlatTHD/归一化概率及混合式，中部对照EXIF/参数结果/差值，下方NorT三步或BT五步“步骤/数值代入/最终值”表。原完整推导与源码路径移入默认折叠details，保留上轮需求且减少首次阅读量。新增精简表头和展开入口同步五语言，原计算器/插值/来源不变。

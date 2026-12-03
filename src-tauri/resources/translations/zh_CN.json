@@ -1,4 +1,10 @@
 {
+  "ns_probability.summary": "NS 概率计算对照",
+  "ns_probability.bv_interpolation": "BV 概率插值",
+  "ns_probability.cdf_interpolation": "CDF 概率插值",
+  "ns_probability.blend": "合成 NS 概率",
+  "ns_dt.image_exif": "图片EXIF",
+  "ns_dt.parameter": "参数",
   "ns_area.summary": "阈值计算对照",
   "ns_area.steps_table": "计算过程",
   "ns_area.step": "步骤",

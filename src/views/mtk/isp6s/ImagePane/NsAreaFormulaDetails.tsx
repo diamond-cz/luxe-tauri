@@ -38,7 +38,7 @@ export function nsInterpolationTrace(input: number, xValues: number[], yValues: 
   return { mode: "linear" as const, input, left, right, ratio, result: left.y + (right.y - left.y) * ratio };
 }
 
-function probabilityTrace(input: number, curve: Curve | undefined) {
+export function probabilityTrace(input: number, curve: Curve | undefined) {
   if (!curve || ![curve.x0, curve.x1, curve.y0, curve.y1].every(Number.isFinite) || curve.x0 === curve.x1) return null;
   return nsInterpolationTrace(input, [curve.x0, curve.x1], [curve.y0, curve.y1]);
 }

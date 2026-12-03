@@ -1,4 +1,10 @@
 {
+  "ns_probability.summary": "NS olasılık karşılaştırması",
+  "ns_probability.bv_interpolation": "BV olasılığı enterpolasyonu",
+  "ns_probability.cdf_interpolation": "CDF olasılığı enterpolasyonu",
+  "ns_probability.blend": "Birleşik NS olasılığı",
+  "ns_dt.image_exif": "Görüntü EXIF",
+  "ns_dt.parameter": "Parametreler",
   "ns_area.summary": "Eşik karşılaştırması",
   "ns_area.steps_table": "Hesaplama özeti",
   "ns_area.step": "Adım",

@@ -1,4 +1,10 @@
 {
+  "ns_probability.summary": "NS 確率の計算比較",
+  "ns_probability.bv_interpolation": "BV 確率の補間",
+  "ns_probability.cdf_interpolation": "CDF 確率の補間",
+  "ns_probability.blend": "NS 確率の合成",
+  "ns_dt.image_exif": "画像EXIF",
+  "ns_dt.parameter": "パラメータ",
   "ns_area.summary": "しきい値の計算比較",
   "ns_area.steps_table": "計算の概要",
   "ns_area.step": "手順",
