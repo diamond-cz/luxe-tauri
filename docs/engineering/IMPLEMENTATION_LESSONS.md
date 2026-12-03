@@ -4,6 +4,76 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-03：NS问号按钮对齐与公式帮助表格化
+
+**亮点**：`ChartMapMode.tsx` 将THD对照值的inline-flex从baseline改为center，问号按钮与文字共享同一水平中心线。`NsAreaFormulaDetails.tsx` 改用Face Normal Target相同的简短公式、细横线、常规正文表头与加粗结果样式：上方列FlatTHD/归一化概率及混合式，中部对照EXIF/参数结果/差值，下方NorT三步或BT五步“步骤/数值代入/最终值”表。原完整推导与源码路径移入默认折叠details，保留上轮需求且减少首次阅读量。新增精简表头和展开入口同步五语言，原计算器/插值/来源不变。
+
+**痛点**：旧readout按文本baseline对齐Fluent问号按钮，按钮自身高度与字体行高不同，使图标中心偏移；旧详情初次打开即显示4/6组长推导，路径、变量展开和重复代入导致需要滚动才能看到最终结果。改为短加权式与表格先展示结论/中间结果，完整差值推导按需展开；概率为0或区间外时明确采用端点。简表展示没有记录在EXIF的中间量时用“-”，避免借参数值填满图片行。
+
+**闭坑**：简表数值保留一位小数、概率显示百分比，代入最多六位小数，完整计算仍使用原未舍入值；参数与EXIF差值方向不能反转，接近零的一位小数结果不显示负零。BT先平坦后天空两个阶段顺序保留；插值负增量用减号简化表达式。details默认关闭，问号浮层仍仅点击/键盘打开，每卡独立；locale切换、表格换行、编辑后结果和原长推导均需检查。图标对齐只调整NS数值组，未改变Face的共用浮层逻辑，不新增观察器/状态存储。
+
+**验证**：Node22下 `npm run typecheck` 与 `npm run sync:test`（182项）通过，更新已有Area行为检查两张摘要表、3/5步代入、EXIF无中间量和完整推导默认折叠，五语言完整键检查补齐新增文案。`python .tmp-ns-mix/check-compact-help.py` 使用完整组件，在两主题/DPR1与1.5中测量两卡问号与各摘要文字中心差≤1px（1320/960/600三宽度），检查点击后短公式/两表且1320×1000下不需初始滚动、完整推导可再展开、改表后摘要更新为2023.2；五语言×760/420两宽度无浮层越界/缺键，支持Enter/Escape/关闭且无hover触发，无pageerror。截图与结果在忽略目录 `.tmp-ns-mix/ns-compact-help-*` / `ns-compact-header-*` / `compact-help-results.json`。本轮未本地编译Rust/Tauri、未在原生窗口或用户真实参数文件验收；未提交/推送。
+
+### 2026-12-03：NS 两张 Area 公式改为问号打开分步推导
+
+**亮点**：`ChartMapMode.tsx` 的两张Area第二栏默认仅保留BV/NS_EVD及EXIF→计算THD，原长混合公式移入对照值右侧问号。`FormulaHeader.tsx` 从Face现有实现提取 `FormulaHelpPopover` 供两侧复用，保留点击/键盘/关闭/固定定位/窗口边界与内部滚动，推导内容只在打开时挂载。新增同目录 `NsAreaFormulaDetails.tsx`，按NorT四组、BT六组展示BV表插值、概率曲线与归一化、混合中间值/减量及最终EXIF差值；公式、节点差值、输入比例、乘积和实际代入逐步呈现。新说明key同步五语言，功能文档说明当前默认隐藏行为。
+
+**痛点**：旧公式从插值完成后的THD直接进入混合，缺少表格节点/差值/比例过程，且长期占据卡片高度。只补混合表达式仍不能解释2031.5/679.0的由来，必须展示表内插值与两种概率的独立输入；区间外要说明采用端点，不能伪造区间外线性外推。抽取Fluent Popover时其children类型要求固定的Trigger/Surface结构，条件移除整个Surface出现类型错误，改为Surface保持结构、只按open挂载内容，类型检查通过。
+
+**闭坑**：详情是展示层，最终值直接消费原未舍入计算，trace只负责解释并通过与原插值函数对比测试约束；详情最多六位小数不回灌计算。BT天空阶段必须使用平坦混合中间值，最终对照差值为参数减EXIF，不能把表格插值差值与EXIF差值混用。问号不绑定hover，每卡独立默认关闭，正文只在打开时挂载；源码编辑后重新打开必须读取当前参数。共用浮层改动需同时检查Face旧对照表、详情展开和关闭；不新建全局store、定时器或观察器。
+
+**验证**：Node22下 `npm run typecheck` 和 `npm run sync:test`（182项）通过。新增trace与实际插值对比（内部/边界/单点/反向/重复/无效）、共享浮层默认关闭/无hover/内容按需挂载/关闭、五语言完整键测试，更新Area公式回归检查NorT4/BT6组及87.5→81.875两阶段精度。`python .tmp-ns-mix/check-help.py` 使用完整组件在深浅主题验证默认隐藏、悬停不打开、点击/Enter/Escape/关闭/点外部，截图输入−3517下BV差值1000、THD差值32、比例0.483、NorT2031.456及最终EXIF差0.456，BT727.728经天空概率416.5632/1024得679.02265。提交表格改动后详情更新为2023.184；五语言×760/420两宽度浮层无越界/缺键，原Face FormulaHeader对照表与完整推导展开回归通过，无pageerror。截图/结果在忽略目录 `.tmp-ns-mix/ns-*-calculation-help-*` / `formula-help-results.json`。未本地编译Rust/Tauri、未在原生窗口或用户真实文件中验收；未提交/推送。
+
+### 2026-12-03：NS参数表统一编辑、概率图移除重复表格
+
+**亮点**：`ChartMapMode.tsx` 新增 `NsProbabilityTableValueCell`，让NorT平坦概率表与BT天空概率表复用 `EditableNumberTableCell` 的输入预览、Enter/失焦提交、Escape撤销及右键先提交后定位源码。两表通过原 `previewCell/updateCell` 写入同一份参数快照，联动曲线、概率与Target；天空表标题改为 `NS SKY BV Prob`。两张Area的 `NsProbabilityCurveChart` 设置 `showEditor=false`，移除右上角重复表且不再计算其避让区域，独立BV/CDF Probability表保留。Skysup取消title提示，支持单标量原文编辑和保存；扩展共用输入的校验/inputMode选项，默认数字输入行为不变。功能契约同步到 `docs/features/FACE_TABLE_HEATMAP.md`。
+
+**痛点**：此前新增的两组概率表及`.42`为只读，右键仅定位旧值，与用户要求的左侧直接调参不符。布尔/宏无法通过纯数字校验；直接替换整行又可能破坏逗号/注释或相邻字段，所以 `.42` 用 `locateNsSkySuppressionToken/replaceNsSkySuppressionValue` 定位原token并维护byte列，拒绝分隔符、表达式和换行。数字与布尔互转可能改变同一行numeric token次序，`nsNumericSourceFields` 仅在`.42`为数字时将其纳入投影、替换和跳转序列。共用effect的旧测试夹具缺少新增setter，已同步夹具后重跑通过。
+
+**闭坑**：新增数字输入使用原field.value而不是格式化结果，避免舍入后覆盖参数；缺字段不可编辑、不可假跳转。平坦概率预览必须同时影响NorT/BT，天空概率编辑消费独立`.43/.45/.44/.46`；共享输入Escape后跳过该次blur提交。Skysup保存前须提交聚焦内容、原文变化须进入dirty标记，修改后右键使用当前token列；重解析更新来源，关闭/切源清理预览。静态标题/说明不是可编辑参数；本轮不改变既有Skysup与混合算法关系。不新增IPC、观察器或缓存，原文定位复用既有最多3份源码行缓存。
+
+**验证**：Node22下 `npm run typecheck` 与 `npm run sync:test`（179项）全部通过；更新已有概率表测试以验证四字段预览/提交/跳转路由，新增原文替换保留中文注释/CRLF、布尔/宏/字符串与非法输入拒绝、dirty/save与邻接数字定位、原文Escape不提交等行为检查。`python .tmp-ns-mix/check-editable-ns.py` 在深浅主题的完整组件中逐项验证两卡共22个数值输入的聚焦预览/撤销/提交/重解析/右键；平坦概率512预览时NorT最终THD1672.767545、BT692.5884059521485，与Target对照一致，撤销恢复；天空概率预览改变对应曲线路径。另测Skysup false/true/MFALSE/0/MTRUE编辑、无title、非法分隔符拒绝、右键当前路径与列、聚焦点击Save先提交并清除修改标记。确认两图卡内input为0、三种宽度无表格横向溢出、无pageerror，结果及截图在忽略目录 `.tmp-ns-mix/editable-results.json` / `ns-editable-*`。未本地编译Rust/Tauri、未修改用户真实AE.cpp或在原生安装包验收，未提交/推送。
+
+### 2026-12-02：NorT新增平坦概率表、EVD分隔线与NS参数右键定位
+
+**亮点**：`ChartMapMode.tsx` 为Darkest输入外框补右边线，EVD说明按用户要求改为 `1000 base,300=30%)`；新增 `NsFlatProbabilityTable`，在EVD右侧展示Interval、NS_EVD_L/H与当前平坦曲线四个参数。复用 `editableSource.flatProb` 的 `.34/.36/.35/.37`，不复制数据状态。`nsParameterSourceContextMenu` 补齐Skysup、Sky Bv Tbl和平坦概率表的右键跳转，沿用原参数映射/源码选择回调；原可编辑NS表格、图内参数及DT继续使用已有字段跳转。
+
+**痛点**：EVD值外框原来只有下边线，300/50同一行没有分隔；只读新增单元格原来只显示值，缺少contextmenu。数字定位按token/value查找，宏MTRUE/字符串不在数字token列表中，需要传解析器byte列；数字只读显示值还可能与十六进制或完整精度源码不同，选择时必须保留原field.value。三组表格沿用原左右各半面板时，窄列会把Interval/Brightest等表头压断，因此NorT参数侧默认65%、最小60%，内部表头允许换行并保留12px数据/说明字号。
+
+**闭坑**：新增平坦表读取图中实际参数，上限可能是2700，不能写死示例表的3000；x0/x1对应34/36，y0/y1对应35/37。所有有路径的新增只读数值要有右键处理器，缺字段/无效行号/无回调时禁用；原始字符串不放进数字编辑字段序列，跳转使用其独立元数据。保持输入原有提交/撤销行为、静态备注与参数来源区分；EVD备注是用户指定固定例子，保留其末尾右括号。布局验证除总宽外还要检查实际文字及拖到最小参数宽度后的说明边界。
+
+**验证**：Node22下 `npm run typecheck` 与 `npm run sync:test`（177项）通过；新增2项行为测试覆盖两张只读曲线表的四字段右键、概率0、缺字段禁用、同一行重复值ordinal、十六进制源码token保留和宏byte列。`python .tmp-ns-mix/check-ns-param-sources.py` 使用完整组件，两主题/DPR1与1.5/四种宽度共16布局验证三组并列、EVD竖线/备注、平坦表与图内曲线预览/撤销/提交重解析同步；每页逐项实际右键42个参数单元格（包括Probability、NorT、BT、DT及新增只读格）核对paths/行号，另检查原始文本列元数据及最小宽度拖动，无pageerror。截图/结果在忽略目录 `.tmp-ns-mix/ns-nort-flat-prob-*` / `ns-param-source-results.json`。未本地编译Rust/Tauri，未在用户原生安装包内验收实际源码选区或修改用户真实AE.cpp，未提交/推送。
+
+### 2026-12-02：BT 空白区补入 NS Sky Bv Tbl 参数表
+
+**亮点**：`ChartMapMode.tsx` 将BT右侧下半空白区替换为 `NS Sky Bv Tbl` 标题和 `NsSkyBvTable` 2×3网格，行顺序为bv/x0/x1与prob/y0/y1。直接读取 `editableSource.skyProb`，复用图内已有 `.43/.45/.44/.46` 数据和编辑预览，不新增加载、状态、缓存或观察器。新表使用只读输入便于选择复制，0和缺失值分别显示0与“-”；原图内编辑入口保留。
+
+**痛点**：原右半列按两列空格划分，不能直接填六个值，否则会破坏行列或挤动上方Skysup区域。新增三列网格仅跨父表第4–5行，使用26px/最小24px的两行，对齐左侧Pcnt%与说明行；数值读取计算中的curve字段而非旧field.value，使图内尚未提交的预览也能即时显示。
+
+**闭坑**：bv行对应x0/x1（`.43/.45`），prob行对应y0/y1（`.44/.46`），不能按路径升序填格或写死截图数字。新表从既有曲线派生，不能维护第二份可失配状态；复制表的只读输入使用独立可访问名称，不冒充图内原字段编辑器。保留上方`.42`原始文本和左侧两表、备注样式。
+
+**验证**：Node22下 `npm run typecheck` 与 `node --test --test-reporter=spec scripts/face-link-target.test.mjs`（68项）通过。`python .tmp-ns-mix/check-sky-bv-table.py` 使用完整组件，两主题、DPR1/1.5、四种宽度共16场景验证2行3列及对齐/无溢出；图内真实编辑四字段为−5000/−2500/1024/0后，新表正确显示截图数值，另测0概率聚焦预览/Escape、逐项Enter/后台重解析和原右键paths，无pageerror。截图与结果位于忽略目录 `.tmp-ns-mix/ns-bt-sky-bv-table-*` / `sky-bv-table-results.json`。未新增布局镜像单元测试、未本地编译Rust/Tauri、未在用户真实参数文件或原生安装包中验收，未提交/推送。
+
+### 2026-12-02：EVD 说明行与 BT 说明行统一字号
+
+**亮点**：`ChartMapMode.tsx` 将 `nsNorTEvdDefineNoteStyle` 的文字统一为12px、600字重及 `colorNeutralForeground1`；`nsBtMeteringNoteStyle` 继承该基础样式，删除重复的三项字体覆盖。EVD的 `Pcnt%: 120 = 12%, (1000 base)` 与BT说明使用同一字体入口，仅各自保留间距规则。
+
+**痛点**：上一轮只覆盖BT子样式，EVD基样式仍为10px/500，形成同页说明字号不一致。本轮修改共用基础样式，并检查EVD较长文案在其固定行高与最小列宽下的实际文字边界。
+
+**闭坑**：说明字体以后从共用基础样式调整，不再单独覆盖BT字体导致偏差；保留原说明文字、参数路径、输入行为和行高。共用样式也用于右侧空白格，但没有文本，不改变其内容或交互。
+
+**验证**：Node22下 `npm run typecheck` 通过。`python .tmp-ns-mix/check-evd-note.py` 使用完整组件，深浅两主题、DPR1/1.5与960/1080/1280/1500四种宽度共16组检查字体均为12px/600、颜色与BT说明一致，实际文本Range完整位于单元格内，无pageerror；截图/结果在忽略目录 `.tmp-ns-mix/ns-evd-note-readable-*` / `evd-note-results.json`。本轮纯样式修改不新增测试或重复计算回归；未本地编译Rust/Tauri，未在原生窗口验收，未提交/推送。
+
+### 2026-12-02：NS BT 新增 Skysup 原始文本显示并放大说明行
+
+**亮点**：`ChartMapMode.tsx` 将BT左下说明行由10px改为12px/600字重，使用主题前景1提高对比度；右上空白格填入 `NS Skysup en` 标题、`ns_skysup_en` 标签及 `.42` 原始值。`loadNsBTSource` 复用 `loadFieldEntriesAtPath` 加载并严格匹配 `[0][3][1].42`，通过 `skySuppressionField` 保留原始 `FieldEntry.value`；只读输入保留完整文本、可复制且title可查看长值。标题源码跳转范围包含该路径，剩余空格维持原行线对齐。
+
+**痛点**：现有 `firstNumericFieldEntry` 会丢弃MTRUE/MFALSE或字符串，不能用于用户要求的原始文本显示。数字草稿编辑依赖同一行numeric token次序，直接把非数字字段加入 `source.fields` 可能改变邻接字段定位，因此将该展示字段与数字编辑序列分离；原parser结果到达后更新值。底部说明之前继承EVD备注的10px字体，需仅覆盖BT说明样式，避免影响其他备注。
+
+**闭坑**：`.42`与天空曲线的`.43`至`.46`不可混用，缺失标量不能拿子路径或相邻值补齐；保留0、十六进制、宏、布尔及引号原文，不做Number转换。新增值是只读展示，本轮不将其接入概率混合算法或新增通用字符串编辑器。新内容不再放在整列aria-hidden容器中，仅剩余空格隐藏；说明保持固定20示例，原Pcnt%真实值不变。截图/宽度检查同时确认字体确为12px和行列对齐。
+
+**验证**：新增2项Node行为测试覆盖实际加载和JSX显示0/1/MTRUE/MFALSE/0x01/带引号字符串、缺失/子路径拒绝、只读、parser刷新更新与原数字字段序列隔离。Node22下 `npm run typecheck`、`npm run sync:test`（175项）通过。`python .tmp-ns-mix/check-skysup.py` 在完整组件深浅主题及960/1080/1280/1500四种宽度验证MTRUE原文、`.42`只读输入、标题/标签/值对齐、说明12px/600且无溢出；原Pcnt%205提交/重解析及Escape恢复通过，无pageerror。截图与结果在忽略目录 `.tmp-ns-mix/ns-bt-skysup-*` / `skysup-results.json`。未本地编译Rust/Tauri，未读取/修改用户真实AE.cpp、未在原生安装包验收，未提交/推送。
+
 ### 2026-12-02：修正 NS EVD Darkest/Brightest 的参数路径
 
 **亮点**：`ChartMapMode.tsx` 将 `NS_NORT_EVD_DARKEST_PATH` 改为 `[0][3][1].33`，`NS_NORT_EVD_BRIGHTEST_PATH` 改为 `[0][3][1].32`，补充NorT卡片来源回退路径。加载器持有正确标量字段后，原 `NsNorTEvdDefineTable`、预览投影、保存标记和源码跳转自动沿同一个 `FieldEntry` 修正；不新增IPC、持久化结构或计算公式。保留本轮之前图表与BT表格布局修改。

@@ -908,6 +908,153 @@ test('NS loaders separate shared flat probability from BT sky probability and us
   assert.equal(bright.finalThd, 81.875, 'sky stage consumes the flat-mixed value, without rounding');
 });
 
+test('NS BT Skysup display loads the exact .42 scalar as raw text without numeric filtering', async () => {
+  const fixture = nsFixture();
+  for (const value of ['0', '1', 'MTRUE', 'MFALSE', '0x01', '"SKY_PROFILE"']) {
+    const field = { ...fixture.groups.get('[0][3][1].42')[0], value };
+    const api = loadSelected(chartPath, ['loadNsBTSource'], {
+      cppGetFieldsAtPath: async (_, path) => path === '[0][3][1].42' ? [field] : fixture.groups.get(path) ?? [],
+    });
+    const source = await api.loadNsBTSource('AE.cpp');
+    assert.equal(source.skySuppressionField.value, value);
+    assert.equal(source.skySuppressionField.path, '[0][3][1].42');
+    assert.equal(source.fields.some(entry => entry.path === '[0][3][1].42'), false,
+      'raw display-only field must not change numeric token ordinals');
+    const render = nsDtHarness('NsNorTAreaCard');
+    const tree = render({ tone: 'bt', source, bvValue: '5', nsEvdValue: '5' });
+    const cell = nodesOfType(tree, 'ScalarCell').find(node => node.props.ariaLabel === '[0][3][1].42');
+    assert.ok(cell);
+    assert.equal(cell.props.value, value);
+    assert.equal(cell.props.title, undefined, 'raw value cannot produce a hover preview');
+    assert.equal(cell.props.editable, false, 'editing requires a source draft callback');
+    assert.match(visibleText(tree), /NS Skysup enns_skysup_en/);
+    assert.equal(field.value, value);
+  }
+});
+
+test('NS BT missing .42 cannot borrow .43 or a nested field, and parser refresh updates its text', async () => {
+  const fixture = nsFixture();
+  let fields = [{ ...fixture.groups.get('[0][3][1].42')[0], path: '[0][3][1].42.0', value: 'MTRUE' }];
+  const api = loadSelected(chartPath, ['loadNsBTSource'], {
+    cppGetFieldsAtPath: async (_, path) => path === '[0][3][1].42' ? fields : fixture.groups.get(path) ?? [],
+  });
+  const render = nsDtHarness('NsNorTAreaCard');
+  const input = source => nodesOfType(render({ tone: 'bt', source, bvValue: '5', nsEvdValue: '5' }), 'ScalarCell')
+    .find(node => node.props.ariaLabel === '[0][3][1].42').props;
+  const missing = await api.loadNsBTSource('AE.cpp');
+  assert.equal(missing.skySuppressionField, null);
+  assert.equal(input(missing).value, '-');
+  for (const value of ['MTRUE', 'MFALSE', '0']) {
+    fields = [{ ...fixture.groups.get('[0][3][1].42')[0], value }];
+    assert.equal(input(await api.loadNsBTSource('AE.cpp')).value, value);
+  }
+  fields = [];
+  assert.equal(input(await api.loadNsBTSource('AE.cpp')).value, '-');
+});
+
+test('NS editable flat/sky tables route preview, commit and source jumps to their four curve fields', async () => {
+  const fixture = nsFixture();
+  const api = loadSelected(chartPath, ['loadNsNorTSource', 'loadNsBTSource', 'NsFlatProbabilityTable', 'NsSkyBvTable'], {
+    cppGetFieldsAtPath: async (_, path) => fixture.groups.get(path) ?? [],
+    NsProbabilityTableValueCell: 'ProbabilityCell', EditableNumberTableCell: 'Cell',
+  });
+  const Cell = loadSelected(chartPath, ['NsProbabilityTableValueCell'], { EditableNumberTableCell: 'Cell' }).NsProbabilityTableValueCell;
+  const normal = await api.loadNsNorTSource('AE.cpp'), bright = await api.loadNsBTSource('AE.cpp');
+  for (const [component, curve, source, paths] of [
+    [api.NsFlatProbabilityTable, normal.flatProb, normal, ['.34', '.36', '.35', '.37']],
+    [api.NsSkyBvTable, bright.skyProb, bright, ['.43', '.45', '.44', '.46']],
+  ]) {
+    const jumps = [], previews = [], commits = [];
+    const props = { curve, sourceFields: source.fields, editable: true, onSourceJump: (...args) => jumps.push(args),
+      onCellPreview: (...args) => previews.push(args), onCellCommit: (...args) => { commits.push(args); return true; } };
+    const tree = component(props);
+    const inputs = nodesOfType(tree, 'ProbabilityCell').map(node => Cell(node.props));
+    assert.equal(inputs.length, 4);
+    assert.deepEqual(inputs.map(input => input.props.value), [curve.x0, curve.x1, curve.y0, curve.y1].map(String));
+    for (const [i, input] of inputs.entries()) {
+      assert.equal(input.props.editable, true);
+      input.props.onPreview(String(i + 100));
+      assert.equal(input.props.onCommit(String(i + 100)), true);
+      input.props.onSourceJump(input.props.value);
+    }
+    assert.deepEqual(previews, ['x0','x1','y0','y1'].map((fieldId, i) => [fieldId, String(i + 100)]));
+    assert.deepEqual(commits, previews);
+    assert.deepEqual(jumps.map(jump => jump[1].paths[0]), paths.map(path => `[0][3][1]${path}`));
+    for (const [i, jump] of jumps.entries()) {
+      const field = source.fields.find(field => field.path === `[0][3][1]${paths[i]}`);
+      assert.equal(jump[2].selection.line, field.line);
+      assert.equal(jump[2].selection.value, inputs[i].props.value);
+    }
+    const missing = component({ ...props, curve: { ...curve, fields: { ...curve.fields, x0: null } } });
+    const missingCell = Cell(nodesOfType(missing, 'ProbabilityCell')[0].props);
+    assert.equal(missingCell.props.onSourceJump, undefined);
+    assert.equal(missingCell.props.editable, false);
+  }
+});
+
+test('NS Skysup edits preserve source delimiters/comments, support boolean/macros/strings and reject expressions', () => {
+  const api = loadSelected(chartPath, ['replaceNsSkySuppressionValue', 'locateNsSkySuppressionToken', 'isNsSourceScalarText']);
+  const text = '/* 中文 */ true, 1024, 0, // true must remain\r';
+  const start = new TextEncoder().encode('/* 中文 */ ').length;
+  const field = { path: '[0][3][1].42', value: 'true', line: 1, index: 42, column_start: start, column_end: start + 4 };
+  for (const value of ['false', 'MFALSE', '0', '1', '"SKY_PROFILE"']) {
+    const result = api.replaceNsSkySuppressionValue(text, field, value);
+    assert.equal(result.text, text.replace('true,', `${value},`));
+    assert.equal(result.field.value, value);
+    assert.equal(result.field.column_start, start);
+    assert.equal(result.field.column_end, start + new TextEncoder().encode(value).length);
+    assert.equal(api.locateNsSkySuppressionToken(result.text, result.field).value, value);
+  }
+  for (const invalid of ['', 'true,false', 'true;}', 'x + 1', '"unterminated', 'a\nb']) {
+    assert.equal(api.isNsSourceScalarText(invalid), false);
+    assert.equal(api.replaceNsSkySuppressionValue(text, field, invalid), null);
+  }
+  assert.equal(api.replaceNsSkySuppressionValue('false, false,', { ...field, value: 'false', column_start: 999 }, 'true'), null,
+    'ambiguous changed coordinates cannot replace a guessed token');
+});
+
+test('NS raw Skysup draft changes participate in dirty/save state and do not shift neighboring numeric edits', async () => {
+  const fixture = nsFixture();
+  const api = loadSelected(chartPath, ['loadNsBTSource', 'previewNsNorTSourceFromDraft', 'nsTableHasUnsavedChanges',
+    'replaceNsNorTCellInSourceText'], { cppGetFieldsAtPath: async (_, path) => fixture.groups.get(path) ?? [] });
+  const initial = await api.loadNsBTSource('AE.cpp');
+  const raw = { ...initial.skySuppressionField, value: 'true', column_start: 0, column_end: 4 };
+  const lines = fixture.draft.split('\n'); lines[raw.line - 1] = 'true,';
+  const saved = lines.join('\n');
+  const source = { ...initial, skySuppressionField: raw };
+  assert.equal(api.nsTableHasUnsavedChanges(source, saved, saved), false);
+  lines[raw.line - 1] = 'false,';
+  const draft = lines.join('\n');
+  const projected = api.previewNsNorTSourceFromDraft(source, draft);
+  assert.equal(projected.skySuppressionField.value, 'false');
+  assert.equal(api.nsTableHasUnsavedChanges(projected, draft, saved), true);
+  assert.equal(api.nsTableHasUnsavedChanges(projected, draft, draft), false);
+  const numeric = { ...source.skyProb.fields.x0, line: 1, column_start: 3, column_end: 7, index: 43, value: '1024' };
+  const sameLine = { ...source, fields: [numeric], skySuppressionField: { ...raw, line: 1, value: '0', column_end: 1 } };
+  assert.equal(api.replaceNsNorTCellInSourceText('0, 1024, // leave this', sameLine, numeric, '512'), '0, 512, // leave this');
+  assert.equal(api.replaceNsNorTCellInSourceText('true, 1024, // leave this', { ...sameLine, skySuppressionField: { ...raw, line: 1 } }, numeric, '512'),
+    'true, 512, // leave this');
+});
+
+test('NS raw scalar editor validates input, cancels Escape without blur commit and commits a boolean', () => {
+  const { isNsSourceScalarText } = loadSelected(chartPath, ['isNsSourceScalarText']);
+  const render = nsDtHarness('EditableNumberTableCell');
+  const previews = [], commits = [];
+  const props = { value: 'true', editable: true, ariaLabel: 'skysup', validateValue: isNsSourceScalarText,
+    inputMode: 'text', frameStyle: () => ({}), inputStyle: () => ({}),
+    onPreview: value => previews.push(value), onCommit: value => { commits.push(value); return true; } };
+  const input = () => nodesOfType(render(props), 'input')[0].props;
+  input().onChange({ target: { value: 'false' } });
+  const draft = input();
+  assert.equal(draft.value, 'false'); assert.equal(draft.title, undefined);
+  draft.onKeyDown({ key: 'Escape', preventDefault() {}, currentTarget: { blur: () => draft.onBlur() } });
+  assert.deepEqual(commits, []); assert.equal(input().value, 'true');
+  input().onChange({ target: { value: 'false' } }); input().onBlur();
+  assert.deepEqual(commits, ['false']);
+  input().onChange({ target: { value: 'false, 1' } }); input().onBlur();
+  assert.deepEqual(commits, ['false'], 'a delimiter cannot modify another scalar');
+});
+
 test('NS EVD Darkest reads/edits/jumps to scalar .33 and Brightest to .32, preserving the other column', async () => {
   const fixture = nsFixture(), lines = fixture.draft.split('\n');
   for (const [path, value] of [['[0][3][1].33', '120'], ['[0][3][1].32', '360']]) {
@@ -1063,10 +1210,13 @@ test('Night Scene arrows read exact final-THD EXIF keys independently of aliases
   assert.deepEqual(tomlData, original);
 });
 
-test('NS area second rows expose flat mixing and the subsequent BT sky stage with live values', async () => {
+test('NS area headers keep only the THD comparison and place full calculation in click-only help', async () => {
   const fixture = nsFixture();
   const api = loadSelected(chartPath, ['loadNsNorTSource', 'loadNsBTSource'], {
     cppGetFieldsAtPath: async (_, path) => fixture.groups.get(path) ?? [],
+  });
+  const details = loadSelected('../src/views/mtk/isp6s/ImagePane/NsAreaFormulaDetails.tsx', ['NsAreaFormulaDetails'], {
+    useTranslation: () => ({ t }),
   });
   for (const [tone, source, expected] of [
     ['normal', await api.loadNsNorTSource('AE.cpp'), 'NS_OE_THD = NS_Normal_THD'],
@@ -1075,13 +1225,73 @@ test('NS area second rows expose flat mixing and the subsequent BT sky stage wit
     const render = nsDtHarness('NsNorTAreaCard');
     const tree = render({ tone, source, bvValue: '7.5', nsEvdValue: '2.5', nsNormalFinalThdValue: '726' });
     const secondRow = tree.props.children[1];
-    assert.ok(visibleText(secondRow).includes(expected));
-    assert.match(visibleText(secondRow), /NS_Flat_Prob \/ 1024/);
-    assert.match(visibleText(secondRow), /× 256 \/ 1024/);
+    assert.ok(!visibleText(secondRow).includes(expected), 'full formulas are hidden in the ordinary header');
+    assert.equal(nodesOfType(secondRow, 'FormulaHelpPopover').length, 1);
+    const content = details.NsAreaFormulaDetails(nodesOfType(secondRow, 'NsAreaFormulaDetails')[0].props);
+    const summaryTables = nodesOfType(content, 'table');
+    assert.equal(summaryTables.length, 2);
+    assert.equal(nodesOfType(content, 'details')[0].props.open, undefined, 'the long derivation is collapsed initially');
+    const rows = nodesOfType(summaryTables[0], 'tr');
+    assert.equal(nodesOfType(rows[1], 'td')[0].props.children, '-', 'EXIF has no recorded interpolation value');
+    assert.equal(nodesOfType(rows[2], 'td')[1].props.children, '25.0%');
+    const processRows = nodesOfType(summaryTables[1], 'tr').slice(1);
+    assert.equal(processRows.length, tone === 'bt' ? 5 : 3);
+    assert.match(visibleText(processRows[2]), tone === 'bt' ? /90 × \(1 − 0\.25\) \+ 80 × 0\.2587\.5/ : /70 × \(1 − 0\.25\) \+ 80 × 0\.2572\.5/);
+    assert.match(visibleText(content), /Pflat = 256 \/ 1024 = 0\.25/);
+    assert.match(visibleText(content), /ΔTHD/);
     if (tone === 'bt') {
-      assert.match(visibleText(secondRow), /NS_BT_THD = NS_BrightTone_THD' − \(NS_BrightTone_THD' − NS_Flat_THD\) × NS_SKY_BV_Prob \/ 1024/);
-      assert.match(visibleText(secondRow), /= 87\.5 − \(87\.5 − 80\.0\) × 768 \/ 1024 = 81\.9/);
+      assert.match(visibleText(content), /NS_BrightTone_THD' = NS_BrightTone_THD − ΔTHD × P = 90 − \(2\.5\) = 87\.5/);
+      assert.match(visibleText(content), /NS_BT_THD = NS_BrightTone_THD' − ΔTHD × P = 87\.5 − \(5\.625\) = 81\.875/);
+      assert.equal(nodesOfType(content, 'section').length, 6);
+    } else {
+      assert.equal(nodesOfType(content, 'section').length, 4);
     }
+  }
+});
+
+test('NS interpolation explanation matches the real numeric curve for interior, endpoints, reversed and missing nodes', () => {
+  const { nsInterpolationTrace: trace } = loadSelected('../src/views/mtk/isp6s/ImagePane/NsAreaFormulaDetails.tsx', ['nsInterpolationTrace']);
+  const { interpolateNumericCurve: calculate } = loadSelected(chartPath, ['interpolateNumericCurve']);
+  for (const [x, xs, ys] of [
+    [-3517, [-4000, -3000], [2016, 2048]], [-3517, [-5000, -2500], [1024, 0]],
+    [-3000, [-4000, -3000], [2016, 2048]], [-9000, [-4000, -3000], [2016, 2048]],
+    [1000, [-4000, -3000], [2016, 2048]], [4, [10, 0], [100, 0]], [4, [0, 0, 10], [0, 10, 100]],
+    [5, [0, NaN, 10], [0, 100, 100]], [5, [2], [30]], [5, [], []], [NaN, [0, 10], [0, 10]],
+  ]) {
+    const result = calculate(x, xs, ys), explained = trace(x, xs, ys);
+    if (Number.isNaN(result)) assert.equal(explained, null);
+    else close(explained.result, result);
+  }
+  const screenshot = trace(-3517, [-4000, -3000], [2016, 2048]);
+  close(screenshot.ratio, 0.483); close(screenshot.result, 2031.456);
+});
+
+test('shared formula help stays closed until click and mounts detailed content only when open', () => {
+  let open = false;
+  const { FormulaHelpPopover } = loadSelected('../src/views/mtk/isp6s/ImagePane/FormulaHeader.tsx', ['FormulaHelpPopover'], {
+    useState: () => [open, value => { open = value; }], useTranslation: () => ({ t }),
+    Popover: 'Popover', PopoverTrigger: 'Trigger', PopoverSurface: 'Surface', Button: 'Button',
+    QuestionCircle20Regular: 'Question', Dismiss20Regular: 'Dismiss',
+  });
+  const render = () => FormulaHelpPopover({ label: 'NS calculation', children: 'full steps' });
+  assert.equal(visibleText(render()).includes('full steps'), false);
+  const trigger = nodesOfType(render(), 'Button')[0];
+  assert.equal(trigger.props['aria-expanded'], false);
+  assert.equal(trigger.props.onMouseEnter, undefined);
+  render().props.onOpenChange(null, { open: true });
+  assert.equal(nodesOfType(render(), 'Button')[0].props['aria-expanded'], true);
+  assert.match(visibleText(render()), /full steps/);
+  nodesOfType(render(), 'Button')[1].props.onClick();
+  assert.equal(visibleText(render()).includes('full steps'), false);
+});
+
+test('all five locales provide matching NS calculation help strings', () => {
+  const locales = ['zh_CN', 'zh_TW', 'en_US', 'ja_JP', 'tr_TR'];
+  const keys = ['details','thd_interpolation','flat_probability','flat_blend','sky_probability','sky_blend','result','endpoint','unavailable','precision',
+    'summary','steps_table','step','substitution','table_thd','flat_probability_short','sky_probability_short','endpoint_short','full_details'];
+  for (const locale of locales) {
+    const resource = JSON.parse(readFileSync(new URL(`../src-tauri/resources/translations/${locale}.json`, import.meta.url), 'utf8'));
+    for (const key of keys) assert.ok(resource[`ns_area.${key}`]?.trim(), `${locale}: ${key}`);
   }
 });
 
@@ -1204,6 +1414,8 @@ function nsDtHarness(componentName = 'NsDtAreaCard') {
   };
   const component = loadSelected(chartPath, [componentName], { ...hooks,
     useMemo: fn => fn(),
+    useTranslation: () => ({ t }), FormulaHelpPopover: 'FormulaHelpPopover', NsAreaFormulaDetails: 'NsAreaFormulaDetails',
+    ...(componentName === 'NsNorTAreaCard' ? { EditableNumberTableCell: 'ScalarCell' } : {}),
     NsNorTEvdDefineTable: 'EvdDefine',
     Panel: 'Panel', PanelGroup: 'PanelGroup', ResizeHandle: 'ResizeHandle',
     NsNorTParamTable: 'Param', NsDtLowBndChart: 'Chart', ChevronUp24Regular: 'Up', ChevronDown24Regular: 'Down', Code24Regular: 'Code',
@@ -1358,7 +1570,7 @@ test('NS background parse updates preserve the current input preview and clear i
   ]) {
     let current;
     const ref = { current: { target, value: '257' } };
-    const apply = source => syncSource(name, { source, cellPreviewRef: ref,
+    const apply = source => syncSource(name, { source, cellPreviewRef: ref, setSkySuppressionPreview() {},
       setEditableSource: next => { current = next; }, ...api });
     apply({ ...source }); // Previous save's parser result arrives during the next edit.
     assert.equal(readValue(current), 257);

@@ -27,6 +27,8 @@ import { loadImageTomlFieldsBatchShared, type ImageEntry } from "@/ipc/imageScan
 import type { FieldEntry } from "@/types/cpp_parser";
 import { FaceLinkFormula } from "./FaceLinkFormula";
 import { BackSceneTargetFormula, FaceTargetFormula, NormalTargetFormula } from "./DerivedTargetFormula";
+import { FormulaHelpPopover } from "./FormulaHeader";
+import { NsAreaFormulaDetails } from "./NsAreaFormulaDetails";
 
 type ChartTabId = "MainT" | "HS" | "NS" | "ABL" | "Face" | "Face_FLT" | "Touch";
 type StepperDirection = "up" | "down";
@@ -269,6 +271,7 @@ interface NsNorTSource {
   }>;
   flatProb: NsProbabilityCurve;
   skyProb?: NsProbabilityCurve;
+  skySuppressionField?: FieldEntry | null;
   fields: FieldEntry[];
 }
 
@@ -492,6 +495,7 @@ const NS_NORT_BV_PATH = "[0][3][1][54]" as const;
 const NS_NORT_THD_PATH = "[0][3][1][56]" as const;
 const NS_BT_THD_PATH = "[0][3][1][55]" as const;
 const NS_BT_NS_PCNT_PATH = "[0][3][1].27" as const;
+const NS_BT_SKYSUP_EN_PATH = "[0][3][1].42" as const;
 const NS_BT_SKY_PROB_X0_PATH = "[0][3][1].43" as const;
 const NS_BT_SKY_PROB_Y0_PATH = "[0][3][1].44" as const;
 const NS_BT_SKY_PROB_X1_PATH = "[0][3][1].45" as const;
@@ -2782,6 +2786,7 @@ async function loadNsBTSource(filePath: string): Promise<NsNorTSource> {
     flatProbY0Fields,
     flatProbX1Fields,
     flatProbY1Fields,
+    skySuppressionFields,
     skyProbX0Fields,
     skyProbY0Fields,
     skyProbX1Fields,
@@ -2795,6 +2800,7 @@ async function loadNsBTSource(filePath: string): Promise<NsNorTSource> {
     loadFieldEntriesAtPath(filePath, NS_NORT_FLAT_PROB_Y0_PATH),
     loadFieldEntriesAtPath(filePath, NS_NORT_FLAT_PROB_X1_PATH),
     loadFieldEntriesAtPath(filePath, NS_NORT_FLAT_PROB_Y1_PATH),
+    loadFieldEntriesAtPath(filePath, NS_BT_SKYSUP_EN_PATH),
     loadFieldEntriesAtPath(filePath, NS_BT_SKY_PROB_X0_PATH),
     loadFieldEntriesAtPath(filePath, NS_BT_SKY_PROB_Y0_PATH),
     loadFieldEntriesAtPath(filePath, NS_BT_SKY_PROB_X1_PATH),
@@ -2817,6 +2823,9 @@ async function loadNsBTSource(filePath: string): Promise<NsNorTSource> {
   return {
     bvPath: NS_NORT_BV_PATH,
     thdPath: NS_BT_THD_PATH,
+    // This display field may be a macro, boolean or string literal. Keep its
+    // exact text separate from the numeric table's token projection/editing.
+    skySuppressionField: skySuppressionFields.find((field) => field.path === NS_BT_SKYSUP_EN_PATH) ?? null,
     bvValues: Array.from({ length: columnCount }, (_, index) => parseFiniteNumber(numericBvFields[index]?.value)),
     thdValues: Array.from({ length: columnCount }, (_, index) => parseFiniteNumber(numericThdFields[index]?.value)),
     bvFields: Array.from({ length: columnCount }, (_, index) => numericBvFields[index] ?? null),
@@ -5403,6 +5412,7 @@ function NsProbabilityCurveChart({
   showPercentage = false,
   showTitle = true,
   fitContainer = false,
+  showEditor = true,
   sourceJumpLabelPrefix = "NS.Probability",
   onCellPreview,
   onCellCommit,
@@ -5420,6 +5430,7 @@ function NsProbabilityCurveChart({
   showPercentage?: boolean;
   showTitle?: boolean;
   fitContainer?: boolean;
+  showEditor?: boolean;
   sourceJumpLabelPrefix?: string;
   onCellPreview?: (target: NsProbabilityCurveCellTarget, value: string) => void;
   onCellCommit?: (target: NsProbabilityCurveCellTarget, value: string) => boolean | void;
@@ -5505,7 +5516,7 @@ function NsProbabilityCurveChart({
       return {
         y,
         bounds,
-        overlapsEditor: Boolean(curve) && rectsOverlap(bounds, editorBounds),
+        overlapsEditor: showEditor && Boolean(curve) && rectsOverlap(bounds, editorBounds),
         overlapsPoint: pointCollisionBounds.some((pointBounds) => rectsOverlap(bounds, pointBounds)),
       };
     })
@@ -5523,7 +5534,7 @@ function NsProbabilityCurveChart({
     currentReadoutWidth,
     currentReadoutHeight,
   );
-  const sideReadoutOverlapsEditor = Boolean(curve) && rectsOverlap(sideReadoutRightBounds, editorBounds);
+  const sideReadoutOverlapsEditor = showEditor && Boolean(curve) && rectsOverlap(sideReadoutRightBounds, editorBounds);
   const canPlaceReadoutRight = currentX + 14 + currentReadoutWidth <= chart.width - 8 && !sideReadoutOverlapsEditor;
   const currentReadoutAnchor: "middle" | "start" | "end" = canPlaceReadoutAbove
     ? "middle"
@@ -5538,7 +5549,7 @@ function NsProbabilityCurveChart({
   const candidateReadoutY = canPlaceReadoutAbove
     ? currentReadoutTopY
     : sideReadoutY;
-  const currentReadoutY = fitContainer && curve && rectsOverlap(
+  const currentReadoutY = fitContainer && showEditor && curve && rectsOverlap(
     nsProbabilityReadoutBounds(currentReadoutX, candidateReadoutY, currentReadoutAnchor, currentReadoutWidth, currentReadoutHeight),
     editorBounds,
   ) ? Math.max(candidateReadoutY, editorBounds.bottom + currentReadoutHeight + 4) : candidateReadoutY;
@@ -5599,7 +5610,7 @@ function NsProbabilityCurveChart({
         <text x={chart.width - 12} y={axisY - 7} textAnchor="end" style={b2dXAxisLabelStyle}>{xAxisLabel}</text>
       </svg>
   );
-  const editor = curve && (
+  const editor = showEditor && curve && (
         <NsProbabilityCurveValueGrid
           compactOverlay={fitContainer}
           curveId={curveId}
@@ -5703,6 +5714,8 @@ interface EditableNumberTableCellProps {
   onSourceJump?: (value: string) => void;
   commitBeforeSourceJump?: boolean;
   commitPreviewedValue?: boolean;
+  validateValue?: (value: string) => boolean;
+  inputMode?: "decimal" | "text";
 }
 
 function EditableNumberTableCell({
@@ -5719,6 +5732,8 @@ function EditableNumberTableCell({
   onSourceJump,
   commitBeforeSourceJump = false,
   commitPreviewedValue = false,
+  validateValue = isSourceNumberText,
+  inputMode = "decimal",
 }: EditableNumberTableCellProps) {
   const [draftValue, setDraftValue] = useState(value);
   const [focused, setFocused] = useState(false);
@@ -5740,7 +5755,7 @@ function EditableNumberTableCell({
     const nextValue = draftValue.trim();
     if (nextValue === value.trim() && !commitPreviewedValue) return true;
     if (commitBeforeSourceJump && committedDraftRef.current === nextValue) return true;
-    if (!isSourceNumberText(nextValue)) {
+    if (!validateValue(nextValue)) {
       resetDraft();
       return false;
     }
@@ -5756,7 +5771,7 @@ function EditableNumberTableCell({
   const updateDraft = (nextValue: string) => {
     committedDraftRef.current = null;
     setDraftValue(nextValue);
-    onPreview?.(isSourceNumberText(nextValue.trim()) ? nextValue : value);
+    onPreview?.(validateValue(nextValue.trim()) ? nextValue : value);
   };
 
   return (
@@ -5791,7 +5806,7 @@ function EditableNumberTableCell({
             event.currentTarget.blur();
           }
         }}
-        inputMode="decimal"
+        inputMode={inputMode}
         style={inputStyle(state)}
       />
     </div>
@@ -5860,13 +5875,18 @@ function NsNorTAreaCard({
   initialExpanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
 }) {
+  const { t } = useTranslation();
   const [expanded, setExpanded] = useState(initialExpanded ?? true);
   const [editableSource, setEditableSource] = useState(source);
+  const [skySuppressionPreview, setSkySuppressionPreview] = useState<string | null>(null);
   const cellPreviewRef = useRef<{ target: NsNorTCellTarget; value: string } | null>(null);
   const sourceDraftTextRef = useRef(sourceDraftText ?? "");
 
   useEffect(() => {
-    if (!source) cellPreviewRef.current = null;
+    if (!source) {
+      cellPreviewRef.current = null;
+      setSkySuppressionPreview(null);
+    }
     const preview = cellPreviewRef.current;
     setEditableSource(source && preview ? previewNsNorTSourceTarget(source, preview.target, preview.value) : source);
   }, [source]);
@@ -5884,9 +5904,7 @@ function NsNorTAreaCard({
   const computation = calculateNsAreaComputation(editableSource, bv, nsEvd);
   const {
     interpolatedThd,
-    flatThd,
     interpolatedProb,
-    flatMixedThd,
     interpolatedSkyProb,
     finalThd: computedFinalThd,
   } = computation;
@@ -5912,6 +5930,7 @@ function NsNorTAreaCard({
     : null;
   const nsPcntSetting = editableSource?.flatSettings.nsPcnt ?? null;
   const flatThdSetting = editableSource?.flatSettings.flatThd ?? null;
+  const skySuppressionValue = editableSource?.skySuppressionField?.value ?? "-";
   const probabilityInput = isBt ? bv : nsEvd;
   const areaTitle = isBt ? "NS BT Area" : "NS NorT Area";
   const sourceLabel = isBt ? "NS.BT" : "NS.NorT";
@@ -5929,30 +5948,16 @@ function NsNorTAreaCard({
   const chartProbability = isBt ? interpolatedSkyProb : interpolatedProb;
   const probabilityCurve = isBt ? editableSource?.skyProb : editableSource?.flatProb;
   const probabilityTargetKind = isBt ? "skyProb" : "flatProb";
-  const mixStages = [{
-    resultLabel: isBt ? "NS_BrightTone_THD'" : "NS_OE_THD",
-    inputLabel: thdPanelTitle,
-    inputValue: interpolatedThd,
-    probabilityLabel: "NS_Flat_Prob",
-    probability: interpolatedProb,
-    result: flatMixedThd,
-  }, ...(isBt ? [{
-    resultLabel: "NS_BT_THD",
-    inputLabel: "NS_BrightTone_THD'",
-    inputValue: flatMixedThd,
-    probabilityLabel: "NS_SKY_BV_Prob",
-    probability: interpolatedSkyProb,
-    result: computedFinalThd,
-  }] : [])];
   const canEdit = Boolean(onSourceDraftTextChange && sourceDraftText !== null && sourceDraftText !== undefined);
   const activeThdIndexes = editableSource ? locateLinearInterpolationIndexes(bv, editableSource.bvValues) : new Set<number>();
   const sourcePaths = editableSource?.fields.length
-    ? Array.from(new Set(editableSource.fields.map((field) => field.path)))
+    ? Array.from(new Set([...editableSource.fields.map((field) => field.path), ...(isBt ? [NS_BT_SKYSUP_EN_PATH] : [])]))
     : isBt
       ? [
           NS_NORT_BV_PATH,
           NS_BT_THD_PATH,
           NS_BT_NS_PCNT_PATH,
+          NS_BT_SKYSUP_EN_PATH,
           NS_NORT_FLAT_THD_PATH,
           NS_NORT_FLAT_PROB_X0_PATH,
           NS_NORT_FLAT_PROB_Y0_PATH,
@@ -5976,8 +5981,9 @@ function NsNorTAreaCard({
           NS_NORT_FLAT_PROB_Y1_PATH,
         ];
 
-  const tableDirty = useMemo(() => nsTableHasUnsavedChanges(editableSource, sourceDraftText, sourceSavedText),
-    [editableSource, sourceDraftText, sourceSavedText]);
+  const tableDirty = useMemo(() => nsTableHasUnsavedChanges(editableSource, sourceDraftText, sourceSavedText)
+    || (skySuppressionPreview !== null && skySuppressionPreview !== editableSource?.skySuppressionField?.value),
+    [editableSource, sourceDraftText, sourceSavedText, skySuppressionPreview]);
 
   const previewCell = (target: NsNorTCellTarget, nextValue: string) => {
     const trimmed = nextValue.trim();
@@ -6002,6 +6008,18 @@ function NsNorTAreaCard({
     onSourceDraftTextChange?.(nextText);
     onSourcePreviewChange?.(null);
     setEditableSource((current) => current ? updateNsNorTSourceTarget(current, target, field, trimmed) : current);
+    return true;
+  };
+
+  const updateSkySuppression = (nextValue: string): boolean => {
+    const field = editableSource?.skySuppressionField;
+    if (!editableSource || !field) return false;
+    const result = replaceNsSkySuppressionValue(sourceDraftTextRef.current, field, nextValue);
+    if (!result) return false;
+    sourceDraftTextRef.current = result.text;
+    setSkySuppressionPreview(null);
+    onSourceDraftTextChange?.(result.text);
+    setEditableSource((current) => current ? { ...current, skySuppressionField: result.field } : current);
     return true;
   };
 
@@ -6048,21 +6066,16 @@ function NsNorTAreaCard({
             <span style={hsWeightWetValueStyle}>{formatComputedNumber(sourceFinalThd)}</span>
             <span>-&gt;</span>
             <span style={hsWeightInterpolatedValueStyle}>{formatOneDecimalNumber(computedFinalThd)}</span>
+            <FormulaHelpPopover label={`${areaTitle} · ${t("ns_area.details")}`} width={800}>
+              <NsAreaFormulaDetails source={editableSource} calculation={computation} bv={bv} nsEvd={nsEvd} recordedThd={sourceFinalThd} isBt={isBt} />
+            </FormulaHelpPopover>
           </span>
         </div>
-        {mixStages.map((stage) => (
-          <div key={stage.resultLabel} style={nsAreaMixStageStyle}>
-            <div>{stage.resultLabel} = {stage.inputLabel} − ({stage.inputLabel} − NS_Flat_THD) × {stage.probabilityLabel} / 1024</div>
-            <div>
-              = {formatOneDecimalNumber(stage.inputValue)} − ({formatOneDecimalNumber(stage.inputValue)} − {formatOneDecimalNumber(flatThd)}) × {formatComputedNumber(stage.probability)} / 1024 = <strong style={hsWeightInterpolatedValueStyle}>{formatOneDecimalNumber(stage.result)}</strong>
-            </div>
-          </div>
-        ))}
       </div>
       {expanded && (
         editableSource ? (
           <PanelGroup direction="horizontal" autoSaveId={isBt ? "isp6s-ns-bt-split-v2" : "isp6s-ns-nort-split-v2"} className="flex h-full w-full min-w-0 items-stretch">
-            <Panel defaultSize={50} minSize={40} className="min-w-0">
+            <Panel defaultSize={isBt ? 50 : 65} minSize={isBt ? 40 : 60} className="min-w-0">
               <div style={nsNorTPanelStyle}>
                 <div style={nsNorTPanelHeaderStyle}>
                   <span>{thdPanelTitle}</span>
@@ -6087,7 +6100,7 @@ function NsNorTAreaCard({
                               paths: [editableSource.bvFields[index]?.path ?? editableSource.bvPath],
                               jump_to: "first",
                               highlight: "ranges",
-                            }, sourceJumpDetails(editableSource.fields, editableSource.bvFields[index]!, currentValue))
+                            }, sourceJumpDetails(nsNumericSourceFields(editableSource), editableSource.bvFields[index]!, currentValue))
                           : undefined}
                       />
                     ))}
@@ -6107,7 +6120,7 @@ function NsNorTAreaCard({
                               paths: [editableSource.thdFields[index]?.path ?? editableSource.thdPath],
                               jump_to: "first",
                               highlight: "ranges",
-                            }, sourceJumpDetails(editableSource.fields, editableSource.thdFields[index]!, currentValue))
+                            }, sourceJumpDetails(nsNumericSourceFields(editableSource), editableSource.thdFields[index]!, currentValue))
                           : undefined}
                       />
                     ))}
@@ -6118,6 +6131,7 @@ function NsNorTAreaCard({
                         {flatThdSetting && (
                           <NsNorTParamTable
                             title="NS Flat THD"
+                            compact={!isBt}
                             label="Flat THD"
                             value={flatThdSetting.field?.value ?? formatInputNumber(flatThdSetting.value)}
                             editable={canEdit && Boolean(flatThdSetting.field)}
@@ -6130,13 +6144,14 @@ function NsNorTAreaCard({
                                   paths: [flatThdSetting.field?.path ?? flatThdSetting.path],
                                   jump_to: "first",
                                   highlight: "ranges",
-                                }, sourceJumpDetails(editableSource.fields, flatThdSetting.field!, currentValue))
+                                }, sourceJumpDetails(nsNumericSourceFields(editableSource), flatThdSetting.field!, currentValue))
                               : undefined}
                           />
                         )}
                         {nsPcntSetting && (
                           <NsNorTParamTable
                             title={meteringTitle}
+                            compact={!isBt}
                             label="Pcnt%"
                             value={nsPcntSetting.field?.value ?? formatInputNumber(nsPcntSetting.value)}
                             editable={canEdit && Boolean(nsPcntSetting.field)}
@@ -6149,21 +6164,47 @@ function NsNorTAreaCard({
                                   paths: [nsPcntSetting.field?.path ?? nsPcntSetting.path],
                                   jump_to: "first",
                                   highlight: "ranges",
-                                }, sourceJumpDetails(editableSource.fields, nsPcntSetting.field!, currentValue))
+                                }, sourceJumpDetails(nsNumericSourceFields(editableSource), nsPcntSetting.field!, currentValue))
                               : undefined}
                           />
                         )}
                         {isBt && <div style={nsBtMeteringNoteStyle}>1000base,20=highest 2%</div>}
                       </div>
                       {isBt && (
-                        <div aria-hidden="true" style={nsBtParamBlankTableStyle}>
-                          <div style={nsNorTParamTitleStyle} />
-                          <div style={nsNorTParamLabelStyle} />
-                          <div style={nsNorTParamLabelStyle} />
-                          <div style={nsNorTParamTitleStyle} />
-                          <div style={nsNorTParamLabelStyle} />
-                          <div style={nsNorTParamLabelStyle} />
-                          <div style={nsNorTEvdDefineNoteStyle} />
+                        <div style={nsBtParamSideTableStyle}>
+                          <div style={nsNorTParamTitleStyle}>NS Skysup en</div>
+                          <div style={nsNorTParamLabelStyle}>ns_skysup_en</div>
+                          <EditableNumberTableCell
+                            ariaLabel={NS_BT_SKYSUP_EN_PATH}
+                            value={skySuppressionValue}
+                            editable={canEdit && Boolean(editableSource.skySuppressionField)}
+                            validateValue={isNsSourceScalarText}
+                            inputMode="text"
+                            frameStyle={({ focused }) => nsNorTParamValueCellFrameStyle(focused)}
+                            inputStyle={({ editable }) => nsNorTParamValueCellInputStyle(editable)}
+                            onPreview={(value) => setSkySuppressionPreview(value === skySuppressionValue ? null : value)}
+                            onCommit={updateSkySuppression}
+                            onSourceJump={editableSource.skySuppressionField && editableSource.skySuppressionField.line > 0 && onSourceJump ? (value) => {
+                              const field = editableSource.skySuppressionField!;
+                              const current = locateNsSkySuppressionToken(sourceDraftTextRef.current, { ...field, value });
+                              onSourceJump("NS.BT.ns_skysup_en", { paths: [field.path], jump_to: "first", highlight: "ranges" }, {
+                                selection: { line: field.line, value, ordinal: 0,
+                                  columnStart: current?.columnStart ?? field.column_start,
+                                  columnEnd: current?.columnEnd ?? field.column_end },
+                              });
+                            } : undefined}
+                            commitBeforeSourceJump
+                            commitPreviewedValue
+                          />
+                          <div style={nsNorTParamTitleStyle}>NS SKY BV Prob</div>
+                          <NsSkyBvTable
+                            curve={editableSource.skyProb ?? null}
+                            sourceFields={nsNumericSourceFields(editableSource)}
+                            editable={canEdit}
+                            onCellPreview={(fieldId, value) => previewCell({ kind: "skyProb", fieldId }, value)}
+                            onCellCommit={(fieldId, value) => updateCell({ kind: "skyProb", fieldId }, value)}
+                            onSourceJump={onSourceJump}
+                          />
                         </div>
                       )}
                       {nsEvdDefine && (
@@ -6183,15 +6224,25 @@ function NsNorTAreaCard({
                                 paths: [nsEvdDefine.intervalDarkest.field?.path ?? NS_NORT_EVD_DARKEST_PATH],
                                 jump_to: "first",
                                 highlight: "ranges",
-                              }, sourceJumpDetails(editableSource.fields, nsEvdDefine.intervalDarkest.field!, currentValue))
+                              }, sourceJumpDetails(nsNumericSourceFields(editableSource), nsEvdDefine.intervalDarkest.field!, currentValue))
                             : undefined}
                           onIntervalBrightestSourceJump={nsEvdDefine.intervalBrightest.field && onSourceJump
                             ? (currentValue) => onSourceJump("NS.NorT.ns_evd_interval.brightest", {
                                 paths: [nsEvdDefine.intervalBrightest.field?.path ?? NS_NORT_EVD_BRIGHTEST_PATH],
                                 jump_to: "first",
                                 highlight: "ranges",
-                              }, sourceJumpDetails(editableSource.fields, nsEvdDefine.intervalBrightest.field!, currentValue))
+                              }, sourceJumpDetails(nsNumericSourceFields(editableSource), nsEvdDefine.intervalBrightest.field!, currentValue))
                             : undefined}
+                        />
+                      )}
+                      {!isBt && (
+                        <NsFlatProbabilityTable
+                          curve={editableSource.flatProb}
+                          sourceFields={nsNumericSourceFields(editableSource)}
+                          editable={canEdit}
+                          onCellPreview={(fieldId, value) => previewCell({ kind: "flatProb", fieldId }, value)}
+                          onCellCommit={(fieldId, value) => updateCell({ kind: "flatProb", fieldId }, value)}
+                          onSourceJump={onSourceJump}
                         />
                       )}
                     </div>
@@ -6200,7 +6251,7 @@ function NsNorTAreaCard({
               </div>
             </Panel>
             <ResizeHandle direction="horizontal" size={8} />
-            <Panel defaultSize={50} minSize={20} className="min-w-0">
+            <Panel defaultSize={isBt ? 50 : 35} minSize={20} className="min-w-0">
               <div style={nsProbabilityChartCardStyle}>
                 <div style={nsNorTPanelHeaderStyle}>
                   <span>{probTitle}</span>
@@ -6209,6 +6260,7 @@ function NsNorTAreaCard({
                 {probabilityCurve && <NsProbabilityCurveChart
                   title={probTitle}
                   showTitle={false}
+                  showEditor={false}
                   fitContainer
                   xAxisLabel={probXAxisLabel}
                   currentLabel={probXAxisLabel}
@@ -12517,6 +12569,13 @@ function nsTableHasUnsavedChanges(
   savedText: string | null | undefined,
 ): boolean {
   if (!source || !draftText || !savedText) return false;
+  const numericFields = "bvValues" in source ? nsNumericSourceFields(source) : source.fields;
+  if ("bvValues" in source && source.skySuppressionField) {
+    const field = source.skySuppressionField;
+    const current = locateNsSkySuppressionToken(draftText, field, true)?.value;
+    const saved = locateNsSkySuppressionToken(savedText, field, true)?.value;
+    if (saved !== undefined && (current !== saved || field.value !== saved)) return true;
+  }
   const pending: Array<{ value: number; field: FieldEntry | null | undefined }> = [];
   const curves = "bv" in source ? [source.bv, source.cdf] : [source.flatProb, ...(source.skyProb ? [source.skyProb] : [])];
   for (const curve of curves) {
@@ -12533,8 +12592,8 @@ function nsTableHasUnsavedChanges(
   }
   return pending.some(({ field, value }) => {
     if (!field) return false;
-    const draft = sourceFieldNumber(draftText, field, source.fields);
-    const saved = sourceFieldNumber(savedText, field, source.fields);
+    const draft = sourceFieldNumber(draftText, field, numericFields);
+    const saved = sourceFieldNumber(savedText, field, numericFields);
     return Number.isFinite(saved) && ((Number.isFinite(draft) && draft !== saved) || (Number.isFinite(value) && value !== saved));
   });
 }
@@ -12702,11 +12761,17 @@ function previewNsNorTSourceFromDraft(
   preview: NsAreaCellPreview | null = null,
 ): NsNorTSource | null {
   if (!source) return null;
-  const draft = hsDraftProjection(source.fields, draftText);
+  const rawToken = source.skySuppressionField && draftText
+    ? locateNsSkySuppressionToken(draftText, source.skySuppressionField, true) : null;
+  const rawChanged = rawToken && rawToken.value !== source.skySuppressionField?.value;
+  const skySuppressionField = source.skySuppressionField && rawChanged
+    ? { ...source.skySuppressionField, value: rawToken.value, column_start: rawToken.columnStart, column_end: rawToken.columnEnd }
+    : source.skySuppressionField;
+  const draft = hsDraftProjection(nsNumericSourceFields({ ...source, skySuppressionField }), draftText);
   const previewValue = parseFiniteNumber(preview?.value);
   const hasPreview = preview && Number.isFinite(previewValue)
     && source.fields.some((field) => sameFieldEntry(field, preview.field));
-  if (!draft && !hasPreview) return source;
+  if (!draft && !hasPreview && !rawChanged) return source;
   // A focused preview changes numeric inputs, but keeps committed field text so
   // Escape can restore it. Committed draft tokens update both value and metadata.
   const field = (entry: FieldEntry | null) => draft ? draft.field(entry) : entry;
@@ -12720,6 +12785,7 @@ function previewNsNorTSourceFromDraft(
   });
   return {
     ...source,
+    skySuppressionField,
     bvValues: source.bvValues.map((item, index) => value(item, source.bvFields[index])),
     thdValues: source.thdValues.map((item, index) => value(item, source.thdFields[index])),
     bvFields: source.bvFields.map(field), thdFields: source.thdFields.map(field),
@@ -12731,8 +12797,44 @@ function previewNsNorTSourceFromDraft(
     ])) as NsNorTSource["flatSettings"],
     flatProb: curve(source.flatProb),
     skyProb: source.skyProb ? curve(source.skyProb) : undefined,
-    fields: draft?.fields ?? source.fields,
+    fields: draft ? source.fields.map((entry) => draft.field(entry)!) : source.fields,
   };
+}
+
+function nsNumericSourceFields(source: NsNorTSource): FieldEntry[] {
+  const raw = source.skySuppressionField;
+  return raw && isSourceNumberText(raw.value) ? [...source.fields, raw].sort(compareFieldEntries) : source.fields;
+}
+
+function isNsSourceScalarText(value: string): boolean {
+  return isSourceNumberText(value)
+    || /^(?:[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*|"(?:[^"\\\r\n]|\\[^\r\n])*"|'(?:[^'\\\r\n]|\\[^\r\n])*')$/.test(value);
+}
+
+function locateNsSkySuppressionToken(text: string, field: FieldEntry, allowChanged = false) {
+  const line = faceSourceLines(text)[field.line - 1];
+  if (line === undefined) return null;
+  const encoder = new TextEncoder();
+  const tokens = Array.from(line.matchAll(/\/\/.*|\/\*.*?\*\/|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[-+]?(?:0[xX][\da-fA-F]+|\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?[uUlLfF]*|[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*/g))
+    .filter((match) => !match[0].startsWith("//") && !match[0].startsWith("/*"))
+    .map((match) => ({ value: match[0], start: match.index!, end: match.index! + match[0].length,
+      columnStart: encoder.encode(line.slice(0, match.index)).length,
+      columnEnd: encoder.encode(line.slice(0, match.index! + match[0].length)).length }));
+  const exact = tokens.find((token) => token.columnStart === field.column_start && (allowChanged || token.value === field.value));
+  const matches = tokens.filter((token) => token.value === field.value);
+  const token = exact ?? (matches.length === 1 ? matches[0] : null);
+  return token && isNsSourceScalarText(token.value) ? { ...token, line } : null;
+}
+
+function replaceNsSkySuppressionValue(text: string, field: FieldEntry, value: string) {
+  const trimmed = value.trim();
+  if (!isNsSourceScalarText(trimmed)) return null;
+  const token = locateNsSkySuppressionToken(text, field);
+  if (!token) return null;
+  const lines = [...faceSourceLines(text)];
+  lines[field.line - 1] = token.line.slice(0, token.start) + trimmed + token.line.slice(token.end);
+  return { text: lines.join("\n"), field: { ...field, value: trimmed, column_start: token.columnStart,
+    column_end: token.columnStart + new TextEncoder().encode(trimmed).length } };
 }
 
 function getHsWeightTargetField(source: HsWeightSource, target: HsWeightCellTarget): FieldEntry | null {
@@ -12984,7 +13086,7 @@ function replaceNsNorTCellInSourceText(
   field: FieldEntry,
   nextValue: string,
 ): string | null {
-  return replaceSourceFieldInSourceText(sourceText, source.fields, field, nextValue);
+  return replaceSourceFieldInSourceText(sourceText, nsNumericSourceFields(source), field, nextValue);
 }
 
 function replaceSourceFieldInSourceText(
@@ -14225,17 +14327,9 @@ const nsAreaFormulaHeaderStyle: CSSProperties = {
   minWidth: 0,
 };
 
-const nsAreaMixStageStyle: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: 3,
-  minWidth: 0,
-  overflowWrap: "anywhere",
-};
-
 const nsNorTOeReadoutStyle: CSSProperties = {
   display: "inline-flex",
-  alignItems: "baseline",
+  alignItems: "center",
   justifyContent: "flex-end",
   flexWrap: "wrap",
   gap: 4,
@@ -14285,7 +14379,7 @@ const nsNorTParamTableBorder = "1px solid color-mix(in srgb, var(--colorNeutralF
 
 const nsNorTParamTablesStyle: CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "minmax(170px, 1fr) minmax(250px, 0.94fr)",
+  gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.3fr)",
   alignItems: "stretch",
   gap: 0,
   marginTop: 10,
@@ -14320,10 +14414,19 @@ const nsBtParamStackStyle: CSSProperties = {
   borderRight: nsNorTParamTableBorder,
 };
 
-const nsBtParamBlankTableStyle: CSSProperties = {
+const nsBtParamSideTableStyle: CSSProperties = {
   display: "grid",
   gridTemplateColumns: "minmax(76px, 1fr) minmax(58px, 0.56fr)",
   gridTemplateRows: "repeat(4, 26px) minmax(24px, 1fr)",
+  minWidth: 0,
+};
+
+const nsSkyBvTableStyle: CSSProperties = {
+  display: "grid",
+  gridColumn: "1 / -1",
+  gridRow: "4 / 6",
+  gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+  gridTemplateRows: "26px minmax(24px, 1fr)",
   minWidth: 0,
 };
 
@@ -14352,7 +14455,7 @@ function nsNorTParamTableStyle(minWidth: number): CSSProperties {
 
 const nsNorTEvdDefineTableStyle: CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "minmax(62px, 0.72fr) repeat(2, minmax(70px, 1fr))",
+  gridTemplateColumns: "minmax(0, 0.85fr) repeat(2, minmax(0, 1fr))",
   gridTemplateRows: "26px 26px 10px 26px 26px",
   width: "100%",
   minWidth: 0,
@@ -14365,22 +14468,27 @@ const nsNorTEvdDefineTableStyle: CSSProperties = {
   boxShadow: "0 1px 0 color-mix(in srgb, var(--colorNeutralForeground1) 8%, transparent)",
 };
 
+const nsFlatProbabilityTableStyle: CSSProperties = {
+  ...nsNorTEvdDefineTableStyle,
+  gridTemplateColumns: "minmax(0, 1.1fr) repeat(2, minmax(0, 1fr))",
+  gridTemplateRows: "26px repeat(3, minmax(26px, 1fr))",
+};
+
 const nsNorTEvdDefineHeaderCellStyle: CSSProperties = {
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
   minWidth: 0,
   boxSizing: "border-box",
-  padding: "0 4px",
+  padding: "0 2px",
   borderRight: nsNorTParamTableBorder,
   borderBottom: nsNorTParamTableBorder,
   background: "var(--colorNeutralBackground1)",
   color: "var(--colorNeutralForeground1)",
-  fontSize: 12,
+  fontSize: 11,
+  lineHeight: "12px",
   fontWeight: 500,
-  overflow: "hidden",
-  textOverflow: "ellipsis",
-  whiteSpace: "nowrap",
+  overflowWrap: "anywhere",
 };
 
 const nsNorTEvdDefineBlankHeaderCellStyle: CSSProperties = {
@@ -14403,9 +14511,9 @@ const nsNorTEvdDefineNoteStyle: CSSProperties = {
   boxSizing: "border-box",
   padding: "0 4px",
   background: "var(--colorNeutralBackground1)",
-  color: "var(--colorNeutralForeground2)",
-  fontSize: 10,
-  fontWeight: 500,
+  color: "var(--colorNeutralForeground1)",
+  fontSize: 12,
+  fontWeight: 600,
 };
 
 const nsBtMeteringNoteStyle: CSSProperties = {
@@ -14532,6 +14640,7 @@ function nsNorTRowHeaderStyle(_strong: boolean): CSSProperties {
 
 function NsNorTParamTable({
   title,
+  compact = false,
   label,
   value,
   editable,
@@ -14542,6 +14651,7 @@ function NsNorTParamTable({
   onSourceJump,
 }: {
   title: string;
+  compact?: boolean;
   label: string;
   value: string;
   editable: boolean;
@@ -14552,9 +14662,9 @@ function NsNorTParamTable({
   onSourceJump?: (value: string) => void;
 }) {
   return (
-    <div style={nsNorTParamTableStyle(minWidth)}>
-      <div style={nsNorTParamTitleStyle}>{title}</div>
-      <div style={nsNorTParamLabelStyle}>{label}</div>
+    <div style={{ ...nsNorTParamTableStyle(minWidth), ...(compact ? { gridTemplateColumns: "minmax(0, 1fr) minmax(0, 0.65fr)" } : {}) }}>
+      <div style={{ ...nsNorTParamTitleStyle, ...(compact ? { fontSize: 11, lineHeight: "12px", padding: "0 2px" } : {}) }}>{title}</div>
+      <div style={{ ...nsNorTParamLabelStyle, ...(compact ? { fontSize: 11, padding: "0 2px" } : {}) }}>{label}</div>
       <EditableNumberTableCell
         value={value}
         editable={editable}
@@ -14567,6 +14677,112 @@ function NsNorTParamTable({
         commitBeforeSourceJump={Boolean(onSourceJump)}
         commitPreviewedValue={Boolean(onSourceJump)}
       />
+    </div>
+  );
+}
+
+interface NsProbabilityTableEditProps {
+  editable?: boolean;
+  onCellPreview?: (fieldId: NsProbabilityCurveFieldId, value: string) => void;
+  onCellCommit?: (fieldId: NsProbabilityCurveFieldId, value: string) => boolean | void;
+}
+
+function NsProbabilityTableValueCell({ fieldId, field, value, ariaLabel, sourceLabel, sourceFields, onSourceJump,
+  editable = false, onCellPreview, onCellCommit, lastRow = false,
+}: NsProbabilityTableEditProps & {
+  fieldId: NsProbabilityCurveFieldId;
+  field: FieldEntry | null | undefined;
+  value: number;
+  ariaLabel: string;
+  sourceLabel: string;
+  sourceFields: FieldEntry[];
+  onSourceJump?: Props["onSourceJump"];
+  lastRow?: boolean;
+}) {
+  return <EditableNumberTableCell
+    ariaLabel={ariaLabel}
+    value={field?.value ?? formatInputNumber(value)}
+    editable={editable && Boolean(field)}
+    frameStyle={({ focused }) => ({ ...nsNorTParamValueCellFrameStyle(focused), borderRight: nsNorTParamTableBorder,
+      borderBottom: lastRow ? "none" : nsNorTParamTableBorder })}
+    inputStyle={({ editable }) => nsNorTParamValueCellInputStyle(editable)}
+    onPreview={(value) => onCellPreview?.(fieldId, value)}
+    onCommit={(value) => onCellCommit?.(fieldId, value)}
+    onSourceJump={field && field.line > 0 && onSourceJump ? (value) => onSourceJump(sourceLabel,
+      { paths: [field.path], jump_to: "first", highlight: "ranges" }, sourceJumpDetails(sourceFields, field, value)) : undefined}
+    commitBeforeSourceJump
+    commitPreviewedValue
+  />;
+}
+
+function NsSkyBvTable({ curve, sourceFields = [], onSourceJump, ...editing }: NsProbabilityTableEditProps & {
+  curve: NsProbabilityCurve | null;
+  sourceFields?: FieldEntry[];
+  onSourceJump?: Props["onSourceJump"];
+}) {
+  const rows: Array<{ label: string; fields: NsProbabilityCurveFieldId[] }> = [
+    { label: "bv", fields: ["x0", "x1"] },
+    { label: "prob", fields: ["y0", "y1"] },
+  ];
+  return (
+    <div role="table" aria-label="NS SKY BV Prob" style={nsSkyBvTableStyle}>
+      {rows.map((row, rowIndex) => (
+        <div key={row.label} role="row" style={{ display: "contents" }}>
+          <div role="rowheader" style={{ ...nsNorTParamLabelStyle, borderBottom: rowIndex === 0 ? nsNorTParamTableBorder : "none" }}>
+            {row.label}
+          </div>
+          {row.fields.map((fieldId) => (
+            <div
+              key={fieldId}
+              role="cell"
+              style={{ display: "contents" }}
+            >
+              <NsProbabilityTableValueCell
+                {...editing}
+                fieldId={fieldId} field={curve?.fields[fieldId]} value={curve?.[fieldId] ?? NaN}
+                ariaLabel={`NS SKY BV Prob.${fieldId}`} sourceLabel={`NS.BT.NS_SKY_BV_Prob.${fieldId}`}
+                sourceFields={sourceFields} onSourceJump={onSourceJump} lastRow={rowIndex === 1}
+              />
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function NsFlatProbabilityTable({ curve, sourceFields, onSourceJump, ...editing }: NsProbabilityTableEditProps & {
+  curve: NsProbabilityCurve;
+  sourceFields: FieldEntry[];
+  onSourceJump?: Props["onSourceJump"];
+}) {
+  const rows: Array<{ label: string; fields: NsProbabilityCurveFieldId[] }> = [
+    { label: "NS EVD", fields: ["x0", "x1"] },
+    { label: "NS flat Prob", fields: ["y0", "y1"] },
+  ];
+  return (
+    <div role="table" aria-label="NS flat Prob" style={nsFlatProbabilityTableStyle}>
+      <div style={{ ...nsNorTParamTitleStyle, background: "color-mix(in srgb, var(--colorPaletteBlueBackground2) 32%, var(--colorNeutralBackground1))" }}>NS flat Prob</div>
+      <div role="row" style={{ display: "contents" }}>
+        {["Interval", "NS_EVD_L", "NS_EVD_H"].map((label) => (
+          <div key={label} role="columnheader" style={nsNorTEvdDefineHeaderCellStyle}>{label}</div>
+        ))}
+      </div>
+      {rows.map((row) => (
+        <div key={row.label} role="row" style={{ display: "contents" }}>
+          <div role="rowheader" style={nsNorTEvdDefineHeaderCellStyle}>{row.label}</div>
+          {row.fields.map((fieldId) => (
+            <div key={fieldId} role="cell" style={{ display: "contents" }}>
+              <NsProbabilityTableValueCell
+                {...editing}
+                fieldId={fieldId} field={curve.fields[fieldId]} value={curve[fieldId]}
+                ariaLabel={`NS flat Prob.${fieldId}`} sourceLabel={`NS.NorT.NS_Flat_Prob.${fieldId}`}
+                sourceFields={sourceFields} onSourceJump={onSourceJump}
+              />
+            </div>
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
@@ -14610,7 +14826,7 @@ function NsNorTEvdDefineTable({
         value={intervalDarkestValue}
         editable={intervalDarkestEditable}
         ariaLabel={intervalDarkestAriaLabel}
-        frameStyle={({ focused }) => nsNorTParamValueCellFrameStyle(focused)}
+        frameStyle={({ focused }) => ({ ...nsNorTParamValueCellFrameStyle(focused), borderRight: nsNorTParamTableBorder })}
         inputStyle={({ editable: cellEditable }) => nsNorTParamValueCellInputStyle(cellEditable)}
         onPreview={onIntervalDarkestPreview}
         onCommit={onIntervalDarkestCommit}
@@ -14630,7 +14846,7 @@ function NsNorTEvdDefineTable({
         commitBeforeSourceJump={Boolean(onIntervalBrightestSourceJump)}
         commitPreviewedValue={Boolean(onIntervalBrightestSourceJump)}
       />
-      <div style={nsNorTEvdDefineNoteStyle}>Pcnt%: 120 = 12%, (1000 base)</div>
+      <div style={{ ...nsNorTEvdDefineNoteStyle, lineHeight: "12px", overflowWrap: "anywhere", textAlign: "center" }}>1000 base,300=30%)</div>
     </div>
   );
 }
