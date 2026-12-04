@@ -4,6 +4,16 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-03：NS Probability独立插值表与三卡响应布局
+
+**亮点**：`ChartMapMode.tsx` 的NS Probability新增左侧BV&CDF参数卡，`NsProbabilityInterpolationTable` 按BV/CDF分别展示标题、Interval/端点名、横轴值与概率四行表；复用 `NsProbabilityTableValueCell`、原FieldEntry和父级预览/提交/保存入口。图内标题及右上角旧表通过既有showTitle/showEditor属性关闭，BV/CDF图启用已有fitContainer绘图。命名容器查询实现宽容器三卡等高并排、中容器参数两表横排在上/两图在下、窄容器全部纵排，避免将主窗口宽度误作源码卡片可用宽度。新增标题补齐五语言，功能契约同步到 `docs/features/FACE_TABLE_HEATMAP.md`。
+
+**痛点**：原BV/CDF图使用430×200坐标系并在右上角叠放编辑表，重复标题和编辑表占用绘图区；移动表格后若仍使用旧缩放与留白，图形在三列布局中会变小。启用真实尺寸后，在约246px图宽、概率1024的验证中发现 `P:1024.0` 顶部越界约1.1px，根因是候选标注允许top>=chart.top-10，而响应式chart.top仅6px；将响应式候选框限制在顶部4px内侧后复测通过。
+
+**闭坑**：八个输入必须分别绑定BV `.38/.40/.39/.41` 与CDF数组 `[12].0/.1`、`[13].0/.1`，不能只按x0/y0名字共用回调。保留原curveId.fieldId.path标签、原始参数文本和缺失只读状态，修改后仍需检查曲线/摘要/帮助/保存一致。容器宽度740/440两级切换需覆盖实际源码卡宽度；SVG绝对填充viewport以免尺寸更新反向撑开自身。尺寸观察器沿用现有比较/零尺寸过滤/卸载disconnect机制，折叠释放BV/CDF两实例，不新增参数缓存或IPC。高/零概率、区间外当前值与窄容器均须检查标注完整显示，不以裁切换取布局适配。
+
+**验证**：Node22下 `npm run typecheck` 通过，`npm run sync:test` 186项全部通过，新增行为用例验证八字段的准确值/曲线归属/提交/源码路径及缺失禁用，原摘要测试改从新参数表触发预览，五语言键检查扩展新标题。`python .tmp-ns-mix/check-prob-layout.py` 使用完整组件/模拟IPC，在深浅主题×DPR1/1.5×1450/1000/780/560/420五宽度检查三卡排布、等高、SVG实际尺寸、无重复标题/图内输入及文字裁切；验证八格预览/Escape/Enter重解析/右键、256→384概率与帮助代入、聚焦保存、区间内外/0及1024概率、五语言×两宽度，并确认折叠观察器减少2、展开恢复，无pageerror。截图和结果保存在忽略目录 `.tmp-ns-mix/ns-prob-three-cards-*` / `prob-layout-results.json`。未本地编译Rust/Tauri，未在Windows原生窗口或用户真实AE.cpp/图片中验收，未提交/推送。
+
 ### 2026-12-03：缩短NS BT计量表标题
 
 **亮点**：`ChartMapMode.tsx` 的BT `meteringTitle` 改为 `NS BT Y Metering%`，复用原四行共享网格和标题样式；功能文档同步当前名称。

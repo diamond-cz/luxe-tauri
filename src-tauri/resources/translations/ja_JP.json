@@ -1,4 +1,5 @@
 {
+  "ns_probability.parameters_title": "BV・CDFパラメーター補間表",
   "ns_probability.summary": "NS 確率の計算比較",
   "ns_probability.bv_interpolation": "BV 確率の補間",
   "ns_probability.cdf_interpolation": "CDF 確率の補間",

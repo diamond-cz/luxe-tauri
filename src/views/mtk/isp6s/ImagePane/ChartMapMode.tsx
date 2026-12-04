@@ -2265,6 +2265,18 @@ export function ChartMapMode({
             transform: translateY(-3px);
             filter: drop-shadow(0 8px 12px color-mix(in srgb, var(--colorNeutralForeground1) 18%, transparent));
           }
+          .chart-map-ns-probability-grid {
+            grid-template-columns: minmax(210px, 0.8fr) repeat(2, minmax(0, 1fr));
+          }
+          @container ns-probability (max-width: 740px) {
+            .chart-map-ns-probability-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .chart-map-ns-probability-parameters { grid-column: 1 / -1; }
+            .chart-map-ns-probability-tables { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          }
+          @container ns-probability (max-width: 440px) {
+            .chart-map-ns-probability-grid,
+            .chart-map-ns-probability-tables { grid-template-columns: minmax(0, 1fr); }
+          }
           @media (prefers-reduced-motion: reduce) {
             .chart-map-content button[aria-label^="Jump to"]:not([data-abl-row="true"]),
             .chart-map-content button[aria-label^="Collapse"],
@@ -5356,14 +5368,34 @@ function NsProbabilityCard({
         </span>
       </div>
       {expanded && <div style={nsProbabilityBodyStyle}>
-        <div style={nsProbabilityChartGridStyle}>
-          <div style={faceProbabilityCurveCardStyle}>
+        <div className="chart-map-ns-probability-grid" style={nsProbabilityChartGridStyle}>
+          <div className="chart-map-ns-probability-parameters" style={nsProbabilityChartCardStyle}>
+            <div style={nsNorTPanelHeaderStyle}>{t("ns_probability.parameters_title")}</div>
+            <div className="chart-map-ns-probability-tables" style={nsProbabilityParameterTablesStyle}>
+              {(["bv", "cdf"] as const).map((curveId) => (
+                <NsProbabilityInterpolationTable
+                  key={curveId}
+                  curveId={curveId}
+                  curve={editableSource?.[curveId] ?? null}
+                  sourceFields={editableSource?.fields ?? []}
+                  editable={canEdit}
+                  onCellPreview={previewCurveCell}
+                  onCellCommit={updateCurveCell}
+                  onSourceJump={onSourceJump}
+                />
+              ))}
+            </div>
+          </div>
+          <div style={nsProbabilityChartCardStyle}>
             <div style={nsNorTPanelHeaderStyle}>
               <span>BV Prob</span>
               <strong>{formatOneDecimalNumber(bvProb)}</strong>
             </div>
             <NsProbabilityCurveChart
               title="BV Prob"
+              showTitle={false}
+              showEditor={false}
+              fitContainer
               xAxisLabel="BV"
               currentLabel="BV"
               currentValue={bv}
@@ -5384,6 +5416,9 @@ function NsProbabilityCard({
             </div>
             <NsProbabilityCurveChart
               title="CDF Prob"
+              showTitle={false}
+              showEditor={false}
+              fitContainer
               xAxisLabel="CDF"
               currentLabel="CDF"
               currentValue={cdf}
@@ -5400,6 +5435,55 @@ function NsProbabilityCard({
         </div>
       </div>}
     </section>
+  );
+}
+
+function NsProbabilityInterpolationTable({ curveId, curve, sourceFields, editable, onCellPreview, onCellCommit, onSourceJump }: {
+  curveId: NsProbabilityCurveId;
+  curve: NsProbabilityCurve | null;
+  sourceFields: FieldEntry[];
+  editable: boolean;
+  onCellPreview?: (target: NsProbabilityCurveCellTarget, value: string) => void;
+  onCellCommit?: (target: NsProbabilityCurveCellTarget, value: string) => boolean | void;
+  onSourceJump?: Props["onSourceJump"];
+}) {
+  const axis = curveId === "bv" ? "BV" : "CDF";
+  const title = `${axis} Prob`;
+  const rows: Array<{ label: string; fields: NsProbabilityCurveFieldId[] }> = [
+    { label: axis, fields: ["x0", "x1"] },
+    { label: "Prob", fields: ["y0", "y1"] },
+  ];
+  return (
+    <div role="table" aria-label={title} style={nsProbabilityInterpolationTableStyle}>
+      <div style={nsNorTGroupedTitleStyle}>{title}</div>
+      <div role="row" style={{ display: "contents" }}>
+        {["Interval", `${axis}_L`, `${axis}_H`].map((label, index) => (
+          <div key={label} role="columnheader" style={{ ...nsNorTEvdDefineHeaderCellStyle,
+            borderRight: index === 2 ? "none" : nsNorTGroupedTableBorder }}>{label}</div>
+        ))}
+      </div>
+      {rows.map((row, rowIndex) => (
+        <div key={row.label} role="row" style={{ display: "contents" }}>
+          <div role="rowheader" style={{ ...nsNorTEvdDefineHeaderCellStyle,
+            borderBottom: rowIndex === 1 ? "none" : nsNorTGroupedTableBorder }}>{row.label}</div>
+          {row.fields.map((fieldId, columnIndex) => {
+            const field = curve?.fields[fieldId];
+            return <div key={fieldId} role="cell" style={{ display: "contents" }}>
+              <NsProbabilityTableValueCell
+                fieldId={fieldId} field={field} value={curve?.[fieldId] ?? NaN}
+                ariaLabel={field ? `${curveId}.${fieldId}.${field.path}` : `${curveId}.${fieldId}`}
+                sourceLabel={`NS.Probability.${curveId}.${fieldId}`}
+                sourceFields={sourceFields} editable={editable} grouped
+                lastColumn={columnIndex === 1} lastRow={rowIndex === 1}
+                onCellPreview={(fieldId, value) => onCellPreview?.({ curveId, fieldId }, value)}
+                onCellCommit={(fieldId, value) => onCellCommit?.({ curveId, fieldId }, value)}
+                onSourceJump={onSourceJump}
+              />
+            </div>;
+          })}
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -5524,7 +5608,7 @@ function NsProbabilityCurveChart({
         overlapsPoint: pointCollisionBounds.some((pointBounds) => rectsOverlap(bounds, pointBounds)),
       };
     })
-    .find((placement) => placement.bounds.top >= chart.top - 10
+    .find((placement) => placement.bounds.top >= (fitContainer ? 4 : chart.top - 10)
       && placement.bounds.bottom <= axisY - 8
       && !placement.overlapsEditor
       && !placement.overlapsPoint);
@@ -14946,15 +15030,35 @@ function nsNorTCellInputStyle(editable: boolean, active: boolean, variant: "curv
 }
 
 const nsProbabilityBodyStyle: CSSProperties = {
-  padding: 12,
+  containerType: "inline-size",
+  containerName: "ns-probability",
+  padding: 10,
   background: "var(--colorNeutralBackground1)",
 };
 
 const nsProbabilityChartGridStyle: CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-  gap: 12,
+  alignItems: "stretch",
+  gap: 10,
   minWidth: 0,
+};
+
+const nsProbabilityParameterTablesStyle: CSSProperties = {
+  display: "grid",
+  alignContent: "start",
+  gap: 10,
+  padding: 10,
+  minWidth: 0,
+};
+
+const nsProbabilityInterpolationTableStyle: CSSProperties = {
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 0.9fr) repeat(2, minmax(0, 1fr))",
+  gridTemplateRows: "repeat(4, minmax(28px, auto))",
+  minWidth: 0,
+  border: nsNorTGroupedTableBorder,
+  borderRadius: 6,
+  overflow: "hidden",
 };
 
 const FACE_PROBABILITY_CARD_GAP = 6;

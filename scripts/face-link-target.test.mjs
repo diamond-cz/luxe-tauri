@@ -1294,7 +1294,7 @@ test('all five locales provide matching NS calculation help strings', () => {
   for (const locale of locales) {
     const resource = JSON.parse(readFileSync(new URL(`../src-tauri/resources/translations/${locale}.json`, import.meta.url), 'utf8'));
     for (const key of keys) assert.ok(resource[`ns_area.${key}`]?.trim(), `${locale}: ${key}`);
-    for (const key of ['ns_probability.summary','ns_probability.bv_interpolation','ns_probability.cdf_interpolation','ns_probability.blend',
+    for (const key of ['ns_probability.parameters_title','ns_probability.summary','ns_probability.bv_interpolation','ns_probability.cdf_interpolation','ns_probability.blend',
       'ns_dt.image_exif','ns_dt.parameter']) assert.ok(resource[key]?.trim(), `${locale}: ${key}`);
   }
 });
@@ -1320,12 +1320,42 @@ test('NS Probability header compares recorded EXIF with interpolated probability
   const content = NsProbabilityFormulaDetails(nodesOfType(summary, 'NsProbabilityFormulaDetails')[0].props);
   assert.match(visibleText(content), /256 × 768 \/ 1024192\.0/);
   assert.match(visibleText(content), /EXIF100\.0200\.0123\.0/);
-  const chart = nodesOfType(tree, 'ProbabilityChart')[0];
-  chart.props.onCellPreview({ curveId: 'bv', fieldId: 'y1' }, '512');
+  const table = nodesOfType(tree, 'InterpolationTable')[0];
+  table.props.onCellPreview({ curveId: 'bv', fieldId: 'y1' }, '512');
   const updated = render(props);
   assert.match(visibleText(updated.props.children[1]), /NS Prob:123->96\.0/);
   assert.equal(computed, 96);
   assert.equal(props.probValue, '123');
+});
+
+test('NS Probability interpolation tables keep eight exact fields and isolate BV and CDF editing', async () => {
+  const fixture = nsFixture();
+  const api = loadSelected(chartPath, ['loadNsProbabilityCurveSource', 'NsProbabilityInterpolationTable'], {
+    cppGetFieldsAtPath: async (_, path) => fixture.groups.get(path) ?? [], NsProbabilityTableValueCell: 'Cell',
+  });
+  const Cell = loadSelected(chartPath, ['NsProbabilityTableValueCell'], { EditableNumberTableCell: 'Input' }).NsProbabilityTableValueCell;
+  const source = await api.loadNsProbabilityCurveSource('AE.cpp');
+  for (const curveId of ['bv', 'cdf']) {
+    const previews = [], commits = [], jumps = [];
+    const props = { curveId, curve: source[curveId], sourceFields: source.fields, editable: true,
+      onCellPreview: (...args) => previews.push(args), onCellCommit: (...args) => { commits.push(args); return true; },
+      onSourceJump: (...args) => jumps.push(args) };
+    const cells = nodesOfType(api.NsProbabilityInterpolationTable(props), 'Cell').map(cell => Cell(cell.props));
+    assert.equal(cells.length, 4);
+    for (const [index, fieldId] of ['x0', 'x1', 'y0', 'y1'].entries()) {
+      const field = source[curveId].fields[fieldId], cell = cells[index].props;
+      assert.equal(cell.value, field.value);
+      assert.equal(cell.ariaLabel, `${curveId}.${fieldId}.${field.path}`);
+      cell.onPreview('512'); assert.equal(cell.onCommit('512'), true); cell.onSourceJump('512');
+      assert.deepEqual(previews[index], [{ curveId, fieldId }, '512']);
+      assert.deepEqual(commits[index], previews[index]);
+      assert.equal(jumps[index][0], `NS.Probability.${curveId}.${fieldId}`);
+      assert.deepEqual(jumps[index][1].paths, [field.path]);
+      assert.equal(jumps[index][2].selection.value, '512');
+    }
+    const missing = nodesOfType(api.NsProbabilityInterpolationTable({ ...props, curve: null }), 'Cell').map(cell => Cell(cell.props));
+    assert.ok(missing.every(cell => !cell.props.editable && cell.props.onSourceJump === undefined));
+  }
 });
 
 test('NS DT summary uses image EXIF on the left and current parameter bounds on the right', () => {
@@ -1483,6 +1513,7 @@ function nsDtHarness(componentName = 'NsDtAreaCard') {
     useTranslation: () => ({ t }), FormulaHelpPopover: 'FormulaHelpPopover', NsAreaFormulaDetails: 'NsAreaFormulaDetails',
     NsProbabilityFormulaDetails: 'NsProbabilityFormulaDetails',
     NsProbabilityCurveChart: 'ProbabilityChart',
+    NsProbabilityInterpolationTable: 'InterpolationTable',
     ...(componentName === 'NsNorTAreaCard' ? { EditableNumberTableCell: 'ScalarCell' } : {}),
     NsNorTEvdDefineTable: 'EvdDefine',
     Panel: 'Panel', PanelGroup: 'PanelGroup', ResizeHandle: 'ResizeHandle',

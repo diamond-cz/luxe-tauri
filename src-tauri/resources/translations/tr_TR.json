@@ -1,4 +1,5 @@
 {
+  "ns_probability.parameters_title": "BV ve CDF enterpolasyon tablosu",
   "ns_probability.summary": "NS olasılık karşılaştırması",
   "ns_probability.bv_interpolation": "BV olasılığı enterpolasyonu",
   "ns_probability.cdf_interpolation": "CDF olasılığı enterpolasyonu",

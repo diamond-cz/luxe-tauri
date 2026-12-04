@@ -1,4 +1,5 @@
 {
+  "ns_probability.parameters_title": "BV & CDF interpolation table",
   "ns_probability.summary": "NS probability comparison",
   "ns_probability.bv_interpolation": "BV probability interpolation",
   "ns_probability.cdf_interpolation": "CDF probability interpolation",

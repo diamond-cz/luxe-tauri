@@ -1,4 +1,5 @@
 {
+  "ns_probability.parameters_title": "BV&CDF参数插值表",
   "ns_probability.summary": "NS 概率计算对照",
   "ns_probability.bv_interpolation": "BV 概率插值",
   "ns_probability.cdf_interpolation": "CDF 概率插值",
