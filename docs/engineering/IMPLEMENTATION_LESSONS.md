@@ -4,6 +4,56 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-04：NS指定参数格默认文字、Tips拆分和图表边界对齐
+
+**亮点**：`ChartMapMode.tsx` 的EVD、Flat概率、Sky概率及Skysup参数格统一透明背景/继承文字色，复用 `plainValue / nsPlainParameterCellStyle`，静态标签和原焦点描边保留。EVD改等宽三列，末行Tips/说明为1:2，Tips与Pcnt%同宽同底，说明改 `1000 base,300=30%`。Normal/BrightTone THD表顶部6px圆角，DT首表顶部和末表底部通过 `roundedTop/roundedBottom` 裁切，Up Limit/Limit值内侧角5px。概率图不再因高度不足回退轴位置，按目标数值格bottom加32px扩展viewport最小高度，Area分割组height=auto。DT图按首/末数值行测量轴高，并根据两列居中布局计算顶部留白，扩展原尺寸观察器而不新增实例、全局状态或IPC。
+
+**痛点**：上一轮轴对齐仍有 `targetY<=height-30` 条件，图体稍矮时回退固定底边距，截图中概率横轴比参数表底提前。DT旧轴高取整组三表top/bottom，500格位于首表第二行，因此即使总高度相同也不能同时对齐500top与280bottom。用固定translate补偿会随容器高度变化失效，本次根据值行跨度/表格跨度/首值偏移计算SVG上边距，两侧内容均居中，在额外400px高容器也通过。浏览器检验首次用Playwright的SVG line bounding_box，包含3px描边比几何轴线多约1.5px，改为DOM几何位置测量后确认真实对齐，未改产品轴线绕过检验。
+
+**闭坑**：plainValue必须覆盖命中及聚焦状态的颜色，不能取消输入预览、保存、源码跳转或字体继承；仅修改指定列，Flat THD/Metering和BV/THD大表保留原主题角色。Tips不得再用跨整列说明，拆分后必须仍共享四行轨道。动态轴底边由实际末数值格确定，视口高度扩展不能改变参数表自身尺寸；折叠时观察器disconnect，展开重新测量。DT对齐使用绿区/坐标轴几何top/bottom而非箭头尖端或外装饰框，表格整体仍居中；图体完整包含括号、百分比、Dark Y值，不更改Target或EXIF来源。
+
+**验证**：Node22下 `npm run typecheck` 通过，`npm run sync:test` 189项全部通过，扩展既有Flat/Sky/EVD行为检查透明/继承色并继续运行全部编辑/来源用例。`python .tmp-ns-mix/check-cell-edges.py` 使用完整组件和模拟IPC，深浅主题×DPR1/1.5×780/1070/1320/1600宽度、三组分隔条拖动、额外400px DT高度及折叠展开等共36布局检查Tips精确比例/表头对齐、指定参数格颜色、各圆角、概率轴与末格bottom误差≤1px；DT最大top误差约0.089px、bottom约0.129px，表格组仍居中，SVG文字无裁切。另测平坦概率预览/Escape/提交/重解析/右键、Skysup原文修改/还原/保存与 `.42` 跳转，三卡折叠各释放一个观察器、展开恢复，无pageerror。自然内容高度截图与结果在忽略目录 `.tmp-ns-mix/ns-cell-edges-*` / `cell-edges-results.json`；未给Area截图强制高度。未本地编译Rust/Tauri、未在Windows原生窗口或用户真实文件中验收，未提交/推送。
+
+### 2026-12-04：NS四图当前点标注合并与表格底边对齐
+
+**亮点**：`ChartMapMode.tsx` 的BV/CDF插值表八个数值格通过 `plainBackground` 设置透明，保留静态标签背景与字重/焦点；原编辑/跳转组件复用。四张概率图共享新展示辅助函数 `layoutNsProbabilityPointLabel`，空间足够时输入值在概率值上方、两行冒号/数值共列，空间不足时显示 `BV,P:801,497.1` 等合并文本；移除横轴下旧当前值，Area百分比仍在标题中。BV/CDF图通过共享表格ref对齐CDF末格底边，NorT/BT图按各自参数表末格底边对齐；扩展既有ResizeObserver同时观察表格容器，复用宽高比较和卸载disconnect，不新增计时器、缓存或IPC。
+
+**痛点**：原图将当前输入固定放在横轴下、概率放在当前点附近，无法直观看出两者对应；旧横轴用固定48px底边距，和左侧实际表高无关。仅使用整表外框bottom会比用户指定的末格底边多1px，现读取最后输入外框bottom。最窄列端点刻度错行时，最初28px底边距裁切末行约1.8px，改为自身32px留白、对齐目标须留至少30px后复测无裁切。截图夹具强制低图体只用于验证合并标注，最后仅截取图本身，避免把人为低高导致左表裁切当成产品效果。
+
+**闭坑**：背景透明例外仅BV/CDF参数表八格，不能全局移除NS所有轴/命中底色。底边对齐仅在参数表确实位于图左侧且有刻度余量时使用，窄布局换行不可将上一行表底当成下一行轴位置；显示位置测量不能影响表格自身高度形成反馈。联合标注只从原当前值/插值结果格式化，不倒灌计算，横轴名与BV/CDF/NS_EVD/Sky输入保持一致；两行共用冒号坐标，单行仍保留明确轴名/P/数值顺序。四图均须覆盖区间内外、零/1024概率、靠边和低高度，折叠重建清理观察器。
+
+**验证**：Node22下 `npm run typecheck` 通过，`npm run sync:test` 189项全部通过，新增两项行为用例覆盖联合标注两行/单行、横向边界/碰撞回退及八格透明/其他表配色隔离。`python .tmp-ns-mix/check-point-labels.py` 使用完整组件/模拟IPC，在深浅主题×DPR1/1.5×1070/780/560/420四宽度与四组输入中逐图检查文字无裁切、两行冒号与数值坐标相同、当前输入不留在横轴下；BV801显示497.1，表末格与轴线底边误差≤1px，NorT/BT符合空间条件时同样对齐。低高度强制回退合并格式；编辑BV y1预览/撤销/Enter与重解析更新497.1↔760.5，右键路径保持 `.41`，折叠观察器减少2、展开恢复，无pageerror。截图/结果位于忽略目录 `.tmp-ns-mix/ns-point-*` / `point-label-results.json`。未本地编译Rust/Tauri、未在Windows原生窗口或用户真实数据中验收，未提交/推送。
+
+### 2026-12-04：NS表格回归Face数据语义与插值命中配色
+
+**亮点**：`ChartMapMode.tsx` 的 `nsCardPalette` 调整为绿色轴/标签、中性普通数据、24%浅紫命中数据、淡紫嵌套标题；主标题恢复项目Background2。NorT/BT的BV轴新增axis显示变体，与THD数据行分离。`NsProbabilityTableValueCell` 新增axisHeader/active显示属性，BV/CDF/Flat/Sky四组概率表按原 `locateLinearInterpolationIndexes` 派生真实命中，参数预览和图片输入变化时自动更新。结果/命中用加粗品牌文字，聚焦独立2px内描边；统一主题外框Stroke1/内部Stroke2，普通数值取消上一版整表紫底/紫字。`docs/features/FACE_TABLE_HEATMAP.md` 写入六条配色准则、角色映射和可检查阈值，复用原令牌，不新增颜色常量、依赖、IPC或观察器。
+
+**痛点**：上一版参照Face小型插值映射表，将所有NS数值染成紫色；与本次Face大表参考中“普通白底、命中浅紫”的数据语义不符，普通格与命中格竞争注意力。轴与数据原共用curve样式，不能单独保持轴绿底。新的品牌命中文字沿用82/18混合后，深色绿色轴底对比度约4.10:1；调整为70/30后检查最小4.91:1。原品牌Stroke1焦点在深色绿轴底仅2.57:1，改为同一可读品牌强调色；验证需等待已有outline-color过渡完成，不能将中间OKLab颜色按sRGB误解析。粗灰表框与高饱和大底色共同增加视觉干扰，本次转为主题细分隔线并保留原尺寸边界。
+
+**闭坑**：currentValue必须分别接BV、CDF、NS_EVD与天空BV，不能因统一表格样式混用输入。命中是插值节点集合：精确/区间外只标单端、区间内两端，反向轴按原索引映射，无效曲线或输入不标命中；不改变计算器、不回写EXIF。轴在命中时保留绿底，以字重和字色强调，数据才用浅紫底；焦点描边与命中状态分开，不以“可编辑”作为紫色高亮依据。主题对比度需同时覆盖绿轴、普通底、命中底和焦点线；缺失红色/Max徽标、无间距Probability、四行对齐均保留。
+
+**验证**：Node22下 `npm run typecheck` 通过；`npm run sync:test` 187项全部通过，新增行为测试覆盖三类实际表格的内部/节点/越界/反向/无效输入高亮与轴数据角色。`python .tmp-ns-mix/check-ns-semantic-colors.py` 使用完整组件/模拟IPC，在深浅主题×DPR1/1.5中检查NS轴底和命中底与Face实际样式一致，BV/CDF/Flat/Sky随着三组图片输入正确更新，普通THD保持中性；无效输入清空命中。检查编辑预览1024→512、Escape、Enter/重解析、右键精确源码路径、Missing/Max原色、1070/780/560/420四宽度零间距与表格无横向溢出，无pageerror。表格数值文字最小对比度浅8.96/深4.91，焦点线在普通/命中/绿轴三底色检查的最小对比度同为浅8.96/深4.91；截图和数据位于忽略目录 `.tmp-ns-mix/ns-semantic-*`。NorT/BT截图延续夹具290px限制以审阅颜色，未改变产品高度。未本地编译Rust/Tauri、未在Windows原生窗口或用户真实文件中验收，未提交/推送。
+
+### 2026-12-04：NS配色对齐Face嵌套Target和概率表
+
+**亮点**：`ChartMapMode.tsx` 新增 `nsCardPalette`，NS主卡、子卡和表格标题分别采用Face的18%/20%品牌背景混合，字段标签复用Face插值表浅绿语义变量，数值背景复用38%品牌混合。新建NS专属主/子标题及结果样式，仅替换Night Scene/Probability/NorT/BT/DT调用点，原共用标题背景与其他页面保持原入口；数值前景按语义令牌提升可读性，命中BV/THD用62%混合背景与普通值区分。所有布局和原计算、输入/保存、源码跳转沿用，功能契约更新到 `docs/features/FACE_TABLE_HEATMAP.md`。
+
+**痛点**：原NS使用统一中性色标题、部分浅绿表头与白色数值，层级和Face参考不一致。直接复制Face的 `colorBrandForeground1` 时，深色38%品牌底数值对比度约3.42:1，改Foreground2仍约4.11:1；最终将Foreground2与正文前景色按82/18混合，普通数值深色对比度5.45:1、浅色8.06:1。验证脚本首次把浏览器 `color(srgb ...)` 的0..1分量当作0..255，曾误报浅色3.11:1；修正颜色格式解析后才使用真实对比度结论。普通格从白色改为淡紫后，原42%命中底与38%普通底差别过小，因此仅NS曲线表命中底提高到62%。
+
+**闭坑**：不能直接修改所有页面共用的threshold/nsNorTPanel标题样式；通过NS派生样式隔离影响。Face参考配色必须使用主题语义变量，不能将截图RGB写死到组件。Night Scene缺失/Max分支保留原边框和背景语义，无缺失普通分支才使用淡品牌底色；Probability上轮零padding/gap规则不可回退。深浅主题都要验证普通/命中/聚焦数值可读性，不能仅从浅色截图判断。
+
+**验证**：`npm run typecheck` 通过，`node --test --test-reporter=spec scripts/face-link-target.test.mjs` 79项通过，`git diff --check`通过。`python .tmp-ns-mix/check-ns-colors.py` 使用完整组件/模拟IPC，将NS9个嵌套标题、五张主卡标题、标签/数值背景与实际Face样式计算结果比较；深浅主题×DPR1/1.5验证可编辑数值含命中格对比度≥4.5，标签最小浅18.18/深10.32，普通数值最小浅8.06/深5.45。检查缺失/激活配色与原HS函数完全相同、缺Y实际告警、编辑预览1024→512/Escape/右键源码、三种宽度零间距，无pageerror。截图与数据在忽略目录 `.tmp-ns-mix/ns-colors-*`；NorT/BT截图为隔离夹具限制已有满高面板至290px，仅用于颜色审阅，未宣称产品高度行为改变。未本地编译Rust/Tauri，未在Windows原生窗口或用户真实数据中验收，未提交/推送。
+
+### 2026-12-04：NS Probability第三栏去除外侧和子卡间距
+
+**亮点**：`ChartMapMode.tsx` 将 `nsProbabilityBodyStyle.padding` 与三卡grid gap改为0，新增 `nsProbabilityEmbeddedCardStyle` 让参数卡和两张图贴合父卡片第三栏，取消三卡圆角、阴影与独立外框。沿用现有容器查询，宽布局用单侧竖分隔线、换行和纵排用对应横/竖分隔线，保持边界连续，不新增状态或观察器。参数表内部编辑留白保留，Area/DT的共享图卡样式不变。
+
+**痛点**：原第三栏10px padding加三卡10px gap及圆角形成明显空带。初版复制原卡片样式后inline `border:none` 覆盖了CSS设置的border-left，几何检查发现分隔线实际为0；改成独立内嵌样式、不写border shorthand后验证单条线宽通过。
+
+**闭坑**：父框承担外侧边界，子卡只在交界处绘制一次；740/440容器断点换行后不能保留错误方向的分隔线。不能修改全局 `nsProbabilityChartCardStyle` 以免影响NorT/BT/DT。保留图轴必要留白，不通过缩放或裁切坐标文本填满视觉空白。
+
+**验证**：`npm run typecheck` 和 `git diff --check` 通过。`python .tmp-ns-mix/check-prob-flush.py` 在深浅主题×DPR1/1.5×1070/780/560/420四宽度共16布局检查padding/gap为0、父子左右/上下边界及相邻卡片间距误差≤0.1px、交界仅1px线、无阴影/圆角、1024概率标注无裁切，无pageerror。截图和结果在忽略目录 `.tmp-ns-mix/ns-prob-flush-*` / `prob-flush-results.json`。本轮仅修改样式，未重复计算测试；未本地编译Rust/Tauri，未在Windows原生窗口验收，未提交/推送。
+
 ### 2026-12-03：NS Probability独立插值表与三卡响应布局
 
 **亮点**：`ChartMapMode.tsx` 的NS Probability新增左侧BV&CDF参数卡，`NsProbabilityInterpolationTable` 按BV/CDF分别展示标题、Interval/端点名、横轴值与概率四行表；复用 `NsProbabilityTableValueCell`、原FieldEntry和父级预览/提交/保存入口。图内标题及右上角旧表通过既有showTitle/showEditor属性关闭，BV/CDF图启用已有fitContainer绘图。命名容器查询实现宽容器三卡等高并排、中容器参数两表横排在上/两图在下、窄容器全部纵排，避免将主窗口宽度误作源码卡片可用宽度。新增标题补齐五语言，功能契约同步到 `docs/features/FACE_TABLE_HEATMAP.md`。

@@ -971,6 +971,11 @@ test('NS editable flat/sky tables route preview, commit and source jumps to thei
     const tree = component(props);
     const inputs = nodesOfType(tree, 'ProbabilityCell').map(node => Cell(node.props));
     assert.equal(inputs.length, 4);
+    for (const input of inputs) for (const focused of [false,true]) {
+      const style = input.props.frameStyle({ focused });
+      assert.equal(style.background, 'transparent');
+      assert.equal(style.color, 'inherit');
+    }
     assert.deepEqual(inputs.map(input => input.props.value), [curve.x0, curve.x1, curve.y0, curve.y1].map(String));
     for (const [i, input] of inputs.entries()) {
       assert.equal(input.props.editable, true);
@@ -1083,6 +1088,10 @@ test('NS EVD Darkest reads/edits/jumps to scalar .33 and Brightest to .32, prese
   const props = { source, bvValue: '5', nsEvdValue: '5', nsNormalFinalThdValue: '120', sourceDraftText: draft,
     onSourceDraftTextChange: value => { draft = value; }, onSourceJump: (...args) => jumps.push(args) };
   const cells = () => nodesOfType(api.NsNorTEvdDefineTable(nodesOfType(render(props), 'EvdDefine')[0].props), 'Cell');
+  for (const cell of cells()) {
+    assert.equal(cell.props.frameStyle({focused:false}).background,'transparent');
+    assert.equal(cell.props.frameStyle({focused:true}).color,'inherit');
+  }
   assert.deepEqual(cells().map(cell => [cell.props.ariaLabel, cell.props.value]), [
     ['[0][3][1].33', '120'], ['[0][3][1].32', '360'],
   ]);
@@ -1356,6 +1365,59 @@ test('NS Probability interpolation tables keep eight exact fields and isolate BV
     const missing = nodesOfType(api.NsProbabilityInterpolationTable({ ...props, curve: null }), 'Cell').map(cell => Cell(cell.props));
     assert.ok(missing.every(cell => !cell.props.editable && cell.props.onSourceJump === undefined));
   }
+});
+
+test('NS table highlights follow interpolation endpoints while keeping axes separate from data', () => {
+  const api = loadSelected(chartPath, ['NsProbabilityInterpolationTable', 'NsFlatProbabilityTable', 'NsSkyBvTable'], {
+    NsProbabilityTableValueCell: 'Cell',
+  });
+  const fields = Object.fromEntries(['x0','x1','y0','y1'].map(id => [id, { path: id, value: '0' }]));
+  for (const component of [api.NsProbabilityInterpolationTable, api.NsFlatProbabilityTable, api.NsSkyBvTable]) {
+    for (const [x0, x1, input, selected] of [[0,10,-1,[0]], [0,10,0,[0]], [0,10,5,[0,1]], [0,10,10,[1]],
+      [0,10,11,[1]], [10,0,5,[0,1]], [10,0,-1,[1]], [0,10,NaN,[]], [0,0,0,[]]]) {
+      const tree = component({ curveId: 'bv', curve: { x0, x1, y0: 1024, y1: 0, fields }, currentValue: input, sourceFields: [] });
+      const cells = nodesOfType(tree, 'Cell');
+      assert.equal(cells.length, 4);
+      assert.deepEqual(cells.map(cell => cell.props.axisHeader), [true,true,false,false]);
+      assert.deepEqual(cells.map(cell => cell.props.active), [0,1,0,1].map(index => selected.includes(index)), `${component.name}: ${x0}/${x1}/${input}`);
+      assert.deepEqual(cells.map(cell => cell.props.fieldId), ['x0','x1','y0','y1']);
+    }
+  }
+});
+
+test('NS current-point labels align stacked rows and fall back to a bounded compact readout', () => {
+  const { layoutNsProbabilityPointLabel: layout } = loadSelected(chartPath, ['layoutNsProbabilityPointLabel']);
+  const input = { width: 330, axisY: 248, pointX: 150, pointY: 140, axisLabel: 'BV', input: '801', probability: '497.1', obstacles: [] };
+  const stacked = layout(input);
+  assert.equal(stacked.mode, 'stacked');
+  assert.ok(stacked.y + stacked.height < input.pointY);
+  const high = layout({ ...input, pointY: 36 });
+  assert.equal(high.mode, 'compact');
+  assert.equal(high.text, 'BV,P:801,497.1');
+  for (const axisLabel of ['BV','CDF','NS_EVD']) for (const width of [180,240,430]) for (const pointX of [16,width/2,width-28]) {
+    const label = layout({ ...input, axisLabel, width, pointX, pointY: 25 });
+    assert.equal(label.mode, 'compact');
+    assert.ok(label.x >= 8 && label.x + label.width <= width-8+.001);
+    assert.ok(label.y >= 6 && label.y + label.height < input.axisY);
+  }
+  const collision = layout({ ...input, obstacles: [{ left: 0, right: 330, top: 80, bottom: 100 }] });
+  assert.equal(collision.mode, 'compact', 'an endpoint guide in the first row cannot be covered by stacked text');
+  assert.ok(collision.y >= 100);
+});
+
+test('BV/CDF parameter values suppress their backgrounds while other NS probability tables keep the theme', () => {
+  const { NsProbabilityInterpolationTable } = loadSelected(chartPath, ['NsProbabilityInterpolationTable'], { NsProbabilityTableValueCell: 'Cell' });
+  const { NsProbabilityTableValueCell } = loadSelected(chartPath, ['NsProbabilityTableValueCell'], { EditableNumberTableCell: 'Input' });
+  const field = { path: 'x0', value: '12', line: 1 };
+  const curve = { x0: 12, x1: 20, y0: 1024, y1: 0, fields: { x0: field,x1:field,y0:field,y1:field } };
+  const tree = NsProbabilityInterpolationTable({ curveId:'bv',curve,currentValue:12,sourceFields:[],editable:true });
+  for (const node of nodesOfType(tree,'Cell')) {
+    const cell = NsProbabilityTableValueCell(node.props);
+    assert.equal(cell.props.frameStyle({focused:false}).background,'transparent');
+    assert.equal(cell.props.frameStyle({focused:true}).background,'transparent');
+  }
+  const original = NsProbabilityTableValueCell({fieldId:'y0',field,value:1024,ariaLabel:'other',sourceLabel:'NS',sourceFields:[],active:true});
+  assert.notEqual(original.props.frameStyle({focused:false}).background,'transparent');
 });
 
 test('NS DT summary uses image EXIF on the left and current parameter bounds on the right', () => {
