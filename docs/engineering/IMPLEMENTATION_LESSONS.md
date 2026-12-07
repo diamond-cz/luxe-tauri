@@ -4,6 +4,76 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-07：FaceProb 三卡片底部对齐
+
+**亮点**：`ChartMapMode.tsx` 的 `faceProbabilityCurveGridStyle` 使用 `alignItems: stretch`，移除映射卡片单独的 `alignSelf: start`；三卡片横排时由同一网格行统一高度，顶部和底部同时对齐，继续复用既有容器断点。
+
+**痛点**：此前以顶部对齐及各自内容高度布局，映射卡片与两张概率图卡片底部不在同一水平线上。此处按本轮需求替代历史“映射卡片按内容高度显示”的布局选择。
+
+**闭坑**：同一网格行的卡片应由stretch统一高度，不设置独立固定高度或底部位移；窄布局分行后各行仍按原断点排布。
+
+**验证**：Node `22.23.5` 下 `npm run typecheck` 通过；`git diff --check` 通过。未在原生Tauri窗口中验收。
+
+### 2026-12-07：取消 NorT/BT Metering 标题背景
+
+**亮点**：`ChartMapMode.tsx` 的 `NsNorTParamTable` 增加默认关闭的 `transparentTitle` 展示选项，仅在 NorT/BT 共用的 `meteringTitle` 调用点启用，使 `NS Normal Y Metering%` 和 `NS BT Y Metering%` 标题格背景透明；复用原网格、文字及边框。功能契约同步到 `docs/features/FACE_TABLE_HEATMAP.md`。
+
+**痛点**：两格与其他表头共用 `nsNorTGroupedTitleStyle`，修改共享背景会同时影响其他表头，因此在指定调用点覆盖背景。
+
+**闭坑**：`transparentTitle` 只控制标题格的背景，默认值为false，不改变Pcnt%标签、数值输入、其他表头或DT表格样式。
+
+**验证**：Node `22.23.5` 下 `npm run typecheck` 通过；`git diff --check` 通过。未在原生Tauri窗口中验收。
+
+### 2026-12-07：修复 NS DT 示意图跨出所属卡片
+
+**亮点**：`NsDtLowBndChart` 保留左表标题格top和Limit末格bottom的纵向测量，横向改为所属卡片内容区左右各12px，不再从左表right推导负偏移；恢复DT右侧Panel及 `nsProbabilityChartCardStyle` 原有溢出裁切，去掉为跨分隔条绘制而增加的层级。图体沿用独立定位与单个观察器，`docs/features/FACE_TABLE_HEATMAP.md` 同步为“卡片内包含、上下对齐”的最终契约。
+
+**痛点**：上一轮把两角对齐实现为横向跨越卡片/分隔条，显式设置 `overflow: visible` 后图框左侧位于 `NS Y Metering%` 卡片外。旧浏览器检查只断言图框位于整个DT分割组内，遗漏所属卡片边界，不能证明图表归属布局正确；本条替代上一条允许跨卡片绘图的实现要求。
+
+**闭坑**：左表只决定图框纵向位置与高度；图表横向尺寸必须由右卡片自身决定。验证须同时检查完整SVG与图框在右卡片内容区内、左右留白一致、Panel/卡片仍裁切、上下对齐不超过1px；不能只检查DT总容器或用裁切隐藏实际溢出的SVG。
+
+**验证**：Node `22.23.5` 下 `npm run typecheck` 通过。`python .tmp-ns-mix/check-dt-containment.py` 使用当前完整组件与模拟C++ IPC，在深浅主题、DPR1/1.5、六种窗口宽度、560/900宽度下分隔条双向/极限拖动、400px内容区、编辑/Escape/提交/重解析/源码跳转、折叠展开中共64组检查通过；完整SVG和图框均在右卡片内，左右图框留白均为12.6px（含描边半宽），上下几何对齐最大误差0.6px，无文字裁切、水平溢出或pageerror，观察器释放/恢复通过。已目视检查浅色截图，证据位于忽略目录 `.tmp-ns-mix/ns-dt-contained-*` 和 `dt-containment-results.json`。`git diff --check` 通过。未在Windows原生Tauri窗口或用户真实文件中验收，未运行本地Rust/Tauri编译，未提交或推送。
+
+### 2026-12-07：NS DT 示意图外框按表格两角对齐
+
+**亮点**：`ChartMapMode.tsx` 的 `NsDtLowBndChart` 复用现有单个尺寸观察器，测量 `NS DarkY Metering%` 标题格右上角及末表Limit数值格右下角，将图框左边缘、顶部和底部定位到对应边界。右图采用绝对定位，不参与两列内容高度计算；DT右侧Panel/卡片允许图框延伸到左表右边缘，原8px分隔条保留并置于图框上层，SVG不拦截指针。`docs/features/FACE_TABLE_HEATMAP.md` 同步更新为本轮外框对齐契约。
+
+**痛点**：旧测量从首个数值格顶部计算纵轴，图表另有12px内边距和SVG装饰框偏移；它满足历史轴线对齐需求，但无法满足本轮“整张图框对齐标题格顶部、末格底部和表格右边缘”。只改固定高度或平移量会在拖动分隔条和额外高度下再次错位。
+
+**闭坑**：测量必须使用实际单元格边界，不能把标题行顶部替换成Pcnt%数值行顶部；图框高度取Limit末格bottom减标题格top，图内轴线与文字保留独立内边距。绝对定位尺寸不反馈到表格高度；观察器只在尺寸/相对位置改变后更新状态，折叠时disconnect，展开后重新绑定。前几轮FaceProb尚未提交的布局改动保留，不把其验证纳入本轮DT结果。
+
+**验证**：Node `22.23.5` 下 `npm run typecheck`、`node --test scripts/face-link-target.test.mjs`（82项）通过。`python .tmp-ns-mix/check-dt-frame.py` 使用当前完整组件和模拟C++ IPC，在深浅主题、DPR1/1.5、560/780/900/1070/1320/1600宽度及分隔条拖动、400px内容区、编辑/Escape/提交/重解析/源码跳转、折叠展开中共52组检查通过；图框左/上/下几何边界最大误差0.6px，文字无裁切、无水平溢出、观察器释放/恢复正确，无pageerror。已目视检查浅色截图；截图及JSON位于忽略目录 `.tmp-ns-mix/ns-dt-frame-*`、`dt-frame-results.json`。`git diff --check` 通过。未在Windows原生Tauri窗口或用户真实文件中验收，未运行本地Rust/Tauri编译，未提交或推送。
+
+### 2026-12-07：FaceProb 概率图纵轴增高并放大当前点标注
+**亮点**：`FaceProbabilityCurveChart` 的 SVG viewBox 高度从 224 调整为 344；在截图所示约 340px 图卡宽度下，绘图区按 `xMidYMid meet` 缩放后的纵轴高度约 190px，接近左侧两张插值表合计高度。当前轴值标签改为 16px，当前概率标签改为 18px 并加粗，定位计算增加对应文字宽度余量。
+**痛点**：原 520×224 画布在窄图卡内等比缩放后，纵轴只有约 130px，明显短于左侧两张参数表；当前点与概率文字按小字号绘制，截图中难以辨读。
+**闭坑**：SVG 使用 `xMidYMid meet` 时，实际高度受容器宽高共同约束；调整 viewBox 后需同时检查轴线高度、底部刻度区和当前标签边界，不能只增加 CSS 高度或拉伸 SVG。
+**验证**：`npm run typecheck` 通过；`git diff --check` 通过。
+
+### 2026-12-07：FaceProb 计算值只读样式与图表高度优先
+**亮点**：`FaceProbabilityAxisValuesTable` 的四个概率结果单元格继续使用非输入元素，并改用中性灰背景、粗体和默认光标；新增的 `SZ Prob`/`Loc Prob` 标题行居中。FaceProb 三卡片网格改为顶部对齐，右侧两张图表卡片设置 `minHeight: 280`，绘图区至少保留 220px，映射卡片按内容高度显示。
+**痛点**：三卡片等高拉伸时，映射表的内容高度会决定图表卡片的可视比例，窄窗口下图表区域不够突出；计算结果使用品牌色背景时也容易与可编辑输入混淆。
+**闭坑**：图表卡片高度优先必须配合 `alignItems: start`，否则映射卡片仍会被网格拉伸；只读计算值保持 `div`，不接入编辑回调，不添加虚假的输入语义。
+**验证**：`npm run typecheck` 通过；`git diff --check` 通过。
+
+### 2026-12-07：FaceProb 映射卡片进一步收窄并增加分组标题
+**亮点**：FaceProb 三列网格中的映射卡片最小列宽调整为 `175px`；`FaceProbabilityAxisValuesTable` 在每张三列参数表前增加跨列 `SZ Prob` 或 `Loc Prob` 标题行，复用卡片标题栏背景、边框和顶部圆角，数据列仍保持原有对齐。
+**痛点**：仅缩小左侧卡片会让两张参数表缺少分组语义，用户需要通过 `SZ_Small2Big`、`Loc_Near2Far` 推断所属概率轴。
+**闭坑**：分组标题必须使用 `grid-column: 1 / -1` 覆盖三列，不能额外嵌套表格或修改数值列定义；标题行插入在现有首行前，编辑、源码跳转和保存回调继续绑定原字段。
+**验证**：`npm run typecheck` 通过；`git diff --check` 通过。
+
+### 2026-12-07：FaceProb 映射表标题列按内容收窄
+**亮点**：`faceProbabilityValuesTableStyle` 使用 `max-content repeat(2, minmax(0, 1fr))`，让 `SZ_Small2Big`、`Loc_Near2Far`、`Prob` 标题共享由最长标题决定的最小宽度，剩余空间继续由两个数值列平分。
+**痛点**：原左侧列使用 `2fr`，在窄卡片中占据数值列两倍宽度，四个标题单元格周围出现明显空白。
+**闭坑**：标题列不能固定像素宽度或依赖当前窗口宽度；保留单元格内边距和 `white-space: nowrap`，避免最长标题换行，同时让数值列保持 `minmax(0, 1fr)` 以防窄布局溢出。
+**验证**：`npm run typecheck` 通过；`git diff --check` 通过。
+
+### 2026-12-07：FaceProb 参数映射卡片改为左侧动态布局
+**亮点**：`src/views/mtk/isp6s/ImagePane/ChartMapMode.tsx` 将“参数插值结果映射”与 SZ Prob、Loc Prob 统一放入三列网格，默认顺序为映射表、SZ Prob、Loc Prob；通过 `faceProbTableCard` 的 inline container 在窄宽度切换为映射表整行、两张概率图并排，再切换为三张卡片纵向排列。映射表内部在宽布局上下排列两组轴值，窄布局改为并排，复用已有编辑、保存、源码跳转和折叠状态。
+**痛点**：原实现把映射表夹在两张概率图之间，容器缩窄时只能整体压缩，参数列和图表可读宽度同时下降；直接增加固定宽度会导致更小窗口横向溢出。
+**闭坑**：布局断点必须基于 FaceProb 卡片容器宽度而非视口宽度；三张卡片的 grid 子项需要显式设置映射表整行规则，轴表格也要在同一断点调整列数，不能只改变外层顺序。`axisMappingExpanded` 仍同时控制映射表与两张图的内容显示。
+**验证**：`npm run typecheck` 通过；`git diff --check` 通过。未在 Tauri Windows x64 产物中实测截图所示宽度、折叠和编辑交互，未运行 Rust/Cargo 编译或测试。
+
 ### 2026-12-07：诗词标题栏返回主页并移除设置快捷键
 **亮点**：`src/components/shell/TitleBar.tsx` 的诗词按钮点击统一导航到 `/home`，无障碍名称复用五语种主页快捷键标签，右键刷新诗词行为保持不变；`src-tauri/src/shortcuts.rs`、`src/types/ipc.ts`、`src/views/settings/ShortcutPanel.tsx` 及 Rust/前端启动接线统一移除 `settings` 全局快捷键动作。托盘设置菜单和设置页面入口保持可用。
 **痛点**：旧 `state.toml` 可能包含 `[shortcuts].settings`；删除前端字段时还需明确 Rust 反序列化和后续保存行为。

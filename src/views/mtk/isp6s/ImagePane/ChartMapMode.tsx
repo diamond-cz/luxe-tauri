@@ -2283,6 +2283,38 @@ export function ChartMapMode({
             .chart-map-ns-probability-tables { grid-template-columns: minmax(0, 1fr); }
             .chart-map-ns-probability-grid > div + div { border-left: none; }
           }
+          .face-probability-curve-grid {
+            grid-template-columns: minmax(175px, 0.7fr) repeat(2, minmax(0, 1fr));
+          }
+          .face-probability-axis-tables-body {
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-rows: auto auto;
+            align-content: space-between;
+            row-gap: 12px;
+            padding: 14% 0 15%;
+          }
+          @container (max-width: 760px) {
+            .face-probability-curve-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .face-probability-curve-grid > .face-probability-axis-tables { grid-column: 1 / -1; }
+            .face-probability-axis-tables-body {
+              grid-template-columns: repeat(2, minmax(0, 1fr));
+              grid-template-rows: auto;
+              align-content: start;
+              column-gap: 12px;
+              row-gap: 0;
+              padding: 12px;
+            }
+          }
+          @container (max-width: 520px) {
+            .face-probability-curve-grid { grid-template-columns: minmax(0, 1fr); }
+            .face-probability-curve-grid > .face-probability-axis-tables { grid-column: auto; }
+            .face-probability-axis-tables-body {
+              grid-template-columns: minmax(0, 1fr);
+              grid-template-rows: auto auto;
+              row-gap: 12px;
+              padding: 12px;
+            }
+          }
           @media (prefers-reduced-motion: reduce) {
             .chart-map-content button[aria-label^="Jump to"]:not([data-abl-row="true"]),
             .chart-map-content button[aria-label^="Collapse"],
@@ -6211,6 +6243,7 @@ function NsNorTAreaCard({
                         {nsPcntSetting && (
                           <NsNorTParamTable
                             title={meteringTitle}
+                            transparentTitle
                             compact
                             lastRow
                             label="Pcnt%"
@@ -6623,37 +6656,40 @@ function NsDtLowBndChart({
 }) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const gradientId = useId();
-  const [viewport, setViewport] = useState({ width: 650, axisHeight: 149, top: 62 });
+  const [viewport, setViewport] = useState({ width: 650, height: 176, top: 12 });
   useLayoutEffect(() => {
     const element = viewportRef.current;
     if (!element) return;
     const table = tableStackRef?.current;
     const update = () => {
-      const width = Math.round(element.clientWidth);
-      if (width <= 0) return;
+      const panel = element.getBoundingClientRect();
+      if (panel.width <= 0 || panel.height <= 0) return;
       const cells = table ? Array.from(table.children) as HTMLElement[] : [];
-      const firstTable = cells[0]?.getBoundingClientRect(), lastTable = cells[cells.length - 1]?.getBoundingClientRect();
+      const firstTitle = cells[0]?.firstElementChild?.getBoundingClientRect();
       const inputs = table?.querySelectorAll("input");
-      const first = inputs?.[0]?.parentElement?.getBoundingClientRect();
       const last = inputs?.[inputs.length - 1]?.parentElement?.getBoundingClientRect();
-      const axisHeight = first && last ? Math.round(last.bottom - first.top) : 149;
-      // Both columns center their content. Balance the SVG's top/bottom
-      // margins around the table span so the first/last value rows align.
-      const top = firstTable && lastTable && first && last
-        ? Math.max(20, Math.round(axisHeight + 36 - (lastTable.bottom - firstTable.top) + 2 * (first.top - firstTable.top))) : 62;
-      if (axisHeight <= 0) return;
-      setViewport((previous) => previous.width === width && previous.axisHeight === axisHeight && previous.top === top
-        ? previous : { width, axisHeight, top });
+      // Use the left table only for vertical alignment. The diagram's width
+      // stays inside its own card with 12px on each side; it cannot cross the
+      // splitter or change either column's measured height.
+      const top = firstTitle ? firstTitle.top - panel.top : 12;
+      const height = firstTitle && last ? last.bottom - firstTitle.top : 176;
+      const width = panel.width - 24;
+      if (width <= 0 || height <= 0) return;
+      setViewport((previous) => previous.width === width && previous.height === height
+        && previous.top === top ? previous : { width, height, top });
     };
     const observer = new ResizeObserver(update);
     observer.observe(element);
-    if (table) observer.observe(table);
+    if (table) {
+      observer.observe(table);
+      for (const child of Array.from(table.children)) observer.observe(child);
+    }
     update();
     return () => observer.disconnect();
   }, [tableStackRef]);
-  const chart = { width: viewport.width, height: viewport.axisHeight + viewport.top + 36, left: 28, right: 26, top: viewport.top, bottom: 36 };
+  const chart = { width: viewport.width, height: viewport.height, left: 18, right: 22, top: 14, bottom: 36 };
   const plotW = Math.max(1, chart.width - chart.left - chart.right);
-  const plotH = viewport.axisHeight;
+  const plotH = Math.max(1, chart.height - chart.top - chart.bottom);
   const axisY = chart.height - chart.bottom;
   const yTop = chart.top;
   const maxValue = Math.max(1, ...[darkY, thd, limit].filter(Number.isFinite));
@@ -6673,8 +6709,8 @@ function NsDtLowBndChart({
   ].join(" ");
 
   return (
-    <div style={nsDtChartPanelStyle}>
-      <div ref={viewportRef} style={{ width: "100%", minWidth: 0, height: chart.height }}>
+    <div ref={viewportRef} style={nsDtChartPanelStyle}>
+      <div style={{ position: "absolute", left: 12, top: viewport.top, width: chart.width, height: chart.height, pointerEvents: "none" }}>
         <svg viewBox={`0 0 ${chart.width} ${chart.height}`} style={{ display: "block", width: "100%", height: "100%" }} role="img" aria-label="NS LOWBND preview chart">
           <defs>
             <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
@@ -6682,7 +6718,7 @@ function NsDtLowBndChart({
               <stop offset="100%" stopColor="var(--colorPaletteGreenBackground1)" stopOpacity="0.6" />
             </linearGradient>
           </defs>
-          <rect x={chart.left - 18} y={chart.top - 14} width={plotW + 34} height={chart.height - chart.top + 10} rx={8} style={nsDtChartOuterFrameStyle} />
+          <rect x={0.6} y={0.6} width={chart.width - 1.2} height={chart.height - 1.2} rx={8} style={nsDtChartOuterFrameStyle} />
           <rect x={chart.left} y={yTop} width={greenRightX - chart.left} height={axisY - yTop} style={{ ...nsDtChartZoneStyle, fill: `url(#${gradientId})` }} />
           <line x1={chart.left} y1={axisY} x2={chart.left} y2={yTop} style={nsDtAxisLineStyle} />
           <line x1={chart.left} y1={axisY} x2={chart.left + plotW - 12} y2={axisY} style={nsDtAxisLineStyle} />
@@ -7680,7 +7716,7 @@ function FaceProbabilityCurveChart({
   result: number;
 }) {
   const width = 520;
-  const height = 224;
+  const height = 344;
   const left = 42;
   const right = 22;
   const top = 20;
@@ -7713,13 +7749,13 @@ function FaceProbabilityCurveChart({
   const xAxisTitleWidth = axisLabel.length * 8 + 12;
   const currentGuideX = currentX >= axisRight - xAxisTitleWidth - 8 ? currentX - 32 : currentX;
   const probabilityLabel = `P:${formatOneDecimalNumber(current)}`;
-  const probabilityLabelWidth = Math.max(48, probabilityLabel.length * 7.2);
+  const probabilityLabelWidth = Math.max(64, probabilityLabel.length * 9.2);
   const probabilityLabelX = clamp(currentGuideX, left + probabilityLabelWidth / 2 + 6, axisRight - probabilityLabelWidth / 2 - 6);
-  const probabilityLabelY = clamp(currentY - 12, top + 14, axisY - 28);
+  const probabilityLabelY = clamp(currentY - 18, top + 20, axisY - 34);
   const currentAxisText = `${currentLabel}:${formatComputedNumber(currentValue)}`;
-  const currentAxisTextWidth = Math.max(48, currentAxisText.length * 6.8);
+  const currentAxisTextWidth = Math.max(64, currentAxisText.length * 8.8);
   const currentLabelX = clamp(currentGuideX, left + currentAxisTextWidth / 2 + 6, axisRight - currentAxisTextWidth / 2 - 6);
-  const currentLabelY = axisY - 7;
+  const currentLabelY = axisY - 10;
   const chartStyle: CSSProperties = { ...chartSvgStyle, minHeight: 0, maxWidth: "none", width: "100%", height: "100%", margin: 0, flex: "1 1 auto" };
   return <div style={faceProbabilityChartWrapStyle}>
   <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet" style={chartStyle} role="img" aria-label={`${title} chart`}>
@@ -7742,7 +7778,7 @@ function FaceProbabilityCurveChart({
         <text x={currentLabelX} y={currentLabelY} textAnchor="middle" style={{ ...nsProbabilityCurrentValueTextStyle, ...faceProbabilityPointTextStyle }}>
           {currentAxisText}
         </text>
-        <text x={probabilityLabelX} y={probabilityLabelY} textAnchor="middle" style={{ ...nsProbabilityCurrentValueTextStyle, fontSize: 13 }}>
+        <text x={probabilityLabelX} y={probabilityLabelY} textAnchor="middle" style={{ ...nsProbabilityCurrentValueTextStyle, ...faceProbabilityPointTextStyle, fontSize: 18 }}>
           {probabilityLabel}
         </text>
       </>}
@@ -7771,7 +7807,9 @@ function FaceProbabilityAxisValuesTable({
   const values = [axis?.x0 ?? NaN, axis?.x1 ?? NaN];
   const probabilities = [y0, y1];
   const probabilityLabels = axisKey === "faceStsSize" ? ["sz_small", "sz_big"] : ["loc_near", "loc_far"];
+  const sectionTitle = axisKey === "faceStsSize" ? "SZ Prob" : "Loc Prob";
   return <div style={faceProbabilityValuesTableStyle} aria-label={`${title} interpolation values`}>
+    <div style={faceProbabilityValuesSectionHeaderStyle} role="heading" aria-level={5}>{sectionTitle}</div>
     <div style={faceProbabilityValuesRowLabelStyle}>{title}</div>
     {fields.map((field, index) => <FaceProbEditableCell
       key={`${title}:x:${index}`}
@@ -7927,7 +7965,33 @@ function FaceProbTableCard({
         </Fragment>)}</div>
         <div><strong>FaceProb</strong> = sz_prob × loc_prob / 1024 = {formatOneDecimalNumber(szProb)} × {formatOneDecimalNumber(locProb)} / 1024 = <strong style={faceFormulaCalculationResultStyle}>{formatOneDecimalNumber(faceProbability)}</strong></div>
       </div>}
-      {tableExpanded && <div style={faceProbabilityCurveGridStyle}>
+      {tableExpanded && <div className="face-probability-curve-grid" style={faceProbabilityCurveGridStyle}>
+        <div className="face-probability-axis-tables" style={faceProbabilityAxisTablesStyle}>
+          <div style={faceProbabilityAxisTablesHeaderStyle}>
+            <span>参数插值结果映射</span>
+            <div style={faceCardHeaderActionsStyle}>
+              <FaceTableSaveButton dirty={tableDirty || axisMappingDirty} onSave={onSaveSourceDraft} />
+              <button
+                type="button"
+                style={sourceButtonStyle(true)}
+                title={axisMappingExpanded ? "折叠概率图表和参数插值结果映射" : "展开概率图表和参数插值结果映射"}
+                aria-label={axisMappingExpanded ? "折叠概率图表和参数插值结果映射" : "展开概率图表和参数插值结果映射"}
+                aria-expanded={axisMappingExpanded}
+                onClick={() => setAxisMappingExpanded((expanded) => !expanded)}
+              >
+                {axisMappingExpanded ? <ChevronUp24Regular className="h-4 w-4" /> : <ChevronDown24Regular className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+          {axisMappingExpanded && <div className="face-probability-axis-tables-body" style={faceProbabilityAxisTablesBodyStyle}>
+            <FaceProbabilityAxisValuesTable title="SZ_Small2Big" axisKey="faceStsSize" axis={faceStsSizeAxis}
+              y0={interpolatedValues[0]} y1={interpolatedValues[1]} editable={canEdit}
+              onPreview={onProbabilityAxisPreview} onCommit={onProbabilityAxisCommit} onSourceJump={onSourceJump} />
+            <FaceProbabilityAxisValuesTable title="Loc_Near2Far" axisKey="faceStsLoc" axis={faceStsLocAxis}
+              y0={interpolatedValues[2]} y1={interpolatedValues[3]} editable={canEdit}
+              onPreview={onProbabilityAxisPreview} onCommit={onProbabilityAxisCommit} onSourceJump={onSourceJump} />
+          </div>}
+        </div>
         <div style={faceProbabilityCurveCardStyle}>
           <div style={faceProbabilityCurveHeaderStyle}>
             <span>SZ Prob</span>
@@ -7937,32 +8001,6 @@ function FaceProbTableCard({
           {axisMappingExpanded && <FaceProbabilityCurveChart title="SZ Prob" axisLabel="sz" currentLabel="sz" currentValue={faceStsSize}
             x0={faceStsSizeAxis?.x0 ?? NaN} x1={faceStsSizeAxis?.x1 ?? NaN}
             y0={interpolatedValues[0]} y1={interpolatedValues[1]} result={szProb} />}
-        </div>
-        <div style={faceProbabilityAxisTablesStyle}>
-          <div style={faceProbabilityAxisTablesHeaderStyle}>
-            <span>参数插值结果映射</span>
-            <div style={faceCardHeaderActionsStyle}>
-            <FaceTableSaveButton dirty={tableDirty || axisMappingDirty} onSave={onSaveSourceDraft} />
-            <button
-              type="button"
-              style={sourceButtonStyle(true)}
-              title={axisMappingExpanded ? "折叠概率图表和参数插值结果映射" : "展开概率图表和参数插值结果映射"}
-              aria-label={axisMappingExpanded ? "折叠概率图表和参数插值结果映射" : "展开概率图表和参数插值结果映射"}
-              aria-expanded={axisMappingExpanded}
-              onClick={() => setAxisMappingExpanded((expanded) => !expanded)}
-            >
-              {axisMappingExpanded ? <ChevronUp24Regular className="h-4 w-4" /> : <ChevronDown24Regular className="h-4 w-4" />}
-            </button>
-            </div>
-          </div>
-          {axisMappingExpanded && <div style={faceProbabilityAxisTablesBodyStyle}>
-            <FaceProbabilityAxisValuesTable title="SZ_Small2Big" axisKey="faceStsSize" axis={faceStsSizeAxis}
-              y0={interpolatedValues[0]} y1={interpolatedValues[1]} editable={canEdit}
-              onPreview={onProbabilityAxisPreview} onCommit={onProbabilityAxisCommit} onSourceJump={onSourceJump} />
-            <FaceProbabilityAxisValuesTable title="Loc_Near2Far" axisKey="faceStsLoc" axis={faceStsLocAxis}
-              y0={interpolatedValues[2]} y1={interpolatedValues[3]} editable={canEdit}
-              onPreview={onProbabilityAxisPreview} onCommit={onProbabilityAxisCommit} onSourceJump={onSourceJump} />
-          </div>}
         </div>
         <div style={faceProbabilityCurveCardStyle}>
           <div style={faceProbabilityCurveHeaderStyle}>
@@ -14777,6 +14815,7 @@ function nsNorTRowHeaderStyle(_strong: boolean): CSSProperties {
 
 function NsNorTParamTable({
   title,
+  transparentTitle = false,
   compact = false,
   lastRow = false,
   roundedTop = false,
@@ -14791,6 +14830,7 @@ function NsNorTParamTable({
   onSourceJump,
 }: {
   title: string;
+  transparentTitle?: boolean;
   compact?: boolean;
   lastRow?: boolean;
   roundedTop?: boolean;
@@ -14811,6 +14851,7 @@ function NsNorTParamTable({
       height: "auto", border: "none", boxShadow: "none",
     } : {}) }}>
       <div style={{ ...(compact ? nsNorTGroupedTitleStyle : nsNorTParamTitleStyle),
+        ...(transparentTitle ? { background: "transparent" } : {}),
         ...(roundedTop ? { borderRadius: "5px 5px 0 0" } : {}) }}>{title}</div>
       <div style={{ ...nsNorTParamLabelStyle, ...(compact ? { fontSize: 11, padding: "4px 3px", lineHeight: "14px",
         borderRight: nsNorTGroupedTableBorder, borderBottom: lastRow ? "none" : nsNorTGroupedTableBorder } : {}),
@@ -15128,11 +15169,9 @@ const nsProbabilityInterpolationTableStyle: CSSProperties = {
 };
 
 const FACE_PROBABILITY_CARD_GAP = 6;
-const FACE_PROBABILITY_TABLE_GAP = 12;
 
 const faceProbabilityCurveGridStyle: CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "minmax(0, 4fr) minmax(0, 2fr) minmax(0, 4fr)",
   alignItems: "stretch",
   gap: FACE_PROBABILITY_CARD_GAP,
   padding: 0,
@@ -15144,6 +15183,7 @@ const faceProbabilityCurveCardStyle: CSSProperties = {
   display: "flex",
   flexDirection: "column",
   minWidth: 0,
+  minHeight: 280,
   overflow: "hidden",
   background: "var(--colorNeutralBackground1)",
   border: "1px solid var(--colorNeutralStroke2)",
@@ -15164,12 +15204,8 @@ const faceProbabilityAxisTablesStyle: CSSProperties = {
 const faceProbabilityAxisTablesBodyStyle: CSSProperties = {
   display: "grid",
   flex: "1 1 auto",
-  gridTemplateRows: "auto auto",
-  alignContent: "space-between",
-  rowGap: FACE_PROBABILITY_TABLE_GAP,
   minHeight: 0,
   minWidth: 0,
-  padding: "14% 0 15%",
 };
 
 const faceProbabilityAxisTablesHeaderStyle: CSSProperties = {
@@ -15196,23 +15232,22 @@ const faceProbabilityChartWrapStyle: CSSProperties = {
   alignItems: "center",
   justifyContent: "center",
   minWidth: 0,
-  minHeight: 0,
+  minHeight: 220,
   width: "100%",
   overflow: "hidden",
 };
 
 const faceProbabilityPointTextStyle: CSSProperties = {
-  fontSize: 11,
-  fontWeight: 800,
-  strokeWidth: 4,
+  fontSize: 16,
+  fontWeight: 900,
+  strokeWidth: 3,
   paintOrder: "stroke",
 };
 
 const faceProbabilityValuesTableStyle: CSSProperties = {
   display: "grid",
-  // Keep labels on one line while reserving equal minimum shares for both
-  // numeric columns. Labels may ellipsize at the narrowest card sizes.
-  gridTemplateColumns: "minmax(0, 2fr) repeat(2, minmax(0, 1fr))",
+  // Size the label column to its longest title; numeric columns share the remainder.
+  gridTemplateColumns: "max-content repeat(2, minmax(0, 1fr))",
   alignSelf: "center",
   minWidth: 0,
   width: "100%",
@@ -15222,6 +15257,18 @@ const faceProbabilityValuesTableStyle: CSSProperties = {
   boxShadow: "0 0 0 1px color-mix(in srgb, var(--colorNeutralStroke2) 35%, transparent)",
   fontSize: 10,
   fontVariantNumeric: "tabular-nums",
+};
+
+const faceProbabilityValuesSectionHeaderStyle: CSSProperties = {
+  ...faceProbabilityAxisTablesHeaderStyle,
+  gridColumn: "1 / -1",
+  height: 28,
+  minHeight: 28,
+  padding: "3px 7px",
+  borderRadius: "3px 3px 0 0",
+  justifyContent: "center",
+  textAlign: "center",
+  fontSize: 10,
 };
 
 const faceProbabilityValuesRowLabelStyle: CSSProperties = {
@@ -15248,9 +15295,10 @@ const faceProbabilityValuesReadOnlyStyle: CSSProperties = {
   padding: "4px 1px",
   borderRight: "1px solid var(--colorNeutralStroke2)",
   borderBottom: "1px solid var(--colorNeutralStroke2)",
-  background: "color-mix(in srgb, var(--colorBrandBackground2) 38%, var(--colorNeutralBackground1))",
-  color: "var(--colorBrandForeground1)",
-  fontWeight: 700,
+  background: "var(--colorNeutralBackground3)",
+  color: "var(--colorNeutralForeground1)",
+  fontWeight: 800,
+  cursor: "default",
   fontSize: 10,
   overflow: "hidden",
   whiteSpace: "nowrap",
@@ -15515,12 +15563,10 @@ const nsDtTableStackStyle: CSSProperties = {
 };
 
 const nsDtChartPanelStyle: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
+  position: "relative",
   minWidth: 0,
+  minHeight: 200,
   flex: "1 1 auto",
-  padding: 12,
   background: "var(--colorNeutralBackground1)",
 };
 
