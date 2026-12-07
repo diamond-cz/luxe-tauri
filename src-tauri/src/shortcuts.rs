@@ -1,5 +1,5 @@
 //! Global shortcut registration. Mirrors the Python `_register_shortcut` /
-//! `_on_shortcut_updated` flow: action_id ∈ {home, settings, exit, poetry}.
+//! `_on_shortcut_updated` flow: action_id ∈ {home, exit, poetry}.
 //!
 //! Each registered accelerator carries a handler closure that emits
 //! `shortcut_triggered { action: <id> }`. The front-end handles navigation /
@@ -17,12 +17,11 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use crate::error::{AppError, AppResult};
 use crate::events::SHORTCUT_TRIGGERED;
 
-pub const ACTION_IDS: &[&str] = &["home", "settings", "exit", "poetry"];
+pub const ACTION_IDS: &[&str] = &["home", "exit", "poetry"];
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ShortcutMap {
     #[serde(default)] pub home:     String,
-    #[serde(default)] pub settings: String,
     #[serde(default)] pub exit:     String,
     #[serde(default)] pub poetry:   String,
 }
@@ -31,7 +30,6 @@ impl ShortcutMap {
     pub fn iter(&self) -> impl Iterator<Item = (&'static str, &str)> {
         [
             ("home",     self.home.as_str()),
-            ("settings", self.settings.as_str()),
             ("exit",     self.exit.as_str()),
             ("poetry",   self.poetry.as_str()),
         ]
@@ -97,4 +95,21 @@ pub fn get_registry(app: &AppHandle) -> AppResult<Registry> {
     app.try_state::<Registry>()
         .map(|s| Arc::clone(&*s))
         .ok_or_else(|| AppError::Other("shortcut registry not initialised".into()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ShortcutMap, ACTION_IDS};
+
+    #[test]
+    fn legacy_settings_binding_is_ignored() {
+        let map: ShortcutMap = serde_json::from_str(
+            r#"{"home":"Ctrl+Alt+H","settings":"Ctrl+Alt+S","exit":"Ctrl+Alt+Q","poetry":"Ctrl+Alt+P"}"#,
+        )
+        .unwrap();
+
+        let actions: Vec<_> = map.iter().map(|(action, _)| action).collect();
+        assert_eq!(actions, ACTION_IDS.to_vec());
+        assert!(serde_json::to_value(map).unwrap().get("settings").is_none());
+    }
 }

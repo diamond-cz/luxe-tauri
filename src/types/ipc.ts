@@ -82,7 +82,6 @@ export interface Settings {
 
 export interface Shortcuts {
   home:     string;
-  settings: string;
   exit:     string;
   poetry:   string;
 }

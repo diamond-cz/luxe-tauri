@@ -167,7 +167,6 @@ export function useShellBootstrap(handlers: ShellHandlers) {
         ({ payload }) => {
           switch (payload.action) {
             case "home":     handlersRef.current.onNavigate?.("/home");     break;
-            case "settings": handlersRef.current.onNavigate?.("/settings"); break;
             case "exit":     quitApp().catch(() => {});                     break;
             case "poetry":   fetchPoetry().catch(() => {});                  break;
           }

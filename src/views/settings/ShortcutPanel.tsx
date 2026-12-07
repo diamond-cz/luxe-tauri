@@ -10,7 +10,6 @@ import type { Shortcuts } from "@/types/ipc";
 
 const ROWS: { id: keyof Shortcuts; labelKey: string; defaultLabel: string }[] = [
   { id: "home",     labelKey: "shortcut_home_label",     defaultLabel: "跳转到主页"   },
-  { id: "settings", labelKey: "shortcut_settings_label", defaultLabel: "跳转到设置页" },
   { id: "exit",     labelKey: "shortcut_exit_label",     defaultLabel: "退出应用"     },
   { id: "poetry",   labelKey: "shortcut_poetry_label",   defaultLabel: "切换诗词"     },
 ];

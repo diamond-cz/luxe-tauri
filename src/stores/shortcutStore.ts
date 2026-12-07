@@ -10,7 +10,7 @@ interface ShortcutState {
 
 export const useShortcutStore = create<ShortcutState>()(
   immer((set) => ({
-    shortcuts: { home: "", settings: "", exit: "", poetry: "" },
+    shortcuts: { home: "", exit: "", poetry: "" },
     setAll: (next) => set((s) => { s.shortcuts = next; }),
     patch:  (action, accel) => set((s) => { s.shortcuts[action] = accel; }),
   })),

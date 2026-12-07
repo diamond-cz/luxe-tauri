@@ -167,10 +167,30 @@ mod locale_migration_tests {
     }
 }
 
+#[cfg(test)]
+mod shortcut_schema_tests {
+    use super::StateRoot;
+
+    #[test]
+    fn legacy_settings_shortcut_is_ignored_when_loading_state() {
+        let legacy = r#"
+[shortcuts]
+home = "Ctrl+Alt+H"
+settings = "Ctrl+Alt+S"
+exit = "Ctrl+Alt+Q"
+poetry = "Ctrl+Alt+P"
+"#;
+        let state: StateRoot = toml::from_str(legacy).unwrap();
+
+        assert_eq!(state.shortcuts.home, "Ctrl+Alt+H");
+        let saved: toml::Value = toml::from_str(&toml::to_string(&state).unwrap()).unwrap();
+        assert!(saved["shortcuts"].get("settings").is_none());
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Shortcuts {
     #[serde(default)] pub home:     String,
-    #[serde(default)] pub settings: String,
     #[serde(default)] pub exit:     String,
     #[serde(default)] pub poetry:   String,
 }

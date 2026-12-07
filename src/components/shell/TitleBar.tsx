@@ -37,6 +37,7 @@ interface TitleBarProps {
 
 export function TitleBar({ sideNavVisible, onToggleSideNav }: TitleBarProps) {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const poetry = usePoetryStore((s) => s.line);
 
   const [pinned,    setPinned]    = useState(false);
@@ -79,8 +80,8 @@ export function TitleBar({ sideNavVisible, onToggleSideNav }: TitleBarProps) {
   const onMin   = () => getCurrentWindow().minimize().catch(() => {});
   const onMax   = () => getCurrentWindow().toggleMaximize().catch(() => {});
   const onClose = () => getCurrentWindow().close().catch(() => {});
-  const goShortcutSettings = useCallback(() => {
-    navigate("/settings?tab=shortcut");
+  const goHome = useCallback(() => {
+    navigate("/home");
   }, [navigate]);
   const onRefreshPoetry = useCallback(async () => {
     if (refreshingPoetry) return;
@@ -112,8 +113,8 @@ export function TitleBar({ sideNavVisible, onToggleSideNav }: TitleBarProps) {
         <BlinkingEyesButton onClick={onToggleSideNav} sideNavVisible={sideNavVisible} />
         <button
           type="button"
-          aria-label="进入快捷键设置"
-          onClick={goShortcutSettings}
+          aria-label={t("shortcut_home_label", { defaultValue: "跳转到主页" })}
+          onClick={goHome}
           onContextMenu={(event) => {
             event.preventDefault();
             event.stopPropagation();

@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-07：诗词标题栏返回主页并移除设置快捷键
+**亮点**：`src/components/shell/TitleBar.tsx` 的诗词按钮点击统一导航到 `/home`，无障碍名称复用五语种主页快捷键标签，右键刷新诗词行为保持不变；`src-tauri/src/shortcuts.rs`、`src/types/ipc.ts`、`src/views/settings/ShortcutPanel.tsx` 及 Rust/前端启动接线统一移除 `settings` 全局快捷键动作。托盘设置菜单和设置页面入口保持可用。
+**痛点**：旧 `state.toml` 可能包含 `[shortcuts].settings`；删除前端字段时还需明确 Rust 反序列化和后续保存行为。
+**闭坑**：`Shortcuts` 结构在 Rust 与 TypeScript 两端只保留 `home`、`exit`、`poetry`；Serde 读取旧字段时忽略它，重新序列化不会写回 `settings`。新增 `src-tauri/src/shortcuts.rs` 和 `src-tauri/src/config/state_schema.rs` 回归用例覆盖该兼容行为。
+**验证**：`npm run typecheck` 通过；`node --test scripts/workspace-persistence.test.mjs` 通过（13 项）；五份翻译 JSON 解析通过；`rg` 未发现设置快捷键动作或翻译 key。`rustfmt --check --edition 2021` 未通过，原因是受影响 Rust 文件原有的大量格式差异，未执行整文件格式化；未运行本地 Cargo 编译/测试和 Tauri 桌面交互验收。
+
 ### 2026-12-04：NS指定参数格默认文字、Tips拆分和图表边界对齐
 
 **亮点**：`ChartMapMode.tsx` 的EVD、Flat概率、Sky概率及Skysup参数格统一透明背景/继承文字色，复用 `plainValue / nsPlainParameterCellStyle`，静态标签和原焦点描边保留。EVD改等宽三列，末行Tips/说明为1:2，Tips与Pcnt%同宽同底，说明改 `1000 base,300=30%`。Normal/BrightTone THD表顶部6px圆角，DT首表顶部和末表底部通过 `roundedTop/roundedBottom` 裁切，Up Limit/Limit值内侧角5px。概率图不再因高度不足回退轴位置，按目标数值格bottom加32px扩展viewport最小高度，Area分割组height=auto。DT图按首/末数值行测量轴高，并根据两列居中布局计算顶部留白，扩展原尺寸观察器而不新增实例、全局状态或IPC。

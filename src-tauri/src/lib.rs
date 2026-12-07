@@ -75,7 +75,6 @@ pub fn run() {
             app.manage(Arc::clone(&registry));
             let map = crate::shortcuts::ShortcutMap {
                 home:     initial_shortcuts.home,
-                settings: initial_shortcuts.settings,
                 exit:     initial_shortcuts.exit,
                 poetry:   initial_shortcuts.poetry,
             };

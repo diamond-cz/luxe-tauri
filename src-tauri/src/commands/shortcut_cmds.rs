@@ -43,7 +43,6 @@ pub fn resume_shortcuts(
     let snap = state.state_store.snapshot();
     let map = ShortcutMap {
         home:     snap.shortcuts.home,
-        settings: snap.shortcuts.settings,
         exit:     snap.shortcuts.exit,
         poetry:   snap.shortcuts.poetry,
     };
