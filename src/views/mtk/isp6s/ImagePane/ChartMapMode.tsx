@@ -10232,9 +10232,18 @@ function HsYCard({ tomlData, source, bvValue, sourceDraftText, sourceSavedText,
   const imageClipPercent = imageFinalLtmOe / 1000;
   const imageClip = imageClipPercent * 10;
   const clipValue = Number.isFinite(imageClip) ? String(imageClip) : null;
+  const parameterLeOe = parseFiniteNumber(readTomlValue(tomlData, HS_Y_EXIF_KEYS.LE_OE));
+  const parameterLtmOe = parseFiniteNumber(readTomlValue(tomlData, HS_Y_EXIF_KEYS.LTM_OE));
+  const parameterBlend = parseFiniteNumber(displaySource?.ltmBlendField?.value);
+  const parameterFinalLtmOe = Number.isFinite(parameterBlend) && Number.isFinite(parameterLeOe) && Number.isFinite(parameterLtmOe)
+    ? (parameterBlend * parameterLtmOe + (1000 - parameterBlend) * parameterLeOe) / 1000 : NaN;
+  const parameterClip = (parameterFinalLtmOe / 1000) * 10;
+  const parameterClipValue = Number.isFinite(parameterClip) ? String(parameterClip) : null;
   const brightInterpolation = hsYBrightInterpolation(displaySource, bvValue);
   const brightMetering = formatOneDecimalNumber(brightInterpolation.value);
-  const pseudo = hsYPseudoInterpolation(displaySource, bvValue, clipValue);
+  const pseudo = hsYPseudoInterpolation(displaySource, bvValue, parameterClipValue);
+  const exifPseudoDelta = parseFiniteNumber(readTomlValue(tomlData, HS_Y_EXIF_KEYS.BT_OECORR))
+    - parseFiniteNumber(readTomlValue(tomlData, HS_Y_EXIF_KEYS.BT_ORIG));
   const toggleLabel = t(expanded ? "hs_y.collapse" : "hs_y.expand");
   return (
     <section style={{ ...thresholdCardStyle, containerType: "inline-size", containerName: "hs-y-card" }}>
@@ -10259,7 +10268,8 @@ function HsYCard({ tomlData, source, bvValue, sourceDraftText, sourceSavedText,
           rangeTable={<HsYDynamicRangeTable source={displaySource} brightMetering={brightMetering} editing={editing} />} />
         <div className="chart-map-hs-y-panels" style={hsYPanelsStyle}>
           <HsYFinalComparisonTable tomlData={tomlData} source={displaySource} pseudoDelta={pseudo.value} editing={editing} />
-          <HsYBrightInterpolationTable source={displaySource} clipValue={clipValue} imageFinalLtmOe={imageFinalLtmOe} pseudo={pseudo}
+          <HsYBrightInterpolationTable source={displaySource} exifClipValue={clipValue} parameterClipValue={parameterClipValue}
+            imageFinalLtmOe={imageFinalLtmOe} parameterFinalLtmOe={parameterFinalLtmOe} pseudo={pseudo} exifPseudoDelta={exifPseudoDelta}
             activeIndexes={brightInterpolation.indexes} editing={editing} />
         </div>
       </div>}
@@ -10334,12 +10344,17 @@ function HsYFinalComparisonTable({ tomlData, source, pseudoDelta, editing }: {
   const blend = parseFiniteNumber(source?.ltmBlendField?.value);
   const finalLtmOe = Number.isFinite(blend) && Number.isFinite(leOe) && Number.isFinite(ltmOe)
     ? (blend * ltmOe + (1000 - blend) * leOe) / 1000 : NaN;
-  const parameterCorrectedText = formatOneDecimalNumber(original + pseudoDelta);
-  const row = (label: string, exifValue: ReactNode, parameterValue: ReactNode, parameterStyle = hsYFinalParameterStyle) => <div key={label} role="row" style={{ display: "contents" }}>
-    <div style={hsYFinalLabelStyle} role="rowheader">{label}</div>
-    <div style={hsYReadOnlyCellStyle} role="cell">{exifValue}</div>
-    <div style={parameterStyle} role="cell">{parameterValue}</div>
-  </div>;
+  const parameterCorrected = original + pseudoDelta;
+  const parameterCorrectedText = formatOneDecimalNumber(parameterCorrected);
+  const row = (label: string, exifValue: ReactNode, parameterValue: ReactNode, parameterStyle = hsYFinalParameterStyle,
+    labelStyle = hsYFinalLabelStyle, comparisonDelta = NaN, exifStyle = hsYReadOnlyCellStyle) => {
+    const comparisonColorStyle = hsYComparisonDeltaStyle(comparisonDelta);
+    return <div key={label} role="row" style={{ display: "contents" }}>
+    <div style={labelStyle} role="rowheader">{label}</div>
+    <div style={comparisonColorStyle ? { ...exifStyle, ...comparisonColorStyle } : exifStyle} role="cell">{exifValue}</div>
+    <div style={comparisonColorStyle ? { ...parameterStyle, ...comparisonColorStyle } : parameterStyle} role="cell">{parameterValue}</div>
+    </div>;
+  };
   const mechanismHeader = (title: string, help: string) => <div key={title} style={hsYMechanismHeaderStyle} role="row">
     <span style={{ flex: 1, textAlign: "center" }}>{title}</span>
     <span style={hsYMechanismHelpButtonStyle}><FormulaHelpPopover label={title} width={680}>
@@ -10355,23 +10370,28 @@ function HsYFinalComparisonTable({ tomlData, source, pseudoDelta, editing }: {
         {["EXIF TAG", t("hs_y.exif_value"), t("hs_y.parameter_value")].map((label) =>
           <div key={label} style={hsYFinalHeaderStyle} role="columnheader">{label}</div>)}
       </div>
-      {row("HSV6_BT_ORIG_Y", formatComputedNumber(original), formatComputedNumber(original))}
+      {row("HSV6_BT_ORIG_Y", formatComputedNumber(original), formatComputedNumber(original), hsYFinalParameterStyle,
+        hsYFinalLabelStyle, 0)}
       {mechanismHeader(t("hs_y.pseudo_high_title"), t("hs_y.pseudo_high_help"))}
-      {row(t("hs_y.le_oe_ratio"), formatComputedNumber(leOe), "-", hsYReadOnlyCellStyle)}
+      {row(t("hs_y.le_oe_ratio"), formatComputedNumber(leOe), "-", hsYFinalGroupedTintedParameterStyle,
+        hsYFinalGroupedTintedLabelStyle, NaN, hsYFinalGroupedTintedCellStyle)}
       <div role="row" style={{ display: "contents" }}>
-        <div style={hsYFinalLabelStyle} role="rowheader">{t("hs_y.ltm_blend_rt")}</div>
-        <div role="cell" aria-colspan={2} style={{ gridColumn: "2 / -1", display: "grid", minWidth: 0 }}>
-          <HsYParameterCell field={source?.ltmBlendField ?? null} style={hsDarkAreaDataCellStyle(false)}
+        <div style={hsYFinalGroupedPlainLabelStyle} role="rowheader">{t("hs_y.ltm_blend_rt")}</div>
+        <div role="cell" aria-colspan={2} style={{ ...hsYReadOnlyCellStyle, gridColumn: "2 / -1", display: "grid", minWidth: 0 }}>
+          <HsYParameterCell field={source?.ltmBlendField ?? null} style={hsYFinalMergedInputStyle}
             editing={editing} tooltip={t("hs_y.ltm_blend_tooltip")} />
         </div>
       </div>
-      {row(t("hs_y.ltm_oe_ratio"), formatComputedNumber(ltmOe), "-", hsYReadOnlyCellStyle)}
-      {row(t("hs_y.final_ltm_oe"), formatComputedNumber(oe), formatOneDecimalNumber(finalLtmOe))}
-      {row("Pseudo Delta-Y", Number.isFinite(corrected - original) ? formatOneDecimalNumber(corrected - original) : "-",
-        formatOneDecimalNumber(pseudoDelta))}
-      {row("HSV6_BT_OECORR_Y", formatComputedNumber(corrected), parameterCorrectedText)}
+      {row(t("hs_y.ltm_oe_ratio"), formatComputedNumber(ltmOe), "-", hsYFinalGroupedTintedParameterStyle,
+        hsYFinalGroupedTintedLabelStyle, NaN, hsYFinalGroupedTintedCellStyle)}
+      {row(t("hs_y.final_ltm_oe"), formatComputedNumber(oe), formatOneDecimalNumber(finalLtmOe),
+        hsYFinalGroupedPlainParameterStyle, hsYFinalGroupedPlainLabelStyle, finalLtmOe - oe, hsYFinalGroupedPlainCellStyle)}
+      {row("HSV6_BT_OECORR_Y", formatComputedNumber(corrected), parameterCorrectedText, hsYFinalParameterStyle,
+        hsYFinalLabelStyle, parameterCorrected - corrected)}
       {mechanismHeader(t("hs_y.green_suppress_title"), t("hs_y.green_suppress_help"))}
-      {row("HSV6_BT_Final_Y", formatComputedNumber(btFinal), parameterCorrectedText)}
+      {row("GreenS Delta-Y", Number.isFinite(btFinal - corrected) ? formatComputedNumber(btFinal - corrected) : "-", "-")}
+      {row("HSV6_BT_Final_Y", formatComputedNumber(btFinal), parameterCorrectedText, hsYFinalParameterStyle,
+        hsYFinalLabelStyle, parameterCorrected - btFinal)}
     </div>
   </div>;
 }
@@ -10393,11 +10413,15 @@ function hsYBrightInterpolation(source: HsYSource | null, bvValue: string | null
   };
 }
 
-function HsYBrightInterpolationTable({ source, clipValue, imageFinalLtmOe, pseudo, activeIndexes, editing }: {
+function HsYBrightInterpolationTable({ source, exifClipValue, parameterClipValue, imageFinalLtmOe,
+  parameterFinalLtmOe, pseudo, exifPseudoDelta, activeIndexes, editing }: {
   source: HsYSource | null;
-  clipValue: string | null;
+  exifClipValue: string | null;
+  parameterClipValue: string | null;
   imageFinalLtmOe: number;
+  parameterFinalLtmOe: number;
   pseudo: ReturnType<typeof hsYPseudoInterpolation>;
+  exifPseudoDelta: number;
   activeIndexes: Set<number>;
   editing: HsYTableEditing;
 }) {
@@ -10419,7 +10443,8 @@ function HsYBrightInterpolationTable({ source, clipValue, imageFinalLtmOe, pseud
             style={hsDarkAreaDataCellStyle(activeIndexes.has(index))} editing={editing} />)}
         </div>
       </div>
-      <HsYPseudoTable source={source} result={pseudo} clipValue={clipValue} imageFinalLtmOe={imageFinalLtmOe} editing={editing} />
+      <HsYPseudoTable source={source} result={pseudo} exifClipValue={exifClipValue} parameterClipValue={parameterClipValue}
+        imageFinalLtmOe={imageFinalLtmOe} parameterFinalLtmOe={parameterFinalLtmOe} exifPseudoDelta={exifPseudoDelta} editing={editing} />
     </div>
   </div>;
 }
@@ -10454,19 +10479,26 @@ function hsYPseudoInterpolation(source: HsYSource | null, bvValue: string | null
   return { value, rowIndexes, columnIndexes };
 }
 
-function HsYPseudoTable({ source, result, clipValue, imageFinalLtmOe, editing }: {
+function HsYPseudoTable({ source, result, exifClipValue, parameterClipValue, imageFinalLtmOe,
+  parameterFinalLtmOe, exifPseudoDelta, editing }: {
   source: HsYSource | null;
   result: ReturnType<typeof hsYPseudoInterpolation>;
-  clipValue: string | null;
+  exifClipValue: string | null;
+  parameterClipValue: string | null;
   imageFinalLtmOe: number;
+  parameterFinalLtmOe: number;
+  exifPseudoDelta: number;
   editing: HsYTableEditing;
 }) {
   const { t } = useTranslation();
   const rows = Array.from({ length: HS_Y_PSEUDO_ROW_COUNT }, (_, index) => index);
   const columns = Array.from({ length: HS_Y_PSEUDO_COLUMN_COUNT }, (_, index) => index);
   const oeText = formatComputedNumber(imageFinalLtmOe);
-  const percentText = formatComputedNumber(imageFinalLtmOe / 1000);
-  const clipText = formatComputedNumber(parseFiniteNumber(clipValue));
+  const exifPercentText = formatComputedNumber(imageFinalLtmOe / 1000);
+  const exifClipText = formatComputedNumber(parseFiniteNumber(exifClipValue));
+  const parameterPercentText = formatComputedNumber(parameterFinalLtmOe / 1000);
+  const parameterClipText = formatComputedNumber(parseFiniteNumber(parameterClipValue));
+  const exifPseudoText = Number.isFinite(exifPseudoDelta) ? String(Math.round(exifPseudoDelta)) : "-";
   return <div style={hsYParameterGridStyle(HS_Y_PSEUDO_COLUMN_COUNT)} role="table" aria-label="BT Pseudo_Y">
     <div style={hsYTableHeaderStyle} role="caption">BT Pseudo_Y</div>
     <div role="row" style={{ display: "contents" }}>
@@ -10488,21 +10520,46 @@ function HsYPseudoTable({ source, result, clipValue, imageFinalLtmOe, editing }:
     <div style={hsYClipConversionStyle} role="note" aria-label={t("hs_y.clip_conversion_title")}>
       <div style={hsYClipConversionHeaderStyle}>
         <span style={hsYClipConversionTitleStyle}>{t("hs_y.clip_conversion_title")}</span>
-        <span style={hsYClipConversionBasisStyle}>{t("hs_y.clip_basis")}</span>
+        <FormulaHelpPopover label={t("hs_y.clip_conversion_title")} width={680}>
+          <div className="grid gap-3 px-4 py-3 text-[13px] leading-6" style={{ color: "var(--colorNeutralForeground1)" }}>
+            <table className="w-full border-collapse text-left tabular-nums">
+              <thead><tr>{[t("hs_y.clip_formula_source"), "Final_LTM_OE", "Clip%", "Pseudo Delta-Y"].map((label) =>
+                <th key={label} className="border-b px-2 py-1 font-medium" style={{ borderColor: "var(--colorNeutralStroke2)" }}>{label}</th>)}</tr></thead>
+              <tbody>
+                <tr><th className="border-b px-2 py-1 font-normal" style={{ borderColor: "var(--colorNeutralStroke2)" }}>{t("hs_y.exif_value")}</th>
+                  {[oeText, exifClipText, exifPseudoText].map((value, index) => <td key={index} className="border-b px-2 py-1 text-left"
+                    style={{ borderColor: "var(--colorNeutralStroke2)" }}>{value}</td>)}</tr>
+                <tr><th className="border-b px-2 py-1 font-normal" style={{ borderColor: "var(--colorNeutralStroke2)" }}>{t("hs_y.parameter_value")}</th>
+                  {[formatComputedNumber(parameterFinalLtmOe), parameterClipText, formatOneDecimalNumber(result.value)].map((value, index) => <td key={index} className="border-b px-2 py-1 text-left"
+                    style={{ borderColor: "var(--colorNeutralStroke2)" }}>{value}</td>)}</tr>
+              </tbody>
+            </table>
+            <div>{t("hs_y.clip_formula_exif")}: {oeText} / 1000 = {exifPercentText}%; {exifPercentText} × 10 = {exifClipText}; Pseudo Delta-Y = HSV6_BT_OECORR_Y − HSV6_BT_ORIG_Y = {exifPseudoText}</div>
+            <div>{t("hs_y.clip_formula_parameter")}: {formatComputedNumber(parameterFinalLtmOe)} / 1000 = {parameterPercentText}%; {parameterPercentText} × 10 = {parameterClipText}; Pseudo Delta-Y = {formatOneDecimalNumber(result.value)}</div>
+            <div>{t("hs_y.clip_formula_pseudo")}</div>
+          </div>
+        </FormulaHelpPopover>
       </div>
-      <div style={hsYClipConversionRowStyle}>
-        <span style={hsYClipConversionLabelStyle}>{t("hs_y.clip_percentage_label")}</span>
-        <span style={hsYClipConversionFormulaStyle}>{oeText} / 1000 = <strong style={hsYClipConversionResultStyle}>{percentText}%</strong></span>
-      </div>
-      <div style={hsYClipConversionRowStyle}>
-        <span style={hsYClipConversionLabelStyle}>{t("hs_y.clip_axis_label")}</span>
-        <span style={hsYClipConversionFormulaStyle}>{percentText} × 10 = <strong style={hsYClipConversionResultStyle}>{clipText}</strong></span>
+      <div style={hsYClipConversionTableWrapStyle} role="table" aria-label={t("hs_y.clip_conversion_title")}>
+        <div role="row" style={hsYClipConversionGridStyle}>
+          {[t("hs_y.clip_formula_source"), "Final_LTM_OE", "Clip%", "Pseudo Delta-Y"].map((label) =>
+            <div key={label} role="columnheader" style={hsYClipConversionHeaderCellStyle}>{label}</div>)}
+        </div>
+        <div role="row" style={hsYClipConversionGridStyle}>
+          <div role="rowheader" style={hsYClipConversionLabelStyle}>{t("hs_y.exif_value")}</div>
+          {[oeText, exifClipText, exifPseudoText].map((value, index) =>
+            <div key={index} role="cell" style={index === 2 ? hsYClipConversionPseudoStyle : hsYClipConversionValueStyle}>{value}</div>)}
+        </div>
+        <div role="row" style={hsYClipConversionGridStyle}>
+          <div role="rowheader" style={hsYClipConversionLabelStyle}>{t("hs_y.parameter_value")}</div>
+          {[formatComputedNumber(parameterFinalLtmOe), parameterClipText, formatOneDecimalNumber(result.value)].map((value, index) =>
+            <div key={index} role="cell" style={index === 2 ? hsYClipConversionPseudoStyle : hsYClipConversionValueStyle}>{value}</div>)}
+        </div>
       </div>
     </div>
-    <div style={hsYPseudoResultStyle} role="note">
-      {t("hs_y.pseudo_result", { value: formatOneDecimalNumber(result.value) })}
-      {!Number.isFinite(parseFiniteNumber(clipValue)) && <span style={hsYPseudoMissingStyle}>{t("hs_y.clip_missing")}</span>}
-    </div>
+    {!Number.isFinite(parseFiniteNumber(parameterClipValue)) && <div style={hsYPseudoResultStyle} role="note">
+      <span style={hsYPseudoMissingStyle}>{t("hs_y.clip_missing")}</span>
+    </div>}
   </div>;
 }
 
@@ -16177,6 +16234,7 @@ const HS_WEIGHT_SUBTLE_LINE_COLOR = "color-mix(in srgb, var(--normal-sheet-line)
 const HS_WEIGHT_FRAME_BORDER = `1.5px solid ${HS_WEIGHT_LINE_COLOR}`;
 const HS_WEIGHT_MAJOR_BORDER = `1px solid ${HS_WEIGHT_LINE_COLOR}`;
 const HS_WEIGHT_GRID_BORDER = `1px solid ${HS_WEIGHT_SUBTLE_LINE_COLOR}`;
+const HS_WEIGHT_DASHED_GRID_BORDER = `1px dashed ${HS_WEIGHT_SUBTLE_LINE_COLOR}`;
 const HS_WEIGHT_MID_BORDER = "1px solid #000";
 const HS_WEIGHT_MID_TEXT_COLOR = "var(--hs-weight-cell-fg, var(--normal-sheet-text))";
 const HS_WEIGHT_DR_TEXT_COLOR = "var(--hs-weight-dr-fg, rgb(192, 0, 74))";
@@ -16623,6 +16681,29 @@ const hsYFinalLabelStyle: CSSProperties = {
   fontSize: 10,
 };
 
+const hsYFinalGroupedLabelStyle: CSSProperties = {
+  ...hsYFinalLabelStyle,
+  borderRight: HS_WEIGHT_DASHED_GRID_BORDER,
+  borderBottom: HS_WEIGHT_DASHED_GRID_BORDER,
+};
+
+const hsYFinalGroupedTintedLabelStyle: CSSProperties = {
+  ...hsYFinalGroupedLabelStyle,
+  background: "var(--colorNeutralBackground2)",
+};
+
+const hsYFinalGroupedPlainLabelStyle: CSSProperties = {
+  ...hsYFinalGroupedLabelStyle,
+  background: "var(--colorNeutralBackground1)",
+};
+
+function hsYComparisonDeltaStyle(delta: number): CSSProperties | undefined {
+  if (!Number.isFinite(delta)) return undefined;
+  if (delta > 30) return { color: "var(--colorPaletteRedForeground1)" };
+  if (delta < -30) return { color: "var(--colorPaletteBlueForeground2)" };
+  return undefined;
+}
+
 const hsYHistogramHeaderStyle: CSSProperties = {
   ...hsYSubcardTitleStyle,
   justifyContent: "space-between",
@@ -16652,7 +16733,7 @@ const hsYMechanismHeaderStyle: CSSProperties = {
   justifyContent: "center",
   minHeight: 34,
   padding: "2px 42px",
-  background: "var(--colorNeutralBackground2)",
+  background: "var(--colorNeutralBackground3)",
   color: "var(--colorNeutralForeground1)",
 };
 
@@ -16680,6 +16761,44 @@ const hsYFinalParameterStyle: CSSProperties = {
   fontWeight: 800,
 };
 
+const hsYFinalGroupedCellStyle: CSSProperties = {
+  ...hsYReadOnlyCellStyle,
+  borderRight: HS_WEIGHT_DASHED_GRID_BORDER,
+  borderBottom: HS_WEIGHT_DASHED_GRID_BORDER,
+};
+
+const hsYFinalGroupedParameterStyle: CSSProperties = {
+  ...hsYFinalParameterStyle,
+  borderRight: HS_WEIGHT_DASHED_GRID_BORDER,
+  borderBottom: HS_WEIGHT_DASHED_GRID_BORDER,
+};
+
+const hsYFinalMergedInputStyle: CSSProperties = {
+  ...hsYReadOnlyCellStyle,
+  borderRight: "none",
+  borderBottom: "none",
+};
+
+const hsYFinalGroupedTintedCellStyle: CSSProperties = {
+  ...hsYFinalGroupedCellStyle,
+  background: "var(--colorNeutralBackground2)",
+};
+
+const hsYFinalGroupedPlainCellStyle: CSSProperties = {
+  ...hsYFinalGroupedCellStyle,
+  background: "var(--colorNeutralBackground1)",
+};
+
+const hsYFinalGroupedTintedParameterStyle: CSSProperties = {
+  ...hsYFinalGroupedParameterStyle,
+  background: "var(--colorNeutralBackground2)",
+};
+
+const hsYFinalGroupedPlainParameterStyle: CSSProperties = {
+  ...hsYFinalGroupedParameterStyle,
+  background: "var(--colorNeutralBackground1)",
+};
+
 const hsYClipConversionStyle: CSSProperties = {
   gridColumn: "1 / -1",
   display: "grid",
@@ -16687,24 +16806,17 @@ const hsYClipConversionStyle: CSSProperties = {
   minWidth: 0,
   padding: "10px 12px",
   borderBottom: HS_WEIGHT_GRID_BORDER,
-  background: "var(--colorNeutralBackground2)",
+  background: "var(--colorNeutralBackground1)",
   fontSize: 12,
   lineHeight: 1.6,
   textAlign: "left",
 };
 
-const hsYClipConversionRowStyle: CSSProperties = {
-  display: "flex",
-  alignItems: "baseline",
-  justifyContent: "space-between",
-  flexWrap: "wrap",
-  gap: "2px 12px",
-  minWidth: 0,
-};
-
 const hsYClipConversionHeaderStyle: CSSProperties = {
-  ...hsYClipConversionRowStyle,
+  display: "flex",
   alignItems: "center",
+  justifyContent: "space-between",
+  gap: 6,
   marginBottom: 3,
 };
 
@@ -16715,28 +16827,54 @@ const hsYClipConversionTitleStyle: CSSProperties = {
   fontWeight: 700,
 };
 
-const hsYClipConversionBasisStyle: CSSProperties = {
-  color: "var(--colorNeutralForeground3)",
-  fontSize: 11,
-  overflowWrap: "anywhere",
-};
-
 const hsYClipConversionLabelStyle: CSSProperties = {
+  padding: "4px 6px",
+  borderBottom: HS_WEIGHT_GRID_BORDER,
   color: "var(--colorNeutralForeground2)",
-  fontSize: 11,
-  overflowWrap: "anywhere",
+  fontSize: 10,
+  fontWeight: 700,
+  whiteSpace: "nowrap",
+  textAlign: "left",
 };
 
-const hsYClipConversionFormulaStyle: CSSProperties = {
+const hsYClipConversionTableWrapStyle: CSSProperties = {
+  display: "grid",
+  minWidth: 0,
+};
+
+const hsYClipConversionGridStyle: CSSProperties = {
+  display: "grid",
+  gridTemplateColumns: "minmax(70px, 0.8fr) minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.2fr)",
+  minWidth: 0,
+};
+
+const hsYClipConversionHeaderCellStyle: CSSProperties = {
+  padding: "4px 5px",
+  borderBottom: HS_WEIGHT_MAJOR_BORDER,
+  color: "var(--colorNeutralForeground2)",
+  fontSize: 10,
+  fontWeight: 700,
+  textAlign: "left",
+  overflowWrap: "anywhere",
+  borderRight: "none",
+};
+
+const hsYClipConversionValueStyle: CSSProperties = {
+  padding: "4px 5px",
+  borderBottom: `1px solid var(--colorNeutralStroke2)`,
   color: "var(--colorNeutralForeground1)",
   fontFamily: "var(--font-family-formula-expression, ui-monospace, Consolas, monospace)",
   fontVariantNumeric: "tabular-nums",
+  fontSize: 10,
+  fontWeight: 700,
+  textAlign: "left",
   overflowWrap: "anywhere",
+  borderRight: "none",
 };
 
-const hsYClipConversionResultStyle: CSSProperties = {
+const hsYClipConversionPseudoStyle: CSSProperties = {
+  ...hsYClipConversionValueStyle,
   color: "var(--colorBrandForeground1)",
-  fontSize: 13,
   fontWeight: 800,
 };
 

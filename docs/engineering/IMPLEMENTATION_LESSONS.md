@@ -4,6 +4,60 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-10：Clip 换算区默认背景、左对齐与 EXIF 差值迁移
+**亮点**：`src/views/mtk/isp6s/ImagePane/ChartMapMode.tsx` 的换算区使用主题 `colorNeutralBackground1`，取消表头/数据行独立底色，全部列左对齐；EXIF Pseudo Delta-Y 改为 OECORR_Y − ORIG_Y，沿用整数显示与缺失值 `-`，移除左侧 BT Y Final 对照表的重复 Pseudo Delta-Y 行。
+**痛点**：旧右表 EXIF 结果由 EXIF Clip 再插值得到，与左表记录的 EXIF 差值来源不一致；此前的背景色与居中列也不符合本轮展示要求。
+**闭坑**：右侧 EXIF 差值读取真实 EXIF 字段，参数侧继续以参数 Clip 插值并驱动 ORIG_Y + pseudoDelta；移除左表行不能删除参数结果计算。问号说明同步五种语言，分别说明 EXIF 差值和参数插值来源。
+**验证**：`npm run typecheck` 通过；Node 五语言 JSON 解析和 Clip 文案键一致性检查通过；`git diff --check` 通过（仅 LF/CRLF 提示）。未进行 Tauri 桌面视觉验收。
+
+### 2026-12-10：HS Y Clip% 与 Pseudo Delta-Y 结果表
+**亮点**：`ChartMapMode.tsx` 将标题改为 Clip% 换算与 Pseudo Delta-Y 插值，并把紧凑对照表改为来源、Final_LTM_OE、Clip%、Pseudo Delta-Y 四列；百分比中间量及带当前值的转换公式放入问号帮助。EXIF/参数两侧的 Delta-Y 分别按各自 Clip% 计算，参数侧结果驱动实际插值并以品牌色突出。
+**痛点**：旧表格保留百分比列和底部重复的单值结果，未直接呈现 Clip% 与两侧 Pseudo Delta-Y 的对应关系；外框和竖线也令密集数据区显得拥挤。
+**闭坑**：可见表只画横向行分隔，不加外框或列分隔；实际 Pseudo Delta-Y 始终取参数 Clip% 轴结果，EXIF 侧仅用于对照。计算公式帮助需给出当前 EXIF/参数数值及 BV/Clip% 双线性插值说明。
+**验证**：`npm run typecheck` 通过；五语言 JSON 解析与 Clip 文案键一致性检查通过；`git diff --check` 通过（仅有 LF/CRLF 提示）；Windows Tauri 桌面窗口视觉验收未执行。
+
+### 2026-12-10：HS Y Clip% 对照表与参数轴插值
+**亮点**：`ChartMapMode.tsx` 将 Clip 换算压缩为 EXIF/参数两行、Final_LTM_OE/百分比/Clip% 三个值列；问号弹层展示带当前值的两条换算公式。父级以参数 Final_LTM_OE 推导 `parameterClipValue` 并将其传入 `hsYPseudoInterpolation`，EXIF Clip 保留作对照显示。
+**痛点**：此前说明区仅展示 EXIF 换算，Pseudo Delta-Y 插值也用 EXIF Clip；修改 blend 参数时说明无法直观比较参数链，计算没有使用当前参数的 Final_LTM_OE。
+**闭坑**：pseudo 插值横轴和激活的 Clip% 表格列必须来自参数 Clip；EXIF 值只用于对照行。缺失参数 Final_LTM_OE 时保留 `-`，且不给伪结果伪造有效 Clip 输入。新增用户文案同步五份翻译 JSON。
+**验证**：`npm run typecheck` 通过；Node JSON 解析与五语言 Clip 键一致性检查通过；`git diff --check` 通过（仅有 LF/CRLF 提示）；Windows Tauri 桌面窗口视觉验收未执行。
+
+### 2026-12-10：HS Y Final 的 Pseudo-high 行分组与 EXIF 差值取整
+**亮点**：`src/views/mtk/isp6s/ImagePane/ChartMapMode.tsx` 为 LE/LTM ratio、blend、Final_LTM_OE 和 Pseudo Delta-Y 的 EXIF TAG 单元格复用 Fluent `--colorNeutralBackground2`，使其与 Pseudo-high AOE 机制标题同色并形成连续分组；EXIF 侧 Pseudo Delta-Y 仅在显示时 `Math.round`，仍以原始值参与计算。
+**痛点**：EXIF 差值先前统一保留一位小数，截图中的 344 显示为 344.0，与该派生差值应以整数阅读的需求不符。
+**闭坑**：只对 `corrected - original` 的渲染文本取整；不能舍入 `pseudoDelta` 或其他参数侧结果，也不能给整个表格/数据列改背景。组边界结束于 Green Suppress 机制标题之前。
+**验证**：`npm run typecheck` 通过；`git diff --check` 通过（仅有 LF/CRLF 提示）；Windows Tauri 桌面窗口视觉验收未执行。
+
+### 2026-12-10：HS Y Final 对照值按差值阈值着色
+**亮点**：同一文件对每个可比较行计算参数值减 EXIF 值，并给该行两侧数值共用方向色：差值严格大于 30 使用 Fluent 红色令牌，严格小于 -30 使用 Fluent 蓝色令牌；未达到阈值及缺失数据保留默认主题颜色。
+**痛点**：对照表同时包含参数空值、跨列 blend 输入和派生结果；仅对存在有效 EXIF/参数数值配对的结果行设置颜色，避免把无可比值的行误标。
+**闭坑**：Final_LTM_OE 使用 `finalLtmOe - oe`；Pseudo Delta-Y 使用 `pseudoDelta - (corrected - original)`；OECORR/Final 参数列使用 `original + pseudoDelta` 与对应 EXIF 值比较。阈值边界 ±30 保持默认色，不舍入参与比较的值。
+**验证**：`npm run typecheck` 通过；`git diff --check` 通过（仅有 LF/CRLF 提示）；Windows Tauri 桌面窗口视觉验收未执行。
+
+### 2026-12-10：HS Y Final 的 Pseudo-high AOE 单元格虚线分隔
+**亮点**：在 `ChartMapMode.tsx` 中仅为 Pseudo-high AOE 标题下至 HSV6_BT_OECORR_Y 的标签、EXIF 和参数单元格设置共享的 Fluent 中性色虚线边框；Green Suppress 标题及其后行继续使用原实线样式。
+**痛点**：对照表通过 `display: contents` 展开行，边框实际由网格单元格绘制；只改行容器边框不会形成逐单元格虚线分隔。
+**闭坑**：每个网格 cell 都需覆盖 `borderRight` 与 `borderBottom`；blend 跨列编辑格的外层和内部输入样式也需接收虚线样式，避免该格保留实线。
+**验证**：`npm run typecheck` 通过；`git diff --check` 通过（仅有 LF/CRLF 提示）；Windows Tauri 桌面窗口视觉验收未执行。
+
+### 2026-12-10：HS Y Final Pseudo-high 条纹背景与 GreenS Delta-Y
+**亮点**：`ChartMapMode.tsx` 将 LE_OE-Ratio 至 Pseudo Delta-Y 五行按 Fluent `colorNeutralBackground2/1` 交替着色；blend=10 编辑格恢复实线，OECORR_Y 行复用 ORIG_Y 的常规单元格样式，Green Suppress 下新增 EXIF `BT_Final_Y - BT_OECORR_Y` 派生行。
+**痛点**：Pseudo-high 区域同时包含跨列编辑格、可比较结果和参数缺值行；统一套用虚线会令 blend 输入边界重复且遮蔽交替背景，OECORR_Y 也不应继续继承 Pseudo-high 的灰色分组标签。
+**闭坑**：交替背景只覆盖 LE/LTM ratio、Final_LTM_OE 与 Pseudo Delta-Y 范围；blend 和 HSV6_BT_OECORR_Y 使用常规实线；Green Suppress 标题及其两行均使用常规实线，新增 Delta-Y 只读取 EXIF Final 与 OECORR 差值，参数列显示 `-`。
+**验证**：`npm run typecheck` 通过；`git diff --check` 通过（仅有 LF/CRLF 提示）；Windows Tauri 桌面窗口视觉验收未执行。
+
+### 2026-12-10：HS Y Final 条纹对比、合并编辑格边框与参数求和
+**亮点**：`ChartMapMode.tsx` 将双色行背景提升到 `colorNeutralBackground3/2`，两个机制标题同步用 `colorNeutralBackground3`；参数插值结果显示为 `HSV6_BT_ORIG_Y` 参数值 + Pseudo Delta-Y 参数值，并供 OECORR_Y/Final_Y 参数列使用；GreenS Delta-Y 移到 Final_Y 上方。
+**痛点**：跨列 blend 输入格外层网格单元格与内部 `EditableNumberTableCell` 同时画右/下边框，造成截图中的边缘/底线重叠；内部输入取消右/下边框后由外层网格单元格单独绘制。
+**闭坑**：参数求和只影响参数侧派生结果，正确公式为 ORIG_Y 参数值 + Pseudo Delta-Y 参数值，不能改用 Final_LTM_OE；EXIF 原始 OECORR/Final 和 GreenS Delta-Y（Final EXIF − OECORR EXIF）保持独立。双色底色用较浅的 Fluent `colorNeutralBackground2/1`，机制标题用较深的 `colorNeutralBackground3`，保留明暗层级。
+**验证**：`npm run typecheck` 通过；`git diff --check` 通过（仅有 LF/CRLF 提示）；Windows Tauri 桌面窗口视觉验收未执行。
+
+### 2026-12-10：修正 HS Y 参数求和来源与条纹明度
+**亮点**：参数插值结果恢复为 `original + pseudoDelta`；LE/LTM ratio、Final_LTM_OE、Pseudo Delta-Y 的交替背景改用 `colorNeutralBackground2/1`，与 `colorNeutralBackground3` 的机制标题区分。
+**痛点**：先前把参数 Final 值误改为 ORIG_Y + Final_LTM_OE；该结果需由 ORIG_Y 与 Pseudo Delta-Y 相加。较深的条纹底色也削弱了与机制标题的层级对比。
+**闭坑**：Final_LTM_OE 是独立插值参数，不能替代 Pseudo Delta-Y 参与 OECORR/Final 参数求和；浅色条纹仅覆盖交替数据行，机制标题维持较深底色。
+**验证**：`npm run typecheck` 通过；`git diff --check` 通过（仅有 LF/CRLF 提示）；Windows Tauri 桌面窗口视觉验收未执行。
+
 ### 2026-12-08：BT Final参数结果透明背景与实时共享求和
 
 **亮点**：`ChartMapMode.tsx` 在BT Final对照表内单独使用 `hsYFinalParameterStyle`，五个参数结果格改为透明背景，保留粗体及主题边框。`parameterCorrectedText` 每次渲染用原始BT_Y+参数Pseudo Delta-Y求和，OECORR_Y与Final_Y参数格共享同一显示结果，复用父卡参数预览/草稿刷新。Clip换算格改为标题/基数提示加两行左右分布的代入公式，12px公式、13px品牌色结果，窄列自动换行；新增步骤标题同步五语言。
