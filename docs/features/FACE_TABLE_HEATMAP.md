@@ -72,6 +72,43 @@ Face Link Target = limit(raw, low, high)
 - **异常边界**：缺少/非有限的基数、系数或加权输入时对应最终值显示 `-`，不能拿另一条链路的边界或未钳制值冒充成功；零边界有效，颠倒上下限沿用现有 `limitNumber / limit` 的排序语义。Face 页的 FBT `Back Scene Target` 不新增本次 FLT 限制。
 - **验证**：`scripts/face-link-target.test.mjs` 执行实际 TOML 公式、Face 表求值器、卡片/列表计算器、源码边界加载与草稿映射，并执行真实公式栏 JSX 的渲染逻辑；由 `npm run sync:test` 接入既有 Windows CI。Rust schema 用例仅验证资源契约，编译/行为测试由 CI 执行。本次未通过本地 Tauri 编译验收真实桌面显示。
 
+## HS Y 卡片
+
+HS 页的 Histogram Stretch Target 下方显示 `HS Y` 卡片，内容分为三栏。第一栏从当前图片 TOML 读取 `AE_TAG_HSV6_DT_FINAL_Y`、`AE_TAG_HSV6_MT_FINAL_Y`、`AE_TAG_HSV6_BT_FINAL_Y`，按 `DT_Y / MT_Y / BT_Y` 顺序展示，底部保留分隔线；参数侧三项 Y 暂显示 `-`。第二栏“Y值直方图可视化”内部改为左右布局：左侧是移入的“动态Y值范围”表，右侧是原EXIF Y区域示意图；网格按0.8:2.7分配、左表至少200px，优先保留右图宽度，640px及以下容器改为纵排。图形仍为区域示意，不代表真实像素直方图统计，也不参与 HS Target 计算。
+
+动态范围表的 Mid%_L、Mid%_H、DR's DT% 分别读取 `[0][3][1][34].0`、`[0][3][1][34].1`、`[0][3][1].102`，缺失时显示只读默认值200、850、200。第三栏右侧仍为“BT Y 动态插值表”，包含 `Bright-Tone Y Metering range` 和 `BT Pseudo_Y`。Metering表的BV/Brightest%七列严格对应 `[0][3][1][25].0~.6` 和 `[0][3][1][26].0~.6`，保持导入顺序并保留缺项。图片BV沿用 `schema.Image.BV`，配置缺少时使用 `AE_TAG_REALBVX1000`；按数值定位相邻节点并线性插值，结果填入移至上方的动态范围表 DR's BT% / Mid%_H 格。精确命中取该点，越界取最近端点；轴不完整、图片BV无效或参与值缺失时显示 `-`。此结果为metering范围，不作为第一栏BT_Y参数值，也不再重复显示独立BV/插值摘要。
+
+`BT Pseudo_Y` 的Clip%列轴为 `[0][3][1][31].0~.7`，BV行轴为 `[0][3][1][29].0~.2`，3×8矩阵逐行对应 `[0][3][1][32].0~.23`，各行分别为0~7、8~15、16~23。表尾保留1000基数说明和只读Pseudo Delta-Y。`hsYPseudoInterpolation` 使用 `boundsForTableAxis` 组合两轴权重，精确命中取节点、越界取最近端点，最多组合四个值；任一轴不完整、输入无效或参与角点缺失均显示 `-`，不对剩余角点重分配权重。命中的行、列和角点分别高亮。此计算只在HS Y父卡片派生一次，供Pseudo表和左侧对照表共享。
+
+当前图片 Clip% 来自 `AE_TAG_OEV6_Final_OE`。该OE以百分比的千分位整数保存，需先 `/1000` 得到百分数，再换算为表格的1000基数：`clipAxis = OE / 1000 * 10`（等价 `OE / 100`）。例如原始OE `11189` 表示 `11.189%`，用于表格的插值轴值是 `111.89`，不是 `11.189`；表轴 `60` 才表示 `6%`。转换在图片输入处执行一次，保留完整精度，同一值驱动列/角点高亮和Pseudo Delta-Y。沿用图片数据更新与参数草稿派生，切图或改参时重新计算；OE为0仍有效，缺失或非有限时显示缺少Clip%提示及 `Pseudo Delta-Y: -`。BT Final 对照表的Final_LTM_OE左列显示OE原始整数，右列独立显示混合公式计算值。
+
+第三栏左侧原动态范围卡片改为 `BT Y Final数值对照表`，沿用HS Dark Area主题网格，按三列显示EXIF标签、EXIF数值和参数插值。表格包含以下数据行与两个机制分组：
+
+| EXIF TAG | EXIF 数值 | 参数插值 |
+| --- | --- | --- |
+| HSV6_BT_ORIG_Y | 图片 `AE_TAG_HSV6_BT_ORIG_Y` | 同左侧EXIF值 |
+| Pseudo-high AOE机制 | 全行合并并提供问号帮助按钮 | 说明两个OE ratio的混合方式 |
+| LE_OE-Ratio | 图片 `AE_TAG_OEV6_RGBMax_OE` | `-`，透明背景 |
+| ltm_blend_rt | 后两列合并，显示AE.cpp `[0][3][1].97`，真实字段可编辑 | 同一个合并格，保留悬浮说明、修改和跳转 |
+| LTM_OE-Ratio | 图片 `AE_TAG_OEV6_LTM_OE` | `-`，透明背景 |
+| Final_LTM_OE | 图片 `AE_TAG_OEV6_Final_OE` 原始数值 | 按 `ltm_blend_rt` 和两项EXIF ratio计算，显示一位小数；两侧均取消括号百分比 |
+| Pseudo Delta-Y | `AE_TAG_HSV6_BT_OECORR_Y − AE_TAG_HSV6_BT_ORIG_Y` | 右侧Pseudo_Y表的双线性插值结果 |
+| HSV6_BT_OECORR_Y | 图片 `AE_TAG_HSV6_BT_OECORR_Y` | 原始BT_Y + 参数Pseudo Delta-Y |
+| Green Suppress机制 | 全行合并并提供问号帮助按钮 | 说明BT Final Y来源 |
+| HSV6_BT_Final_Y | 图片 `AE_TAG_HSV6_BT_FINAL_Y` | 暂共用参数侧 `HSV6_BT_OECORR_Y` 的实时结果 |
+
+`loadHsYSource` 读取混合权重 `[0][3][1].97` 并加入草稿投影，沿用保存和精确源码跳转。其格的HoverTooltip显示 `LTM's OE% weighting, 500 = 50%, (1000 base)` 和公式 `Final_LTM_OE=(ltm_blend_rt*LTM_OE-Ratio+(1000-ltm_blend_rt)*LE_OE-Ratio)/1000`；合并后的参数格继续支持修改，Enter/失焦提交，Escape撤销，右键跳转并选中源码数值。两个机制标题的问号使用现有 `FormulaHelpPopover`，按钮有可访问名称，正文按参考图的介绍分段显示：Pseudo-high AOE解释OE ratio如何得到deltaY并增加BT Pseudo_Y、使BTTarget减小及高光压制增强，LE/LTM两项ratio如何通过ltm_blend_rt融合；Green Suppress解释绿色场景的MT/BT亮度降低和满足条件后使用新的BT_Y、MT_Y计算target。五语言同步提供说明。
+
+Pseudo_Y表尾换算区使用“Clip%换算”标题和 `1000 base · 60 = 6%` 基数提示，下方按两行排布：左侧为转换步骤名称，右侧为具体代入公式，结果使用品牌文字色和13px粗体。第一行 `Final_LTM_OE (EXIF) → 百分比` 对应 `当前OE / 1000 = 百分数%`，第二行 `百分比 → Clip%表格轴` 对应 `百分数 × 10 = 千分轴值`；正文公式为12px，窄列允许换行，不重复居中堆叠完整变量公式。`HsYCard` 将同一原始EXIF OE及派生clipValue传入该格，说明与实际命中及插值使用一致输入；例如9190对应9.19%和91.9。这里只说明已有EXIF插值链，不能擅自换成左表独立混合计算的Final_LTM_OE或用格式化显示值重算。
+
+BT Final表参数插值列的ORIG_Y、Final_LTM_OE、Pseudo Delta-Y、OECORR_Y、Final_Y五个结果格统一使用透明背景和粗体，沿用既有边线；两项Ratio的 `-` 格继续透明。`parameterCorrectedText` 每次渲染从原始BT_Y与共享参数Pseudo Delta-Y求和并显示一位小数，OECORR_Y和Final_Y两格消费同一结果。修改参与Pseudo插值的参数时，焦点内预览、提交和Escape撤销均沿父卡计算源更新；Final_Y参数列目前复用OECORR_Y结果，不用EXIF Final_Y替代它。任一求和输入缺失时两格都显示 `-`。
+
+缺少公式所需输入时显示 `-`，0值有效。所有参与表格计算产生的展示结果保留一位小数，包括DR's BT% Metering插值、Pseudo Delta-Y、EXIF侧 OECORR_Y−ORIG_Y差值、参数侧Pseudo Delta-Y、ORIG_Y+Pseudo Delta-Y和Final_LTM_OE（如6063.976显示6064.0、9190.938显示9190.9）。直接读取的OE、ORIG_Y、OECORR_Y、ratio及参数原值继续显示源精度。所有计算使用未舍入原值。下方两卡在大于780px容器中横排、否则纵排。
+
+HS Y中的表格统一复用HS Dark Area的 `hsDarkAreaGridStyle`、绿色列头、行头、细网格边线、命中数据色及 `HsWeightEditableCell`。`HsYParameterCell` 仅使具有真实 `FieldEntry` 的路径参数可编辑，包括动态范围三项、Metering两行、Pseudo的行列轴和3×8矩阵。输入时通过 `updateHsYSourceField` 映射单个字段以预览插值和对照值，编辑框继续消费提交前原始token，避免预览值覆盖Escape恢复基准。Enter/失焦提交到现有源码草稿；Escape恢复，右键先提交有效输入再按 `field.path + sourceJumpDetails` 的行号、值、同行ordinal执行 `onSourceJump`，跳转既有参数映射并选中精确token。缺失字段的默认显示、EXIF值和计算结果不可编辑、不能伪造路径。
+
+`loadHsYSource`、`previewHsYSourceFromDraft` 及 `mapHsYSourceFields` 共享同一组字段映射，已提交草稿、参数重解析和切换文件继续沿用现有HS快照身份隔离。HS Y标题栏复用 `FaceTableSaveButton` 和 `onSaveSourceDraft` 保存入口；修改状态包含焦点内预览，点击保存时先由失焦提交。表格使用可收缩CSS网格，不新增水平滚动条、IPC、持久化配置或观察器。
+
 ## Normal Target 的 HS 数据与图片列表联动
 
 Face / Face_FLT 页的 Normal Target 使用 `readNormalTargetFormulaSource` 读取 EXIF，使用 `calculateParameterNormalTargetFormula` 计算参数结果；卡片和 `loadFaceLinkTargetCalculator` 共用这两个入口。

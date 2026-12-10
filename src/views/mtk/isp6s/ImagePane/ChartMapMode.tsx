@@ -37,7 +37,7 @@ type MidChartMode = "thd" | "corr_mid" | "b2d_ori" | "b2d_corr";
 type MidChartSource = "mid" | "mid_value" | "corr_dr_midratio" | "dr_midratio_ori" | "b2d";
 type BindingPanelKind = "bv" | "mid";
 type MainTMetricCardId = "mainThd" | "mtwv" | "mainTarget";
-type HsMetricCardId = "hsTarget" | "hsWeight" | "hsBright" | "hsMiddle" | "hsDark";
+type HsMetricCardId = "hsTarget" | "hsY" | "hsWeight" | "hsBright" | "hsMiddle" | "hsDark";
 type HsAreaLayoutMode = "auto" | "horizontal" | "vertical";
 type HsAreaLayoutColumns = 1 | 2 | 3;
 const HS_AREA_CARD_MIN_WIDTH = 360;
@@ -174,6 +174,27 @@ interface HsAreaSourceConfig {
   valuePath: string;
   rowCountPath: string;
   columnCountPath: string;
+}
+
+interface HsYSource {
+  midLowField: FieldEntry | null;
+  midHighField: FieldEntry | null;
+  darkHighField: FieldEntry | null;
+  ltmBlendField: FieldEntry | null;
+  brightBvFields: Array<FieldEntry | null>;
+  brightestFields: Array<FieldEntry | null>;
+  pseudoBvFields: Array<FieldEntry | null>;
+  pseudoClipFields: Array<FieldEntry | null>;
+  pseudoDeltaFields: Array<Array<FieldEntry | null>>;
+  fields: FieldEntry[];
+}
+
+interface HsYTableEditing {
+  source: HsYSource | null;
+  editable: boolean;
+  onPreview: (field: FieldEntry, value: string) => void;
+  onCommit: (field: FieldEntry, value: string) => boolean;
+  onSourceJump?: (field: FieldEntry, value: string) => void;
 }
 
 interface MidCurveSource {
@@ -449,7 +470,31 @@ interface NormalTargetParameterValues {
 const CHART_TABS: ChartTabId[] = ["MainT", "HS", "NS", "ABL", "Face", "Face_FLT", "Touch"];
 const SOURCE_NUMBER_RE = /[-+]?(?:0[xX][0-9a-fA-F]+|\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?/g;
 const MAIN_T_METRIC_CARD_ORDER: MainTMetricCardId[] = ["mainThd", "mtwv", "mainTarget"];
-const HS_METRIC_CARD_ORDER: HsMetricCardId[] = ["hsTarget", "hsWeight", "hsBright", "hsMiddle", "hsDark"];
+const HS_METRIC_CARD_ORDER: HsMetricCardId[] = ["hsTarget", "hsY", "hsWeight", "hsBright", "hsMiddle", "hsDark"];
+const HS_Y_DYNAMIC_RANGE_PATH = "[0][3][1][34]" as const;
+const HS_Y_MID_LOW_PATH = `${HS_Y_DYNAMIC_RANGE_PATH}.0` as const;
+const HS_Y_MID_HIGH_PATH = `${HS_Y_DYNAMIC_RANGE_PATH}.1` as const;
+const HS_Y_DARK_LIMIT_PATH = "[0][3][1].102" as const;
+const HS_Y_BRIGHT_BV_PATH = "[0][3][1][25]" as const;
+const HS_Y_BRIGHTEST_PATH = "[0][3][1][26]" as const;
+const HS_Y_BRIGHT_NODE_COUNT = 7;
+const HS_Y_PSEUDO_BV_PATH = "[0][3][1][29]" as const;
+const HS_Y_PSEUDO_CLIP_PATH = "[0][3][1][31]" as const;
+const HS_Y_PSEUDO_DELTA_PATH = "[0][3][1][32]" as const;
+const HS_Y_PSEUDO_ROW_COUNT = 3;
+const HS_Y_PSEUDO_COLUMN_COUNT = 8;
+const HS_Y_LTM_BLEND_PATH = "[0][3][1].97" as const;
+const HS_Y_EXIF_KEYS = {
+  DT: "AE_TAG_HSV6_DT_FINAL_Y",
+  MT: "AE_TAG_HSV6_MT_FINAL_Y",
+  BT: "AE_TAG_HSV6_BT_FINAL_Y",
+  CLIP: "AE_TAG_OEV6_Final_OE",
+  LE_OE: "AE_TAG_OEV6_RGBMax_OE",
+  LTM_OE: "AE_TAG_OEV6_LTM_OE",
+  BT_ORIG: "AE_TAG_HSV6_BT_ORIG_Y",
+  BT_OECORR: "AE_TAG_HSV6_BT_OECORR_Y",
+  BT_FINAL: "AE_TAG_HSV6_BT_FINAL_Y",
+} as const;
 const NS_METRIC_CARD_ORDER: NsMetricCardId[] = ["nsTarget", "nsProb", "nsNorT", "nsBT", "nsDT"];
 const HS_TARGET_TERM_ORDER: HsTargetTermId[] = ["BT", "MT", "DT"];
 const NS_TARGET_TERM_ORDER: NsTargetTermId[] = ["NorT", "BT", "DT"];
@@ -965,6 +1010,7 @@ export function ChartMapMode({
     failed: boolean;
   } | null>(null);
   const [hsWeightSource, setHsWeightSource] = useState<HsWeightSource | null>(null);
+  const [hsYSource, setHsYSource] = useState<HsYSource | null>(null);
   const [hsBrightAreaSource, setHsBrightAreaSource] = useState<HsAreaSource | null>(null);
   const [hsMiddleAreaSource, setHsMiddleAreaSource] = useState<HsAreaSource | null>(null);
   const [hsDarkAreaSource, setHsDarkAreaSource] = useState<HsAreaSource | null>(null);
@@ -1154,6 +1200,9 @@ export function ChartMapMode({
   const currentHsWeightSource = useMemo(() => previewHsWeightSourceFromDraft(
     hsSourceIdentity === sourceIdentity ? hsWeightSource : null, sourceDraftText,
   ), [hsSourceIdentity, hsWeightSource, sourceIdentity, sourceDraftText]);
+  const currentHsYSource = useMemo(() => previewHsYSourceFromDraft(
+    hsSourceIdentity === sourceIdentity ? hsYSource : null, sourceDraftText,
+  ), [hsSourceIdentity, hsYSource, sourceIdentity, sourceDraftText]);
   const currentNsDtSource = useMemo(() => previewNsDtSourceFromDraft(
     nsDtSource.identity === sourceIdentity ? nsDtSource.source : null, sourceDraftText,
   ), [nsDtSource, sourceIdentity, sourceDraftText]);
@@ -1632,6 +1681,7 @@ export function ChartMapMode({
       setNsBTSource({ identity: null, source: null });
       setFaceFbtSource({ identity: null, source: null });
       setHsWeightSource(null);
+      setHsYSource(null);
       setHsBrightAreaSource(null);
       setHsMiddleAreaSource(null);
       setHsDarkAreaSource(null);
@@ -1662,6 +1712,7 @@ export function ChartMapMode({
       }
       if (tab === "HS") {
         setHsWeightSource(null);
+        setHsYSource(null);
         setHsBrightAreaSource(null);
         setHsMiddleAreaSource(null);
         setHsDarkAreaSource(null);
@@ -1687,6 +1738,7 @@ export function ChartMapMode({
       let nsBT: NsNorTSource | null = null;
       let faceFbt: FaceFbtSource | null = null;
       let hsWeight: HsWeightSource | null = null;
+      let hsY: HsYSource | null = null;
       let hsBrightArea: HsAreaSource | null = null;
       let hsMiddleArea: HsAreaSource | null = null;
       let hsDarkArea: HsAreaSource | null = null;
@@ -1709,8 +1761,9 @@ export function ChartMapMode({
         nsDt = await loadNsDtSource(filePath);
       }
       if (tab === "HS" || isFaceTab) {
-        [hsWeight, hsBrightArea, hsMiddleArea, hsDarkArea] = await Promise.all([
+        [hsWeight, hsY, hsBrightArea, hsMiddleArea, hsDarkArea] = await Promise.all([
           loadHsWeightSource(filePath),
+          loadHsYSource(filePath),
           loadHsBrightAreaSource(filePath),
           loadHsMiddleAreaSource(filePath),
           loadHsDarkAreaSource(filePath),
@@ -1757,6 +1810,7 @@ export function ChartMapMode({
         }
         if (tab === "HS" || isFaceTab) {
           setHsWeightSource(hsWeight);
+          setHsYSource(hsY);
           setHsBrightAreaSource(hsBrightArea);
           setHsMiddleAreaSource(hsMiddleArea);
           setHsDarkAreaSource(hsDarkArea);
@@ -1788,6 +1842,7 @@ export function ChartMapMode({
         }
         if (tab === "HS" || isFaceTab) {
           setHsWeightSource(null);
+          setHsYSource(null);
           setHsBrightAreaSource(null);
           setHsMiddleAreaSource(null);
           setHsDarkAreaSource(null);
@@ -2004,6 +2059,15 @@ export function ChartMapMode({
           initialExpanded={!collapsed}
           onExpandedChange={(expanded) => setHsCardExpanded(cardId, expanded)}
         />,
+      );
+    }
+    if (cardId === "hsY") {
+      return sortableWrapper(
+        <HsYCard tomlData={tomlData} source={currentHsYSource} bvValue={imageBvValue}
+          sourceDraftText={sourceDraftText} sourceSavedText={sourceSavedText}
+          onSourceDraftTextChange={onSourceDraftTextChange} onSaveSourceDraft={onSaveSourceDraft} onSourceJump={onSourceJump}
+          initialExpanded={!collapsed}
+          onExpandedChange={(expanded) => setHsCardExpanded(cardId, expanded)} />,
       );
     }
     if (cardId === "hsWeight") {
@@ -2314,6 +2378,18 @@ export function ChartMapMode({
               row-gap: 12px;
               padding: 12px;
             }
+          }
+          .chart-map-hs-y-panels {
+            grid-template-columns: minmax(260px, 0.9fr) minmax(0, 1.6fr);
+          }
+          .chart-map-hs-y-histogram {
+            grid-template-columns: minmax(200px, 0.8fr) minmax(0, 2.7fr);
+          }
+          @container hs-y-card (max-width: 780px) {
+            .chart-map-hs-y-panels { grid-template-columns: minmax(0, 1fr); }
+          }
+          @container hs-y-card (max-width: 640px) {
+            .chart-map-hs-y-histogram { grid-template-columns: minmax(0, 1fr); }
           }
           @media (prefers-reduced-motion: reduce) {
             .chart-map-content button[aria-label^="Jump to"]:not([data-abl-row="true"]),
@@ -2978,6 +3054,68 @@ async function loadHsWeightSource(filePath: string): Promise<HsWeightSource> {
     valueFields: matrix.fields,
     fields: [...bvFields, ...drFields, ...midFields, ...valueFields].sort(compareFieldEntries),
   };
+}
+
+async function loadHsYSource(filePath: string): Promise<HsYSource> {
+  const [midLowFields, midHighFields, darkHighFields, ltmBlendFields, brightBvFields, brightestFields,
+    pseudoBvFields, pseudoClipFields, pseudoDeltaFields] = await Promise.all([
+    loadFieldEntriesAtPath(filePath, HS_Y_MID_LOW_PATH),
+    loadFieldEntriesAtPath(filePath, HS_Y_MID_HIGH_PATH),
+    loadFieldEntriesAtPath(filePath, HS_Y_DARK_LIMIT_PATH),
+    loadFieldEntriesAtPath(filePath, HS_Y_LTM_BLEND_PATH),
+    loadFieldEntriesAtPath(filePath, HS_Y_BRIGHT_BV_PATH),
+    loadFieldEntriesAtPath(filePath, HS_Y_BRIGHTEST_PATH),
+    loadFieldEntriesAtPath(filePath, HS_Y_PSEUDO_BV_PATH),
+    loadFieldEntriesAtPath(filePath, HS_Y_PSEUDO_CLIP_PATH),
+    loadFieldEntriesAtPath(filePath, HS_Y_PSEUDO_DELTA_PATH),
+  ]);
+  const fields = [...midLowFields, ...midHighFields, ...darkHighFields, ...ltmBlendFields, ...brightBvFields, ...brightestFields,
+    ...pseudoBvFields, ...pseudoClipFields, ...pseudoDeltaFields]
+    .sort(compareFieldEntries);
+  return {
+    midLowField: firstNumericFieldEntry(midLowFields),
+    midHighField: firstNumericFieldEntry(midHighFields),
+    darkHighField: firstNumericFieldEntry(darkHighFields),
+    ltmBlendField: firstNumericFieldEntry(ltmBlendFields),
+    // Keep exact path positions so a missing node cannot shift BV/value pairs.
+    brightBvFields: Array.from({ length: HS_Y_BRIGHT_NODE_COUNT }, (_, index) =>
+      brightBvFields.find((field) => field.path === `${HS_Y_BRIGHT_BV_PATH}.${index}`) ?? null),
+    brightestFields: Array.from({ length: HS_Y_BRIGHT_NODE_COUNT }, (_, index) =>
+      brightestFields.find((field) => field.path === `${HS_Y_BRIGHTEST_PATH}.${index}`) ?? null),
+    pseudoBvFields: Array.from({ length: HS_Y_PSEUDO_ROW_COUNT }, (_, index) =>
+      pseudoBvFields.find((field) => field.path === `${HS_Y_PSEUDO_BV_PATH}.${index}`) ?? null),
+    pseudoClipFields: Array.from({ length: HS_Y_PSEUDO_COLUMN_COUNT }, (_, index) =>
+      pseudoClipFields.find((field) => field.path === `${HS_Y_PSEUDO_CLIP_PATH}.${index}`) ?? null),
+    pseudoDeltaFields: Array.from({ length: HS_Y_PSEUDO_ROW_COUNT }, (_, rowIndex) =>
+      Array.from({ length: HS_Y_PSEUDO_COLUMN_COUNT }, (_, columnIndex) =>
+        pseudoDeltaFields.find((field) => field.path === `${HS_Y_PSEUDO_DELTA_PATH}.${rowIndex * HS_Y_PSEUDO_COLUMN_COUNT + columnIndex}`) ?? null)),
+    fields,
+  };
+}
+
+function previewHsYSourceFromDraft(source: HsYSource | null, draftText: string | null | undefined): HsYSource | null {
+  if (!source) return null;
+  const draft = hsDraftProjection(source.fields, draftText);
+  return draft ? mapHsYSourceFields(source, draft.field) : source;
+}
+
+function mapHsYSourceFields(source: HsYSource, project: (field: FieldEntry | null) => FieldEntry | null): HsYSource {
+  return {
+    midLowField: project(source.midLowField),
+    midHighField: project(source.midHighField),
+    darkHighField: project(source.darkHighField),
+    ltmBlendField: project(source.ltmBlendField),
+    brightBvFields: source.brightBvFields.map(project),
+    brightestFields: source.brightestFields.map(project),
+    pseudoBvFields: source.pseudoBvFields.map(project),
+    pseudoClipFields: source.pseudoClipFields.map(project),
+    pseudoDeltaFields: source.pseudoDeltaFields.map((row) => row.map(project)),
+    fields: source.fields.map((field) => project(field)!),
+  };
+}
+
+function updateHsYSourceField(source: HsYSource, field: FieldEntry, value: string): HsYSource {
+  return mapHsYSourceFields(source, (candidate) => sameFieldEntry(candidate, field) ? { ...candidate!, value } : candidate);
 }
 
 async function loadHsBrightAreaSource(filePath: string): Promise<HsAreaSource> {
@@ -3677,10 +3815,16 @@ function sanitiseMainTMetricCollapsed(collapsed: string[] | undefined): MainTMet
 
 function sanitiseHsMetricOrder(order: string[] | undefined): HsMetricCardId[] {
   const known = new Set<HsMetricCardId>(HS_METRIC_CARD_ORDER);
+  const hadHsY = (order ?? []).includes("hsY");
   const cleaned = (order ?? [])
     .filter((id): id is HsMetricCardId => known.has(id as HsMetricCardId));
   for (const id of HS_METRIC_CARD_ORDER) {
+    if (id === "hsY") continue;
     if (!cleaned.includes(id)) cleaned.push(id);
+  }
+  const targetIndex = cleaned.indexOf("hsTarget");
+  if (!hadHsY && targetIndex >= 0) {
+    cleaned.splice(targetIndex + 1, 0, "hsY");
   }
   return cleaned;
 }
@@ -10027,6 +10171,401 @@ function SortableHsTargetTermCard({
   );
 }
 
+function HsYCard({ tomlData, source, bvValue, sourceDraftText, sourceSavedText,
+  onSourceDraftTextChange, onSaveSourceDraft, onSourceJump, initialExpanded, onExpandedChange }: {
+  tomlData: Record<string, string>;
+  source: HsYSource | null;
+  bvValue: string | null;
+  sourceDraftText?: string | null;
+  sourceSavedText?: string | null;
+  onSourceDraftTextChange?: (text: string) => void;
+  onSaveSourceDraft?: () => Promise<void>;
+  onSourceJump?: (label: string, spec: CardSourceSpec, details?: ChartSourceJumpDetails) => void;
+  initialExpanded?: boolean;
+  onExpandedChange?: (expanded: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const [expanded, setExpanded] = useState(initialExpanded ?? true);
+  const [preview, setPreview] = useState<{ source: HsYSource; field: FieldEntry; value: string } | null>(null);
+  const sourceDraftTextRef = useRef(sourceDraftText ?? "");
+  useEffect(() => setExpanded(initialExpanded ?? true), [initialExpanded]);
+  useEffect(() => { sourceDraftTextRef.current = sourceDraftText ?? ""; }, [sourceDraftText]);
+  useEffect(() => setPreview(null), [source]);
+  // Keep committed field text for the editor; only the calculation sees an in-focus preview.
+  const displaySource = source && preview?.source === source
+    ? updateHsYSourceField(source, preview.field, preview.value) : source;
+  const editing: HsYTableEditing = {
+    source,
+    editable: Boolean(source && onSourceDraftTextChange && sourceDraftText != null),
+    onPreview: (field, value) => {
+      if (!source || !isSourceNumberText(value.trim())) return;
+      setPreview(value.trim() === field.value ? null : { source, field, value: value.trim() });
+    },
+    onCommit: (field, value) => {
+      const trimmed = value.trim();
+      if (!source || !onSourceDraftTextChange || !isSourceNumberText(trimmed)) return false;
+      const token = sourceFieldToken(sourceDraftTextRef.current, field, source.fields);
+      if (token === trimmed) { setPreview(null); return true; }
+      if (token === null) return false;
+      const nextText = replaceSourceFieldInSourceText(sourceDraftTextRef.current, source.fields, { ...field, value: token }, trimmed);
+      if (nextText === null) return false;
+      sourceDraftTextRef.current = nextText;
+      onSourceDraftTextChange(nextText);
+      setPreview(null);
+      return true;
+    },
+    onSourceJump: source && onSourceJump ? (field, value) => onSourceJump("HS.Y.cell", {
+      paths: [field.path], jump_to: "first", highlight: "ranges",
+    }, sourceJumpDetails(source.fields, field, value)) : undefined,
+  };
+  const tableDirty = Boolean(displaySource && sourceSavedText && displaySource.fields.some((field) => {
+    const saved = sourceFieldNumber(sourceSavedText, field, displaySource.fields);
+    return Number.isFinite(saved) && parseFiniteNumber(field.value) !== saved;
+  }));
+  const exif = {
+    DT: readTomlValue(tomlData, HS_Y_EXIF_KEYS.DT),
+    MT: readTomlValue(tomlData, HS_Y_EXIF_KEYS.MT),
+    BT: readTomlValue(tomlData, HS_Y_EXIF_KEYS.BT),
+  };
+  // OE stores percent with three decimal places; convert percent to the table's 1000-base axis.
+  const imageFinalLtmOe = parseFiniteNumber(readTomlValue(tomlData, HS_Y_EXIF_KEYS.CLIP));
+  const imageClipPercent = imageFinalLtmOe / 1000;
+  const imageClip = imageClipPercent * 10;
+  const clipValue = Number.isFinite(imageClip) ? String(imageClip) : null;
+  const brightInterpolation = hsYBrightInterpolation(displaySource, bvValue);
+  const brightMetering = formatOneDecimalNumber(brightInterpolation.value);
+  const pseudo = hsYPseudoInterpolation(displaySource, bvValue, clipValue);
+  const toggleLabel = t(expanded ? "hs_y.collapse" : "hs_y.expand");
+  return (
+    <section style={{ ...thresholdCardStyle, containerType: "inline-size", containerName: "hs-y-card" }}>
+      <div style={thresholdHeaderStyle}>
+        <div style={thresholdTitleStyle}>HS Y</div>
+        <div style={thresholdGroupActionsStyle}>
+          <FaceTableSaveButton dirty={tableDirty} onSave={onSaveSourceDraft} />
+          <button type="button" title={toggleLabel}
+          aria-label={toggleLabel} aria-expanded={expanded}
+          onClick={() => { const next = !expanded; setExpanded(next); onExpandedChange?.(next); }}
+          style={sourceButtonStyle(true)}>
+          {expanded ? <ChevronUp24Regular className="h-4 w-4" /> : <ChevronDown24Regular className="h-4 w-4" />}
+          </button>
+        </div>
+      </div>
+      {expanded && <div style={hsYBodyStyle}>
+        <div style={hsYSummaryStyle}>
+          <span>EXIF: DT_Y {formatHsYValue(exif.DT)} / MT_Y {formatHsYValue(exif.MT)} / BT_Y {formatHsYValue(exif.BT)}</span>
+          <span>{t("hs_y.parameter_values")}</span>
+        </div>
+        <HsYHistogramCard values={{ DT: parseFiniteNumber(exif.DT), MT: parseFiniteNumber(exif.MT), BT: parseFiniteNumber(exif.BT) }}
+          rangeTable={<HsYDynamicRangeTable source={displaySource} brightMetering={brightMetering} editing={editing} />} />
+        <div className="chart-map-hs-y-panels" style={hsYPanelsStyle}>
+          <HsYFinalComparisonTable tomlData={tomlData} source={displaySource} pseudoDelta={pseudo.value} editing={editing} />
+          <HsYBrightInterpolationTable source={displaySource} clipValue={clipValue} imageFinalLtmOe={imageFinalLtmOe} pseudo={pseudo}
+            activeIndexes={brightInterpolation.indexes} editing={editing} />
+        </div>
+      </div>}
+    </section>
+  );
+}
+
+function HsYParameterCell({ field, fallback = "-", style, editing, tooltip }: {
+  field: FieldEntry | null;
+  fallback?: string;
+  style: CSSProperties;
+  editing: HsYTableEditing;
+  tooltip?: string;
+}) {
+  const committed = field && editing.source?.fields.find((candidate) => sameFieldEntry(candidate, field));
+  const cell = <HsWeightEditableCell value={committed?.value ?? fallback}
+    editable={editing.editable && Boolean(committed)} title={tooltip ?? committed?.path ?? ""}
+    style={tooltip ? { ...style, width: "100%", height: "100%" } : style}
+    onPreview={committed ? (value) => editing.onPreview(committed, value) : undefined}
+    onCommit={committed ? (value) => editing.onCommit(committed, value) : undefined}
+    onSourceJump={committed && editing.onSourceJump ? (value) => editing.onSourceJump?.(committed, value) : undefined} />;
+  return tooltip ? <HoverTooltip content={tooltip} positioning="above-center" maxWidth={560} wrap inline>
+    <span style={{ display: "flex", width: "100%", minWidth: 0 }}>{cell}</span>
+  </HoverTooltip> : cell;
+}
+
+function HsYDynamicRangeTable({ source, brightMetering, editing }: {
+  source: HsYSource | null;
+  brightMetering: string;
+  editing: HsYTableEditing;
+}) {
+  const { t } = useTranslation();
+  return <div style={hsYDynamicRangeStyle}>
+    <div style={hsYSubcardTitleStyle}>{t("hs_y.range_title")}</div>
+    <div style={hsYRangeTableStyle} role="table" aria-label={t("hs_y.range_title")}>
+      <div style={hsYTableHeaderStyle} role="caption">Para: Dynamic Range Calculation</div>
+      <div role="row" style={{ display: "contents" }}>
+        {["Meter%", "Mid%_L", "Mid%_H"].map((label) => <div key={label} style={faceBvDrColumnHeaderStyle(false)} role="columnheader">{label}</div>)}
+      </div>
+      <div role="row" style={{ display: "contents" }}>
+        <div style={hsDarkAreaRowHeaderStyle(false)} role="rowheader">DR&apos;s BT%</div>
+        <div style={hsYReadOnlyCellStyle} role="cell">-</div><div style={hsYComputedValueStyle} role="cell">{brightMetering}</div>
+      </div>
+      <div role="row" style={{ display: "contents" }}>
+        <div style={hsDarkAreaRowHeaderStyle(false)} role="rowheader">DR&apos;s MT%</div>
+        <HsYParameterCell field={source?.midLowField ?? null} fallback="200" style={hsDarkAreaDataCellStyle(false)} editing={editing} />
+        <HsYParameterCell field={source?.midHighField ?? null} fallback="850" style={hsDarkAreaDataCellStyle(false)} editing={editing} />
+      </div>
+      <div role="row" style={{ display: "contents" }}>
+        <div style={hsDarkAreaRowHeaderStyle(false)} role="rowheader">DR&apos;s DT%</div>
+        <HsYParameterCell field={source?.darkHighField ?? null} fallback="200" style={hsDarkAreaDataCellStyle(false)} editing={editing} />
+        <div style={hsYReadOnlyCellStyle} role="cell">-</div>
+      </div>
+      <div style={hsYNoteStyle} role="note">1000 base, 200 = 20%</div>
+    </div>
+  </div>;
+}
+
+function HsYFinalComparisonTable({ tomlData, source, pseudoDelta, editing }: {
+  tomlData: Record<string, string>;
+  source: HsYSource | null;
+  pseudoDelta: number;
+  editing: HsYTableEditing;
+}) {
+  const { t } = useTranslation();
+  const oe = parseFiniteNumber(readTomlValue(tomlData, HS_Y_EXIF_KEYS.CLIP));
+  const leOe = parseFiniteNumber(readTomlValue(tomlData, HS_Y_EXIF_KEYS.LE_OE));
+  const ltmOe = parseFiniteNumber(readTomlValue(tomlData, HS_Y_EXIF_KEYS.LTM_OE));
+  const original = parseFiniteNumber(readTomlValue(tomlData, HS_Y_EXIF_KEYS.BT_ORIG));
+  const corrected = parseFiniteNumber(readTomlValue(tomlData, HS_Y_EXIF_KEYS.BT_OECORR));
+  const btFinal = parseFiniteNumber(readTomlValue(tomlData, HS_Y_EXIF_KEYS.BT_FINAL));
+  const blend = parseFiniteNumber(source?.ltmBlendField?.value);
+  const finalLtmOe = Number.isFinite(blend) && Number.isFinite(leOe) && Number.isFinite(ltmOe)
+    ? (blend * ltmOe + (1000 - blend) * leOe) / 1000 : NaN;
+  const parameterCorrectedText = formatOneDecimalNumber(original + pseudoDelta);
+  const row = (label: string, exifValue: ReactNode, parameterValue: ReactNode, parameterStyle = hsYFinalParameterStyle) => <div key={label} role="row" style={{ display: "contents" }}>
+    <div style={hsYFinalLabelStyle} role="rowheader">{label}</div>
+    <div style={hsYReadOnlyCellStyle} role="cell">{exifValue}</div>
+    <div style={parameterStyle} role="cell">{parameterValue}</div>
+  </div>;
+  const mechanismHeader = (title: string, help: string) => <div key={title} style={hsYMechanismHeaderStyle} role="row">
+    <span style={{ flex: 1, textAlign: "center" }}>{title}</span>
+    <span style={hsYMechanismHelpButtonStyle}><FormulaHelpPopover label={title} width={680}>
+      <div className="grid gap-3 px-4 py-3 text-[13px] leading-6" style={{ color: "var(--colorNeutralForeground1)" }}>
+        {help.split("\n").map((paragraph, index) => <p key={index} className="m-0 break-words">{paragraph}</p>)}
+      </div>
+    </FormulaHelpPopover></span>
+  </div>;
+  return <div style={hsYRangeCardStyle}>
+    <div style={hsYSubcardTitleStyle}>{t("hs_y.final_title")}</div>
+    <div style={hsYFinalTableStyle} role="table" aria-label={t("hs_y.final_title")}>
+      <div role="row" style={{ display: "contents" }}>
+        {["EXIF TAG", t("hs_y.exif_value"), t("hs_y.parameter_value")].map((label) =>
+          <div key={label} style={hsYFinalHeaderStyle} role="columnheader">{label}</div>)}
+      </div>
+      {row("HSV6_BT_ORIG_Y", formatComputedNumber(original), formatComputedNumber(original))}
+      {mechanismHeader(t("hs_y.pseudo_high_title"), t("hs_y.pseudo_high_help"))}
+      {row(t("hs_y.le_oe_ratio"), formatComputedNumber(leOe), "-", hsYReadOnlyCellStyle)}
+      <div role="row" style={{ display: "contents" }}>
+        <div style={hsYFinalLabelStyle} role="rowheader">{t("hs_y.ltm_blend_rt")}</div>
+        <div role="cell" aria-colspan={2} style={{ gridColumn: "2 / -1", display: "grid", minWidth: 0 }}>
+          <HsYParameterCell field={source?.ltmBlendField ?? null} style={hsDarkAreaDataCellStyle(false)}
+            editing={editing} tooltip={t("hs_y.ltm_blend_tooltip")} />
+        </div>
+      </div>
+      {row(t("hs_y.ltm_oe_ratio"), formatComputedNumber(ltmOe), "-", hsYReadOnlyCellStyle)}
+      {row(t("hs_y.final_ltm_oe"), formatComputedNumber(oe), formatOneDecimalNumber(finalLtmOe))}
+      {row("Pseudo Delta-Y", Number.isFinite(corrected - original) ? formatOneDecimalNumber(corrected - original) : "-",
+        formatOneDecimalNumber(pseudoDelta))}
+      {row("HSV6_BT_OECORR_Y", formatComputedNumber(corrected), parameterCorrectedText)}
+      {mechanismHeader(t("hs_y.green_suppress_title"), t("hs_y.green_suppress_help"))}
+      {row("HSV6_BT_Final_Y", formatComputedNumber(btFinal), parameterCorrectedText)}
+    </div>
+  </div>;
+}
+
+function hsYBrightInterpolation(source: HsYSource | null, bvValue: string | null): { value: number; indexes: Set<number> } {
+  const bv = parseFiniteNumber(bvValue);
+  const axis = Array.from({ length: HS_Y_BRIGHT_NODE_COUNT }, (_, index) =>
+    parseFiniteNumber(source?.brightBvFields[index]?.value));
+  // An incomplete BV axis cannot establish the correct neighboring nodes.
+  if (!Number.isFinite(bv) || !axis.every(Number.isFinite)) return { value: NaN, indexes: new Set() };
+  const indexes = locateLinearInterpolationIndexes(bv, axis);
+  const selected = Array.from(indexes);
+  const values = selected.map((index) => parseFiniteNumber(source?.brightestFields[index]?.value));
+  return {
+    value: values.every(Number.isFinite)
+      ? interpolateNumericCurve(bv, selected.map((index) => axis[index]), values)
+      : NaN,
+    indexes,
+  };
+}
+
+function HsYBrightInterpolationTable({ source, clipValue, imageFinalLtmOe, pseudo, activeIndexes, editing }: {
+  source: HsYSource | null;
+  clipValue: string | null;
+  imageFinalLtmOe: number;
+  pseudo: ReturnType<typeof hsYPseudoInterpolation>;
+  activeIndexes: Set<number>;
+  editing: HsYTableEditing;
+}) {
+  const { t } = useTranslation();
+  const indexes = Array.from({ length: HS_Y_BRIGHT_NODE_COUNT }, (_, index) => index);
+  return <div style={hsYRangeCardStyle}>
+    <div style={hsYSubcardTitleStyle}>{t("hs_y.bt_table_title")}</div>
+    <div style={hsYBrightTablesStyle}>
+      <div style={hsYParameterGridStyle(HS_Y_BRIGHT_NODE_COUNT)} role="table" aria-label="Bright-Tone Y Metering range">
+        <div style={hsYTableHeaderStyle} role="caption">Bright-Tone Y Metering range</div>
+        <div role="row" style={{ display: "contents" }}>
+          <div style={hsDarkAreaRowHeaderStyle(false)} role="rowheader">BV</div>
+          {indexes.map((index) => <HsYParameterCell key={index} field={source?.brightBvFields[index] ?? null}
+            style={faceBvDrColumnHeaderStyle(activeIndexes.has(index))} editing={editing} />)}
+        </div>
+        <div role="row" style={{ display: "contents" }}>
+          <div style={hsDarkAreaRowHeaderStyle(false)} role="rowheader">Brightest%</div>
+          {indexes.map((index) => <HsYParameterCell key={index} field={source?.brightestFields[index] ?? null}
+            style={hsDarkAreaDataCellStyle(activeIndexes.has(index))} editing={editing} />)}
+        </div>
+      </div>
+      <HsYPseudoTable source={source} result={pseudo} clipValue={clipValue} imageFinalLtmOe={imageFinalLtmOe} editing={editing} />
+    </div>
+  </div>;
+}
+
+function hsYPseudoInterpolation(source: HsYSource | null, bvValue: string | null, clipValue: string | null): {
+  value: number;
+  rowIndexes: Set<number>;
+  columnIndexes: Set<number>;
+} {
+  const empty = { value: NaN, rowIndexes: new Set<number>(), columnIndexes: new Set<number>() };
+  const bv = parseFiniteNumber(bvValue);
+  const clip = parseFiniteNumber(clipValue);
+  const bvAxis = Array.from({ length: HS_Y_PSEUDO_ROW_COUNT }, (_, index) =>
+    parseFiniteNumber(source?.pseudoBvFields[index]?.value));
+  const clipAxis = Array.from({ length: HS_Y_PSEUDO_COLUMN_COUNT }, (_, index) =>
+    parseFiniteNumber(source?.pseudoClipFields[index]?.value));
+  if (!Number.isFinite(bv) || !Number.isFinite(clip) || !bvAxis.every(Number.isFinite) || !clipAxis.every(Number.isFinite)) return empty;
+
+  const rows = boundsForTableAxis(bv, bvAxis).points;
+  const columns = boundsForTableAxis(clip, clipAxis).points;
+  const rowIndexes = new Set(rows.map((point) => point.index));
+  const columnIndexes = new Set(columns.map((point) => point.index));
+  let value = 0;
+  for (const row of rows) {
+    for (const column of columns) {
+      const delta = parseFiniteNumber(source?.pseudoDeltaFields[row.index]?.[column.index]?.value);
+      // A missing corner must not be dropped and the remaining weights renormalized.
+      if (!Number.isFinite(delta)) return { value: NaN, rowIndexes, columnIndexes };
+      value += delta * row.weight * column.weight;
+    }
+  }
+  return { value, rowIndexes, columnIndexes };
+}
+
+function HsYPseudoTable({ source, result, clipValue, imageFinalLtmOe, editing }: {
+  source: HsYSource | null;
+  result: ReturnType<typeof hsYPseudoInterpolation>;
+  clipValue: string | null;
+  imageFinalLtmOe: number;
+  editing: HsYTableEditing;
+}) {
+  const { t } = useTranslation();
+  const rows = Array.from({ length: HS_Y_PSEUDO_ROW_COUNT }, (_, index) => index);
+  const columns = Array.from({ length: HS_Y_PSEUDO_COLUMN_COUNT }, (_, index) => index);
+  const oeText = formatComputedNumber(imageFinalLtmOe);
+  const percentText = formatComputedNumber(imageFinalLtmOe / 1000);
+  const clipText = formatComputedNumber(parseFiniteNumber(clipValue));
+  return <div style={hsYParameterGridStyle(HS_Y_PSEUDO_COLUMN_COUNT)} role="table" aria-label="BT Pseudo_Y">
+    <div style={hsYTableHeaderStyle} role="caption">BT Pseudo_Y</div>
+    <div role="row" style={{ display: "contents" }}>
+      <div style={{ ...hsDarkAreaCornerStyle, background: faceBvDrCornerCellStyle.background }} role="columnheader" aria-label="BV / Clip%">
+        <svg aria-hidden="true" focusable="false" viewBox="0 0 100 100" preserveAspectRatio="none" style={faceBvDrCornerDiagonalStyle}>
+          <line x1="0" y1="0" x2="100" y2="100" stroke="var(--colorNeutralStroke1)" vectorEffect="non-scaling-stroke" />
+        </svg>
+        <span style={faceBvDrCornerBvStyle}>BV</span><span style={faceBvDrCornerDrStyle}>Clip%</span>
+      </div>
+      {columns.map((index) => <HsYParameterCell key={index} field={source?.pseudoClipFields[index] ?? null}
+        style={faceBvDrColumnHeaderStyle(result.columnIndexes.has(index))} editing={editing} />)}
+    </div>
+    {rows.map((rowIndex) => <div key={rowIndex} role="row" style={{ display: "contents" }}>
+      <HsYParameterCell field={source?.pseudoBvFields[rowIndex] ?? null}
+        style={hsDarkAreaRowHeaderStyle(result.rowIndexes.has(rowIndex))} editing={editing} />
+      {columns.map((columnIndex) => <HsYParameterCell key={columnIndex} field={source?.pseudoDeltaFields[rowIndex]?.[columnIndex] ?? null}
+        style={hsDarkAreaDataCellStyle(result.rowIndexes.has(rowIndex) && result.columnIndexes.has(columnIndex))} editing={editing} />)}
+    </div>)}
+    <div style={hsYClipConversionStyle} role="note" aria-label={t("hs_y.clip_conversion_title")}>
+      <div style={hsYClipConversionHeaderStyle}>
+        <span style={hsYClipConversionTitleStyle}>{t("hs_y.clip_conversion_title")}</span>
+        <span style={hsYClipConversionBasisStyle}>{t("hs_y.clip_basis")}</span>
+      </div>
+      <div style={hsYClipConversionRowStyle}>
+        <span style={hsYClipConversionLabelStyle}>{t("hs_y.clip_percentage_label")}</span>
+        <span style={hsYClipConversionFormulaStyle}>{oeText} / 1000 = <strong style={hsYClipConversionResultStyle}>{percentText}%</strong></span>
+      </div>
+      <div style={hsYClipConversionRowStyle}>
+        <span style={hsYClipConversionLabelStyle}>{t("hs_y.clip_axis_label")}</span>
+        <span style={hsYClipConversionFormulaStyle}>{percentText} × 10 = <strong style={hsYClipConversionResultStyle}>{clipText}</strong></span>
+      </div>
+    </div>
+    <div style={hsYPseudoResultStyle} role="note">
+      {t("hs_y.pseudo_result", { value: formatOneDecimalNumber(result.value) })}
+      {!Number.isFinite(parseFiniteNumber(clipValue)) && <span style={hsYPseudoMissingStyle}>{t("hs_y.clip_missing")}</span>}
+    </div>
+  </div>;
+}
+
+function formatHsYValue(value: string | null): string {
+  return value === null ? "-" : formatComputedNumber(parseFiniteNumber(value));
+}
+
+function HsYHistogramCard({ values, rangeTable }: { values: { DT: number; MT: number; BT: number }; rangeTable?: ReactNode }) {
+  const { t } = useTranslation();
+  const width = 760;
+  const height = 300;
+  const left = 48;
+  const right = 28;
+  const top = 58;
+  const bottom = 42;
+  const plotW = width - left - right;
+  const plotH = height - top - bottom;
+  const finite = [values.DT, values.MT, values.BT].filter(Number.isFinite);
+  const max = Math.max(1024, ...finite, 1) * 1.1;
+  const x = (value: number) => left + (Number.isFinite(value) ? clamp(value / max, 0, 1) : 0) * plotW;
+  const darkX = x(values.DT);
+  const middleX = x(values.MT);
+  const brightX = x(values.BT);
+  const curve = `M ${left} ${top + plotH} C ${left + plotW * 0.12} ${top + plotH * 0.35}, ${left + plotW * 0.2} ${top + plotH * 0.2}, ${left + plotW * 0.34} ${top + plotH * 0.62} S ${left + plotW * 0.58} ${top + plotH * 0.9}, ${left + plotW * 0.76} ${top + plotH * 0.48} S ${left + plotW * 0.96} ${top + plotH * 0.18}, ${left + plotW} ${top + plotH * 0.3}`;
+  return <div style={hsYHistogramCardStyle}>
+    <div style={hsYHistogramHeaderStyle}>
+      <span>{t("hs_y.histogram_title")}</span>
+      <span style={hsYHistogramHintStyle}>{t("hs_y.histogram_hint")}</span>
+    </div>
+    <div className="chart-map-hs-y-histogram" style={hsYHistogramBodyStyle}>
+      {rangeTable}
+      <div style={{ minWidth: 0 }}>
+    <svg viewBox={`0 0 ${width} ${height}`} style={hsYHistogramSvgStyle} role="img" aria-label="HS Y value histogram visualization">
+      <rect x={left} y={top} width={Math.max(0, darkX - left)} height={plotH} style={hsYDarkZoneStyle} />
+      <rect x={darkX} y={top} width={Math.max(0, brightX - darkX)} height={plotH} style={hsYMiddleZoneStyle} />
+      <rect x={brightX} y={top} width={Math.max(0, width - right - brightX)} height={plotH} style={hsYBrightZoneStyle} />
+      <line x1={left} y1={top + plotH} x2={left} y2={top} style={hsYAxisStyle} />
+      <line x1={left} y1={top + plotH} x2={width - right + 8} y2={top + plotH} style={hsYAxisStyle} />
+      <path d={`M ${left} ${top - 10} L ${left - 6} ${top + 2} L ${left + 6} ${top + 2} Z`} style={hsYArrowStyle} />
+      <path d={`M ${width - right + 14} ${top + plotH} L ${width - right + 2} ${top + plotH - 6} L ${width - right + 2} ${top + plotH + 6} Z`} style={hsYArrowStyle} />
+      <path d={curve} style={hsYCurveStyle} />
+      {[[darkX, "DR_DT_Y", values.DT, "var(--colorPaletteGreenForeground1)"], [middleX, "DR_MT_Y", values.MT, "var(--colorPaletteBlueForeground2)"], [brightX, "DR_BT_Y", values.BT, "var(--colorPaletteRedForeground1)"]].map(([lineX, label, value, color], index) => (
+        <g key={label}>
+          <line x1={lineX as number} y1={top} x2={lineX as number} y2={top + plotH} stroke={color as string} strokeDasharray="3 3" strokeWidth="1.4" />
+          <text x={clamp(lineX as number, left + 4, width - right - 4)} y={16 + index * 13}
+            textAnchor={(lineX as number) <= left + 70 ? "start" : (lineX as number) >= width - right - 70 ? "end" : "middle"}
+            fill={color as string} style={hsYLabelTextStyle}>{`${label as string}: ${formatFiniteHistogramY(value as number)}`}</text>
+        </g>
+      ))}
+      <text x={left + 8} y={top + 20} style={hsYZoneTextStyle}>Dark Tone</text>
+      <text x={(darkX + brightX) / 2} y={top + 20} textAnchor="middle" style={hsYZoneTextStyle}>Middle Tone</text>
+      <text x={brightX + 8} y={top + 20} style={hsYZoneTextStyle}>Bright Tone</text>
+      <text x={left + plotW / 2} y={height - 8} textAnchor="middle" style={hsYAxisLabelStyle}>Y</text>
+    </svg>
+      </div>
+    </div>
+  </div>;
+}
+
+function formatFiniteHistogramY(value: number): string {
+  return Number.isFinite(value) ? formatComputedNumber(value) : "-";
+}
+
 function HsWeightCard({
   domId,
   source,
@@ -15976,6 +16515,283 @@ function hsDarkAreaDataCellStyle(active: boolean): CSSProperties {
     fontWeight: active ? 900 : 700,
   };
 }
+
+const hsYBodyStyle: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 10,
+  minWidth: 0,
+  padding: 12,
+  background: "var(--colorNeutralBackground1)",
+};
+
+const hsYSummaryStyle: CSSProperties = {
+  display: "flex",
+  justifyContent: "space-between",
+  flexWrap: "wrap",
+  gap: 8,
+  margin: "0 -12px",
+  padding: "0 12px 10px",
+  borderBottom: "1px solid var(--colorNeutralStroke2)",
+  color: "var(--colorBrandForeground1)",
+  fontFamily: "ui-monospace, Consolas, monospace",
+  fontSize: 12,
+  fontWeight: 700,
+};
+
+const hsYPanelsStyle: CSSProperties = {
+  display: "grid",
+  gap: 10,
+  minWidth: 0,
+};
+
+const hsYRangeCardStyle: CSSProperties = {
+  minWidth: 0,
+  border: "1px solid var(--colorNeutralStroke2)",
+  borderRadius: "8px 8px 0 0",
+  overflow: "hidden",
+  background: "var(--colorNeutralBackground1)",
+};
+
+const hsYHistogramCardStyle: CSSProperties = {
+  ...hsYRangeCardStyle,
+  minWidth: 0,
+};
+
+const hsYHistogramBodyStyle: CSSProperties = {
+  display: "grid",
+  alignItems: "center",
+  gap: 10,
+  padding: 10,
+  minWidth: 0,
+};
+
+const hsYDynamicRangeStyle: CSSProperties = {
+  minWidth: 0,
+  overflow: "hidden",
+};
+
+const hsYSubcardTitleStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  minHeight: 30,
+  padding: "4px 8px",
+  borderBottom: "1px solid var(--colorNeutralStroke2)",
+  background: "color-mix(in srgb, var(--colorBrandBackground2) 20%, var(--colorNeutralBackground2))",
+  color: "var(--colorNeutralForeground1)",
+  fontSize: 12,
+  fontWeight: 800,
+  textAlign: "center",
+};
+
+const hsYRangeTableStyle: CSSProperties = {
+  ...hsDarkAreaGridStyle(2),
+  gridTemplateColumns: "minmax(0, 1.2fr) repeat(2, minmax(0, 1fr))",
+  gridAutoRows: "minmax(26px, auto)",
+  textAlign: "center",
+};
+
+function hsYParameterGridStyle(columnCount: number): CSSProperties {
+  return {
+    ...hsDarkAreaGridStyle(columnCount),
+    gridTemplateColumns: `minmax(64px, 1.25fr) repeat(${columnCount}, minmax(0, 1fr))`,
+    gridAutoRows: "minmax(26px, auto)",
+    textAlign: "center",
+    fontVariantNumeric: "tabular-nums",
+  };
+}
+
+const hsYFinalTableStyle: CSSProperties = {
+  ...hsDarkAreaGridStyle(2),
+  gridTemplateColumns: "minmax(0, 1.65fr) repeat(2, minmax(0, 1fr))",
+  gridAutoRows: "minmax(32px, auto)",
+  width: "calc(100% - 20px)",
+  margin: 10,
+  textAlign: "center",
+  overflowWrap: "anywhere",
+};
+
+const hsYFinalHeaderStyle: CSSProperties = {
+  ...faceBvDrColumnHeaderStyle(false),
+  textAlign: "center",
+};
+
+const hsYFinalLabelStyle: CSSProperties = {
+  ...hsDarkAreaRowHeaderStyle(false),
+  padding: "5px 4px",
+  fontSize: 10,
+};
+
+const hsYHistogramHeaderStyle: CSSProperties = {
+  ...hsYSubcardTitleStyle,
+  justifyContent: "space-between",
+};
+
+const hsYHistogramHintStyle: CSSProperties = {
+  color: "var(--colorNeutralForeground3)",
+  fontSize: 10,
+  fontWeight: 500,
+};
+
+const hsYTableHeaderStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gridColumn: "1 / -1",
+  padding: "4px 6px",
+  borderBottom: HS_WEIGHT_MAJOR_BORDER,
+  background: "var(--hs-weight-bv-bg)",
+  color: "var(--hs-weight-cell-fg)",
+  fontWeight: 800,
+};
+
+const hsYMechanismHeaderStyle: CSSProperties = {
+  ...hsYTableHeaderStyle,
+  position: "relative",
+  justifyContent: "center",
+  minHeight: 34,
+  padding: "2px 42px",
+  background: "var(--colorNeutralBackground2)",
+  color: "var(--colorNeutralForeground1)",
+};
+
+const hsYMechanismHelpButtonStyle: CSSProperties = {
+  position: "absolute",
+  right: 6,
+  top: "50%",
+  transform: "translateY(-50%)",
+  display: "inline-flex",
+};
+
+const hsYReadOnlyCellStyle: CSSProperties = {
+  ...hsDarkAreaDataCellStyle(false),
+  padding: "5px 2px",
+};
+
+const hsYComputedValueStyle: CSSProperties = {
+  ...hsYReadOnlyCellStyle,
+  background: "var(--colorNeutralBackground3)",
+  fontWeight: 800,
+};
+
+const hsYFinalParameterStyle: CSSProperties = {
+  ...hsYReadOnlyCellStyle,
+  fontWeight: 800,
+};
+
+const hsYClipConversionStyle: CSSProperties = {
+  gridColumn: "1 / -1",
+  display: "grid",
+  gap: 5,
+  minWidth: 0,
+  padding: "10px 12px",
+  borderBottom: HS_WEIGHT_GRID_BORDER,
+  background: "var(--colorNeutralBackground2)",
+  fontSize: 12,
+  lineHeight: 1.6,
+  textAlign: "left",
+};
+
+const hsYClipConversionRowStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "baseline",
+  justifyContent: "space-between",
+  flexWrap: "wrap",
+  gap: "2px 12px",
+  minWidth: 0,
+};
+
+const hsYClipConversionHeaderStyle: CSSProperties = {
+  ...hsYClipConversionRowStyle,
+  alignItems: "center",
+  marginBottom: 3,
+};
+
+const hsYClipConversionTitleStyle: CSSProperties = {
+  color: "var(--colorNeutralForeground1)",
+  fontFamily: "var(--fontFamilyBase, 'Segoe UI', sans-serif)",
+  fontSize: 12,
+  fontWeight: 700,
+};
+
+const hsYClipConversionBasisStyle: CSSProperties = {
+  color: "var(--colorNeutralForeground3)",
+  fontSize: 11,
+  overflowWrap: "anywhere",
+};
+
+const hsYClipConversionLabelStyle: CSSProperties = {
+  color: "var(--colorNeutralForeground2)",
+  fontSize: 11,
+  overflowWrap: "anywhere",
+};
+
+const hsYClipConversionFormulaStyle: CSSProperties = {
+  color: "var(--colorNeutralForeground1)",
+  fontFamily: "var(--font-family-formula-expression, ui-monospace, Consolas, monospace)",
+  fontVariantNumeric: "tabular-nums",
+  overflowWrap: "anywhere",
+};
+
+const hsYClipConversionResultStyle: CSSProperties = {
+  color: "var(--colorBrandForeground1)",
+  fontSize: 13,
+  fontWeight: 800,
+};
+
+const hsYBrightTablesStyle: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 10,
+  minWidth: 0,
+  padding: 10,
+};
+
+const hsYPseudoResultStyle: CSSProperties = {
+  ...hsYComputedValueStyle,
+  display: "block",
+  gridColumn: "1 / -1",
+  padding: "7px 4px",
+  color: "var(--colorBrandForeground1)",
+  fontSize: 12,
+};
+
+const hsYPseudoMissingStyle: CSSProperties = {
+  display: "block",
+  marginTop: 4,
+  color: "var(--colorNeutralForeground3)",
+  fontSize: 11,
+  fontWeight: 400,
+};
+
+const hsYNoteStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gridColumn: "1 / -1",
+  padding: "5px 4px",
+  color: "var(--colorNeutralForeground2)",
+  fontFamily: "ui-monospace, Consolas, monospace",
+  textAlign: "center",
+};
+
+const hsYHistogramSvgStyle: CSSProperties = {
+  display: "block",
+  width: "100%",
+  minHeight: 220,
+  background: "var(--colorNeutralBackground1)",
+};
+
+const hsYAxisStyle: CSSProperties = { stroke: "var(--colorNeutralForeground1)", strokeWidth: 1.5 };
+const hsYArrowStyle: CSSProperties = { fill: "var(--colorNeutralForeground1)" };
+const hsYDarkZoneStyle: CSSProperties = { fill: "color-mix(in srgb, var(--colorPaletteGreenBackground1) 48%, transparent)", stroke: "var(--colorPaletteGreenForeground1)", strokeWidth: 1.2 };
+const hsYMiddleZoneStyle: CSSProperties = { fill: "color-mix(in srgb, var(--colorPaletteBlueBackground2) 54%, transparent)", stroke: "var(--colorPaletteBlueForeground2)", strokeWidth: 1.2 };
+const hsYBrightZoneStyle: CSSProperties = { fill: "color-mix(in srgb, var(--colorPaletteRedBackground2) 44%, transparent)", stroke: "var(--colorPaletteRedForeground1)", strokeWidth: 1.2 };
+const hsYCurveStyle: CSSProperties = { fill: "none", stroke: "var(--colorNeutralForeground1)", strokeWidth: 2.8, strokeLinecap: "round" };
+const hsYLabelTextStyle: CSSProperties = { fontSize: 11, fontWeight: 800 };
+const hsYZoneTextStyle: CSSProperties = { fill: "var(--colorNeutralForeground1)", fontSize: 12, fontWeight: 700 };
+const hsYAxisLabelStyle: CSSProperties = { fill: "var(--colorNeutralForeground1)", fontSize: 12, fontWeight: 800 };
 
 const thresholdGroupStyle: CSSProperties = {
   display: "flex",

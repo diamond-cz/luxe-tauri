@@ -341,7 +341,7 @@ fn default_chart_main_t_card_order() -> Vec<String> {
     vec!["mainThd".into(), "mtwv".into(), "mainTarget".into()]
 }
 fn default_chart_hs_card_order() -> Vec<String> {
-    vec!["hsTarget".into(), "hsWeight".into(), "hsBright".into(), "hsMiddle".into(), "hsDark".into()]
+    vec!["hsTarget".into(), "hsY".into(), "hsWeight".into(), "hsBright".into(), "hsMiddle".into(), "hsDark".into()]
 }
 fn default_chart_hs_area_layout() -> String { "auto".into() }
 fn default_chart_ns_card_order() -> Vec<String> {

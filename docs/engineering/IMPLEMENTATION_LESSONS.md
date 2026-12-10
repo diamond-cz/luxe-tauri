@@ -4,6 +4,106 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-08：BT Final参数结果透明背景与实时共享求和
+
+**亮点**：`ChartMapMode.tsx` 在BT Final对照表内单独使用 `hsYFinalParameterStyle`，五个参数结果格改为透明背景，保留粗体及主题边框。`parameterCorrectedText` 每次渲染用原始BT_Y+参数Pseudo Delta-Y求和，OECORR_Y与Final_Y参数格共享同一显示结果，复用父卡参数预览/草稿刷新。Clip换算格改为标题/基数提示加两行左右分布的代入公式，12px公式、13px品牌色结果，窄列自动换行；新增步骤标题同步五语言。
+
+**痛点**：原Final_Y参数列直接显示EXIF Final_Y，与参数侧OECORR_Y结果不一致；现在按用户明确要求暂共用参数求和值。旧换算说明继承紧凑表格小字并整段居中，连续三行公式难以扫描，现按转换步骤排版并突出结果。
+
+**闭坑**：Final_Y的EXIF列仍读取图片Final_Y，参数列共享计算求和；不能把两侧数据混用。求和使用原始数值，格式化不参与插值；任一输入缺失两参数结果都显示 `-`。只在BT Final表覆盖背景，不改共享灰底计算格或右表Pseudo结果区。Clip说明继续使用实际插值的EXIF OE/1000×10，不改输入或单位。
+
+**验证**：Node `22.23.5` 下 `npm run typecheck` 通过；五语言JSON解析、四项Clip换算标签及旧文案键清理检查通过；`git diff --check` 通过。未新增或运行自动化测试，未执行本地Rust/Tauri编译，真实桌面的透明背景、窄列换行和实时交互尚未验收。
+
+### 2026-12-08：BT Final 合并参数格、统一结果显示和补充机制说明
+
+**亮点**：`ChartMapMode.tsx` 将ltm_blend_rt后两列合并为一个可编辑参数格，复用原FieldEntry、悬浮说明、提交、保存和跳转；LE/LTM Ratio参数空白格改为透明背景。Final_LTM_OE取消括号百分比，参数混合值及BT_OECORR_Y参数值使用 `formatOneDecimalNumber`（9190.938→9190.9、6063.976→6064.0）。`HsYPseudoTable` 表尾复用父卡派生的EXIF OE和clipValue显示OE/1000得百分数、百分数×10得千分轴值。两个 `FormulaHelpPopover` 换为用户参考图的完整机制介绍、按正文段落显示，五语言同步。
+
+**痛点**：原先Final_LTM_OE格的百分比用值除10显示，易与实际OE/1000得到百分数的插值链混淆；将百分比移至右表同一输入链的说明格，取消误导的括号显示。合并格不能丢失tooltip外层造成参数输入的列跨度、焦点或右键能力，故以带aria-colspan的网格格包裹既有编辑组件。
+
+**闭坑**：显示一位小数仅发生在结果渲染处，插值和混合公式继续使用原始精度。右表说明明确标注Final_LTM_OE (EXIF)，与当前Pseudo插值实际使用的值一致，不能改用左侧独立混合结果或再缩放一次；两Ratio空格仅覆盖背景，其他结果格保持原主题样式。帮助说明使用正文字体、保留段落，不用公式等宽小字展示全部介绍。
+
+**验证**：Node `22.23.5` 下 `npm run typecheck` 通过；五语言JSON解析及机制帮助/换算文案的oe、percent、clip占位符检查通过；`git diff --check` 通过。未新增或运行自动化测试、未执行本地Rust/Tauri编译，真实桌面合并格交互及弹层显示未验收。
+
+### 2026-12-08：扩展 BT Y Final 的 Pseudo-high AOE 与 Green Suppress 对照
+
+**亮点**：`ChartMapMode.tsx` 扩展BT Final三列表，读取图片 `AE_TAG_OEV6_RGBMax_OE` / `AE_TAG_OEV6_LTM_OE` 与参数 `[0][3][1].97`；LTM blend复用 `HsYParameterCell`，草稿预览更新 `Final_LTM_OE=(blend×LTM_OE+(1000−blend)×LE_OE)/1000`，失焦/Enter提交并右键跳转选中原参数token。Final_LTM_OE显示EXIF OE和插值结果，两侧均附加百分比形式；Pseudo-high/Green Suppress分组通过现有 `FormulaHelpPopover` 提供可访问的问号帮助。相应翻译、loader调用用例、专题文档已更新。
+
+**痛点**：本表同时混排EXIF读数、参数源输入和派生结果；若只增加静态行，blend修改不会更新最终计算，也不能跳转AE.cpp。沿用同一HsY源码对象使草稿、dirty状态、保存及token定位继续一致。
+
+**闭坑**：blend缺失、ratio缺失/非有限时Final_LTM_OE显示 `-`；0权重有效。公式使用1000基数且不对EXIF ratio二次缩放，百分比显示为值除10。参数格仅在拿到真实FieldEntry时启用；右键目标用源码path/行号/ordinal。机制帮助按钮继续使用FormulaHelpPopover，表格颜色全部复用主题令牌。
+
+**验证**：Node `22.23.5` 下 `npm run typecheck` 通过；五语言 JSON 均包含新增9项HS Y文案；`git diff --check` 通过。同步更新 `scripts/face-link-target.test.mjs` 的 `.97` 源路径加载预期，本轮未运行自动化测试或本地Rust/Tauri编译；桌面右键、编辑、保存和主题显示未验收。
+
+### 2026-12-08：HS Y计算结果统一一位小数并调整对照顺序
+
+**亮点**：`ChartMapMode.tsx` 将BT metering插值、Pseudo Delta-Y、EXIF侧BT校正差值及参数侧BT校正值统一用 `formatOneDecimalNumber` 展示；插值和公式输入保留原始精度，EXIF/参数原始字段仍保持原样显示。`hsYFinalComparisonRows` 调整为ORIG_Y在Pseudo Delta-Y之前。`docs/features/FACE_TABLE_HEATMAP.md` 更新行顺序及显示规则。
+
+**痛点**：统一格式化所有单元格会把源参数伪装成计算结果，故仅给派生行标记计算值并按该标记格式化；直接读入值不做定点小数转换。
+
+**闭坑**：显示舍入不能参与双线性插值、差值或ORIG_Y求和；缺失数值仍显示 `-`，原始OE整数和BT_Y EXIF原值不变。对照顺序经后续调整为HSV6_BT_ORIG_Y、OEV6_Final_OE、Pseudo Delta-Y、HSV6_BT_OECORR_Y。
+
+**验证**：Node `22.23.5` 下 `npm run typecheck` 通过；`git diff --check` 通过。未运行自动化测试，未在原生Tauri窗口验收。
+
+### 2026-12-07：HS Y参数编辑、图表分栏与BT Final对照
+
+**亮点**：`ChartMapMode.tsx` 的HS Y表格复用HS Dark Area的网格、表头/行头/命中样式和 `HsWeightEditableCell`；新增 `HsYParameterCell` 将动态范围三项、BT Metering两行和Pseudo两轴/3×8矩阵接入输入预览、Enter/失焦提交、Escape撤销、右键提交后按路径/行/ordinal跳转选中。标题栏复用 `FaceTableSaveButton` 与既有保存草稿入口。直方图卡片内部使用左小表、右大图布局，原下方左卡改为三列五行BT Y Final对照；`hsYFinalComparisonRows` 显示原始OE、EXIF差值、共享Pseudo参数结果、BT原始值及原始值加参数Pseudo。新增文案补齐五语言，专题文档同步最终布局及公式。
+
+**痛点**：旧HS Y只渲染静态文字，既无参数修改入口也无具体字段跳转，且动态范围独占下方卡片。编辑后既要实时计算，又要保留原始token供Escape和源码替换使用，因此本次以单字段预览派生计算源，编辑框继续读取提交源；源码更新及预览通过 `mapHsYSourceFields` 共用映射，避免某一组轴或矩阵落后。共享HS样式常量在文件后段初始化，HS Y样式定义随之移到该段之后，避免引用尚未初始化的边框令牌。
+
+**闭坑**：对照表OE显示原始值，仅插值输入对OE/1000；EXIF Delta=OECORR−ORIG，参数OECORR=原始EXIF ORIG+参数Delta，不能用EXIF差值代替参数插值。计算使用未舍入值，缺值传播为 `-`；实际FieldEntry才可编辑，默认值和计算结果只读。右键通过现有提交回调和token序号选中，不按相同显示数值搜索；预览不覆盖提交字段，切源时丢弃旧预览。两个容器断点分别为640px（图表分栏）和780px（下方两卡），列宽由CSS统一控制，不加内联列宽覆盖。
+
+**验证**：Node `22.23.5` 下 `npm run typecheck` 通过；五语言JSON解析通过且各有12项HS Y文案；`git diff --check` 通过。静态核对现有 `ImagePane.handleSourceJump → ParamMapMode.sourceSelection` 接收行号/值/ordinal。仅同步已有HS Y用例的组件拆分适配，本轮未新增或运行自动化测试；原生Tauri中的编辑/保存/右键选中及窄窗口布局尚未验收，未运行本地Rust/Tauri编译。
+
+### 2026-12-07：接入图片 Clip% 与 Pseudo Delta-Y
+
+**亮点**：用户确认图片 Clip% 来自 `AE_TAG_OEV6_Final_OE` 且须除以1000。`ChartMapMode.tsx` 的 `HsYCard` 直接复用当前 `tomlData` 和 `readTomlValue`，按原始OE/1000派生Clip%，传入既有BT表及 `hsYPseudoInterpolation`；结果和列/角点高亮使用同一完整精度输入，沿用图片切换及参数草稿刷新，不新增状态或请求。功能契约同步到 `docs/features/FACE_TABLE_HEATMAP.md`。
+
+**痛点**：此前只有参数表及计算入口，图片Clip%来源和比例尚未确认，无法接通当前图片计算；直接使用原始OE会与表轴相差1000倍，导致落到错误区间或端点。
+
+**闭坑**：仅对图片OE除以1000一次，不能再对参数Clip%列轴、Pseudo Delta-Y或高亮判断重复换算。保留小数精度，不能先用三位小数显示格式转换计算输入；0为有效值，缺失/非有限仍显示 `-`。
+
+**验证**：Node `22.23.5` 下 `npm run typecheck` 通过；`git diff --check` 通过。静态核对 `Isp6sAeVisual.tsx` 既有图片选择链路读取完整TOML、切图时清空旧数据并隔离过期请求，新增字段无需额外IPC。本轮未新增或运行自动化测试、未执行本地Rust/Tauri编译；真实图片与原生Tauri窗口联动尚未验收。
+
+### 2026-12-08：修正 OE 百分比到 Clip 千分基数
+
+**亮点**：`HsYCard` 先将 `AE_TAG_OEV6_Final_OE / 1000` 解释为百分数，再乘10映射到表格千分基数，计算保持原始精度。原始值11189现在使用111.89（11.189%）作为插值坐标，修正原先误把11.189当作千分轴值的问题；显示的EXIF OE仍保留原始整数。
+
+**痛点**：仅除以1000得到的是百分数11.189，而参数表用千分基数，未把百分数再次转换到表格刻度，导致选在4~20低值列而非100~140区间。
+
+**闭坑**：OE单位转换分两步：原始OE / 1000 = percent；percent × 10 = 1000-base Clip axis。表轴60表示6%，输入11.189%必须传111.89。只在图片输入处转换一次，EXIF展示和参数轴字段保持原值；不要把原始OE/1000直接传给伪Y插值。
+
+**验证**：Node `22.23.5` 下 `npm run typecheck` 通过；`git diff --check` 通过；静态计算核对 `11189 → 11.189% → 111.89`。未运行自动化测试或本地Rust/Tauri编译，真实图片的更新插值尚未在桌面窗口验收。
+
+### 2026-12-07：BT Pseudo_Y 参数表与插值入口
+
+**亮点**：`ChartMapMode.tsx` 在 BT Metering 表下新增 `BT Pseudo_Y`，精确映射 BV `[0][3][1][29].0~.2`、Clip% `[0][3][1][31].0~.7`、行优先矩阵 `[0][3][1][32].0~.23`；新字段沿用 `loadHsYSource` 和 `previewHsYSourceFromDraft`。`hsYPseudoInterpolation` 复用 `boundsForTableAxis` 得到两轴权重并组合角点，结果及命中单元格共用同次计算，表内结果只读。原 BT 表下的 BV/插值摘要和五语言旧键已移除，新增结果和缺值提示补齐五语言。
+
+**痛点**：原右表560px最小宽度加左右20px内边距，在截图中约570px卡片内产生横向滚动；现改为100%固定表布局、比例首列和可换行数字。仓库现有 EXIF 资源中未找到能明确认定为当前图片 Clip% 的字段，不能将 OE 字段直接当作 Clip%。
+
+**闭坑**：32号数组必须按每行8项解释，不能按嵌套数组路径读取或过滤缺项后移位；缺失参与角点时不得把剩余角点重新归一化而输出结果。本条首次实现时图片Clip%尚待确认，因此结果暂为 `-`；后续已按用户确认接入 `AE_TAG_OEV6_Final_OE / 1000`，见上条记录。
+
+**验证**：Node `22.23.5` 下 `npm run typecheck` 通过；五语言 JSON 解析通过、各有9项HS Y文案；`git diff --check` 通过，旧摘要翻译键及滚动容器样式已无引用。仅同步现有加载用例的新增路径预期，本轮未新增或运行自动化测试，未运行本地Rust/Tauri编译；原生桌面布局和真实图片Clip%联动未验收。
+
+### 2026-12-07：HS Y 三栏布局与 BT metering 动态插值
+
+**亮点**：`ChartMapMode.tsx` 将 HS Y 改为“带底部分隔线的读数摘要、独立全宽直方图、左右动态范围与 BT 插值表”三栏；新增表格逐列读取 `[0][3][1][25].0~.6` 和 `[0][3][1][26].0~.6`。复用当前图片 `imageBvValue`、`locateLinearInterpolationIndexes` 和 `interpolateNumericCurve`，将同一插值结果用于左侧 DR's BT% 原50格及右侧摘要，并高亮参与节点。新增字段纳入既有 HS 异步加载和 `previewHsYSourceFromDraft`，五语言资源补齐显示文案。
+
+**痛点**：原 HS Y 网格同时在内联样式和容器 CSS 定义列宽，内联优先级会覆盖窄容器断点；新布局移除该内联定义。七列参数缺项时若先过滤再配对，会把不同下标的 BV 和 Brightest% 错配，因此按精确 path 保留空位。
+
+**闭坑**：BV 表保持导入顺序，计算按数值定位；缺少完整 BV 轴、图片 BV 或命中节点值时显示 `-`，不得回退为原固定50或跨过缺失节点计算。BT metering 插值结果不等于 BT_Y；摘要中的参数 Y 暂保留 `-`。源码草稿投影须同步覆盖新增两组字段，不能只更新原动态范围三项。
+
+**验证**：Node `22.23.5` 下 `npm run typecheck` 通过；`git diff --check` 通过。仅同步调整已有 HS Y 用例的路径调用、翻译 mock 和缺值预期，本轮未运行自动化测试；未在原生 Tauri 窗口中验收布局、真实参数导入及切图联动，未运行本地 Rust/Tauri 编译。
+
+### 2026-12-07：HS Y 卡片与动态范围示意图
+
+**亮点**：HS 页在 Histogram Stretch Target 后新增 `HS Y` 卡片；第一栏从当前图片 `tomlData` 读取 `AE_TAG_HSV6_DT_FINAL_Y`、`AE_TAG_HSV6_MT_FINAL_Y`、`AE_TAG_HSV6_BT_FINAL_Y`，参数侧暂显示 `-`；第二栏并排显示“动态Y值范围”表和“Y值直方图可视化”示意图。动态范围表读取 `[0][3][1][34].0/.1` 及 `[0][3][1].102`，缺失时回退默认值 200、850、200；卡片顺序和折叠状态加入前端/Rust/TOML默认契约。
+
+**痛点**：参数侧三项 Y 插值结果和直方图真实像素分布尚无已确认来源，不能把示意曲线或默认表值误报为完整参数计算结果。
+
+**闭坑**：未确认的数据只显示 `-` 或注明默认/示意用途；EXIF 键使用实际资源命名（BT/MT 为 `Final_Y`，DT 为 `FINAL_Y`），参数路径保持用户给出的精确形式；新增 HS 卡片 ID 必须同步排序清洗、前端默认状态、Rust 默认状态和开发 state.toml。
+
+**验证**：Node `22.23.5` 下 `npm run typecheck` 通过；`node --test scripts/face-link-target.test.mjs` 86项通过；`git diff --check` 通过。未在原生Tauri窗口中验收。
+
 ### 2026-12-07：FaceProb 三卡片底部对齐
 
 **亮点**：`ChartMapMode.tsx` 的 `faceProbabilityCurveGridStyle` 使用 `alignItems: stretch`，移除映射卡片单独的 `alignSelf: start`；三卡片横排时由同一网格行统一高度，顶部和底部同时对齐，继续复用既有容器断点。
