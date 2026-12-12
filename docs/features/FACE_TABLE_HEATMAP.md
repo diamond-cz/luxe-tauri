@@ -74,7 +74,7 @@ Face Link Target = limit(raw, low, high)
 
 ## HS Y 卡片
 
-HS 页的 Histogram Stretch Target 下方显示 `HS Y` 卡片，内容分为三栏。第一栏从当前图片 TOML 读取 `AE_TAG_HSV6_DT_FINAL_Y`、`AE_TAG_HSV6_MT_FINAL_Y`、`AE_TAG_HSV6_BT_FINAL_Y`，按 `DT_Y / MT_Y / BT_Y` 顺序展示，底部保留分隔线；参数侧三项 Y 暂显示 `-`。第二栏“Y值直方图可视化”内部改为左右布局：左侧是移入的“动态Y值范围”表，右侧是原EXIF Y区域示意图；网格按0.8:2.7分配、左表至少200px，优先保留右图宽度，640px及以下容器改为纵排。图形仍为区域示意，不代表真实像素直方图统计，也不参与 HS Target 计算。
+HS 页的 Histogram Stretch Target 下方显示 `HS Y` 卡片。摘要从当前图片 TOML 读取 `AE_TAG_HSV6_DT_FINAL_Y`、`AE_TAG_HSV6_MT_FINAL_Y`、`AE_TAG_HSV6_BT_FINAL_Y`，按 `DT_Y / MT_Y / BT_Y` 顺序展示。Y值直方图使用固定 20% / 60% / 20% 的 Dark / Middle / Bright 区域；DT 虚线与标签位于 Dark Tone 中心，MT 虚线位于 Middle Tone 中心，BT 虚线按 EXIF 数值定位，三项数值标签在同一水平线上。纵横坐标箭头端点相对 SVG viewBox 左右各留24单位，SVG 按当前卡片宽度保持 760:250 比例缩放；标题栏折叠按钮仅收起图表 SVG 和色区值，不影响下方 BT Y 表。标题栏显示 `DR's DT%` 参数值、`DR's MT%` 的 Mid%_L/Mid%_H 两个边界值和 `DR's BT%` 的当前 BV 插值结果；DT/MT 读数随参数预览更新，字段缺失时回退200、200/850，插值结果无效时显示`-`。动态范围值以仅显示数值的紧凑单元格叠放在图表底部对应色区内：Dark 显示 Dark% 值，Middle 并列显示 Mid%_L/Mid%_H，Bright 显示 Bright-Tone Y Metering range 根据当前 BV 插值得到的结果；三个参数值均来自同一 `brightInterpolation.value` 派生显示值，表格和图表一致。Dark% 读取 `[0][3][1].102`，Mid%_L/Mid%_H 读取 `[0][3][1][34].0/.1`；前三个参数沿用编辑、源码跳转及缺失时默认值。指标虚线绘制在文字下层，文字描边背景保证标签可读。动态插值的 DR's BT% 保留在图表标题提示中。该图仅为区域示意，不代表真实像素直方图统计，也不参与 HS Target 计算。
 
 动态范围表的 Mid%_L、Mid%_H、DR's DT% 分别读取 `[0][3][1][34].0`、`[0][3][1][34].1`、`[0][3][1].102`，缺失时显示只读默认值200、850、200。第三栏右侧仍为“BT Y 动态插值表”，包含 `Bright-Tone Y Metering range` 和 `BT Pseudo_Y`。Metering表的BV/Brightest%七列严格对应 `[0][3][1][25].0~.6` 和 `[0][3][1][26].0~.6`，保持导入顺序并保留缺项。图片BV沿用 `schema.Image.BV`，配置缺少时使用 `AE_TAG_REALBVX1000`；按数值定位相邻节点并线性插值，结果填入移至上方的动态范围表 DR's BT% / Mid%_H 格。精确命中取该点，越界取最近端点；轴不完整、图片BV无效或参与值缺失时显示 `-`。此结果为metering范围，不作为第一栏BT_Y参数值，也不再重复显示独立BV/插值摘要。
 
@@ -82,7 +82,7 @@ HS 页的 Histogram Stretch Target 下方显示 `HS Y` 卡片，内容分为三�
 
 当前图片 Clip% 来自 `AE_TAG_OEV6_Final_OE`。该OE以百分比的千分位整数保存，需先 `/1000` 得到百分数，再换算为表格的1000基数：`clipAxis = OE / 1000 * 10`（等价 `OE / 100`）。例如原始OE `11189` 表示 `11.189%`，用于表格的插值轴值是 `111.89`，不是 `11.189`；表轴 `60` 才表示 `6%`。转换在图片输入处执行一次，保留完整精度，同一值驱动列/角点高亮和Pseudo Delta-Y。沿用图片数据更新与参数草稿派生，切图或改参时重新计算；OE为0仍有效，缺失或非有限时显示缺少Clip%提示及 `Pseudo Delta-Y: -`。BT Final 对照表的Final_LTM_OE左列显示OE原始整数，右列独立显示混合公式计算值。
 
-第三栏左侧原动态范围卡片改为 `BT Y Final数值对照表`，沿用HS Dark Area主题网格，按三列显示EXIF标签、EXIF数值和参数插值。表格包含以下数据行与两个机制分组：
+第三栏左侧原动态范围卡片改为 `BT Y Final数值对照表`，沿用HS Dark Area主题网格，按三列显示EXIF标签、EXIF数值和参数插值。Final表横向铺满标题栏下方卡片内部宽度，顶部两角为直角贴合标题栏，底部两角为6px圆角并裁切网格。右侧 `BT Y 动态插值表` 的 Metering 与 Pseudo 两张网格也横向铺满卡片；组合表块顶部为直角、底部为6px圆角。两列卡片按CSS Grid等高时，右卡使用纵向Flex铺满高度，将 Metering 表固定在顶部、Pseudo 表推至底部，确保表格底边贴合卡片内部底边；两表之间的剩余空间成为分隔带。表格包含以下数据行与两个机制分组：
 
 | EXIF TAG | EXIF 数值 | 参数插值 |
 | --- | --- | --- |
@@ -94,6 +94,8 @@ HS 页的 Histogram Stretch Target 下方显示 `HS Y` 卡片，内容分为三�
 | Final_LTM_OE | 图片 `AE_TAG_OEV6_Final_OE` 原始数值 | 按 `ltm_blend_rt` 和两项EXIF ratio计算，显示一位小数；两侧均取消括号百分比 |
 | Pseudo Delta-Y | `AE_TAG_HSV6_BT_OECORR_Y − AE_TAG_HSV6_BT_ORIG_Y` | 右侧Pseudo_Y表的双线性插值结果 |
 | HSV6_BT_OECORR_Y | 图片 `AE_TAG_HSV6_BT_OECORR_Y` | 原始BT_Y + 参数Pseudo Delta-Y |
+| GreenS Delta-Y | EXIF `AE_TAG_HSV6_BT_FINAL_Y − AE_TAG_HSV6_BT_OECORR_Y` | 暂复用该行EXIF差值 |
+| HSV6_BT_Final_Y | 图片 `AE_TAG_HSV6_BT_FINAL_Y` | 参数 `HSV6_BT_OECORR_Y` + 参数列GreenS Delta-Y；GreenS参数值当前等于EXIF差值 |
 | Green Suppress机制 | 全行合并并提供问号帮助按钮 | 说明BT Final Y来源 |
 | HSV6_BT_Final_Y | 图片 `AE_TAG_HSV6_BT_FINAL_Y` | 暂共用参数侧 `HSV6_BT_OECORR_Y` 的实时结果 |
 
@@ -101,7 +103,7 @@ HS 页的 Histogram Stretch Target 下方显示 `HS Y` 卡片，内容分为三�
 
 Pseudo_Y表尾换算区使用“Clip%换算”标题和 `1000 base · 60 = 6%` 基数提示，下方按两行排布：左侧为转换步骤名称，右侧为具体代入公式，结果使用品牌文字色和13px粗体。第一行 `Final_LTM_OE (EXIF) → 百分比` 对应 `当前OE / 1000 = 百分数%`，第二行 `百分比 → Clip%表格轴` 对应 `百分数 × 10 = 千分轴值`；正文公式为12px，窄列允许换行，不重复居中堆叠完整变量公式。`HsYCard` 将同一原始EXIF OE及派生clipValue传入该格，说明与实际命中及插值使用一致输入；例如9190对应9.19%和91.9。这里只说明已有EXIF插值链，不能擅自换成左表独立混合计算的Final_LTM_OE或用格式化显示值重算。
 
-BT Final表参数插值列的ORIG_Y、Final_LTM_OE、Pseudo Delta-Y、OECORR_Y、Final_Y五个结果格统一使用透明背景和粗体，沿用既有边线；两项Ratio的 `-` 格继续透明。`parameterCorrectedText` 每次渲染从原始BT_Y与共享参数Pseudo Delta-Y求和并显示一位小数，OECORR_Y和Final_Y两格消费同一结果。修改参与Pseudo插值的参数时，焦点内预览、提交和Escape撤销均沿父卡计算源更新；Final_Y参数列目前复用OECORR_Y结果，不用EXIF Final_Y替代它。任一求和输入缺失时两格都显示 `-`。
+BT Final表参数插值列的ORIG_Y、Final_LTM_OE、Pseudo Delta-Y、OECORR_Y、GreenS Delta-Y、Final_Y结果格统一使用透明背景和粗体，沿用既有边线；两项Ratio的 `-` 格继续透明。`parameterCorrectedText` 从原始BT_Y与共享参数Pseudo Delta-Y求和并显示一位小数。GreenS Delta-Y EXIF行计算为 `BT_FINAL_Y − BT_OECORR_Y`，参数列暂时复用同一个EXIF差值；Final_Y参数值为参数OECORR_Y + 参数列GreenS Delta-Y。修改参与Pseudo插值的参数时，焦点内预览、提交和Escape撤销均沿父卡计算源更新。OECORR_Y、GreenS Delta-Y任一必要输入缺失时，Final_Y参数列显示 `-`，不能回退为OECORR_Y结果。
 
 缺少公式所需输入时显示 `-`，0值有效。所有参与表格计算产生的展示结果保留一位小数，包括DR's BT% Metering插值、Pseudo Delta-Y、EXIF侧 OECORR_Y−ORIG_Y差值、参数侧Pseudo Delta-Y、ORIG_Y+Pseudo Delta-Y和Final_LTM_OE（如6063.976显示6064.0、9190.938显示9190.9）。直接读取的OE、ORIG_Y、OECORR_Y、ratio及参数原值继续显示源精度。所有计算使用未舍入原值。下方两卡在大于780px容器中横排、否则纵排。
 

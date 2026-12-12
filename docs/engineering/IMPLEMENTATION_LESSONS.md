@@ -4,6 +4,54 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-12：HS 顶层卡片四角对称圆角
+**亮点**：`ChartMapMode.tsx` 新增 `hsMetricCardStyle`，仅覆盖 HS Target、HS Y、HS Weight 和三个 HS Area 顶层卡片，将顶部12px圆角扩展为四角一致12px；卡片现有 `overflow: hidden` 会同步裁切底部内容背景。
+**痛点**：HS 卡片复用全局 `thresholdCardStyle` 的顶部圆角，底角为0，与用户要求的卡片内外圆角对称不符。
+**闭坑**：只在 HS 页面卡片入口使用 `hsMetricCardStyle`，不要改变 MainT/NS/ABL/Face 的共享阈值卡片样式；区域卡片的网格项 wrapper、section 和 body 均须允许纵向拉伸（`height:100%`、flex column、`flex:1`、`min-height:0`），否则不同表格行数会令卡片底边不齐。
+**验证**：`npm run typecheck` 通过；`git diff --check` 通过；Tauri 桌面视觉验收未执行。
+
+### 2026-12-12：HS Y 子表圆角与卡片内边距
+**亮点**：`ChartMapMode.tsx` 的 BT Final 与动态插值组合表横向铺满卡片，顶角保持直角贴合标题栏，组合内容只在底部使用6px圆角并由容器裁切。动态插值卡在Grid等高布局下用纵向Flex填满右列，并以 `margin-top: auto` 将 Pseudo 表推至卡片底边。
+**痛点**：前版给整张表增加6px内缩和四角圆角，造成表格悬空；移除内缩后，左右卡片等高拉伸又令右侧内容按自然高度停在卡片底边上方。
+**闭坑**：只有组合表块最底部使用圆角；Final表使用 `width: 100%`、`margin: 0` 和 `border-radius: 0 0 6px 6px`。动态右卡需设置 `display:flex; flex-direction:column`，内容层 `flex:1`，Metering 网格不伸缩、Pseudo 表以 `margin-top:auto` 对齐底边。
+**验证**：`npm run typecheck` 通过；`git diff --check` 通过；Tauri 桌面视觉验收未执行。
+
+### 2026-12-12：HS Y Final 参数值叠加 GreenS Delta-Y
+**亮点**：`ChartMapMode.tsx` 以 EXIF `BT_FINAL_Y - BT_OECORR_Y` 填充 GreenS Delta-Y 的 EXIF 和暂用参数值；HSV6_BT_Final_Y 参数结果改为 `parameterCorrected + greenSuppressDelta`，缺少任一差值输入时保持 `-`。
+**痛点**：GreenS Delta-Y 参数格原为空，Final_Y 又直接复用 OECORR_Y，遗漏 Green Suppress 增量。
+**闭坑**：GreenS 参数暂时复用EXIF值是明确过渡逻辑；后续如接入真正参数插值，Final_Y必须消费参数列 GreenS Delta-Y，不能继续使用 EXIF 值或退化为OECORR_Y。
+**验证**：`npm run typecheck` 通过；`node --test scripts/face-link-target.test.mjs` 87项通过（含GreenS Delta-Y与Final_Y参数公式）；`git diff --check` 通过；Tauri 桌面视觉验收未执行。
+
+### 2026-12-12：HS Y 图表标题显示三段动态范围
+**亮点**：`ChartMapMode.tsx` 在 Y 图标题中并列显示 DT 参数值、MT 低/高边界和 BT 当前BV插值值；DT/MT 直接读取 `displaySource`，与编辑预览共享同一数据源，缺字段时使用既有默认值。
+**痛点**：标题此前只展示 BT 插值结果，无法直接比较动态范围三段参数。
+**闭坑**：MT 标题须同时展示 Mid%_L 与 Mid%_H；BT 仍使用 `hsYBrightInterpolation` 结果，不能改成静态字段或把 DT/MT 参数预览之外的已提交源当作唯一显示源。
+**验证**：`npm run typecheck` 通过；`git diff --check` 通过；Tauri 桌面视觉验收未执行。
+
+### 2026-12-12：HS Y 色区数值格贴近横轴
+**亮点**：`ChartMapMode.tsx` 将图内数值覆盖层的底部偏移从9px收至3px，使色区数值格贴近横轴，同时保留少量间距避免边框覆盖轴线。
+**痛点**：数值格与横轴之间仍有明显空隙，图内底部空间未充分利用。
+**闭坑**：后续调整覆盖层垂直位置时，以 SVG 底部轴线为基准，保留约3px净距，避免覆盖横轴或箭头。
+**验证**：`npm run typecheck` 通过；`git diff --check` 通过；Tauri 桌面视觉验收未执行。
+
+### 2026-12-12：HS Y 图表独立折叠与标签遮线
+**亮点**：`ChartMapMode.tsx` 为 Y 值直方图标题栏增加独立 `expanded` 状态和折叠按钮；折叠仅卸载图表区域，不改变相邻 BT 插值表。SVG 文字通过背景色描边覆盖穿过文字的虚线，维持主题色字并保证可读性。
+**痛点**：图表卡片此前不可单独折叠；区域中心虚线穿过 Tone 标题，令文字在数据线上不清晰。
+**闭坑**：折叠按钮必须只包住本图 SVG 与数值层；同 SVG 中需遮挡线条的文字放在线条之后绘制并加背景描边，避免改成不透明底板遮掉整片色区。
+**验证**：`npm run typecheck` 通过；`git diff --check` 通过；Tauri 桌面按钮与视觉行为未验收。
+
+### 2026-12-12：HS Y 插值结果与响应式色区读数
+**亮点**：`ChartMapMode.tsx` 将纵横坐标箭头端点统一留在 SVG 左右各24单位，图表按卡片宽度保持 viewBox 比例自适应；Bright 色区数值复用父级 `brightInterpolation.value` 的格式化结果，与 Bright-Tone Y Metering range 插值一致。
+**痛点**：SVG 原左右坐标边距相对卡片过大，Bright 区曾显示固定 100，与当前 BV 插值表结果脱节。
+**闭坑**：叠放值格的横向 inset 与 SVG plot left/right 坐标同步维护；Bright 读数从唯一 `hsYBrightInterpolation` 结果派生，非有限值显示 `-`，不可再设置静态占位值。检查缩窄卡片时三分区与值格仍按1:3:1对齐。
+**验证**：`npm run typecheck` 通过；`git diff --check` 通过；Tauri 桌面视觉验收未执行。
+
+### 2026-12-11：HS Y 图表固定色调分区与横轴参数格
+**亮点**：`ChartMapMode.tsx` 将示意区固定为 Dark/Middle/Bright 的 20%/60%/20%，以横轴括号和分布式参数格呈现 Dark%、Mid%_L、Mid%_H；括号使用响应式 SVG 曲线与中心下凹造型，贴近横轴并覆盖对应色调区域。DT/MT 线分别固定于 Dark/Middle Tone 中心，BT 线按 EXIF 值定位；Y 轴箭头扩展到共线的三个读数上方。Mid%_L/H 合并为居中的 2×2 参数表，其他参数仍可编辑及源码跳转，DR's BT% 插值读数保留在图表标题提示中。
+**痛点**：原动态范围整表挤占图表左侧，色调区域还跟随 EXIF DT/BT 数值变化；DT/MT 接近时标记拥挤、标签高低错落，括号与横轴间距过大且参数格分散。
+**闭坑**：分区边界与数值标记使用独立坐标；DT/MT 线表示固定区域位置、标签仍显示真实 EXIF 数值；SVG 括号随区域宽度伸缩，两端与区域边界对齐并紧贴横轴；缩短 viewBox 高度时仅保留 1px 底边距，避免横轴笔画被 SVG 边界裁切，也不让括号和参数表与坐标轴脱节。更新动态范围表布局时必须继续呈现 BT 插值结果，并检查参数默认值及跳转绑定仍由原字段提供。Bright% 100 是图示值，不应解释成统计结果。
+**验证**：`npm run typecheck` 通过；`git diff --check` 通过（仅提示 LF 将被 Git 转为 CRLF）；Tauri 桌面视觉验收未执行。
+
 ### 2026-12-10：Clip 换算区默认背景、左对齐与 EXIF 差值迁移
 **亮点**：`src/views/mtk/isp6s/ImagePane/ChartMapMode.tsx` 的换算区使用主题 `colorNeutralBackground1`，取消表头/数据行独立底色，全部列左对齐；EXIF Pseudo Delta-Y 改为 OECORR_Y − ORIG_Y，沿用整数显示与缺失值 `-`，移除左侧 BT Y Final 对照表的重复 Pseudo Delta-Y 行。
 **痛点**：旧右表 EXIF 结果由 EXIF Clip 再插值得到，与左表记录的 EXIF 差值来源不一致；此前的背景色与居中列也不符合本轮展示要求。

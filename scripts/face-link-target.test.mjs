@@ -729,16 +729,19 @@ test('HS Y is inserted below the target for legacy order while saved custom orde
 
 test('HS Y histogram marks exact EXIF Y values with distinct DT/MT/BT guides', () => {
   const styles = Object.fromEntries([
-    'hsYHistogramCardStyle', 'hsYHistogramHeaderStyle', 'hsYHistogramHintStyle', 'hsYHistogramSvgStyle', 'hsYHistogramBodyStyle',
-    'hsYAxisStyle', 'hsYArrowStyle', 'hsYDarkZoneStyle', 'hsYMiddleZoneStyle', 'hsYBrightZoneStyle',
-    'hsYCurveStyle', 'hsYLabelTextStyle', 'hsYZoneTextStyle', 'hsYAxisLabelStyle',
+    'hsYHistogramCardStyle', 'hsYHistogramHeaderStyle', 'hsYHistogramHeaderActionsStyle', 'hsYHistogramHintStyle', 'hsYHistogramSvgStyle', 'hsYHistogramStageStyle',
+    'hsYRangeLegendStyle', 'hsYAxisStyle', 'hsYArrowStyle', 'hsYDarkZoneStyle', 'hsYMiddleZoneStyle', 'hsYBrightZoneStyle',
+    'hsYCurveStyle', 'hsYLabelTextStyle', 'hsYZoneTextStyle',
   ].map(name => [name, {}]));
   const { HsYHistogramCard } = loadSelected(chartPath, ['HsYHistogramCard'], {
     ...styles,
     useTranslation: () => ({ t }),
+    useState: value => [value, () => {}],
+    sourceButtonStyle: () => ({}),
+    ChevronUp24Regular: 'Up', ChevronDown24Regular: 'Down',
     formatComputedNumber: value => String(value),
   });
-  const tree = HsYHistogramCard({ values: { DT: 200, MT: 500, BT: 850 } });
+  const tree = HsYHistogramCard({ values: { DT: 200, MT: 500, BT: 850 }, darkMetering: '200', middleMetering: '200/850', brightMetering: '50.0' });
   assert.equal(nodesOfType(tree, 'svg')[0].props['aria-label'], 'HS Y value histogram visualization');
   const labels = nodesOfType(tree, 'text').map(node => node.props.children).filter(Boolean);
   assert.ok(labels.includes('DR_DT_Y: 200'));
@@ -746,18 +749,21 @@ test('HS Y histogram marks exact EXIF Y values with distinct DT/MT/BT guides', (
   assert.ok(labels.includes('DR_BT_Y: 850'));
   const guides = nodesOfType(tree, 'line').filter(node => node.props.strokeDasharray === '3 3');
   assert.equal(guides.length, 3);
-  const x = value => 48 + value / 1024 / 1.1 * (760 - 48 - 28);
-  assert.deepEqual(guides.map(node => node.props.x1), [x(200), x(500), x(850)]);
+  const left = 24, plotW = 760 - 24 - 38;
+  const x = value => left + value / 1024 / 1.1 * plotW;
+  assert.deepEqual(guides.map(node => node.props.x1), [left + plotW * 0.1, left + plotW * 0.5, x(850)]);
 });
 
 test('HS Y card shows EXIF values, pending parameter results and requested range defaults', () => {
   const styles = Object.fromEntries([
     'thresholdCardStyle', 'thresholdHeaderStyle', 'thresholdTitleStyle', 'thresholdGroupActionsStyle', 'sourceButtonStyle',
     'hsYBodyStyle', 'hsYSummaryStyle', 'hsYPanelsStyle', 'hsYRangeCardStyle', 'hsYSubcardTitleStyle',
-    'hsYRangeTableStyle', 'hsYTableHeaderStyle', 'hsYReadOnlyCellStyle', 'hsYComputedValueStyle', 'hsYNoteStyle', 'hsYDynamicRangeStyle',
+    'hsYTableHeaderStyle', 'hsYReadOnlyCellStyle', 'hsYComputedValueStyle', 'hsYHistogramCardStyle',
   ].map(name => [name, {}]));
-  const { HsYCard, HsYDynamicRangeTable } = loadSelected(chartPath, ['HsYCard', 'HsYDynamicRangeTable'], {
+  const { HsYCard } = loadSelected(chartPath, ['HsYCard'], {
     ...styles,
+    hsYRangeLegendStyle: {}, hsYRangeLegendDarkCellStyle: {}, hsYRangeLegendMiddleStyle: {}, hsYRangeLegendMidCellStyle: {},
+    hsYRangeLegendBrightCellStyle: {}, hsYRangeLegendDarkValueStyle: {}, hsYRangeLegendValueStyle: {},
     useTranslation: () => ({ t }),
     useState: value => [value, () => {}], useEffect: () => {},
     useRef: value => ({ current: value }),
@@ -766,6 +772,7 @@ test('HS Y card shows EXIF values, pending parameter results and requested range
     formatHsYValue: value => value ?? '-',
     FaceTableSaveButton: 'Save', HsYFinalComparisonTable: 'FinalComparison', HsYParameterCell: 'ParameterCell',
     HsYHistogramCard: 'Histogram', HsYBrightInterpolationTable: 'BrightInterpolation', ChevronUp24Regular: 'Up', ChevronDown24Regular: 'Down',
+    HsYDynamicRangeLegend: 'RangeLegend',
   });
   const tree = HsYCard({
     tomlData: { AE_TAG_HSV6_DT_FINAL_Y: '100', AE_TAG_HSV6_MT_FINAL_Y: '200', AE_TAG_HSV6_BT_FINAL_Y: '300' },
@@ -777,9 +784,50 @@ test('HS Y card shows EXIF values, pending parameter results and requested range
   assert.match(text, /EXIF: DT_Y 100 \/ MT_Y 200 \/ BT_Y 300/);
   assert.match(text, /参数: DT_Y - \/ MT_Y - \/ BT_Y -/);
   assert.equal(nodesOfType(tree, 'Histogram').length, 1);
-  const range = HsYDynamicRangeTable(nodesOfType(tree, 'Histogram')[0].props.rangeTable.props);
-  assert.match(visibleText(range), /DR's BT%--DR's MT%DR's DT%-/);
-  assert.deepEqual(nodesOfType(range, 'ParameterCell').map(cell => cell.props.fallback), ['200', '850', '200']);
+  const rangeProps = nodesOfType(tree, 'Histogram')[0].props.rangeLegend.props;
+  const { HsYDynamicRangeLegend } = loadSelected(chartPath, ['HsYDynamicRangeLegend'], {
+    hsYRangeLegendStyle: {}, hsYRangeLegendDarkCellStyle: {}, hsYRangeLegendMiddleStyle: {}, hsYRangeLegendMidCellStyle: {},
+    hsYRangeLegendBrightCellStyle: {}, hsYRangeLegendDarkValueStyle: {}, hsYRangeLegendValueStyle: {},
+    HsYParameterCell: 'ParameterCell',
+  });
+  const range = HsYDynamicRangeLegend(rangeProps);
+  assert.deepEqual(nodesOfType(range, 'ParameterCell').map(cell => cell.props.fallback), ['200', '200', '850']);
+  assert.equal(nodesOfType(range, 'div').find(node => node.props['aria-label'] === 'Bright-Tone Y metering interpolation result')?.props.children, '-');
+});
+
+test('HS Y GreenS Delta-Y is reused for Final_Y parameter result', () => {
+  const styleNames = [
+    'hsYRangeCardStyle', 'hsYSubcardTitleStyle', 'hsYFinalTableStyle', 'hsYFinalHeaderStyle', 'hsYFinalParameterStyle',
+    'hsYFinalLabelStyle', 'hsYReadOnlyCellStyle', 'hsYMechanismHeaderStyle', 'hsYMechanismHelpButtonStyle',
+    'hsYFinalGroupedTintedParameterStyle', 'hsYFinalGroupedTintedLabelStyle', 'hsYFinalGroupedTintedCellStyle',
+    'hsYFinalGroupedPlainParameterStyle', 'hsYFinalGroupedPlainLabelStyle', 'hsYFinalGroupedPlainCellStyle', 'hsYFinalMergedInputStyle',
+  ];
+  const { HsYFinalComparisonTable } = loadSelected(chartPath, ['HsYFinalComparisonTable'], {
+    ...Object.fromEntries(styleNames.map(name => [name, {}])),
+    useTranslation: () => ({ t }),
+    parseFiniteNumber: value => value == null || value === '' ? NaN : Number(value),
+    readTomlValue: (data, key) => data[key] ?? null,
+    formatComputedNumber: value => Number.isFinite(value) ? String(value) : '-',
+    formatOneDecimalNumber: value => Number.isFinite(value) ? value.toFixed(1) : '-',
+    hsYComparisonDeltaStyle: () => undefined,
+    HsYParameterCell: 'ParameterCell', FormulaHelpPopover: 'FormulaHelpPopover',
+  });
+  const data = {
+    AE_TAG_HSV6_BT_ORIG_Y: '4092',
+    AE_TAG_HSV6_BT_OECORR_Y: '5708',
+    AE_TAG_HSV6_BT_FINAL_Y: '6525',
+    AE_TAG_OEV6_Final_OE: '8316', AE_TAG_OEV6_RGBMax_OE: '8400', AE_TAG_OEV6_LTM_OE: '0',
+  };
+  const table = HsYFinalComparisonTable({ tomlData: data, source: null, pseudoDelta: 1621, editing: {} });
+  const rows = nodesOfType(table, 'div').filter(node => node.props.role === 'row');
+  const deltaRow = rows.find(node => visibleText(node).includes('GreenS Delta-Y'));
+  const finalRow = rows.find(node => visibleText(node).includes('HSV6_BT_Final_Y'));
+  assert.equal(visibleText(deltaRow), 'GreenS Delta-Y817817');
+  assert.equal(visibleText(finalRow), 'HSV6_BT_Final_Y65256530.0');
+
+  const missing = HsYFinalComparisonTable({ tomlData: { ...data, AE_TAG_HSV6_BT_FINAL_Y: undefined }, source: null, pseudoDelta: 1621, editing: {} });
+  const missingFinalRow = nodesOfType(missing, 'div').find(node => node.props.role === 'row' && visibleText(node).includes('HSV6_BT_Final_Y'));
+  assert.equal(visibleText(missingFinalRow), 'HSV6_BT_Final_Y--');
 });
 
 const fixtureData = {
