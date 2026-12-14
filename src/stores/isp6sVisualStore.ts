@@ -19,6 +19,7 @@ const DEFAULT: Isp6sAeVisual = {
   chart_main_t_card_collapsed: [],
   chart_hs_card_order:         ["hsTarget", "hsY", "hsWeight", "hsBright", "hsMiddle", "hsDark"],
   chart_hs_card_collapsed:     [],
+  chart_hs_y_histogram_collapsed: false,
   chart_hs_area_layout:        "auto",
   chart_ns_card_order:         ["nsTarget", "nsProb", "nsNorT", "nsBT", "nsDT"],
   chart_ns_card_collapsed:     [],

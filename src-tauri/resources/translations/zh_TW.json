@@ -1,4 +1,10 @@
 {
+  "hs_y.pseudo_heatmap_toggle": "切換 BT Pseudo_Y 笛卡兒熱力圖；開啟後按右鍵切換參數值/命中數",
+  "hs_y.pseudo_scatter_toggle": "切換 BT Pseudo_Y 圖片 BV/Clip% 散佈圖",
+  "hs_y.pseudo_loading": "統計中…",
+  "hs_y.pseudo_failed": "讀取失敗，請關閉並重新開啟以重試",
+  "hs_y.pseudo_hits": "{{count}} 張圖片命中",
+  "hs_y.pseudo_points": "{{count}} 張圖片；點擊散點選圖",
   "hs_y.parameter_values": "參數: DT_Y - / MT_Y - / BT_Y -",
   "hs_y.range_title": "動態Y值範圍",
   "hs_y.final_title": "BT Y Final數值對照表",

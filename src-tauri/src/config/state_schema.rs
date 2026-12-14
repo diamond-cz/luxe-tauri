@@ -301,6 +301,7 @@ pub struct Isp6sAeVisual {
     #[serde(default = "default_chart_hs_card_order")]
     pub chart_hs_card_order:                           Vec<String>,
     #[serde(default)] pub chart_hs_card_collapsed:     Vec<String>,
+    #[serde(default)] pub chart_hs_y_histogram_collapsed: bool,
     #[serde(default = "default_chart_hs_area_layout")]
     pub chart_hs_area_layout:                         String,
     #[serde(default = "default_chart_ns_card_order")]
@@ -377,6 +378,7 @@ impl Default for Isp6sAeVisual {
             chart_main_t_card_collapsed: vec![],
             chart_hs_card_order: default_chart_hs_card_order(),
             chart_hs_card_collapsed: vec![],
+            chart_hs_y_histogram_collapsed: false,
             chart_hs_area_layout: default_chart_hs_area_layout(),
             chart_ns_card_order: default_chart_ns_card_order(),
             chart_ns_card_collapsed: vec![],
@@ -416,19 +418,23 @@ mod preview_mode_tests {
     fn tone_preview_mode_defaults_for_older_state_and_round_trips() {
         let mut saved = serde_json::to_value(Isp6sAeVisual::default()).unwrap();
         saved.as_object_mut().unwrap().remove("tone_preview_mode");
+        saved.as_object_mut().unwrap().remove("chart_hs_y_histogram_collapsed");
         saved.as_object_mut().unwrap().remove("image_table_kind_filter");
         saved.as_object_mut().unwrap().remove("tone_image_table_kind_filter");
         let previous: Isp6sAeVisual = serde_json::from_value(saved).unwrap();
         assert_eq!(previous.tone_preview_mode, "chart_map");
+        assert!(!previous.chart_hs_y_histogram_collapsed);
         assert_eq!(previous.image_table_kind_filter, "all");
         assert_eq!(previous.tone_image_table_kind_filter, "all");
 
         let mut selected = previous;
         selected.tone_preview_mode = "param_map".into();
+        selected.chart_hs_y_histogram_collapsed = true;
         selected.image_table_kind_filter = "portrait".into();
         selected.tone_image_table_kind_filter = "scene".into();
         let restored: Isp6sAeVisual = serde_json::from_str(&serde_json::to_string(&selected).unwrap()).unwrap();
         assert_eq!(restored.tone_preview_mode, "param_map");
+        assert!(restored.chart_hs_y_histogram_collapsed);
         assert_eq!(restored.preview_mode, "chart_map");
         assert_eq!(restored.image_table_kind_filter, "portrait");
         assert_eq!(restored.tone_image_table_kind_filter, "scene");

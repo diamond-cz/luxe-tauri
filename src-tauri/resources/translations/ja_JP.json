@@ -1,4 +1,10 @@
 {
+  "hs_y.pseudo_heatmap_toggle": "BT Pseudo_Y 直交座標ヒートマップを切り替え。有効時に右クリックで値/ヒット数を切り替え",
+  "hs_y.pseudo_scatter_toggle": "BT Pseudo_Y 画像の BV/Clip% 散布図を切り替え",
+  "hs_y.pseudo_loading": "集計中…",
+  "hs_y.pseudo_failed": "読み込み失敗。オフにして再度オンにすると再試行します",
+  "hs_y.pseudo_hits": "{{count}} 枚の画像がヒット",
+  "hs_y.pseudo_points": "{{count}} 枚の画像。点をクリックして選択",
   "hs_y.parameter_values": "パラメーター: DT_Y - / MT_Y - / BT_Y -",
   "hs_y.range_title": "動的Y値範囲",
   "hs_y.final_title": "BT Y Final 数値比較表",

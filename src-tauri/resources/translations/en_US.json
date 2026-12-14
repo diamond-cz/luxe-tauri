@@ -1,4 +1,10 @@
 {
+  "hs_y.pseudo_heatmap_toggle": "Toggle BT Pseudo_Y Cartesian heatmap; right-click while enabled to switch values/hit counts",
+  "hs_y.pseudo_scatter_toggle": "Toggle BT Pseudo_Y image BV/Clip% scatter plot",
+  "hs_y.pseudo_loading": "Counting…",
+  "hs_y.pseudo_failed": "Read failed; turn off and on again to retry",
+  "hs_y.pseudo_hits": "{{count}} image hits",
+  "hs_y.pseudo_points": "{{count}} images; click a point to select",
   "hs_y.parameter_values": "Parameters: DT_Y - / MT_Y - / BT_Y -",
   "hs_y.range_title": "Dynamic Y range",
   "hs_y.final_title": "BT Y Final comparison",

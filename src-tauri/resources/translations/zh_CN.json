@@ -1,4 +1,10 @@
 {
+  "hs_y.pseudo_heatmap_toggle": "切换 BT Pseudo_Y 笛卡尔热力图；开启后右键切换参数值/命中数",
+  "hs_y.pseudo_scatter_toggle": "切换 BT Pseudo_Y 图片 BV/Clip% 散点图",
+  "hs_y.pseudo_loading": "统计中…",
+  "hs_y.pseudo_failed": "读取失败，请关闭并重新开启以重试",
+  "hs_y.pseudo_hits": "{{count}} 张图片命中",
+  "hs_y.pseudo_points": "{{count}} 张图片；点击散点选图",
   "hs_y.parameter_values": "参数: DT_Y - / MT_Y - / BT_Y -",
   "hs_y.range_title": "动态Y值范围",
   "hs_y.final_title": "BT Y Final数值对照表",

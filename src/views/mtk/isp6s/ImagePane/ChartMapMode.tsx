@@ -406,6 +406,14 @@ interface HsAreaHeatmapPoint {
   axis: number;
 }
 
+interface HsYPseudoPoint {
+  path: string;
+  bv: number;
+  clip: number;
+  deltaY: number;
+  selected: boolean;
+}
+
 interface FaceProbTableRow {
   label: string;
   path: string;
@@ -481,6 +489,7 @@ const HS_Y_BRIGHT_NODE_COUNT = 7;
 const HS_Y_PSEUDO_BV_PATH = "[0][3][1][29]" as const;
 const HS_Y_PSEUDO_CLIP_PATH = "[0][3][1][31]" as const;
 const HS_Y_PSEUDO_DELTA_PATH = "[0][3][1][32]" as const;
+const HS_Y_PSEUDO_HEATMAP_KEY = "HS_Y_Pseudo_Y";
 const HS_Y_PSEUDO_ROW_COUNT = 3;
 const HS_Y_PSEUDO_COLUMN_COUNT = 8;
 const HS_Y_LTM_BLEND_PATH = "[0][3][1].97" as const;
@@ -1073,6 +1082,13 @@ export function ChartMapMode({
         fields.add(schema.Image?.BV ?? "AE_TAG_REALBVX1000");
         fields.add(term === "BT" ? HS_BRIGHT_EVD_KEY : term === "MT" ? HS_MIDDLE_CORR_B2M_KEY : "AE_TAG_DRV6_B2D");
       }
+      const pseudoMode = modes[HS_Y_PSEUDO_HEATMAP_KEY];
+      if (pseudoMode?.enabled || pseudoMode?.show_scatter) {
+        fields.add(schema.Image?.BV ?? "AE_TAG_REALBVX1000");
+        fields.add(HS_Y_EXIF_KEYS.CLIP);
+        fields.add(HS_Y_EXIF_KEYS.BT_ORIG);
+        fields.add(HS_Y_EXIF_KEYS.BT_OECORR);
+      }
     }
     if (isFaceTab) {
       const drKey = tab === "Face_FLT" ? FACE_FLT_DR_KEY : FACE_FBT_DR_KEY;
@@ -1103,7 +1119,7 @@ export function ChartMapMode({
   const requestedHeatmapFieldsKey = requestedHeatmapFields.join("\u0000");
   useEffect(() => {
     const heatmapKeys = tab === "MainT" ? [MAIN_T_BV_HEATMAP_KEY]
-      : tab === "HS" ? Object.values(HS_AREA_HEATMAP_KEYS)
+      : tab === "HS" ? [...Object.values(HS_AREA_HEATMAP_KEYS), HS_Y_PSEUDO_HEATMAP_KEY]
       : isFaceTab ? [
         ...Object.keys(FACE_TABLE_GROUP_BY_KEY).map((tableKey) => `${tab}_${tableKey}`),
         `${tab}_faceProb`, `${tab}_fdszRa`, `${tab}_fddrRa`,
@@ -1190,6 +1206,16 @@ export function ChartMapMode({
     }
     return points;
   }, [currentHeatmapRows, visibleHeatmapEntries, heatmapBvKey]);
+  const hsYPseudoPoints = useMemo<HsYPseudoPoint[]>(() => {
+    const rows = currentHeatmapRows?.rows;
+    if (!rows) return [];
+    return visibleHeatmapEntries.flatMap((entry) => {
+      const data = rows[entry.toml_path] ?? {};
+      const bv = parseFiniteNumber(readTomlValue(data, heatmapBvKey));
+      const point = hsYPseudoImagePoint(entry.toml_path, bv, data, selectedHeatmapPathSet.has(entry.toml_path));
+      return point ? [point] : [];
+    });
+  }, [currentHeatmapRows, visibleHeatmapEntries, heatmapBvKey, selectedHeatmapPathSet]);
   const requestImageHeatmap = () => {
     if (currentHeatmapRows?.failed) {
       setHeatmapRows(null);
@@ -1231,6 +1257,8 @@ export function ChartMapMode({
   const currentHsDarkAreaSource = useMemo(() => previewHsAreaSourceFromDraft(
     hsSourceIdentity === sourceIdentity ? hsDarkAreaSource : null, sourceDraftText,
   ), [hsSourceIdentity, hsDarkAreaSource, sourceIdentity, sourceDraftText]);
+  const hsAreaMaxRowCount = Math.max(1, currentHsBrightAreaSource?.rowCount ?? 0,
+    currentHsMiddleAreaSource?.rowCount ?? 0, currentHsDarkAreaSource?.rowCount ?? 0);
   const currentTouchTargetSource = touchTargetSource.identity === sourceIdentity ? touchTargetSource.source : null;
   const imageBvValue = useMemo(
     () => readTomlValue(tomlData, schema.Image?.BV ?? "AE_TAG_REALBVX1000"),
@@ -1888,6 +1916,10 @@ export function ChartMapMode({
     patchVis({ chart_hs_card_collapsed: HS_METRIC_CARD_ORDER.filter((id) => collapsed.has(id)) });
   };
 
+  const setHsYHistogramExpanded = (expanded: boolean) => {
+    patchVis({ chart_hs_y_histogram_collapsed: !expanded });
+  };
+
   useEffect(() => {
     const targetCardId = hsMetricCardIdForFocusLabel(focusTarget?.label);
     if (!targetCardId) return;
@@ -2042,7 +2074,7 @@ export function ChartMapMode({
         display: "flex",
         minWidth: 0,
         minHeight: 0,
-        height: "100%",
+        width: "100%",
         alignSelf: "stretch",
         gridColumn: hsAreaLayoutColumns === 2 && cardId === hsAreaCardOrder[2] ? "1 / -1" : undefined,
       }}>{children}</div>
@@ -2070,6 +2102,13 @@ export function ChartMapMode({
         <HsYCard tomlData={tomlData} source={currentHsYSource} bvValue={imageBvValue}
           sourceDraftText={sourceDraftText} sourceSavedText={sourceSavedText}
           onSourceDraftTextChange={onSourceDraftTextChange} onSaveSourceDraft={onSaveSourceDraft} onSourceJump={onSourceJump}
+          histogramExpanded={!visual.chart_hs_y_histogram_collapsed}
+          onHistogramExpandedChange={setHsYHistogramExpanded}
+          pseudoHeatmapPoints={hsYPseudoPoints}
+          pseudoHeatmapLoading={heatmapLoading}
+          pseudoHeatmapFailed={currentHeatmapRows?.failed ?? false}
+          onPseudoHeatmapRequest={requestImageHeatmap}
+          onSelectHeatmapImages={onSelectHeatmapImages}
           initialExpanded={!collapsed}
           onExpandedChange={(expanded) => setHsCardExpanded(cardId, expanded)} />,
       );
@@ -2120,6 +2159,7 @@ export function ChartMapMode({
           heatmapLoading={heatmapLoading}
           heatmapFailed={currentHeatmapRows?.failed ?? false}
           onHeatmapRequest={requestImageHeatmap}
+          headerExtraRows={hsAreaHeaderExtraRows(currentHsBrightAreaSource?.rowCount, hsAreaMaxRowCount)}
           onInterpolatedChange={updateLiveHsBrightThdValue}
           layoutColumns={hsAreaLayoutColumns}
           preferVerticalLayout={hsAreaPreferVertical}
@@ -2154,6 +2194,7 @@ export function ChartMapMode({
           heatmapLoading={heatmapLoading}
           heatmapFailed={currentHeatmapRows?.failed ?? false}
           onHeatmapRequest={requestImageHeatmap}
+          headerExtraRows={hsAreaHeaderExtraRows(currentHsMiddleAreaSource?.rowCount, hsAreaMaxRowCount)}
           onInterpolatedChange={updateLiveHsMiddleThdValue}
           layoutColumns={hsAreaLayoutColumns}
           preferVerticalLayout={hsAreaPreferVertical}
@@ -2188,6 +2229,7 @@ export function ChartMapMode({
           heatmapLoading={heatmapLoading}
           heatmapFailed={currentHeatmapRows?.failed ?? false}
           onHeatmapRequest={requestImageHeatmap}
+          headerExtraRows={hsAreaHeaderExtraRows(currentHsDarkAreaSource?.rowCount, hsAreaMaxRowCount)}
           onInterpolatedChange={updateLiveHsDarkThdValue}
           layoutColumns={hsAreaLayoutColumns}
           preferVerticalLayout={hsAreaPreferVertical}
@@ -2322,6 +2364,25 @@ export function ChartMapMode({
           .chart-map-content button[aria-label^="Expand"]:active:not(:disabled) {
             transform: translateY(0) scale(0.97);
           }
+          .chart-map-content[data-chart-tab="HS"] button:has(> svg):not([aria-pressed="true"]) {
+            transition: transform 150ms ease, border-color 150ms ease, background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+            background: var(--colorNeutralBackground1) !important;
+          }
+          .chart-map-content[data-chart-tab="HS"] button:has(> svg):hover:not(:disabled),
+          .chart-map-content[data-chart-tab="HS"] button:has(> svg):focus-visible:not(:disabled) {
+            background: var(--colorBrandBackground) !important;
+            color: var(--colorNeutralForegroundOnBrand) !important;
+            border-color: var(--colorBrandStroke1) !important;
+            box-shadow: 0 3px 8px color-mix(in srgb, var(--colorBrandForeground1) 24%, transparent);
+            transform: translateY(-1px) scale(1.04);
+          }
+          .chart-map-content[data-chart-tab="HS"] button:has(> svg):focus-visible:not(:disabled) {
+            outline: 2px solid var(--colorBrandStroke1);
+            outline-offset: 2px;
+          }
+          .chart-map-content[data-chart-tab="HS"] button:has(> svg):active:not(:disabled) {
+            transform: translateY(0) scale(0.97);
+          }
           .chart-map-abl-row:hover:not(:disabled) {
             background: color-mix(in srgb, var(--colorBrandBackground2) 22%, var(--colorNeutralBackground1));
             box-shadow: inset 3px 0 0 var(--colorBrandForeground1);
@@ -2390,6 +2451,10 @@ export function ChartMapMode({
             .chart-map-hs-y-panels { grid-template-columns: minmax(0, 1fr); }
           }
           @media (prefers-reduced-motion: reduce) {
+            .chart-map-content[data-chart-tab="HS"] button:has(> svg) {
+              transition: none;
+              transform: none !important;
+            }
             .chart-map-content button[aria-label^="Jump to"]:not([data-abl-row="true"]),
             .chart-map-content button[aria-label^="Collapse"],
             .chart-map-content button[aria-label^="Expand"],
@@ -2412,7 +2477,7 @@ export function ChartMapMode({
         </div>
       </div>
 
-      <div className="chart-map-content min-h-0 flex-1 overflow-x-auto overflow-y-scroll px-3 pb-3 pt-2" data-isp6s-chart-scroll="true">
+      <div className="chart-map-content min-h-0 flex-1 overflow-x-auto overflow-y-scroll px-3 pb-3 pt-2" data-isp6s-chart-scroll="true" data-chart-tab={tab}>
         <div style={innerCanvasStyle}>
           {loading && (!isFaceTab || !currentFaceFbtSource) && !(tab === "HS" && currentHsWeightSource)
             && !(tab === "NS" && (currentNsProbabilitySource || currentNsNorTSource || currentNsBTSource || currentNsDtSource)) && (
@@ -2452,7 +2517,6 @@ export function ChartMapMode({
                       <div style={{
                         display: "grid",
                         gridTemplateColumns: `repeat(${hsAreaLayoutColumns}, minmax(0, 1fr))`,
-                        gridAutoRows: "minmax(0, 1fr)",
                         minWidth: 0,
                         gap: HS_AREA_CARD_GAP,
                         alignItems: "stretch",
@@ -3841,6 +3905,10 @@ function hsAreaLayoutColumnCount(mode: HsAreaLayoutMode, width: number): HsAreaL
   if (width >= HS_AREA_THREE_COLUMN_MIN_WIDTH) return 3;
   if (width >= HS_AREA_TWO_COLUMN_MIN_WIDTH) return 2;
   return 1;
+}
+
+function hsAreaHeaderExtraRows(rowCount: number | undefined, maxRowCount: number): number {
+  return Math.max(0, Math.max(1, maxRowCount) - Math.max(1, rowCount ?? 1));
 }
 
 function sanitiseHsMetricCollapsed(collapsed: string[] | undefined): HsMetricCardId[] {
@@ -5302,7 +5370,7 @@ function NightSceneTargetCard({
   };
 
   return (
-    <section style={thresholdCardStyle}>
+    <section style={{ ...thresholdCardStyle, borderRadius: 12 }}>
       <div style={nsSectionHeaderStyle}>
         <div style={thresholdTitleStyle}>Night Scene Target</div>
         <button
@@ -5500,7 +5568,7 @@ function NsProbabilityCard({
   };
 
   return (
-    <section style={thresholdCardStyle}>
+    <section style={{ ...thresholdCardStyle, borderRadius: 12 }}>
       <div style={nsSectionHeaderStyle}>
         <div style={thresholdTitleStyle}>NS Probability</div>
         <div style={thresholdGroupActionsStyle}>
@@ -5552,7 +5620,7 @@ function NsProbabilityCard({
       {expanded && <div style={nsProbabilityBodyStyle}>
         <div className="chart-map-ns-probability-grid" style={nsProbabilityChartGridStyle}>
           <div className="chart-map-ns-probability-parameters" style={nsProbabilityEmbeddedCardStyle}>
-            <div style={nsNestedPanelHeaderStyle}>{t("ns_probability.parameters_title")}</div>
+            <div style={nsProbabilityPanelHeaderStyle}>{t("ns_probability.parameters_title")}</div>
             <div ref={parameterTablesRef} className="chart-map-ns-probability-tables" style={nsProbabilityParameterTablesStyle}>
               {(["bv", "cdf"] as const).map((curveId) => (
                 <NsProbabilityInterpolationTable
@@ -5570,7 +5638,7 @@ function NsProbabilityCard({
             </div>
           </div>
           <div style={nsProbabilityEmbeddedCardStyle}>
-            <div style={nsNestedPanelHeaderStyle}>
+            <div style={nsProbabilityPanelHeaderStyle}>
               <span>BV Prob</span>
               <strong style={nsNestedResultStyle}>{formatOneDecimalNumber(bvProb)}</strong>
             </div>
@@ -5594,7 +5662,7 @@ function NsProbabilityCard({
             />
           </div>
           <div style={nsProbabilityEmbeddedCardStyle}>
-            <div style={nsNestedPanelHeaderStyle}>
+            <div style={nsProbabilityPanelHeaderStyle}>
               <span>CDF Prob</span>
               <strong style={nsNestedResultStyle}>{formatOneDecimalNumber(cdfProb)}</strong>
             </div>
@@ -5642,7 +5710,7 @@ function NsProbabilityInterpolationTable({ curveId, curve, currentValue = NaN, s
   ];
   return (
     <div role="table" aria-label={title} style={nsProbabilityInterpolationTableStyle}>
-      <div style={nsNorTGroupedTitleStyle}>{title}</div>
+      <div style={nsProbabilityInterpolationTitleStyle}>{title}</div>
       <div role="row" style={{ display: "contents" }}>
         {["Interval", `${axis}_L`, `${axis}_H`].map((label, index) => (
           <div key={label} role="columnheader" style={{ ...nsNorTEvdDefineHeaderCellStyle,
@@ -6259,7 +6327,7 @@ function NsNorTAreaCard({
   };
 
   return (
-    <section id={domId} style={thresholdCardStyle}>
+    <section id={domId} style={{ ...thresholdCardStyle, borderRadius: 12 }}>
       <div style={nsSectionHeaderStyle}>
         <div style={thresholdTitleStyle}>{areaTitle}</div>
         <div style={thresholdGroupActionsStyle}>
@@ -6680,7 +6748,7 @@ function NsDtAreaCard({
   const imageLimit = formatComputedNumber(parseFiniteNumber(imageLimitValue));
 
   return (
-    <section id={domId} style={thresholdCardStyle}>
+    <section id={domId} style={{ ...thresholdCardStyle, borderRadius: 12 }}>
       <div style={nsSectionHeaderStyle}>
         <div style={thresholdTitleStyle}>NS DT Area</div>
         <div style={thresholdGroupActionsStyle}>
@@ -9956,6 +10024,7 @@ function HsTargetCard({
   onExpandedChange?: (expanded: boolean) => void;
 }) {
   const [expanded, setExpanded] = useState(initialExpanded ?? true);
+  useEffect(() => setExpanded(initialExpanded ?? true), [initialExpanded]);
   const [termOrder, setTermOrder] = useState<string[]>(HS_TARGET_TERM_ORDER);
   const [formulaModePreference, setFormulaModePreference] = useState<HsTargetFormulaMode>("full");
   const [formulaNeedsCompact, setFormulaNeedsCompact] = useState(false);
@@ -10038,16 +10107,17 @@ function HsTargetCard({
     <section style={hsMetricCardStyle}>
       <div style={thresholdHeaderStyle}>
         <div style={thresholdTitleStyle}>Histogram Stretch Target</div>
-        <button
+          <button
           type="button"
-          title={expanded ? "Collapse Histogram Stretch Target" : "Expand Histogram Stretch Target"}
-          aria-label={expanded ? "Collapse Histogram Stretch Target" : "Expand Histogram Stretch Target"}
-          onClick={() => setExpanded((current) => {
-            const next = !current;
+            title={expanded ? "折叠 Histogram Stretch Target" : "展开 Histogram Stretch Target"}
+            aria-label={expanded ? "折叠 Histogram Stretch Target" : "展开 Histogram Stretch Target"}
+          aria-expanded={expanded}
+          onClick={() => {
+            const next = !expanded;
+            setExpanded(next);
             onExpandedChange?.(next);
-            return next;
-          })}
-          style={sourceButtonStyle(true)}
+          }}
+            style={hsSourceButtonStyle(true)}
         >
           {expanded ? <ChevronUp24Regular className="h-4 w-4" /> : <ChevronDown24Regular className="h-4 w-4" />}
         </button>
@@ -10171,7 +10241,9 @@ function SortableHsTargetTermCard({
 }
 
 function HsYCard({ tomlData, source, bvValue, sourceDraftText, sourceSavedText,
-  onSourceDraftTextChange, onSaveSourceDraft, onSourceJump, initialExpanded, onExpandedChange }: {
+  onSourceDraftTextChange, onSaveSourceDraft, onSourceJump, histogramExpanded, onHistogramExpandedChange,
+  pseudoHeatmapPoints, pseudoHeatmapLoading, pseudoHeatmapFailed, onPseudoHeatmapRequest, onSelectHeatmapImages,
+  initialExpanded, onExpandedChange }: {
   tomlData: Record<string, string>;
   source: HsYSource | null;
   bvValue: string | null;
@@ -10180,6 +10252,13 @@ function HsYCard({ tomlData, source, bvValue, sourceDraftText, sourceSavedText,
   onSourceDraftTextChange?: (text: string) => void;
   onSaveSourceDraft?: () => Promise<void>;
   onSourceJump?: (label: string, spec: CardSourceSpec, details?: ChartSourceJumpDetails) => void;
+  histogramExpanded: boolean;
+  onHistogramExpandedChange: (expanded: boolean) => void;
+  pseudoHeatmapPoints: HsYPseudoPoint[];
+  pseudoHeatmapLoading: boolean;
+  pseudoHeatmapFailed: boolean;
+  onPseudoHeatmapRequest: () => void;
+  onSelectHeatmapImages?: (paths: string[], options?: { toggle?: boolean; focusPath?: string }) => void;
   initialExpanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
 }) {
@@ -10254,27 +10333,36 @@ function HsYCard({ tomlData, source, bvValue, sourceDraftText, sourceSavedText,
           <FaceTableSaveButton dirty={tableDirty} onSave={onSaveSourceDraft} />
           <button type="button" title={toggleLabel}
           aria-label={toggleLabel} aria-expanded={expanded}
-          onClick={() => { const next = !expanded; setExpanded(next); onExpandedChange?.(next); }}
-          style={sourceButtonStyle(true)}>
+          onClick={() => {
+            const next = !expanded;
+            setExpanded(next);
+            onExpandedChange?.(next);
+          }}
+          style={hsSourceButtonStyle(true)}>
           {expanded ? <ChevronUp24Regular className="h-4 w-4" /> : <ChevronDown24Regular className="h-4 w-4" />}
           </button>
         </div>
       </div>
-      {expanded && <div style={hsYBodyStyle}>
+      <div style={{ ...hsYBodyStyle, paddingBottom: expanded ? 12 : 0 }}>
         <div style={hsYSummaryStyle}>
           <span>EXIF: DT_Y {formatHsYValue(exif.DT)} / MT_Y {formatHsYValue(exif.MT)} / BT_Y {formatHsYValue(exif.BT)}</span>
           <span>{t("hs_y.parameter_values")}</span>
         </div>
-        <HsYHistogramCard values={{ DT: parseFiniteNumber(exif.DT), MT: parseFiniteNumber(exif.MT), BT: parseFiniteNumber(exif.BT) }}
-          darkMetering={darkMetering} middleMetering={middleMetering} brightMetering={brightMetering}
-          rangeLegend={<HsYDynamicRangeLegend source={displaySource} brightMetering={brightMetering} editing={editing} />} />
-        <div className="chart-map-hs-y-panels" style={hsYPanelsStyle}>
-          <HsYFinalComparisonTable tomlData={tomlData} source={displaySource} pseudoDelta={pseudo.value} editing={editing} />
-          <HsYBrightInterpolationTable source={displaySource} exifClipValue={clipValue} parameterClipValue={parameterClipValue}
-            imageFinalLtmOe={imageFinalLtmOe} parameterFinalLtmOe={parameterFinalLtmOe} pseudo={pseudo} exifPseudoDelta={exifPseudoDelta}
-            activeIndexes={brightInterpolation.indexes} editing={editing} />
-        </div>
-      </div>}
+        {expanded && <>
+          <HsYHistogramCard expanded={histogramExpanded} onExpandedChange={onHistogramExpandedChange}
+            values={{ DT: parseFiniteNumber(exif.DT), MT: parseFiniteNumber(exif.MT), BT: parseFiniteNumber(exif.BT) }}
+            darkMetering={darkMetering} middleMetering={middleMetering} brightMetering={brightMetering}
+            rangeLegend={<HsYDynamicRangeLegend source={displaySource} brightMetering={brightMetering} editing={editing} />} />
+          <div className="chart-map-hs-y-panels" style={hsYPanelsStyle}>
+            <HsYFinalComparisonTable tomlData={tomlData} source={displaySource} pseudoDelta={pseudo.value} editing={editing} />
+            <HsYBrightInterpolationTable source={displaySource} exifClipValue={clipValue} parameterClipValue={parameterClipValue}
+              imageFinalLtmOe={imageFinalLtmOe} parameterFinalLtmOe={parameterFinalLtmOe} pseudo={pseudo} exifPseudoDelta={exifPseudoDelta}
+              activeIndexes={brightInterpolation.indexes} editing={editing} pseudoHeatmapPoints={pseudoHeatmapPoints}
+              pseudoHeatmapLoading={pseudoHeatmapLoading} pseudoHeatmapFailed={pseudoHeatmapFailed}
+              onPseudoHeatmapRequest={onPseudoHeatmapRequest} onSelectHeatmapImages={onSelectHeatmapImages} />
+          </div>
+        </>}
+      </div>
     </section>
   );
 }
@@ -10288,6 +10376,7 @@ function HsYParameterCell({ field, fallback = "-", style, editing, tooltip }: {
 }) {
   const committed = field && editing.source?.fields.find((candidate) => sameFieldEntry(candidate, field));
   const cell = <HsWeightEditableCell value={committed?.value ?? fallback}
+    dimZero={false}
     editable={editing.editable && Boolean(committed)} title={tooltip ?? committed?.path ?? ""}
     style={tooltip ? { ...style, width: "100%", height: "100%" } : style}
     onPreview={committed ? (value) => editing.onPreview(committed, value) : undefined}
@@ -10410,7 +10499,8 @@ function hsYBrightInterpolation(source: HsYSource | null, bvValue: string | null
 }
 
 function HsYBrightInterpolationTable({ source, exifClipValue, parameterClipValue, imageFinalLtmOe,
-  parameterFinalLtmOe, pseudo, exifPseudoDelta, activeIndexes, editing }: {
+  parameterFinalLtmOe, pseudo, exifPseudoDelta, activeIndexes, editing, pseudoHeatmapPoints,
+  pseudoHeatmapLoading, pseudoHeatmapFailed, onPseudoHeatmapRequest, onSelectHeatmapImages }: {
   source: HsYSource | null;
   exifClipValue: string | null;
   parameterClipValue: string | null;
@@ -10420,18 +10510,22 @@ function HsYBrightInterpolationTable({ source, exifClipValue, parameterClipValue
   exifPseudoDelta: number;
   activeIndexes: Set<number>;
   editing: HsYTableEditing;
+  pseudoHeatmapPoints: HsYPseudoPoint[];
+  pseudoHeatmapLoading: boolean;
+  pseudoHeatmapFailed: boolean;
+  onPseudoHeatmapRequest: () => void;
+  onSelectHeatmapImages?: (paths: string[], options?: { toggle?: boolean; focusPath?: string }) => void;
 }) {
   const { t } = useTranslation();
   const indexes = Array.from({ length: HS_Y_BRIGHT_NODE_COUNT }, (_, index) => index);
   return <div style={hsYBrightInterpolationCardStyle}>
     <div style={hsYSubcardTitleStyle}>{t("hs_y.bt_table_title")}</div>
     <div style={hsYBrightTablesStyle}>
-      <div style={{ ...hsYParameterGridStyle(HS_Y_BRIGHT_NODE_COUNT), flex: "0 0 auto" }} role="table" aria-label="Bright-Tone Y Metering range">
-        <div style={hsYTableHeaderStyle} role="caption">Bright-Tone Y Metering range</div>
+      <div style={{ ...hsYParameterGridStyle(HS_Y_BRIGHT_NODE_COUNT), flex: "0 0 auto", borderRadius: 0 }} role="table" aria-label="Bright-Tone Y Metering range">
         <div role="row" style={{ display: "contents" }}>
           <div style={hsDarkAreaRowHeaderStyle(false)} role="rowheader">BV</div>
           {indexes.map((index) => <HsYParameterCell key={index} field={source?.brightBvFields[index] ?? null}
-            style={faceBvDrColumnHeaderStyle(activeIndexes.has(index))} editing={editing} />)}
+            style={{ ...faceBvDrColumnHeaderStyle(activeIndexes.has(index)), background: "transparent" }} editing={editing} />)}
         </div>
         <div role="row" style={{ display: "contents" }}>
           <div style={hsDarkAreaRowHeaderStyle(false)} role="rowheader">Brightest%</div>
@@ -10441,7 +10535,9 @@ function HsYBrightInterpolationTable({ source, exifClipValue, parameterClipValue
       </div>
       <div style={hsYPseudoTableBottomAlignStyle}>
         <HsYPseudoTable source={source} result={pseudo} exifClipValue={exifClipValue} parameterClipValue={parameterClipValue}
-          imageFinalLtmOe={imageFinalLtmOe} parameterFinalLtmOe={parameterFinalLtmOe} exifPseudoDelta={exifPseudoDelta} editing={editing} />
+          imageFinalLtmOe={imageFinalLtmOe} parameterFinalLtmOe={parameterFinalLtmOe} exifPseudoDelta={exifPseudoDelta} editing={editing}
+          heatmapPoints={pseudoHeatmapPoints} heatmapLoading={pseudoHeatmapLoading} heatmapFailed={pseudoHeatmapFailed}
+          onHeatmapRequest={onPseudoHeatmapRequest} onSelectHeatmapImages={onSelectHeatmapImages} />
       </div>
     </div>
   </div>;
@@ -10477,8 +10573,91 @@ function hsYPseudoInterpolation(source: HsYSource | null, bvValue: string | null
   return { value, rowIndexes, columnIndexes };
 }
 
+function hsYPseudoImagePoint(path: string, bv: number, data: Record<string, string>, selected: boolean): HsYPseudoPoint | null {
+  // OE is percent * 1000; the parameter table uses percent * 10.
+  const clip = parseFiniteNumber(readTomlValue(data, HS_Y_EXIF_KEYS.CLIP)) / 100;
+  const deltaY = parseFiniteNumber(readTomlValue(data, HS_Y_EXIF_KEYS.BT_OECORR))
+    - parseFiniteNumber(readTomlValue(data, HS_Y_EXIF_KEYS.BT_ORIG));
+  return Number.isFinite(bv) && Number.isFinite(clip) ? { path, bv, clip, deltaY, selected } : null;
+}
+
+function hsYPseudoHeatmapData(rowAxis: number[], columnAxis: number[], points: HsYPseudoPoint[]) {
+  const paths = rowAxis.map(() => columnAxis.map(() => new Set<string>()));
+  if (rowAxis.every(Number.isFinite) && columnAxis.every(Number.isFinite)) {
+    for (const point of points) {
+      if (!Number.isFinite(point.bv) || !Number.isFinite(point.clip)) continue;
+      for (const row of boundsForTableAxis(point.bv, rowAxis).points) {
+        for (const column of boundsForTableAxis(point.clip, columnAxis).points) {
+          paths[row.index]?.[column.index]?.add(point.path);
+        }
+      }
+    }
+  }
+  return { paths, max: Math.max(0, ...paths.flatMap((row) => row.map((cell) => cell.size))) };
+}
+
+function HsYPseudoScatter({ points, rowAxis, columnAxis, loading, failed, onSelectImages }: {
+  points: HsYPseudoPoint[];
+  rowAxis: number[];
+  columnAxis: number[];
+  loading: boolean;
+  failed: boolean;
+  onSelectImages?: (paths: string[], options?: { toggle?: boolean; focusPath?: string }) => void;
+}) {
+  const { t } = useTranslation();
+  const mapped = useMemo(() => points.map((point) => ({ ...point,
+    x: faceScatterAxisCoordinate(point.clip, columnAxis),
+    y: faceScatterAxisCoordinate(point.bv, rowAxis),
+    dr: point.clip, current: false,
+  })), [points, rowAxis, columnAxis]);
+  const [hoveredPath, setHoveredPath] = useState<string | null>(null);
+  const hovered = mapped.find((point) => point.path === hoveredPath);
+  // Two paths keep the DOM bounded even when the directory contains many images.
+  const paths = useMemo(() => [false, true].map((selected) => mapped.filter((point) => point.selected === selected)
+    .map((point) => `M${point.x * 8},${point.y * 1.6}h0.01`).join(" ")), [mapped]);
+  const nearest = (event: React.PointerEvent<SVGSVGElement> | React.MouseEvent<SVGSVGElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    return nearestFaceScatterPoint(mapped, (event.clientX - rect.left) / rect.width * 100,
+      (event.clientY - rect.top) / rect.height * 100, rect.width, rect.height);
+  };
+  return <div style={{ gridColumn: "1 / -1", padding: "8px 10px", background: "var(--colorNeutralBackground1)" }}>
+    <div style={{ display: "flex", justifyContent: "space-between", color: "var(--colorNeutralForeground2)" }}>
+      <span>BV / Clip%</span>
+      <span role="status">{loading ? t("hs_y.pseudo_loading") : failed ? t("hs_y.pseudo_failed")
+        : hovered ? `BV ${formatComputedNumber(hovered.bv)} / Clip% ${formatComputedNumber(hovered.clip)} / ΔY ${formatComputedNumber(hovered.deltaY)}`
+          : t("hs_y.pseudo_points", { count: points.length })}</span>
+    </div>
+    <div style={{ display: "grid", gridTemplateColumns: "54px minmax(0, 1fr)", gap: 4 }}>
+      <div style={{ display: "grid", gridTemplateRows: `repeat(${rowAxis.length}, 1fr)`, textAlign: "right" }}>
+        {rowAxis.map((value, index) => <span key={index} style={{ alignSelf: "center" }}>{formatComputedNumber(value)}</span>)}
+      </div>
+      <svg viewBox="0 0 800 160" preserveAspectRatio="none" role="img" tabIndex={0}
+        aria-label={t("hs_y.pseudo_scatter_toggle")}
+        style={{ width: "100%", height: 160, overflow: "hidden", cursor: hovered ? "pointer" : "crosshair",
+          border: "1px solid var(--colorNeutralStroke2)", background: "var(--colorNeutralBackground1)" }}
+        onPointerMove={(event) => setHoveredPath(nearest(event)?.path ?? null)} onPointerLeave={() => setHoveredPath(null)}
+        onClick={(event) => { const point = nearest(event); if (point) onSelectImages?.([point.path], { toggle: event.ctrlKey || event.metaKey, focusPath: point.path }); }}
+        onKeyDown={(event) => { if (hovered && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onSelectImages?.([hovered.path], { focusPath: hovered.path }); } }}>
+        {columnAxis.map((_, index) => <line key={`x${index}`} x1={(index + 0.5) / columnAxis.length * 800} x2={(index + 0.5) / columnAxis.length * 800}
+          y1={0} y2={160} stroke="var(--colorNeutralStroke2)" strokeDasharray="3 3" />)}
+        {rowAxis.map((_, index) => <line key={`y${index}`} x1={0} x2={800} y1={(index + 0.5) / rowAxis.length * 160}
+          y2={(index + 0.5) / rowAxis.length * 160} stroke="var(--colorNeutralStroke2)" strokeDasharray="3 3" />)}
+        {paths.map((path, index) => <path key={index} d={path} fill="none" stroke={index ? "var(--colorPaletteRedForeground1)" : "var(--colorBrandForeground1)"}
+          strokeWidth={index ? 6 : 4} strokeLinecap="round" vectorEffect="non-scaling-stroke" />)}
+        {hovered && <circle cx={hovered.x * 8} cy={hovered.y * 1.6} r={5} fill="none" stroke="var(--colorNeutralForeground1)" vectorEffect="non-scaling-stroke" />}
+      </svg>
+      <span />
+      <div style={{ display: "grid", gridTemplateColumns: `repeat(${columnAxis.length}, minmax(0, 1fr))`, textAlign: "center" }}>
+        {columnAxis.map((value, index) => <span key={index}>{formatComputedNumber(value)}</span>)}
+      </div>
+    </div>
+  </div>;
+}
+
 function HsYPseudoTable({ source, result, exifClipValue, parameterClipValue, imageFinalLtmOe,
-  parameterFinalLtmOe, exifPseudoDelta, editing }: {
+  parameterFinalLtmOe, exifPseudoDelta, editing, heatmapPoints, heatmapLoading, heatmapFailed,
+  onHeatmapRequest, onSelectHeatmapImages }: {
   source: HsYSource | null;
   result: ReturnType<typeof hsYPseudoInterpolation>;
   exifClipValue: string | null;
@@ -10487,8 +10666,22 @@ function HsYPseudoTable({ source, result, exifClipValue, parameterClipValue, ima
   parameterFinalLtmOe: number;
   exifPseudoDelta: number;
   editing: HsYTableEditing;
+  heatmapPoints: HsYPseudoPoint[];
+  heatmapLoading: boolean;
+  heatmapFailed: boolean;
+  onHeatmapRequest: () => void;
+  onSelectHeatmapImages?: (paths: string[], options?: { toggle?: boolean; focusPath?: string }) => void;
 }) {
   const { t } = useTranslation();
+  const { showHeatmap, showHitCounts, showScatter, updateHeatmapMode, updateScatterMode } = useChartTableHeatmapMode(HS_Y_PSEUDO_HEATMAP_KEY, true);
+  const rowAxis = useMemo(() => Array.from({ length: HS_Y_PSEUDO_ROW_COUNT }, (_, index) => parseFiniteNumber(source?.pseudoBvFields[index]?.value)), [source]);
+  const columnAxis = useMemo(() => Array.from({ length: HS_Y_PSEUDO_COLUMN_COUNT }, (_, index) => parseFiniteNumber(source?.pseudoClipFields[index]?.value)), [source]);
+  const validAxes = Boolean(source) && rowAxis.every(Number.isFinite) && columnAxis.every(Number.isFinite);
+  const heatmap = useMemo(() => {
+    const bvAxis = Array.from({ length: HS_Y_PSEUDO_ROW_COUNT }, (_, index) => parseFiniteNumber(source?.pseudoBvFields[index]?.value));
+    const clipAxis = Array.from({ length: HS_Y_PSEUDO_COLUMN_COUNT }, (_, index) => parseFiniteNumber(source?.pseudoClipFields[index]?.value));
+    return hsYPseudoHeatmapData(bvAxis, clipAxis, showHeatmap ? heatmapPoints : []);
+  }, [source, showHeatmap, heatmapPoints]);
   const rows = Array.from({ length: HS_Y_PSEUDO_ROW_COUNT }, (_, index) => index);
   const columns = Array.from({ length: HS_Y_PSEUDO_COLUMN_COUNT }, (_, index) => index);
   const oeText = formatComputedNumber(imageFinalLtmOe);
@@ -10498,7 +10691,26 @@ function HsYPseudoTable({ source, result, exifClipValue, parameterClipValue, ima
   const parameterClipText = formatComputedNumber(parseFiniteNumber(parameterClipValue));
   const exifPseudoText = Number.isFinite(exifPseudoDelta) ? String(Math.round(exifPseudoDelta)) : "-";
   return <div style={hsYParameterGridStyle(HS_Y_PSEUDO_COLUMN_COUNT)} role="table" aria-label="BT Pseudo_Y">
-    <div style={hsYTableHeaderStyle} role="caption">BT Pseudo_Y</div>
+    <div style={{ ...hsYTableHeaderStyle, background: hsYSubcardTitleStyle.background, position: "relative", padding: "4px 76px", minHeight: 32 }} role="caption">
+      BT Pseudo_Y
+      <div style={{ ...thresholdGroupActionsStyle, position: "absolute", right: 6 }}>
+        <button type="button" disabled={!validAxes} aria-pressed={showHeatmap}
+          title={t("hs_y.pseudo_heatmap_toggle")}
+          aria-label={t("hs_y.pseudo_heatmap_toggle")}
+          style={{ ...groupSourceButtonStyle(validAxes), background: showHeatmap ? "var(--colorBrandBackground2)" : undefined }}
+          onClick={() => { if (!showHeatmap) onHeatmapRequest(); updateHeatmapMode(!showHeatmap, showHitCounts); }}
+          onContextMenu={(event) => { event.preventDefault(); if (showHeatmap) updateHeatmapMode(true, !showHitCounts); }}>
+          <DataHistogram24Regular className="h-4 w-4" />
+        </button>
+        <button type="button" disabled={!validAxes} aria-pressed={showScatter}
+          title={t("hs_y.pseudo_scatter_toggle")}
+          aria-label={t("hs_y.pseudo_scatter_toggle")}
+          style={{ ...groupSourceButtonStyle(validAxes), background: showScatter ? "var(--colorBrandBackground2)" : undefined }}
+          onClick={() => { if (!showScatter) onHeatmapRequest(); updateScatterMode(!showScatter); }}>
+          <DataScatter24Regular className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
     <div role="row" style={{ display: "contents" }}>
       <div style={{ ...hsDarkAreaCornerStyle, background: faceBvDrCornerCellStyle.background }} role="columnheader" aria-label="BV / Clip%">
         <svg aria-hidden="true" focusable="false" viewBox="0 0 100 100" preserveAspectRatio="none" style={faceBvDrCornerDiagonalStyle}>
@@ -10512,9 +10724,27 @@ function HsYPseudoTable({ source, result, exifClipValue, parameterClipValue, ima
     {rows.map((rowIndex) => <div key={rowIndex} role="row" style={{ display: "contents" }}>
       <HsYParameterCell field={source?.pseudoBvFields[rowIndex] ?? null}
         style={hsDarkAreaRowHeaderStyle(result.rowIndexes.has(rowIndex))} editing={editing} />
-      {columns.map((columnIndex) => <HsYParameterCell key={columnIndex} field={source?.pseudoDeltaFields[rowIndex]?.[columnIndex] ?? null}
-        style={hsDarkAreaDataCellStyle(result.rowIndexes.has(rowIndex) && result.columnIndexes.has(columnIndex))} editing={editing} />)}
+      {columns.map((columnIndex) => {
+        const active = result.rowIndexes.has(rowIndex) && result.columnIndexes.has(columnIndex);
+        const field = source?.pseudoDeltaFields[rowIndex]?.[columnIndex] ?? null;
+        const paths = heatmap.paths[rowIndex][columnIndex];
+        const status = heatmapLoading ? t("hs_y.pseudo_loading") : heatmapFailed ? t("hs_y.pseudo_failed") : t("hs_y.pseudo_hits", { count: paths.size });
+        if (showHeatmap && showHitCounts) return <button key={columnIndex} type="button"
+          disabled={heatmapLoading || heatmapFailed || !validAxes}
+          style={{ ...faceBvDrHeatCellStyle(paths.size, heatmap.max, active), borderTop: 0, borderLeft: 0, cursor: "pointer" }}
+          title={status} aria-label={`BT Pseudo_Y BV ${rowAxis[rowIndex]} / Clip% ${columnAxis[columnIndex]}，${status}`}
+          onClick={() => { if (!heatmapLoading && !heatmapFailed && validAxes) onSelectHeatmapImages?.([...paths]); }}
+          onContextMenu={(event) => { event.preventDefault(); if (field) editing.onSourceJump?.(field, field.value); }}>
+          {heatmapLoading ? "…" : heatmapFailed ? "-" : paths.size}
+        </button>;
+        return <HsYParameterCell key={columnIndex} field={field}
+          style={showHeatmap ? faceBvDrHeatCellStyle(paths.size, heatmap.max, active) : hsDarkAreaDataCellStyle(active)}
+          tooltip={showHeatmap ? status : undefined} editing={editing} />;
+      })}
     </div>)}
+    {showScatter && validAxes && <HsYPseudoScatter points={heatmapLoading || heatmapFailed ? [] : heatmapPoints}
+      rowAxis={rowAxis} columnAxis={columnAxis} loading={heatmapLoading} failed={heatmapFailed}
+      onSelectImages={onSelectHeatmapImages} />}
     <div style={hsYClipConversionStyle} role="note" aria-label={t("hs_y.clip_conversion_title")}>
       <div style={hsYClipConversionHeaderStyle}>
         <span style={hsYClipConversionTitleStyle}>{t("hs_y.clip_conversion_title")}</span>
@@ -10565,7 +10795,9 @@ function formatHsYValue(value: string | null): string {
   return value === null ? "-" : formatComputedNumber(parseFiniteNumber(value));
 }
 
-function HsYHistogramCard({ values, darkMetering, middleMetering, brightMetering, rangeLegend }: {
+function HsYHistogramCard({ expanded, onExpandedChange, values, darkMetering, middleMetering, brightMetering, rangeLegend }: {
+  expanded: boolean;
+  onExpandedChange: (expanded: boolean) => void;
   values: { DT: number; MT: number; BT: number };
   darkMetering: string;
   middleMetering: string;
@@ -10573,7 +10805,6 @@ function HsYHistogramCard({ values, darkMetering, middleMetering, brightMetering
   rangeLegend?: ReactNode;
 }) {
   const { t } = useTranslation();
-  const [expanded, setExpanded] = useState(true);
   const width = 760;
   const height = 250;
   const left = 24;
@@ -10601,7 +10832,7 @@ function HsYHistogramCard({ values, darkMetering, middleMetering, brightMetering
           {`DR's DT%: ${darkMetering} · DR's MT%: ${middleMetering} · DR's BT%: ${brightMetering} · ${t("hs_y.histogram_hint")}`}
         </span>
         <button type="button" title={toggleLabel} aria-label={toggleLabel} aria-expanded={expanded}
-          onClick={() => setExpanded((current) => !current)} style={sourceButtonStyle(true)}>
+          onClick={() => onExpandedChange(!expanded)} style={hsSourceButtonStyle(true)}>
           {expanded ? <ChevronUp24Regular className="h-4 w-4" /> : <ChevronDown24Regular className="h-4 w-4" />}
         </button>
       </div>
@@ -10738,8 +10969,8 @@ function HsWeightCard({
           <FaceTableSaveButton dirty={tableDirty} onSave={onSaveSourceDraft} />
           <button
             type="button"
-            title="Jump to HS Weight source"
-            aria-label="Jump to HS Weight source"
+            title="跳转到 HS Weight 源码"
+            aria-label="跳转到 HS Weight 源码"
             disabled={!onSourceJump}
             onClick={() => onSourceJump?.("HS.Weight", {
               paths: [HS_WEIGHT_BV_PATH, HS_WEIGHT_DR_B2D_PATH, HS_WEIGHT_MID_PATH, HS_WEIGHT_VALUE_PATH],
@@ -10752,14 +10983,15 @@ function HsWeightCard({
           </button>
           <button
             type="button"
-            title={expanded ? "Collapse HS Weight" : "Expand HS Weight"}
-            aria-label={expanded ? "Collapse HS Weight" : "Expand HS Weight"}
-            onClick={() => setExpanded((current) => {
-              const next = !current;
+          title={expanded ? "折叠 HS Weight" : "展开 HS Weight"}
+          aria-label={expanded ? "折叠 HS Weight" : "展开 HS Weight"}
+            aria-expanded={expanded}
+            onClick={() => {
+              const next = !expanded;
+              setExpanded(next);
               onExpandedChange?.(next);
-              return next;
-            })}
-            style={sourceButtonStyle(true)}
+            }}
+            style={hsSourceButtonStyle(true)}
           >
             {expanded ? <ChevronUp24Regular className="h-4 w-4" /> : <ChevronDown24Regular className="h-4 w-4" />}
           </button>
@@ -10991,6 +11223,7 @@ function HsWeightEditableCell({
   onPreview,
   onCommit,
   onSourceJump,
+  dimZero = true,
 }: {
   value: string;
   editable: boolean;
@@ -10999,6 +11232,7 @@ function HsWeightEditableCell({
   onPreview?: (value: string) => void;
   onCommit?: (value: string) => boolean | void;
   onSourceJump?: (value: string) => void;
+  dimZero?: boolean;
 }) {
   return (
     <EditableNumberTableCell
@@ -11006,7 +11240,7 @@ function HsWeightEditableCell({
       editable={editable}
       ariaLabel={title}
       frameStyle={({ focused, draftValue }) => editableCellFrameStyle(
-        isHsWeightZeroCellText(draftValue) ? { ...style, color: HS_WEIGHT_ZERO_TEXT_COLOR } : style,
+        dimZero && isHsWeightZeroCellText(draftValue) ? { ...style, color: HS_WEIGHT_ZERO_TEXT_COLOR } : style,
         focused,
       )}
       inputStyle={({ editable: cellEditable }) => hsWeightCellInputStyle(cellEditable)}
@@ -11060,6 +11294,7 @@ function HsAreaCard({
   heatmapLoading,
   heatmapFailed,
   onHeatmapRequest,
+  headerExtraRows,
   onInterpolatedChange,
   layoutColumns,
   preferVerticalLayout,
@@ -11088,6 +11323,7 @@ function HsAreaCard({
   heatmapLoading: boolean;
   heatmapFailed: boolean;
   onHeatmapRequest: () => void;
+  headerExtraRows: number;
   onInterpolatedChange?: (value: number) => void;
   layoutColumns: HsAreaLayoutColumns;
   preferVerticalLayout: boolean;
@@ -11164,7 +11400,7 @@ function HsAreaCard({
   };
 
   return (
-    <section id={domId} style={{ ...hsMetricCardStyle, display: "flex", flexDirection: "column", flex: "1 1 auto", minWidth: 0, minHeight: 0, height: "100%", margin: 0, boxSizing: "border-box" }}>
+    <section id={domId} style={{ ...hsMetricCardStyle, borderBottom: 0, display: "flex", flexDirection: "column", width: "100%", minWidth: 0, minHeight: 0, height: "100%", margin: 0, boxSizing: "border-box" }}>
       <div style={{ ...thresholdHeaderStyle, background: faceBvDrCardHeaderStyle.background }}>
         <div style={thresholdTitleStyle}>{title}</div>
         <div style={thresholdGroupActionsStyle}>
@@ -11192,8 +11428,8 @@ function HsAreaCard({
           </button>
           <button
             type="button"
-            title={`Jump to ${title} source`}
-            aria-label={`Jump to ${title} source`}
+            title={`跳转到${title}源码`}
+            aria-label={`跳转到${title}源码`}
             disabled={!onSourceJump}
             onClick={() => onSourceJump?.(sourceJumpLabel, {
               paths: sourcePaths,
@@ -11214,7 +11450,7 @@ function HsAreaCard({
               event.stopPropagation();
               onLayoutReset();
             }}
-            style={sourceButtonStyle(true)}
+            style={hsSourceButtonStyle(true)}
           >
             {layoutColumns === 3 ? <LayoutColumnThree24Regular className="h-4 w-4" />
               : layoutColumns === 2 ? <LayoutRowTwoSplitTop24Regular className="h-4 w-4" />
@@ -11233,10 +11469,11 @@ function HsAreaCard({
           <span style={hsWeightInterpolatedValueStyle}>{formatComputedNumber(interpolatedThd)}</span>
         </span>
       </div>
-      <div style={hsDarkAreaBodyStyle}>
+      <div style={{ ...hsDarkAreaBodyStyle, flex: "1 1 auto", minHeight: 0 }}>
         {editableSource ? (
           <HsAreaGrid
             source={editableSource}
+            headerExtraRows={headerExtraRows}
             selected={selected}
             editable={canEdit}
             cornerLabel={cornerLabel}
@@ -11263,6 +11500,7 @@ function HsAreaCard({
 
 function HsAreaGrid({
   source,
+  headerExtraRows,
   selected,
   editable,
   cornerLabel,
@@ -11280,6 +11518,7 @@ function HsAreaGrid({
   onCellSourceJump,
 }: {
   source: HsAreaSource | null;
+  headerExtraRows: number;
   selected: HsAreaSelection;
   editable: boolean;
   cornerLabel: string;
@@ -11301,7 +11540,7 @@ function HsAreaGrid({
 
   return (
     <div style={hsDarkAreaTableWrapStyle}>
-      <div style={hsDarkAreaGridStyle(columnCount)}>
+      <div style={{ ...hsDarkAreaGridStyle(columnCount, headerExtraRows, rowCount), height: "100%" }}>
         <div style={{
           ...hsDarkAreaCornerStyle,
           background: faceBvDrCornerCellStyle.background,
@@ -14912,7 +15151,7 @@ function hsTargetTermCardStyle(hasMissing: boolean, active: boolean): CSSPropert
     minWidth: 0,
     padding: 12,
     border: `1px solid ${hasMissing ? "var(--colorPaletteRedBorder2)" : active ? "var(--colorBrandStroke1)" : "var(--colorNeutralStroke2)"}`,
-    borderRadius: "8px 8px 0 0",
+    borderRadius: 8,
     background: hasMissing
       ? "color-mix(in srgb, var(--colorPaletteRedBackground2) 42%, var(--colorNeutralBackground1))"
       : active
@@ -15167,6 +15406,11 @@ const nsNestedPanelHeaderStyle: CSSProperties = {
   background: nsCardPalette.nestedHeader,
 };
 
+const nsProbabilityPanelHeaderStyle: CSSProperties = {
+  ...nsNestedPanelHeaderStyle,
+  borderRadius: "6px 6px 0 0",
+};
+
 const nsNorTTableWrapStyle: CSSProperties = {
   display: "flex",
   flexDirection: "column",
@@ -15314,6 +15558,11 @@ const nsNorTGroupedTitleStyle: CSSProperties = {
   lineHeight: "16px",
   textAlign: "center",
   overflowWrap: "anywhere",
+};
+
+const nsProbabilityInterpolationTitleStyle: CSSProperties = {
+  ...nsNorTGroupedTitleStyle,
+  borderRadius: "6px 6px 0 0",
 };
 
 function nsNorTGroupedValueCellFrameStyle(focused: boolean, lastColumn: boolean, lastRow = false, active = false, axisHeader = false): CSSProperties {
@@ -16502,33 +16751,44 @@ const hsWeightMiniRowDividerStyle: CSSProperties = {
 const hsDarkAreaBodyStyle: CSSProperties = {
   display: "flex",
   flexDirection: "column",
-  flex: "1 1 auto",
-  minHeight: 0,
   minWidth: 0,
+  // Let the rounded table frame meet the outer card edge without an inset gap.
   padding: 0,
+  boxSizing: "border-box",
   background: "var(--colorNeutralBackground1)",
 };
 
 const hsDarkAreaTableWrapStyle: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  flex: "1 1 auto",
   width: "100%",
+  height: "100%",
+  minHeight: 0,
   minWidth: 0,
   overflow: "hidden",
 };
 
-function hsDarkAreaGridStyle(columnCount: number): CSSProperties {
+function hsDarkAreaGridStyle(columnCount: number, headerExtraRows = 0, dataRowCount = 0): CSSProperties {
   const count = Math.max(1, columnCount);
   const compact = count > 7;
+  const rowHeight = compact ? 22 : 24;
+  const dataRows = Math.max(1, dataRowCount);
+  const headerRows = Math.max(0, headerExtraRows);
   return {
     display: "grid",
     gridTemplateColumns: `${compact ? "minmax(50px, 0.85fr)" : "minmax(64px, 0.9fr)"} repeat(${count}, minmax(0, 1fr))`,
-    gridAutoRows: compact ? "22px" : "24px",
+    ...(dataRowCount > 0
+      ? { gridTemplateRows: `${rowHeight * (1 + headerRows)}px repeat(${dataRows}, ${rowHeight}px)` }
+      : { gridAutoRows: `${rowHeight}px` }),
+    ...(dataRowCount > 0 ? { flex: "1 1 auto", height: "100%" } : {}),
     width: "100%",
     maxWidth: "100%",
     minWidth: 0,
     boxSizing: "border-box",
     overflow: "hidden",
     border: HS_WEIGHT_FRAME_BORDER,
-    borderRadius: 0,
+    borderRadius: "0 0 11px 11px",
     background: "var(--colorNeutralBackground1)",
     fontFamily: "ui-monospace, Consolas, monospace",
     fontSize: compact ? 10 : 11,
@@ -16656,7 +16916,7 @@ function hsYParameterGridStyle(columnCount: number): CSSProperties {
   return {
     ...hsDarkAreaGridStyle(columnCount),
     gridTemplateColumns: `minmax(64px, 1.25fr) repeat(${columnCount}, minmax(0, 1fr))`,
-    gridAutoRows: "minmax(26px, auto)",
+    gridAutoRows: "minmax(32px, auto)",
     textAlign: "center",
     fontVariantNumeric: "tabular-nums",
   };
@@ -16668,7 +16928,8 @@ const hsYFinalTableStyle: CSSProperties = {
   gridAutoRows: "minmax(32px, auto)",
   width: "100%",
   margin: 0,
-  borderRadius: "0 0 6px 6px",
+  // The parent card's 8px outer radius minus its 1px frame gives a 7px inner arc.
+  borderRadius: "0 0 7px 7px",
   overflow: "hidden",
   textAlign: "center",
   overflowWrap: "anywhere",
@@ -16897,7 +17158,8 @@ const hsYBrightTablesStyle: CSSProperties = {
   minWidth: 0,
   minHeight: 0,
   padding: 0,
-  borderRadius: "0 0 6px 6px",
+  // Match the inner corner of hsYRangeCardStyle (8px card radius, 1px border).
+  borderRadius: "0 0 7px 7px",
   overflow: "hidden",
 };
 const hsYBrightInterpolationCardStyle: CSSProperties = {
@@ -17359,6 +17621,10 @@ function sourceButtonStyle(enabled: boolean): CSSProperties {
     color: enabled ? "var(--colorBrandForeground1)" : "var(--colorNeutralForegroundDisabled)",
     cursor: enabled ? "pointer" : "default",
   };
+}
+
+function hsSourceButtonStyle(enabled: boolean): CSSProperties {
+  return { ...sourceButtonStyle(enabled), background: enabled ? "var(--colorNeutralBackground1)" : "var(--colorNeutralBackground2)" };
 }
 
 function groupSourceButtonStyle(enabled: boolean): CSSProperties {

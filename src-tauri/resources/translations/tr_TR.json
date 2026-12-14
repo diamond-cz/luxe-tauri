@@ -1,4 +1,10 @@
 {
+  "hs_y.pseudo_heatmap_toggle": "BT Pseudo_Y Kartezyen ısı haritasını aç/kapat; açıkken sağ tıklayarak değer/isabet sayısını değiştir",
+  "hs_y.pseudo_scatter_toggle": "BT Pseudo_Y görüntü BV/Clip% dağılım grafiğini aç/kapat",
+  "hs_y.pseudo_loading": "Sayılıyor…",
+  "hs_y.pseudo_failed": "Okuma başarısız; yeniden denemek için kapatıp açın",
+  "hs_y.pseudo_hits": "{{count}} görüntü isabeti",
+  "hs_y.pseudo_points": "{{count}} görüntü; seçmek için bir noktaya tıklayın",
   "hs_y.parameter_values": "Parametreler: DT_Y - / MT_Y - / BT_Y -",
   "hs_y.range_title": "Dinamik Y aralığı",
   "hs_y.final_title": "BT Y Final değer karşılaştırması",

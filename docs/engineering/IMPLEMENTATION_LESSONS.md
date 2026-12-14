@@ -4745,3 +4745,282 @@ Edge headless夹具使用实际完整ChartMapMode/主题/Dnd，仅模拟IPC和�
 
 - 提交前Python检查目录只剩预期两份本地分析文件，docs中的evidence图片链接为0；`npm run typecheck`、`npm run sync:test`（121项）与新增Rust测试文件 `rustfmt --check --edition 2021` 均通过，核对Git新增/删除清单与 `git diff --check` 通过。前节Node22与浏览器验证保留为此前实际结果，本轮未重做桌面验收。
 - 未重新安装或启动Tauri应用、未进行新的原生窗口截图验收。提交与推送结果以本轮交付说明和实际Git历史为准。
+
+### 2026-12-14：HS Area 卡片底部圆角边框间隔
+
+**亮点**
+
+- `ChartMapMode.tsx` 中三个 HS Area 卡片共用 `hsDarkAreaBodyStyle`；在表格容器底部增加 2px、左右增加 1px 内缩，使方形表格外框与卡片圆角描边分离，修复路径限定在 HS Area 卡片。
+
+**痛点**
+
+- HS Area 表格原先在 body 中零间距铺满，内部方形网格边框贴近卡片的圆角外框，截图中三个卡片底角均出现描边不连续的视觉问题。
+
+**闭坑**
+
+- 后续调整 HS Area 卡片边框、圆角或表格尺寸时，检查 body 的左右/底部内缩，确保内部表格边框不与卡片外框重叠；三个 HS Area 卡片共用同一 body 样式，需一起回归。
+
+**验证**
+
+- `npm run typecheck` 通过；`git diff --check` 通过。未启动 Tauri/WebView2，未完成人工桌面截图复验，因此圆角视觉效果仍待应用运行后确认。
+
+### 2026-12-14：HS/NS 目标卡片圆角与 HS Y 折叠摘要
+
+**亮点**
+
+- `ChartMapMode.tsx` 将 HS Target 和 NS Target 内三张 term 卡片统一设为四角圆角；NS Target 与 NS Probability 外卡片采用完整圆角。NS Probability 的 BV/CDF 插值标题及 BV Prob、CDF Prob 子卡标题使用上圆下直样式。
+- HS Y 将 BV/MT/BT 的 EXIF 摘要行保留在折叠状态，展开时直方图和比较表仍由原有开关控制。
+
+**痛点**
+
+- `thresholdCardStyle` 默认仅定义上方圆角；HS/NS term 卡片也仅定义顶部圆角。直接修改共享样式会波及多个不相关页面，因此在目标卡片实例和共享 term 卡片样式中限定调整。
+
+**闭坑**
+
+- 调整共享 `hsTargetTermCardStyle` 时需检查 HS 与 NS 两处调用；更改 `nsNestedPanelHeaderStyle` 或 `nsNorTGroupedTitleStyle` 前需检索所有复用点，本次为 NS Probability 新增专用标题样式。
+- HS Y 折叠仅隐藏图表和表格；摘要行须继续展示，且标题按钮的 aria-expanded 状态与展开行为保持一致。
+
+**验证**
+
+- `npm run typecheck` 通过；`git diff --check` 通过。未启动 Tauri/WebView2，未完成人工桌面圆角和折叠交互验收。
+
+### 2026-12-14：NS Area 折叠底角与 HS Area 表格底边贴合
+
+**亮点**
+
+- `NsNorTAreaCard`、`NsDtAreaCard` 使用完整 12px 外卡片圆角，折叠和展开共用同一外框；HS Area 表格网格使用 11px 底角半径并去除 body 底部留白，使内部圆角沿外卡片内边界贴合。
+
+**痛点**
+
+- NS Area 卡片继承仅上圆角的 `thresholdCardStyle`，折叠后公式栏成为底部内容，仍会留下直角外框。HS Area 表格原本是方形网格，body 的底部内缩也会让表格边框与外卡片底边分离。
+
+**闭坑**
+
+- NS Area 外卡片的圆角不能依赖展开内容裁切；卡片折叠时仍须检查公式栏下方的两个外角。HS Area 内网格半径应比 12px 外框小 1px，并保持底部 body 无额外 padding，避免显露背景缝隙。
+
+**验证**
+
+- `npm run typecheck` 与 `git diff --check` 均通过；未启动 Tauri/WebView2，桌面圆角效果待人工截图复验。
+
+### 2026-12-14：HS Area 表格框线接替卡片底边
+
+**亮点**
+
+- `HsAreaCard` 使用内部 HS Area 网格的外框作为卡片底边，网格以 11px 底角配合 12px 卡片圆角；外层容器不再绘制独立底边，消除双线。
+- HS Area 三卡布局按表格固有高度排布，不再将暗区卡片强制拉伸到上排高度，因此暗区表格边框直接落在卡片底部，表格行高不被拉伸。
+
+**痛点**
+
+- HS Area 的 grid row 等高约束会让行数较少的 HS Dark Area 卡片出现表格下方空白；内外层各自绘制边框则难以让表格和卡片底部圆角吻合。
+
+**闭坑**
+
+- 调整 HS Area 表格圆角时同步检查 3 列/2 列布局、拖动包装器高度及卡片底边是否重复绘制；内部网格边框必须位于外卡片圆角裁切区域内，表格数据行高保持固定。
+
+**验证**
+
+- 本轮 `npm run typecheck` 与 `git diff --check` 待执行；未启动 Tauri/WebView2，需用桌面截图确认三列和两列布局的底边贴合。
+
+### 2026-12-14：HS Area 自然高度布局保持卡片等宽
+
+**亮点**
+
+- HS Area grid 保留自然行高，同时对每个 grid item 包装器和 `HsAreaCard` 显式使用 `width: 100%`、`minWidth: 0` 与 stretch 对齐，让 Bright、Middle、Dark 卡片始终占满各自等分列。
+
+**痛点**
+
+- 为移除暗区卡片表格下方的空白而把 HS Area grid 改为 `alignItems: start`，导致卡片包装器按内部表格内容收缩，Dark Area 与 Bright/Middle 不等宽。
+
+**闭坑**
+
+- HS Area 布局调整需分别验证网格列等分和网格行自然高度；不要用 start 对齐解决纵向空白，应用 stretch 与显式 100% 宽度，同时避免恢复全组固定等高行。
+
+**验证**
+
+- `npm run typecheck` 与 `git diff --check` 均通过；未启动 Tauri/WebView2，需检查 Bright/Middle/Dark 等宽及表格底边贴合。
+
+### 2026-12-14：HS 卡片折叠状态恢复同步
+
+**亮点**
+
+- 核实 HS Target、HS Y、HS Weight 都通过 `chart_hs_card_collapsed` 保存到 `isp6s_ae_visual`，由 `useShellBootstrap.ts` 订阅并写入 state.toml；`hsY` 已包含在 Rust/TypeScript schema 默认字段与前端白名单卡片 ID 中，无需新增持久化字段。
+- `HsTargetCard` 增加对持久化 `initialExpanded` 的同步；HS Target、HS Weight、HS Y 的折叠处理器先更新局部状态，再调用父级保存回调，避免在 React state updater 中产生持久化副作用。Target/Weight 按钮同时暴露 `aria-expanded`。
+
+**痛点**
+
+- HS Target 只在 mount 时读取 `initialExpanded`，外部恢复/聚焦展开时本地状态可能与 Zustand/TOML 状态分离；HS 折叠处理器在 state updater 中调用持久化回调，副作用可能在严格模式重复执行。
+
+**闭坑**
+
+- 新增可折叠 HS 卡片必须加入 `HsMetricCardId`、`HS_METRIC_CARD_ORDER`、collapsed sanitizer 和 `renderHsMetricCard` 的初始态/变化回调；确认启动恢复后组件状态跟随 props。持久化回调不得放进 React state updater。
+
+**验证**
+
+- `npm run typecheck` 与 `git diff --check` 均通过；未启动 Tauri/WebView2，重启后恢复仍需桌面验收。
+
+### 2026-12-14：HS Y 直方图子卡持久化与表格色调
+
+**亮点**
+
+- 新增 `chart_hs_y_histogram_collapsed` 作为 `isp6s_ae_visual` 的独立布尔偏好，组件从 Zustand 受控读取并通过现有视觉状态订阅写入 TOML；旧 state.toml 缺少字段时 Rust serde 默认展开。
+- Bright-Tone Y Metering range 与 BT Pseudo_Y 表格的网格单元使用与 Pseudo-high AOE 分组单元相同的 `colorNeutralBackground2`；Metering range 表格底角设为直角。
+
+**痛点**
+
+- Y 值直方图是 HS Y 卡片中的嵌套子卡，原先只有 `useState(true)`，并未接入外层 HS 卡片折叠持久化字段，因此每次挂载都会展开。
+
+**闭坑**
+
+- 嵌套卡片折叠偏好必须有独立的可选前端字段和 Rust `#[serde(default)]` 字段，不能混入顶层卡片 ID 白名单；继续通过现有 store 订阅和串行 stateIo 保存，不引入 localStorage。
+- 若要区分父卡片重启恢复与子卡片记忆，子卡片应由视觉 store 受控并确保旧 TOML 默认状态可读取。
+
+**验证**
+
+- `npm run typecheck` 与 `git diff --check` 通过；`rustfmt --check --edition 2021 src-tauri/src/config/state_schema.rs` 未通过，因为该既有文件整体格式与 rustfmt 默认输出不一致（检查未改写文件）。未启动 Tauri/WebView2；serde 默认值/往返测试留给 CI，子卡重启恢复需桌面验收。
+
+### 2026-12-14：BT Y 插值表移除冗余标题行
+
+**亮点**
+
+- `ChartMapMode.tsx` 的 Bright-Tone Y Metering range 表格移除可见 caption 行，保留 table 的 aria-label；BV 行和左侧标签列（BV、Brightest%）使用 `colorNeutralBackground1` 表格底色，数值文本高亮继续沿用现有样式。
+
+**痛点**
+
+- 上一轮将整张表格网格统一着色，未区分此次指定的轴行与标签列；本轮在该表局部覆盖背景，避免改变 BT Pseudo_Y 表格。
+
+**闭坑**
+
+- 修改仅限 BT Y Metering range 的 caption、BV 行和左侧列；数值来源、可编辑单元格及命中索引保持既有实现，去除可见标题后仍需保留可访问表名。
+
+**验证**
+
+- `npm run typecheck` 通过；未启动 Tauri/WebView2，颜色及行高变化尚未进行桌面截图复验。
+
+### 2026-12-14：BT Y 插值表轴区强调与 Pseudo_Y 配色回退
+
+**亮点**
+
+- Bright-Tone Y Metering range 的 BV 行和 BV/Brightest% 左列使用与 Pseudo-high 分组一致的 `colorNeutralBackground2`；通过 `gridAutoRows: minmax(32px, auto)` 与左侧 Final 对照表行高对齐。
+- BT Pseudo_Y 移除前一轮新增的背景色覆盖，恢复 `faceBvDrColumnHeaderStyle`、`hsDarkAreaRowHeaderStyle`、`hsDarkAreaDataCellStyle` 原有的主题/命中态背景规则。
+
+**痛点**
+
+- 前轮为轴区设置的 NeutralBackground1 与整体背景融合；同时将 Pseudo_Y 所有单元格强制染色，覆盖了原有命中态的背景语义。
+
+**闭坑**
+
+- 区分上方 BV 轴表与下方 BT Pseudo_Y：仅上方轴行及首列使用统一强调底色；下方表格须保留单元格原有状态样式。行高与相邻 Final 对照表使用 32px 最小行高对齐。
+
+**验证**
+
+- `npm run typecheck` 与 `git diff --check` 均通过；未启动 Tauri/WebView2，需通过桌面截图确认配色和行高。
+
+### 2026-12-14：Bright-Tone Y 轴标签背景与数值底色区分
+
+**亮点**
+
+- Bright-Tone Y Metering range 的 BV、Brightest% 左侧标签沿用 `hsDarkAreaRowHeaderStyle` 的 `HS_WEIGHT_BV_BACKGROUND`，与 EXIF TAG 表头使用的 `faceBvDrColumnHeaderStyle(false)` 背景令牌一致；BV 行数字 cell 清除列头底色，Brightest% 数值继续沿用默认数据 cell 样式。
+
+**痛点**
+
+- 之前用单一强调 helper 将 BV 行和 Brightest% 数据行整行着色，造成数字底色也被覆盖，无法区分标签与数据。
+
+**闭坑**
+
+- Bright-Tone Y Metering range 中只给左侧 BV/Brightest% 标签列应用轴标签底色；数字格保留默认背景与 active 文本反馈，不在整行层级覆盖背景。
+
+**验证**
+
+- `npm run typecheck` 与 `git diff --check` 均通过；未启动 Tauri/WebView2，需桌面截图复验标签底色和数字单元格默认底色。
+
+### 2026-12-14：BT Pseudo_Y 热力图与图片散点图
+
+**亮点**
+
+- `ChartMapMode.tsx` 的 BT Pseudo_Y 标题单元格复用 `hsYSubcardTitleStyle.background`，与 BT Y Final 标题栏一致；右侧新增热力图和散点图按钮，开关及命中数/参数值模式复用 `useChartTableHeatmapMode("HS_Y_Pseudo_Y", true)`，经既有视觉状态订阅持久化。
+- 图表开启时，通过现有批量字段读取入口按可见图片范围请求 BV、Final_OE、BT_ORIG_Y、BT_OECORR_Y；EXIF Final_OE 除以 100 转为参数表 Clip% 刻度，ΔY 为 OECORR−ORIG。缺少 BV/Clip 的图片不绘图，缺少 ΔY 时仍可参与坐标统计。
+- 热力图按 BV/Clip 双线性插值涉及的节点分别去重计数，默认左键选中命中图片、右键跳转参数源码；右键热力图按钮切换参数值/命中数。散点图在表格下方按相同轴节点显示连续坐标，悬停显示 BV/Clip%/ΔY、点击聚焦图片，Ctrl 点击切换选择；选中图片使用独立颜色。
+- 散点按普通/选中两类合并为两条 SVG path，路径与坐标使用 useMemo，悬停不重建全部路径；不新增全局缓存、Canvas、观察器或后台任务。新增提示补齐五语资源。
+
+**痛点**
+
+- 既有 Face 散点图使用 BV/DR，不能直接把其 DR 字段与提示用于 Pseudo_Y；新图需要 BV/Clip% 轴和正确的 OE 单位换算，否则图片会落到错误的插值区间。
+- 参数缺失时不能用零补齐；同一图片会参与多个插值节点，热力图各节点命中数相加不等于图片总数。
+
+**闭坑**
+
+- 检查 `requestedHeatmapFields` 与恢复模式自动请求列表都包含 Pseudo_Y；批量结果仍由 entries/revision/fieldsKey 隔离，读取失败和进行中不得触发命中图片选择。
+- `scripts/face-link-target.test.mjs` 覆盖 OE 单位、缺失坐标、精确节点/中间点/范围外钳位、路径去重、散点选图及读取失败拦截；新增子卡开关继续使用现有模式字典，不修改 Rust 持久化结构。
+
+**验证**
+
+- `npm run typecheck`、`git diff --check` 通过。Node 22.24.0 执行 `node --test --test-reporter=dot scripts/face-link-target.test.mjs` 通过（91 项）；最后一次路径 memo 调整后定向复验四项 HS Pseudo_Y 测试全部通过。
+- 未运行 Rust/Tauri 编译，未在 WebView2 中做桌面交互、深浅主题或大目录性能实测；图标排布、图表选图与重启模式恢复仍待实际窗口验收。
+
+### 2026-12-14：HS 图标按钮悬浮对比与 Pseudo_Y 零值颜色
+
+**亮点**
+
+- `ChartMapMode.tsx` 的内容区增加 `data-chart-tab`，仅在 HS 区域统一为直接包含 SVG 的图标按钮提供主题色悬浮背景、on-brand 图标色、边框/阴影与轻微位移。键盘 focus-visible 使用相同对比色并增加焦点轮廓；禁用按钮不进入该交互态，减少动效偏好下取消位移和过渡。
+- `HsWeightEditableCell` 增加默认开启的 `dimZero` 参数；`HsYParameterCell` 显式关闭零值弱化，使 BT Pseudo_Y 的有效零值沿用普通数值颜色，命中零值仍沿用命中颜色。原 HS Weight 零值弱化行为保留。
+
+**痛点**
+
+- 旧悬浮选择器依赖英文 aria-label 的 Jump/Collapse/Expand 前缀，无法匹配中文图表按钮；内联 background/color 还会盖过普通样式表的悬浮声明，使开启状态背景与标题栏混合。
+- BT Pseudo_Y 的三个零值继承 `HsWeightEditableCell` 的 `HS_WEIGHT_ZERO_TEXT_COLOR`，并非数据缺失或禁止编辑；仅调整数据格 style.color 会被该共享组件再次覆盖。
+
+**闭坑**
+
+- HS 图标悬浮规则通过内容区的 HS 属性限定范围，对背景/文字/边框使用局部 `!important` 覆盖按钮内联状态颜色；不使用 aria-label 文案判断按钮功能。检查已开启、未开启、禁用、键盘焦点及减少动效状态。
+- HS Y 参数中的零是有效数值，不能复用 HS Weight 的零权重弱化语义。`scripts/face-link-target.test.mjs` 验证 0/0.0/-0、普通数值及命中颜色，并验证旧 HS Weight 零值配色仍保留。
+
+**验证**
+
+- `npm run typecheck`、`git diff --check` 通过；Node 22.24.0 执行 `node --test --test-reporter=dot scripts/face-link-target.test.mjs` 全部 92 项通过。
+- 未启动 Tauri/WebView2，悬浮动画、焦点轮廓与深浅主题对比仍需实际桌面窗口验收；未运行 Rust/Tauri 编译。
+
+### 2026-12-14：HS 图标空闲背景统一与 Area 底边对齐
+
+**亮点**
+
+- HS 内容区内 SVG 图标按钮的空闲背景统一覆盖为 `colorNeutralBackground1`，与源码跳转按钮相同；热力图/散点图 `aria-pressed=true` 时保留已开启背景，悬浮/键盘焦点使用品牌底色和 on-brand 图标色。
+- HsAreaCard 在共享网格行中填满高度，内部 body/table wrapper/grid 形成完整 flex 高度链。用 `rowCount` 计算三卡最大数据行数，短表格把 BV 角单元与全部列头合并拉高 `1 + (maxRows - ownRows)` 个 24px 行，使固定高度的数据区底边与最长表格相同，并由 11px 内角圆弧贴合外卡片内侧。
+- HS Bright/Middle/Dark Area 与 HS Weight 源码跳转图标提示改为中文。
+- HS Y 的 BT Y Final 表格和 BT Y 动态插值表底角改为 7px，对齐各自 `hsYRangeCardStyle` 的 8px 外半径减去 1px 边框后的内弧线。
+
+**痛点**
+
+- HS 图标空闲底色此前混用 `sourceButtonStyle` 的 `NeutralBackground3` 与源码跳转 `NeutralBackground1`；启用的 aria-pressed 图标还需要保留独立背景状态。
+- Area 卡片在布局网格内纵向拉伸，但 table 高度仍由固定数据行决定；外卡片按最长卡片对齐时，短表格与卡片底边之间留下空白，两个圆角无法贴合。可通过扩大首行轴标题区填平行数差，保留所有实际参数数据行高度。
+- HS Y 两个子卡外框使用 8px 圆角及 1px 边框，内层表格却用 6px 圆角，和外卡片内侧理论 7px 弧线相差 1px，底角出现细缝/错位。
+
+**闭坑**
+
+- HS 图标通用 CSS 只覆盖 HS data-chart-tab；悬浮状态须覆盖内联背景但不能抹掉 aria-pressed 开启状态，也要排除禁用按钮并支持减少动效。
+- HS Area 行数补差只扩展 BV 角/列头网格行，不插入虚构数据行或更改表头值；每卡新增 headerExtraRows 前同时核对 `source.rowCount` 与全组三卡 max rowCount。
+- 非 HS 页仍使用共享按钮样式。修改前核对每个 `sourceButtonStyle` / `groupSourceButtonStyle` 调用所在 tab，避免把 HS 配色泄漏至 Face/Touch/NS。
+- 带 1px 边框的圆角卡片若由内层表格框线贴合底角，内层圆角应为 outerRadius−1px；HS Y 的8px父卡对应7px子表格半径。
+
+**验证**
+
+- `npm run typecheck` 与 `git diff --check` 通过；Node 22.24.0 执行 `node --test --test-reporter=dot scripts/face-link-target.test.mjs` 共 95 项通过，覆盖 HS Area 标题行补高/底角对齐、HS Y 内外圆弧匹配、图标背景/中文提示，以及此前 HS Pseudo_Y 和零值颜色回归。
+- 未启动 Tauri/WebView2；两栏、三栏底边弧线、卡片高度和真实 hover 仍需桌面截图验收。
+
+### 2026-12-14：HS Y 表格避免继承 Area 行高拉伸
+
+**亮点**
+
+- `hsDarkAreaGridStyle` 只在调用方显式传入 `dataRowCount` 时启用 HS Area 的 `height: 100%`、flex 拉伸和补齐标题行；HS Y 的 BT Y Final、动态插值及参数表调用保留自然行高。
+- `scripts/face-link-target.test.mjs` 同时断言 HS Area 表格仍有固定行轨道和满高布局，以及默认 HS Y 样式不包含高度或 flex 拉伸。
+
+**痛点**
+
+- 两类表格共用网格样式；将 Area 底边对齐规则无条件加入共享样式后，HS Y 的网格行随卡片剩余空间被拉伸，表格内容布局异常。
+
+**闭坑**
+
+- 修改共享表格样式时逐一检查 HS Area、HS Y Final、HS Y 动态插值和其他默认调用；需要内容自适应的表格不得继承容器满高或 flex 拉伸。
+
+**验证**
+
+- `npm run typecheck` 通过；Node 22.24.0 执行 `node --test --test-reporter=dot scripts/face-link-target.test.mjs` 通过；未启动 Tauri/WebView2，未进行桌面截图验收。

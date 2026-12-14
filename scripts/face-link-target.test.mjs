@@ -719,6 +719,143 @@ test('HS Y source reads the requested dynamic range paths and tolerates missing 
   assert.deepEqual([missing.midLowField, missing.midHighField, missing.darkHighField, missing.ltmBlendField], [null, null, null, null]);
 });
 
+test('HS Pseudo_Y heatmap matches interpolation corners, deduplicates paths and clamps endpoints', () => {
+  const { hsYPseudoHeatmapData } = loadSelected(chartPath, ['hsYPseudoHeatmapData']);
+  const point = (path, bv, clip) => ({ path, bv, clip, deltaY: 20, selected: false });
+  const data = hsYPseudoHeatmapData([0, 10], [4, 20], [
+    point('exact', 0, 4), point('middle', 5, 12), point('middle', 5, 12), point('high', 50, 100),
+    point('invalid', NaN, 4), point('missing', 0, NaN),
+  ]);
+  assert.deepEqual(data.paths.map(row => row.map(cell => [...cell])), [
+    [['exact', 'middle'], ['middle']], [['middle'], ['middle', 'high']],
+  ]);
+  assert.equal(data.max, 2);
+  assert.equal(hsYPseudoHeatmapData([0, NaN], [4, 20], [point('partial', 0, 4)]).max, 0);
+});
+
+test('HS Y zero parameters retain numeric and active colors without changing legacy HS Weight zero styling', () => {
+  const { HsYParameterCell, HsWeightEditableCell, hsDarkAreaDataCellStyle, HS_WEIGHT_ZERO_TEXT_COLOR } = loadSelected(chartPath,
+    ['HsYParameterCell', 'HsWeightEditableCell', 'hsDarkAreaDataCellStyle', 'HS_WEIGHT_ZERO_TEXT_COLOR'], {
+      EditableNumberTableCell: 'NumberCell',
+    });
+  for (const active of [false, true]) {
+    const style = hsDarkAreaDataCellStyle(active);
+    const field = { path: '[0][3][1][32].0', value: '0', line: 1 };
+    const parameter = HsYParameterCell({ field, style, editing: { source: { fields: [field] }, editable: true } });
+    assert.equal(parameter.props.dimZero, false);
+    for (const draftValue of ['0', '0.0', '-0', '256']) {
+      const numericCell = HsWeightEditableCell(parameter.props);
+      const frame = numericCell.props.frameStyle({ focused: false, draftValue });
+      assert.equal(frame.color, style.color);
+      assert.equal(numericCell.props.inputStyle({ editable: true }).color, 'inherit');
+    }
+    const weightCell = HsWeightEditableCell({ value: '0', editable: true, title: '', style });
+    assert.equal(weightCell.props.frameStyle({ focused: false, draftValue: '0' }).color, HS_WEIGHT_ZERO_TEXT_COLOR);
+  }
+});
+
+test('HS Area shorter grids reserve header height so all three rounded frames align at the bottom', () => {
+  const { hsAreaHeaderExtraRows, hsDarkAreaGridStyle } = loadSelected(chartPath, ['hsAreaHeaderExtraRows', 'hsDarkAreaGridStyle'], {
+    HS_WEIGHT_FRAME_BORDER: 'frame',
+  });
+  assert.equal(hsAreaHeaderExtraRows(9, 9), 0);
+  assert.equal(hsAreaHeaderExtraRows(7, 9), 2);
+  assert.equal(hsAreaHeaderExtraRows(undefined, 9), 8);
+  const bright = hsDarkAreaGridStyle(7, 0, 9);
+  const middle = hsDarkAreaGridStyle(7, 2, 7);
+  const dark = hsDarkAreaGridStyle(5, 2, 7);
+  assert.equal(bright.gridTemplateRows, '24px repeat(9, 24px)');
+  assert.equal(middle.gridTemplateRows, '72px repeat(7, 24px)');
+  assert.equal(dark.gridTemplateRows, middle.gridTemplateRows);
+  assert.equal(bright.height, '100%');
+  assert.equal(bright.flex, '1 1 auto');
+  assert.equal(dark.borderRadius, '0 0 11px 11px');
+
+  // HS Y parameter tables reuse the column/frame styles but must keep natural row sizing.
+  const hsY = hsDarkAreaGridStyle(4);
+  assert.equal(hsY.gridAutoRows, '24px');
+  assert.equal(hsY.height, undefined);
+  assert.equal(hsY.flex, undefined);
+});
+
+test('HS Y nested table bottom arcs match the inner radius of their 8px framed cards', () => {
+  const { hsYRangeCardStyle, hsYFinalTableStyle, hsYBrightTablesStyle } = loadSelected(chartPath,
+    ['hsYRangeCardStyle', 'hsYFinalTableStyle', 'hsYBrightTablesStyle']);
+  assert.equal(hsYRangeCardStyle.borderRadius, 8);
+  assert.equal(hsYFinalTableStyle.borderRadius, '0 0 7px 7px');
+  assert.equal(hsYBrightTablesStyle.borderRadius, '0 0 7px 7px');
+});
+
+test('HS idle icon buttons share the source button background and source hints are Chinese', () => {
+  const { sourceButtonStyle, groupSourceButtonStyle, hsSourceButtonStyle } = loadSelected(chartPath,
+    ['sourceButtonStyle', 'groupSourceButtonStyle', 'hsSourceButtonStyle']);
+  for (const enabled of [true, false]) {
+    const expected = groupSourceButtonStyle(enabled).background;
+    assert.equal(hsSourceButtonStyle(enabled).background, expected);
+  }
+  assert.equal(sourceButtonStyle(true).background, 'var(--colorNeutralBackground3)');
+  assert.match(readFileSync(new URL(chartPath, import.meta.url), 'utf8'), /data-chart-tab="HS"\] button:has\(> svg\):not\(\[aria-pressed="true"\]\)[\s\S]*?background: var\(--colorNeutralBackground1\) !important/);
+  const chart = readFileSync(new URL(chartPath, import.meta.url), 'utf8');
+  const hsArea = chart.slice(chart.indexOf('function HsAreaCard('), chart.indexOf('function HsAreaGrid('));
+  const hsWeight = chart.slice(chart.indexOf('function HsWeightCard('), chart.indexOf('function HsAreaHitPaths('));
+  assert.match(hsArea, /title={`跳转到\$\{title\}源码`}/);
+  assert.match(hsWeight, /title="跳转到 HS Weight 源码"/);
+});
+
+test('HS Pseudo_Y image projection converts OE into the table axis and rejects missing coordinates', () => {
+  const { hsYPseudoImagePoint } = loadSelected(chartPath, ['hsYPseudoImagePoint']);
+  const data = { AE_TAG_OEV6_Final_OE: '1193', AE_TAG_HSV6_BT_ORIG_Y: '3288', AE_TAG_HSV6_BT_OECORR_Y: '3393' };
+  const point = hsYPseudoImagePoint('image.toml', -402, data, true);
+  assert.equal(point.clip, 11.93);
+  assert.equal(point.deltaY, 105);
+  assert.equal(point.selected, true);
+  assert.equal(hsYPseudoImagePoint('missing.toml', -402, {}, false), null);
+  assert.equal(hsYPseudoImagePoint('missing-bv.toml', NaN, data, false), null);
+  assert.equal(hsYPseudoImagePoint('no-delta.toml', 0, { AE_TAG_OEV6_Final_OE: '0' }, false).clip, 0);
+});
+
+test('HS Pseudo_Y scatter selects the nearest BV/Clip image and forwards toggle and focus', () => {
+  const selected = [], hovered = [];
+  const { HsYPseudoScatter } = loadSelected(chartPath, ['HsYPseudoScatter'], {
+    useTranslation: () => ({ t }), useMemo: fn => fn(), useState: () => ['a.toml', path => hovered.push(path)],
+  });
+  const tree = HsYPseudoScatter({
+    points: [{ path: 'a.toml', bv: -1000, clip: 4, deltaY: 105, selected: false },
+      { path: 'b.toml', bv: 8000, clip: 200, deltaY: 200, selected: true }],
+    rowAxis: [-1000, 8000], columnAxis: [4, 200], loading: false, failed: false,
+    onSelectImages: (paths, options) => selected.push({ paths, options }),
+  });
+  const svg = nodesOfType(tree, 'svg')[0];
+  const event = { currentTarget: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 160 }) },
+    clientX: 200, clientY: 40, ctrlKey: true, metaKey: false };
+  svg.props.onPointerMove(event);
+  assert.deepEqual(hovered, ['a.toml']);
+  svg.props.onClick(event);
+  assert.deepEqual(selected, [{ paths: ['a.toml'], options: { toggle: true, focusPath: 'a.toml' } }]);
+  svg.props.onClick({ ...event, clientX: 400, clientY: 80 });
+  assert.equal(selected.length, 1);
+  assert.equal(nodesOfType(tree, 'path').length, 2);
+});
+
+test('HS Pseudo_Y count cells select hit images and block loading or failed results', () => {
+  const { hsYPseudoHeatmapData } = loadSelected(chartPath, ['hsYPseudoHeatmapData']);
+  for (const blocked of ['', 'loading', 'failed']) {
+    const selected = [], jumps = [];
+    const events = heatmapCellEvents('HsYPseudoTable', {
+      heatmapLoading: blocked === 'loading', heatmapFailed: blocked === 'failed', validAxes: true,
+      paths: hsYPseudoHeatmapData([0], [4], [{ path: 'hit', bv: 0, clip: 4 }]).paths[0][0],
+      onSelectHeatmapImages: paths => selected.push(paths),
+      field: { value: '123' }, editing: { onSourceJump: field => jumps.push(field.value) },
+    });
+    events.onClick();
+    assert.deepEqual(selected, blocked ? [] : [['hit']]);
+    let prevented = false;
+    events.onContextMenu({ preventDefault: () => { prevented = true; } });
+    assert.equal(prevented, true);
+    assert.deepEqual(jumps, ['123']);
+  }
+});
+
 test('HS Y is inserted below the target for legacy order while saved custom order remains intact', () => {
   const { sanitiseHsMetricOrder } = loadSelected(chartPath, ['sanitiseHsMetricOrder']);
   assert.deepEqual(sanitiseHsMetricOrder(['hsTarget', 'hsWeight', 'hsBright', 'hsMiddle', 'hsDark']),
@@ -741,7 +878,7 @@ test('HS Y histogram marks exact EXIF Y values with distinct DT/MT/BT guides', (
     ChevronUp24Regular: 'Up', ChevronDown24Regular: 'Down',
     formatComputedNumber: value => String(value),
   });
-  const tree = HsYHistogramCard({ values: { DT: 200, MT: 500, BT: 850 }, darkMetering: '200', middleMetering: '200/850', brightMetering: '50.0' });
+  const tree = HsYHistogramCard({ expanded: true, onExpandedChange: () => {}, values: { DT: 200, MT: 500, BT: 850 }, darkMetering: '200', middleMetering: '200/850', brightMetering: '50.0' });
   assert.equal(nodesOfType(tree, 'svg')[0].props['aria-label'], 'HS Y value histogram visualization');
   const labels = nodesOfType(tree, 'text').map(node => node.props.children).filter(Boolean);
   assert.ok(labels.includes('DR_DT_Y: 200'));
