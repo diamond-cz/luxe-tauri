@@ -4986,7 +4986,7 @@ Edge headless夹具使用实际完整ChartMapMode/主题/Dnd，仅模拟IPC和�
 - HS 内容区内 SVG 图标按钮的空闲背景统一覆盖为 `colorNeutralBackground1`，与源码跳转按钮相同；热力图/散点图 `aria-pressed=true` 时保留已开启背景，悬浮/键盘焦点使用品牌底色和 on-brand 图标色。
 - HsAreaCard 在共享网格行中填满高度，内部 body/table wrapper/grid 形成完整 flex 高度链。用 `rowCount` 计算三卡最大数据行数，短表格把 BV 角单元与全部列头合并拉高 `1 + (maxRows - ownRows)` 个 24px 行，使固定高度的数据区底边与最长表格相同，并由 11px 内角圆弧贴合外卡片内侧。
 - HS Bright/Middle/Dark Area 与 HS Weight 源码跳转图标提示改为中文。
-- HS Y 的 BT Y Final 表格和 BT Y 动态插值表底角改为 7px，对齐各自 `hsYRangeCardStyle` 的 8px 外半径减去 1px 边框后的内弧线。
+- HS Y 的 BT Y Final 表格和 BT Y 动态插值表底角改为 7px；后续排查发现外卡片与内表格边框宽度不同，本次已统一修正外卡片边框及外弧半径。
 
 **痛点**
 
@@ -5024,3 +5024,192 @@ Edge headless夹具使用实际完整ChartMapMode/主题/Dnd，仅模拟IPC和�
 **验证**
 
 - `npm run typecheck` 通过；Node 22.24.0 执行 `node --test --test-reporter=dot scripts/face-link-target.test.mjs` 通过；未启动 Tauri/WebView2，未进行桌面截图验收。
+
+### 2026-12-14：HS Y Final 与动态插值卡片圆角贴合
+
+**亮点**
+
+- HS Y 子卡外框改为与内部表格一致的 1.5px `HS_WEIGHT_FRAME_BORDER`，外圆角设为 8.5px；内侧表格与动态插值裁切容器统一用 7px 底角，使两层边框厚度差参与内弧半径计算。
+- `scripts/face-link-target.test.mjs` 检查外卡片边框宽度、外弧半径及 Final/动态表格内弧半径一致。
+
+**痛点**
+
+- 原子卡外框为 1px、表格框为 1.5px，但底角半径只按半径差设置为 7px；不同边框厚度使内外框的弧线偏移，截图中两张卡片底角均未贴合。
+
+**闭坑**
+
+- 圆角嵌套计算需使用 `innerRadius = outerRadius - borderWidth`，并确保参与贴合的外框与内框边线厚度一致；对 flex 裁切容器还需确认裁切半径与表格框外沿同值。
+
+**验证**
+
+- `npm run typecheck`、Node 22.24.0 的 `scripts/face-link-target.test.mjs` 和 `git diff --check` 待执行；未启动 Tauri/WebView2，桌面圆角贴合仍需截图验收。
+
+### 2026-12-14：HS Y 子卡移除重复外框
+
+**亮点**
+
+- `hsYRangeCardStyle` 不再绘制额外边框；BT Y Final 表格保留自身 1.5px 外框并负责底部圆角。动态插值改由 `hsYBrightTablesStyle` 绘制唯一内容区外框，BV 范围表和 Pseudo_Y 内网格去除重复整框，Clip% 转换区移除与容器重叠的底线。
+- HS Y 直方图卡复用无边框基础样式，避免和其标题栏外观叠出额外卡片轮廓。
+
+**痛点**
+
+- 外卡片与表格都绘制完整边框，1.5px 描边相邻叠加后表现为双线；动态插值容器的裁切圆角又与子表格自身框线并存，截图中形成明显间隙和多余外框。
+
+**闭坑**
+
+- 圆角表格应明确唯一边框所有者；复合表格由内容区 wrapper 负责外框时，子网格只绘制单元格分隔线，最末行不再重复画容器底线。
+
+**验证**
+
+- 本次验证命令结果待补；未启动 Tauri/WebView2，需桌面截图确认动态插值 wrapper 底角与边框贴合。
+
+### 2026-12-14：HS Y 宽屏四栏内容布局
+
+**亮点**
+
+- HS Y 展开内容改为宽屏四栏 CSS Grid：摘要占第一、二栏，Y 值直方图位于第三栏并以横向分隔线标出区域、拉伸填满所在网格行，SVG 随容器高度缩放；BT Y Final 与动态插值表位于第四栏并保持横向并排。容器窄于 1120px 时回退为直方图/表格双栏，窄于 680px 才退回单栏，折叠时摘要横跨整行。
+- 布局由 `chart-map-hs-y-layout` 等局部 class 控制，不修改其他 HS 卡片的共享布局。
+
+**痛点**
+
+- 原 HS Y 内容为直方图整行、两张表格并排，无法按指定的第三栏/第四栏组织；初版四栏改造在中等窗口退为单栏，且表格改成纵排，直方图也未随网格行拉伸填满。
+
+**闭坑**
+
+- 调整该布局需同时验证宽屏第三/第四栏位置、中等宽度直方图/表格双栏、窄容器单栏回退、HS Y 折叠摘要占满宽度，以及第四栏两表横排可读性和直方图纵向填充。
+
+**验证**
+
+- `npm run typecheck`、Node 22.24.0 执行 `node --test --test-reporter=dot scripts/face-link-target.test.mjs` 与 `git diff --check` 均通过；未启动 Tauri/WebView2，实际桌面布局需截图确认。
+
+### 2026-12-14：HS Y 按上下分区排列直方图和表格
+
+**亮点**
+
+- `src/views/mtk/isp6s/ImagePane/ChartMapMode.tsx` 恢复 HS Y body 的纵向 flex 排列：摘要一行、直方图独占下一行、两张 BT Y 表卡在下方使用 0.9:1.6 的网格列横向并排。直方图区域保留上下主题分隔线。
+- 移除四列布局、容器宽度切换和直方图满高拉伸，SVG 恢复自身宽高比；折叠直方图后不再保留与两张表等高的空白。
+
+**痛点**
+
+- 此前将用户描述的第三/第四栏理解为横向 CSS 列，造成直方图与表格并排及大面积空白；用户本意是标题、摘要之后的第三、第四个纵向分区。
+
+**闭坑**
+
+- HS Y 顶层始终按摘要、直方图、表格区依次纵向排列，只有表格区内使用两列；删除了强制旧四列布局的过时样式断言，既有计算与边框回归检查保留。
+
+**验证**
+
+- `npm run typecheck`、Node 22.24.0 执行 `node --test --test-reporter=dot scripts/face-link-target.test.mjs`（95 项）及 `git diff --check` 均通过；未运行 Tauri/WebView2 桌面截图验收。
+
+### 2026-12-14：HS Y 直方图移除摘要下方空档
+
+**亮点**
+
+- `.chart-map-hs-y-histogram` 使用 `margin: -10px -12px 0` 抵消 `hsYBodyStyle` 的 10px 行间距和 12px 水平内边距；移除多余的直方图顶边，使其紧接已有摘要底线，区域宽度扩展到 HS Y 内容栏。
+- SVG 显式设置 `width: 100%` 与原始宽高比 `760 / 250`，展开时图形随容器宽度填充且不裁切纵横比；仍由既有 `chart_hs_y_histogram_collapsed` 状态控制展开/折叠。
+
+**痛点**
+
+- 统一 body gap 在摘要和直方图之间保留 10px 空档，直方图顶边再次绘制分隔线；按钮若显示向下箭头代表用户已折叠直方图，折叠状态下自然只显示标题带，图形本体不会渲染。
+
+**闭坑**
+
+- 调整此处需检查摘要底线与直方图容器的相邻关系、折叠记忆状态以及 SVG 100% 宽度和宽高比；不能仅凭折叠截图判断展开图高度异常。
+
+**验证**
+
+- `npm run typecheck`、Node 22.24.0 执行 `node --test --test-reporter=dot scripts/face-link-target.test.mjs`（96 项）与 `git diff --check` 均通过；未启动 Tauri/WebView2，展开态宽度和间距仍需桌面截图复验。
+
+### 2026-12-14：HS Y 图表与双表格贴齐内容栏边缘
+
+**亮点**
+
+- `.chart-map-hs-y-panels` 增加 `margin: 0 -12px`，抵消 `hsYBodyStyle` 水平 padding；Final 表靠左贴齐 HS Y 内容边界，动态表靠右贴齐，既有 10px 中缝保留。Grid 的 stretch 对齐让两张表卡顶边一致。
+- 直方图 wrapper 继续以 `margin: -10px -12px 0` 同时抵消纵向 gap 和水平 padding；测试显式检查直方图与表格区各自的边缘扩展、列比和顶部拉伸行为。
+
+**痛点**
+
+- HS Y body 的 12px 水平 padding 约束子项默认宽度，导致图表栏与底部两张表卡整体内缩，虽表格两列在 wrapper 内并排，左右边缘仍未对齐到内容区域边界。
+
+**闭坑**
+
+- 当子区域需贴齐 padded body 边界时，必须显式抵消父级水平 padding；同时保留双表之间的 gap，并确保 grid items stretch，避免边界贴齐后表卡高度或顶部错位。
+
+**验证**
+
+- `npm run typecheck`、Node 22.24.0 执行 `node --test --test-reporter=dot scripts/face-link-target.test.mjs`（97 项）和 `git diff --check` 均通过；未运行 Tauri/WebView2，贴边视觉效果仍需桌面截图验收。
+
+### 2026-12-14：HS Y 直方图标题卡移除内缩
+
+**亮点**
+
+- `.chart-map-hs-y-histogram` 保留负边距以抵消 body padding，但移除之前为“补回”边缘加入的 `padding: 0 12px`；直方图标题卡显式 `width: 100%`，让浅紫标题背景延伸至包装栏左右边缘。
+- `scripts/face-link-target.test.mjs` 断言 wrapper 不再有水平 padding，并检查直方图卡自身宽度为 100%。
+
+**痛点**
+
+- wrapper 的负边距已将包装栏扩展至 HS Y body 边界，内部 12px padding 又把直方图标题背景推回栏内，造成截图中左右各有明显空带。
+
+**闭坑**
+
+- 用负边距扩展至父容器边缘时，需检查包装层的 padding 是否重新造成子卡内缩；宽度贴边由子卡 `width: 100%` 保证，不应再补回同量水平 padding。
+
+**验证**
+
+- `npm run typecheck`、Node 22.24.0 执行 `node --test --test-reporter=dot scripts/face-link-target.test.mjs`（98 项）和 `git diff --check` 均通过；未运行 Tauri/WebView2，仍需桌面截图确认标题卡实际贴边。
+
+### 2026-12-14：HS Y 双表底角贴齐外卡片
+
+**亮点**
+
+- `.chart-map-hs-y-panels` 底部外扩 12px，抵消 `hsYBodyStyle` 展开态的底部 padding；grid items 保持 stretch，使 BT Y Final 左表底边与 BT Y 动态插值右表底边落在相同高度，并贴近 HS Y 外卡片底边。
+
+**痛点**
+
+- 双表区此前只抵消左右 12px padding，body 底部仍保留 12px 留白，因此两个表格的底角都高于 HS Y 卡片底角。
+
+**闭坑**
+
+- 要求内容边缘贴齐外卡片时需分别核对四个方向的父级 padding；左右负边距并不能自动抵消底部 padding，折叠态不渲染此双表区，因此其 12px 外扩只对展开内容生效。
+
+**验证**
+
+- `npm run typecheck`、Node 22.24.0 执行 `node --test --test-reporter=dot scripts/face-link-target.test.mjs`（98 项）和 `git diff --check` 均通过；未运行 Tauri/WebView2，底角贴合仍需桌面截图复验。
+
+### 2026-12-14：HS Y 动态插值卡片上角对称圆角
+
+**亮点**
+
+- BT Y 动态插值标题专用样式 `hsYBrightInterpolationTitleStyle` 只将左上、右上圆角设为 7px；动态表格内容 wrapper 保留原来的下方 7px 圆角，不改动其余角。
+- 继续由内容 wrapper 持有唯一表格外框，不给父卡新增描边，避免重现双边框。
+
+**痛点**
+
+- 动态插值标题栏与数据 wrapper 使用方角上沿，卡片底部已经圆角而顶部仍直角，视觉不对称。
+
+**闭坑**
+
+- 动态插值卡只需调整标题栏左上、右上两个角时，限定使用专属标题样式；内容 wrapper 的底角及其余边框保持原值，不改动 HS Y Final 等共享标题栏。
+
+**验证**
+
+- 已将内容 wrapper 圆角恢复为 `0 0 7px 7px`，只保留标题栏上角 7px 圆角；本轮 `npm run typecheck`、Node 回归与 `git diff --check` 待执行。未运行 Tauri/WebView2。
+
+### 2026-12-14：HS Y Final 标题栏上角圆角
+
+**亮点**
+
+- BT Y Final 数值对照表使用专属 `hsYFinalComparisonTitleStyle`，左上和右上设为 7px，复用现有语义背景、字号和底部分隔线；表格框线及底角样式保持不变。
+- Node 回归检查 Final 与动态插值两个标题栏上角均为 `7px 7px 0 0`。
+
+**痛点**
+
+- BT Y Final 仍使用方角共享标题栏，而动态插值标题已经设置上角圆角，两个并排表卡标题视觉不一致。
+
+**闭坑**
+
+- 两个 HS Y 表标题可复用视觉属性，但圆角修改用各自专属样式，以免影响其他共用 `hsYSubcardTitleStyle` 的区域。
+
+**验证**
+
+- `npm run typecheck`、Node 22.24.0 执行 `node --test --test-reporter=dot scripts/face-link-target.test.mjs` 与 `git diff --check` 均通过；未运行 Tauri/WebView2。

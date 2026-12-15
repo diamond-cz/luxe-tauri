@@ -778,12 +778,46 @@ test('HS Area shorter grids reserve header height so all three rounded frames al
   assert.equal(hsY.flex, undefined);
 });
 
-test('HS Y nested table bottom arcs match the inner radius of their 8px framed cards', () => {
-  const { hsYRangeCardStyle, hsYFinalTableStyle, hsYBrightTablesStyle } = loadSelected(chartPath,
-    ['hsYRangeCardStyle', 'hsYFinalTableStyle', 'hsYBrightTablesStyle']);
-  assert.equal(hsYRangeCardStyle.borderRadius, 8);
+test('HS Y tables own the lower frame without a second rounded card outline', () => {
+  const { hsYRangeCardStyle, hsYHistogramCardStyle, hsYFinalTableStyle, hsYBrightTablesStyle,
+    hsYFinalComparisonTitleStyle, hsYBrightInterpolationTitleStyle, hsYClipConversionStyle } = loadSelected(chartPath,
+    ['hsYRangeCardStyle', 'hsYHistogramCardStyle', 'hsYFinalTableStyle', 'hsYBrightTablesStyle',
+      'hsYFinalComparisonTitleStyle', 'hsYBrightInterpolationTitleStyle', 'hsYClipConversionStyle']);
+  assert.equal(hsYRangeCardStyle.border, undefined);
+  assert.equal(hsYRangeCardStyle.borderRadius, undefined);
+  assert.equal(hsYHistogramCardStyle.border, undefined);
   assert.equal(hsYFinalTableStyle.borderRadius, '0 0 7px 7px');
+  assert.equal(hsYFinalTableStyle.border, '1.5px solid color-mix(in srgb, var(--normal-sheet-line) 56%, var(--colorNeutralStroke2))');
+  assert.equal(hsYBrightTablesStyle.border, hsYFinalTableStyle.border);
   assert.equal(hsYBrightTablesStyle.borderRadius, '0 0 7px 7px');
+  assert.equal(hsYFinalComparisonTitleStyle.borderRadius, '7px 7px 0 0');
+  assert.equal(hsYBrightInterpolationTitleStyle.borderRadius, '7px 7px 0 0');
+  assert.equal(hsYClipConversionStyle.borderBottom, 0);
+});
+
+test('HS Y histogram removes the summary gap and fills its content width when expanded', () => {
+  const source = readFileSync(new URL(chartPath, import.meta.url), 'utf8');
+  const histogramRegion = source.match(/\.chart-map-hs-y-histogram\s*\{([^}]*)\}/)?.[1] ?? '';
+  assert.match(histogramRegion, /margin:\s*-10px -12px 0/);
+  assert.match(histogramRegion, /border-bottom:\s*1px solid var\(--colorNeutralStroke2\)/);
+  assert.doesNotMatch(histogramRegion, /border-top:/);
+  assert.doesNotMatch(histogramRegion, /padding(?:-inline|Left|Right)?:/);
+  assert.match(source, /\{expanded && <>[\s\S]*?<div className="chart-map-hs-y-histogram">/);
+  const { hsYHistogramCardStyle, hsYHistogramSvgStyle } = loadSelected(chartPath, ['hsYHistogramCardStyle', 'hsYHistogramSvgStyle']);
+  assert.equal(hsYHistogramCardStyle.width, '100%');
+  assert.equal(hsYHistogramSvgStyle.width, '100%');
+  assert.equal(hsYHistogramSvgStyle.aspectRatio, '760 / 250');
+});
+
+test('HS Y histogram and paired tables bleed to the body edges and align at the top', () => {
+  const source = readFileSync(new URL(chartPath, import.meta.url), 'utf8');
+  const histogramRegion = source.match(/\.chart-map-hs-y-histogram\s*\{([^}]*)\}/)?.[1] ?? '';
+  const tableRegion = source.match(/\.chart-map-hs-y-panels\s*\{([^}]*)\}/)?.[1] ?? '';
+  assert.match(histogramRegion, /margin:\s*-10px -12px 0/);
+  assert.match(tableRegion, /margin:\s*0 -12px -12px/);
+  assert.match(tableRegion, /grid-template-columns:\s*minmax\(0,\s*0\.9fr\)\s+minmax\(0,\s*1\.6fr\)/);
+  assert.match(tableRegion, /align-items:\s*stretch/);
+  assert.match(source, /const hsYBodyStyle: CSSProperties = \{\s*display:\s*"flex",\s*flexDirection:\s*"column"/);
 });
 
 test('HS idle icon buttons share the source button background and source hints are Chinese', () => {

@@ -2444,11 +2444,17 @@ export function ChartMapMode({
               padding: 12px;
             }
           }
-          .chart-map-hs-y-panels {
-            grid-template-columns: minmax(260px, 0.9fr) minmax(0, 1.6fr);
+          .chart-map-hs-y-histogram {
+            min-width: 0;
+            margin: -10px -12px 0;
+            border-bottom: 1px solid var(--colorNeutralStroke2);
+            background: var(--colorNeutralBackground1);
           }
-          @container hs-y-card (max-width: 780px) {
-            .chart-map-hs-y-panels { grid-template-columns: minmax(0, 1fr); }
+          .chart-map-hs-y-panels {
+            min-width: 0;
+            margin: 0 -12px -12px;
+            grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.6fr);
+            align-items: stretch;
           }
           @media (prefers-reduced-motion: reduce) {
             .chart-map-content[data-chart-tab="HS"] button:has(> svg) {
@@ -10326,7 +10332,7 @@ function HsYCard({ tomlData, source, bvValue, sourceDraftText, sourceSavedText,
     - parseFiniteNumber(readTomlValue(tomlData, HS_Y_EXIF_KEYS.BT_ORIG));
   const toggleLabel = t(expanded ? "hs_y.collapse" : "hs_y.expand");
   return (
-    <section style={{ ...hsMetricCardStyle, containerType: "inline-size", containerName: "hs-y-card" }}>
+    <section style={hsMetricCardStyle}>
       <div style={thresholdHeaderStyle}>
         <div style={thresholdTitleStyle}>HS Y</div>
         <div style={thresholdGroupActionsStyle}>
@@ -10349,10 +10355,12 @@ function HsYCard({ tomlData, source, bvValue, sourceDraftText, sourceSavedText,
           <span>{t("hs_y.parameter_values")}</span>
         </div>
         {expanded && <>
-          <HsYHistogramCard expanded={histogramExpanded} onExpandedChange={onHistogramExpandedChange}
-            values={{ DT: parseFiniteNumber(exif.DT), MT: parseFiniteNumber(exif.MT), BT: parseFiniteNumber(exif.BT) }}
-            darkMetering={darkMetering} middleMetering={middleMetering} brightMetering={brightMetering}
-            rangeLegend={<HsYDynamicRangeLegend source={displaySource} brightMetering={brightMetering} editing={editing} />} />
+          <div className="chart-map-hs-y-histogram">
+            <HsYHistogramCard expanded={histogramExpanded} onExpandedChange={onHistogramExpandedChange}
+              values={{ DT: parseFiniteNumber(exif.DT), MT: parseFiniteNumber(exif.MT), BT: parseFiniteNumber(exif.BT) }}
+              darkMetering={darkMetering} middleMetering={middleMetering} brightMetering={brightMetering}
+              rangeLegend={<HsYDynamicRangeLegend source={displaySource} brightMetering={brightMetering} editing={editing} />} />
+          </div>
           <div className="chart-map-hs-y-panels" style={hsYPanelsStyle}>
             <HsYFinalComparisonTable tomlData={tomlData} source={displaySource} pseudoDelta={pseudo.value} editing={editing} />
             <HsYBrightInterpolationTable source={displaySource} exifClipValue={clipValue} parameterClipValue={parameterClipValue}
@@ -10449,7 +10457,7 @@ function HsYFinalComparisonTable({ tomlData, source, pseudoDelta, editing }: {
     </FormulaHelpPopover></span>
   </div>;
   return <div style={hsYRangeCardStyle}>
-    <div style={hsYSubcardTitleStyle}>{t("hs_y.final_title")}</div>
+    <div style={hsYFinalComparisonTitleStyle}>{t("hs_y.final_title")}</div>
     <div style={hsYFinalTableStyle} role="table" aria-label={t("hs_y.final_title")}>
       <div role="row" style={{ display: "contents" }}>
         {["EXIF TAG", t("hs_y.exif_value"), t("hs_y.parameter_value")].map((label) =>
@@ -10519,9 +10527,9 @@ function HsYBrightInterpolationTable({ source, exifClipValue, parameterClipValue
   const { t } = useTranslation();
   const indexes = Array.from({ length: HS_Y_BRIGHT_NODE_COUNT }, (_, index) => index);
   return <div style={hsYBrightInterpolationCardStyle}>
-    <div style={hsYSubcardTitleStyle}>{t("hs_y.bt_table_title")}</div>
+    <div style={hsYBrightInterpolationTitleStyle}>{t("hs_y.bt_table_title")}</div>
     <div style={hsYBrightTablesStyle}>
-      <div style={{ ...hsYParameterGridStyle(HS_Y_BRIGHT_NODE_COUNT), flex: "0 0 auto", borderRadius: 0 }} role="table" aria-label="Bright-Tone Y Metering range">
+      <div style={{ ...hsYParameterGridStyle(HS_Y_BRIGHT_NODE_COUNT), flex: "0 0 auto", border: 0, borderRadius: 0 }} role="table" aria-label="Bright-Tone Y Metering range">
         <div role="row" style={{ display: "contents" }}>
           <div style={hsDarkAreaRowHeaderStyle(false)} role="rowheader">BV</div>
           {indexes.map((index) => <HsYParameterCell key={index} field={source?.brightBvFields[index] ?? null}
@@ -10690,7 +10698,7 @@ function HsYPseudoTable({ source, result, exifClipValue, parameterClipValue, ima
   const parameterPercentText = formatComputedNumber(parameterFinalLtmOe / 1000);
   const parameterClipText = formatComputedNumber(parseFiniteNumber(parameterClipValue));
   const exifPseudoText = Number.isFinite(exifPseudoDelta) ? String(Math.round(exifPseudoDelta)) : "-";
-  return <div style={hsYParameterGridStyle(HS_Y_PSEUDO_COLUMN_COUNT)} role="table" aria-label="BT Pseudo_Y">
+  return <div style={{ ...hsYParameterGridStyle(HS_Y_PSEUDO_COLUMN_COUNT), border: 0, borderRadius: 0 }} role="table" aria-label="BT Pseudo_Y">
     <div style={{ ...hsYTableHeaderStyle, background: hsYSubcardTitleStyle.background, position: "relative", padding: "4px 76px", minHeight: 32 }} role="caption">
       BT Pseudo_Y
       <div style={{ ...thresholdGroupActionsStyle, position: "absolute", right: 6 }}>
@@ -16887,14 +16895,13 @@ const hsYPanelsStyle: CSSProperties = {
 
 const hsYRangeCardStyle: CSSProperties = {
   minWidth: 0,
-  border: "1px solid var(--colorNeutralStroke2)",
-  borderRadius: 8,
-  overflow: "hidden",
+  // The data table owns the visible frame; a second card frame creates a doubled bottom edge.
   background: "var(--colorNeutralBackground1)",
 };
 
 const hsYHistogramCardStyle: CSSProperties = {
   ...hsYRangeCardStyle,
+  width: "100%",
   minWidth: 0,
 };
 
@@ -16910,6 +16917,10 @@ const hsYSubcardTitleStyle: CSSProperties = {
   fontSize: 12,
   fontWeight: 800,
   textAlign: "center",
+};
+const hsYFinalComparisonTitleStyle: CSSProperties = {
+  ...hsYSubcardTitleStyle,
+  borderRadius: "7px 7px 0 0",
 };
 
 function hsYParameterGridStyle(columnCount: number): CSSProperties {
@@ -16928,7 +16939,7 @@ const hsYFinalTableStyle: CSSProperties = {
   gridAutoRows: "minmax(32px, auto)",
   width: "100%",
   margin: 0,
-  // The parent card's 8px outer radius minus its 1px frame gives a 7px inner arc.
+  // The table frame is the card's visible lower edge, so it owns the rounded corners.
   borderRadius: "0 0 7px 7px",
   overflow: "hidden",
   textAlign: "center",
@@ -17077,7 +17088,7 @@ const hsYClipConversionStyle: CSSProperties = {
   gap: 5,
   minWidth: 0,
   padding: "10px 12px",
-  borderBottom: HS_WEIGHT_GRID_BORDER,
+  borderBottom: 0,
   background: "var(--colorNeutralBackground1)",
   fontSize: 12,
   lineHeight: 1.6,
@@ -17157,10 +17168,14 @@ const hsYBrightTablesStyle: CSSProperties = {
   flex: "1 1 auto",
   minWidth: 0,
   minHeight: 0,
-  padding: 0,
-  // Match the inner corner of hsYRangeCardStyle (8px card radius, 1px border).
+  boxSizing: "border-box",
+  border: HS_WEIGHT_FRAME_BORDER,
   borderRadius: "0 0 7px 7px",
   overflow: "hidden",
+};
+const hsYBrightInterpolationTitleStyle: CSSProperties = {
+  ...hsYSubcardTitleStyle,
+  borderRadius: "7px 7px 0 0",
 };
 const hsYBrightInterpolationCardStyle: CSSProperties = {
   ...hsYRangeCardStyle,
@@ -17190,9 +17205,15 @@ const hsYPseudoMissingStyle: CSSProperties = {
 const hsYHistogramSvgStyle: CSSProperties = {
   display: "block",
   width: "100%",
+  maxWidth: "100%",
+  aspectRatio: "760 / 250",
   background: "transparent",
 };
-const hsYHistogramStageStyle: CSSProperties = { position: "relative", minWidth: 0, padding: "0 4px" };
+const hsYHistogramStageStyle: CSSProperties = {
+  position: "relative",
+  minWidth: 0,
+  padding: "0 4px",
+};
 
 const hsYAxisStyle: CSSProperties = { stroke: "var(--colorNeutralForeground1)", strokeWidth: 1.5 };
 const hsYArrowStyle: CSSProperties = { fill: "var(--colorNeutralForeground1)" };
