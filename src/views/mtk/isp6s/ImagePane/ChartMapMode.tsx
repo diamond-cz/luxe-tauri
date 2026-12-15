@@ -2456,6 +2456,13 @@ export function ChartMapMode({
             grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.6fr);
             align-items: stretch;
           }
+          .hs-y-pseudo-scatter-grid > :not(.hs-y-pseudo-scatter-layer) {
+            border-right-style: dashed !important;
+            border-bottom-style: dashed !important;
+          }
+          .hs-y-pseudo-scatter-layer {
+            z-index: 3;
+          }
           @media (prefers-reduced-motion: reduce) {
             .chart-map-content[data-chart-tab="HS"] button:has(> svg) {
               transition: none;
@@ -5894,7 +5901,7 @@ function NsProbabilityCurveChart({
                 <circle cx={currentX} cy={currentY} r={3.6} style={nsProbabilityCurrentPointStyle} />
                 <g data-ns-point-label={pointLabel.mode} transform={`translate(${pointLabel.x} ${pointLabel.y})`}
                   style={{ ...nsProbabilityCurrentValueTextStyle, fill: nsCardPalette.accentForeground,
-                    fontFamily: "ui-monospace, Consolas, monospace", fontSize: pointLabel.fontSize, fontWeight: 700 }}>
+                    fontFamily: "var(--luxe-font-monospace)", fontSize: pointLabel.fontSize, fontWeight: 700 }}>
                   {pointLabel.mode === "stacked" ? [
                     { label: currentLabel, value: formatComputedNumber(currentValue) },
                     { label: "P", value: formatOneDecimalNumber(currentYValue) },
@@ -10328,6 +10335,7 @@ function HsYCard({ tomlData, source, bvValue, sourceDraftText, sourceSavedText,
   const darkMetering = formatFiniteHistogramY(parseFiniteNumber(displaySource?.darkHighField?.value ?? "200"));
   const middleMetering = `${formatFiniteHistogramY(parseFiniteNumber(displaySource?.midLowField?.value ?? "200"))}/${formatFiniteHistogramY(parseFiniteNumber(displaySource?.midHighField?.value ?? "850"))}`;
   const pseudo = hsYPseudoInterpolation(displaySource, bvValue, parameterClipValue);
+  const finalYComparison = hsYFinalYComparison(tomlData, pseudo.value);
   const exifPseudoDelta = parseFiniteNumber(readTomlValue(tomlData, HS_Y_EXIF_KEYS.BT_OECORR))
     - parseFiniteNumber(readTomlValue(tomlData, HS_Y_EXIF_KEYS.BT_ORIG));
   const toggleLabel = t(expanded ? "hs_y.collapse" : "hs_y.expand");
@@ -10362,9 +10370,10 @@ function HsYCard({ tomlData, source, bvValue, sourceDraftText, sourceSavedText,
               rangeLegend={<HsYDynamicRangeLegend source={displaySource} brightMetering={brightMetering} editing={editing} />} />
           </div>
           <div className="chart-map-hs-y-panels" style={hsYPanelsStyle}>
-            <HsYFinalComparisonTable tomlData={tomlData} source={displaySource} pseudoDelta={pseudo.value} editing={editing} />
+            <HsYFinalComparisonTable tomlData={tomlData} source={displaySource} finalY={finalYComparison} editing={editing} />
             <HsYBrightInterpolationTable source={displaySource} exifClipValue={clipValue} parameterClipValue={parameterClipValue}
-              imageFinalLtmOe={imageFinalLtmOe} parameterFinalLtmOe={parameterFinalLtmOe} pseudo={pseudo} exifPseudoDelta={exifPseudoDelta}
+              imageFinalLtmOe={imageFinalLtmOe} parameterFinalLtmOe={parameterFinalLtmOe} pseudo={pseudo}
+              finalY={finalYComparison} exifPseudoDelta={exifPseudoDelta}
               activeIndexes={brightInterpolation.indexes} editing={editing} pseudoHeatmapPoints={pseudoHeatmapPoints}
               pseudoHeatmapLoading={pseudoHeatmapLoading} pseudoHeatmapFailed={pseudoHeatmapFailed}
               onPseudoHeatmapRequest={onPseudoHeatmapRequest} onSelectHeatmapImages={onSelectHeatmapImages} />
@@ -10416,10 +10425,32 @@ function HsYDynamicRangeLegend({ source, brightMetering, editing }: {
   </div>;
 }
 
-function HsYFinalComparisonTable({ tomlData, source, pseudoDelta, editing }: {
+interface HsYFinalYComparison {
+  exifBtFinalY: number;
+  greenSuppressDelta: number;
+  parameterCorrectedY: number;
+  parameterBtFinalY: number;
+}
+
+function hsYFinalYComparison(tomlData: Record<string, string>, pseudoDelta: number): HsYFinalYComparison {
+  const original = parseFiniteNumber(readTomlValue(tomlData, HS_Y_EXIF_KEYS.BT_ORIG));
+  const corrected = parseFiniteNumber(readTomlValue(tomlData, HS_Y_EXIF_KEYS.BT_OECORR));
+  const exifBtFinalY = parseFiniteNumber(readTomlValue(tomlData, HS_Y_EXIF_KEYS.BT_FINAL));
+  const greenSuppressDelta = exifBtFinalY - corrected;
+  const parameterCorrected = original + pseudoDelta;
+  return {
+    exifBtFinalY,
+    greenSuppressDelta,
+    parameterCorrectedY: parameterCorrected,
+    parameterBtFinalY: Number.isFinite(parameterCorrected) && Number.isFinite(greenSuppressDelta)
+      ? parameterCorrected + greenSuppressDelta : NaN,
+  };
+}
+
+function HsYFinalComparisonTable({ tomlData, source, finalY, editing }: {
   tomlData: Record<string, string>;
   source: HsYSource | null;
-  pseudoDelta: number;
+  finalY: HsYFinalYComparison;
   editing: HsYTableEditing;
 }) {
   const { t } = useTranslation();
@@ -10428,16 +10459,13 @@ function HsYFinalComparisonTable({ tomlData, source, pseudoDelta, editing }: {
   const ltmOe = parseFiniteNumber(readTomlValue(tomlData, HS_Y_EXIF_KEYS.LTM_OE));
   const original = parseFiniteNumber(readTomlValue(tomlData, HS_Y_EXIF_KEYS.BT_ORIG));
   const corrected = parseFiniteNumber(readTomlValue(tomlData, HS_Y_EXIF_KEYS.BT_OECORR));
-  const btFinal = parseFiniteNumber(readTomlValue(tomlData, HS_Y_EXIF_KEYS.BT_FINAL));
   const blend = parseFiniteNumber(source?.ltmBlendField?.value);
   const finalLtmOe = Number.isFinite(blend) && Number.isFinite(leOe) && Number.isFinite(ltmOe)
     ? (blend * ltmOe + (1000 - blend) * leOe) / 1000 : NaN;
-  const parameterCorrected = original + pseudoDelta;
+  const parameterCorrected = finalY.parameterCorrectedY;
   const parameterCorrectedText = formatOneDecimalNumber(parameterCorrected);
-  const greenSuppressDelta = btFinal - corrected;
+  const { exifBtFinalY: btFinal, greenSuppressDelta, parameterBtFinalY: parameterFinal } = finalY;
   const greenSuppressDeltaText = Number.isFinite(greenSuppressDelta) ? formatComputedNumber(greenSuppressDelta) : "-";
-  const parameterFinal = Number.isFinite(parameterCorrected) && Number.isFinite(greenSuppressDelta)
-    ? parameterCorrected + greenSuppressDelta : NaN;
   const parameterFinalText = formatOneDecimalNumber(parameterFinal);
   const row = (label: string, exifValue: ReactNode, parameterValue: ReactNode, parameterStyle = hsYFinalParameterStyle,
     labelStyle = hsYFinalLabelStyle, comparisonDelta = NaN, exifStyle = hsYReadOnlyCellStyle) => {
@@ -10507,7 +10535,7 @@ function hsYBrightInterpolation(source: HsYSource | null, bvValue: string | null
 }
 
 function HsYBrightInterpolationTable({ source, exifClipValue, parameterClipValue, imageFinalLtmOe,
-  parameterFinalLtmOe, pseudo, exifPseudoDelta, activeIndexes, editing, pseudoHeatmapPoints,
+  parameterFinalLtmOe, pseudo, finalY, exifPseudoDelta, activeIndexes, editing, pseudoHeatmapPoints,
   pseudoHeatmapLoading, pseudoHeatmapFailed, onPseudoHeatmapRequest, onSelectHeatmapImages }: {
   source: HsYSource | null;
   exifClipValue: string | null;
@@ -10515,6 +10543,7 @@ function HsYBrightInterpolationTable({ source, exifClipValue, parameterClipValue
   imageFinalLtmOe: number;
   parameterFinalLtmOe: number;
   pseudo: ReturnType<typeof hsYPseudoInterpolation>;
+  finalY: HsYFinalYComparison;
   exifPseudoDelta: number;
   activeIndexes: Set<number>;
   editing: HsYTableEditing;
@@ -10543,7 +10572,8 @@ function HsYBrightInterpolationTable({ source, exifClipValue, parameterClipValue
       </div>
       <div style={hsYPseudoTableBottomAlignStyle}>
         <HsYPseudoTable source={source} result={pseudo} exifClipValue={exifClipValue} parameterClipValue={parameterClipValue}
-          imageFinalLtmOe={imageFinalLtmOe} parameterFinalLtmOe={parameterFinalLtmOe} exifPseudoDelta={exifPseudoDelta} editing={editing}
+          imageFinalLtmOe={imageFinalLtmOe} parameterFinalLtmOe={parameterFinalLtmOe} finalY={finalY}
+          exifPseudoDelta={exifPseudoDelta} editing={editing}
           heatmapPoints={pseudoHeatmapPoints} heatmapLoading={pseudoHeatmapLoading} heatmapFailed={pseudoHeatmapFailed}
           onHeatmapRequest={onPseudoHeatmapRequest} onSelectHeatmapImages={onSelectHeatmapImages} />
       </div>
@@ -10589,6 +10619,24 @@ function hsYPseudoImagePoint(path: string, bv: number, data: Record<string, stri
   return Number.isFinite(bv) && Number.isFinite(clip) ? { path, bv, clip, deltaY, selected } : null;
 }
 
+function hsYFormatOeClipPair(oe: number, clipPercent: number): string {
+  if (!Number.isFinite(oe) || !Number.isFinite(clipPercent)) return "-";
+  return `${formatComputedNumber(Math.round(oe))}(${formatComputedNumber(Math.round(clipPercent))}%)`;
+}
+
+function hsYPseudoScatterPoints(points: readonly HsYPseudoPoint[], rowAxis: readonly number[], columnAxis: readonly number[]): FaceScatterPoint[] {
+  if (!rowAxis.length || !columnAxis.length || !rowAxis.every(Number.isFinite) || !columnAxis.every(Number.isFinite)) return [];
+  return points.filter((point) => Number.isFinite(point.bv) && Number.isFinite(point.clip)).map((point) => ({
+    path: point.path,
+    x: faceScatterAxisCoordinate(point.clip, columnAxis),
+    y: faceScatterAxisCoordinate(point.bv, rowAxis),
+    bv: point.bv,
+    dr: point.clip,
+    selected: point.selected,
+    current: false,
+  }));
+}
+
 function hsYPseudoHeatmapData(rowAxis: number[], columnAxis: number[], points: HsYPseudoPoint[]) {
   const paths = rowAxis.map(() => columnAxis.map(() => new Set<string>()));
   if (rowAxis.every(Number.isFinite) && columnAxis.every(Number.isFinite)) {
@@ -10604,67 +10652,8 @@ function hsYPseudoHeatmapData(rowAxis: number[], columnAxis: number[], points: H
   return { paths, max: Math.max(0, ...paths.flatMap((row) => row.map((cell) => cell.size))) };
 }
 
-function HsYPseudoScatter({ points, rowAxis, columnAxis, loading, failed, onSelectImages }: {
-  points: HsYPseudoPoint[];
-  rowAxis: number[];
-  columnAxis: number[];
-  loading: boolean;
-  failed: boolean;
-  onSelectImages?: (paths: string[], options?: { toggle?: boolean; focusPath?: string }) => void;
-}) {
-  const { t } = useTranslation();
-  const mapped = useMemo(() => points.map((point) => ({ ...point,
-    x: faceScatterAxisCoordinate(point.clip, columnAxis),
-    y: faceScatterAxisCoordinate(point.bv, rowAxis),
-    dr: point.clip, current: false,
-  })), [points, rowAxis, columnAxis]);
-  const [hoveredPath, setHoveredPath] = useState<string | null>(null);
-  const hovered = mapped.find((point) => point.path === hoveredPath);
-  // Two paths keep the DOM bounded even when the directory contains many images.
-  const paths = useMemo(() => [false, true].map((selected) => mapped.filter((point) => point.selected === selected)
-    .map((point) => `M${point.x * 8},${point.y * 1.6}h0.01`).join(" ")), [mapped]);
-  const nearest = (event: React.PointerEvent<SVGSVGElement> | React.MouseEvent<SVGSVGElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    if (!rect.width || !rect.height) return null;
-    return nearestFaceScatterPoint(mapped, (event.clientX - rect.left) / rect.width * 100,
-      (event.clientY - rect.top) / rect.height * 100, rect.width, rect.height);
-  };
-  return <div style={{ gridColumn: "1 / -1", padding: "8px 10px", background: "var(--colorNeutralBackground1)" }}>
-    <div style={{ display: "flex", justifyContent: "space-between", color: "var(--colorNeutralForeground2)" }}>
-      <span>BV / Clip%</span>
-      <span role="status">{loading ? t("hs_y.pseudo_loading") : failed ? t("hs_y.pseudo_failed")
-        : hovered ? `BV ${formatComputedNumber(hovered.bv)} / Clip% ${formatComputedNumber(hovered.clip)} / ΔY ${formatComputedNumber(hovered.deltaY)}`
-          : t("hs_y.pseudo_points", { count: points.length })}</span>
-    </div>
-    <div style={{ display: "grid", gridTemplateColumns: "54px minmax(0, 1fr)", gap: 4 }}>
-      <div style={{ display: "grid", gridTemplateRows: `repeat(${rowAxis.length}, 1fr)`, textAlign: "right" }}>
-        {rowAxis.map((value, index) => <span key={index} style={{ alignSelf: "center" }}>{formatComputedNumber(value)}</span>)}
-      </div>
-      <svg viewBox="0 0 800 160" preserveAspectRatio="none" role="img" tabIndex={0}
-        aria-label={t("hs_y.pseudo_scatter_toggle")}
-        style={{ width: "100%", height: 160, overflow: "hidden", cursor: hovered ? "pointer" : "crosshair",
-          border: "1px solid var(--colorNeutralStroke2)", background: "var(--colorNeutralBackground1)" }}
-        onPointerMove={(event) => setHoveredPath(nearest(event)?.path ?? null)} onPointerLeave={() => setHoveredPath(null)}
-        onClick={(event) => { const point = nearest(event); if (point) onSelectImages?.([point.path], { toggle: event.ctrlKey || event.metaKey, focusPath: point.path }); }}
-        onKeyDown={(event) => { if (hovered && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onSelectImages?.([hovered.path], { focusPath: hovered.path }); } }}>
-        {columnAxis.map((_, index) => <line key={`x${index}`} x1={(index + 0.5) / columnAxis.length * 800} x2={(index + 0.5) / columnAxis.length * 800}
-          y1={0} y2={160} stroke="var(--colorNeutralStroke2)" strokeDasharray="3 3" />)}
-        {rowAxis.map((_, index) => <line key={`y${index}`} x1={0} x2={800} y1={(index + 0.5) / rowAxis.length * 160}
-          y2={(index + 0.5) / rowAxis.length * 160} stroke="var(--colorNeutralStroke2)" strokeDasharray="3 3" />)}
-        {paths.map((path, index) => <path key={index} d={path} fill="none" stroke={index ? "var(--colorPaletteRedForeground1)" : "var(--colorBrandForeground1)"}
-          strokeWidth={index ? 6 : 4} strokeLinecap="round" vectorEffect="non-scaling-stroke" />)}
-        {hovered && <circle cx={hovered.x * 8} cy={hovered.y * 1.6} r={5} fill="none" stroke="var(--colorNeutralForeground1)" vectorEffect="non-scaling-stroke" />}
-      </svg>
-      <span />
-      <div style={{ display: "grid", gridTemplateColumns: `repeat(${columnAxis.length}, minmax(0, 1fr))`, textAlign: "center" }}>
-        {columnAxis.map((value, index) => <span key={index}>{formatComputedNumber(value)}</span>)}
-      </div>
-    </div>
-  </div>;
-}
-
 function HsYPseudoTable({ source, result, exifClipValue, parameterClipValue, imageFinalLtmOe,
-  parameterFinalLtmOe, exifPseudoDelta, editing, heatmapPoints, heatmapLoading, heatmapFailed,
+  parameterFinalLtmOe, finalY, exifPseudoDelta, editing, heatmapPoints, heatmapLoading, heatmapFailed,
   onHeatmapRequest, onSelectHeatmapImages }: {
   source: HsYSource | null;
   result: ReturnType<typeof hsYPseudoInterpolation>;
@@ -10672,6 +10661,7 @@ function HsYPseudoTable({ source, result, exifClipValue, parameterClipValue, ima
   parameterClipValue: string | null;
   imageFinalLtmOe: number;
   parameterFinalLtmOe: number;
+  finalY: HsYFinalYComparison;
   exifPseudoDelta: number;
   editing: HsYTableEditing;
   heatmapPoints: HsYPseudoPoint[];
@@ -10685,6 +10675,94 @@ function HsYPseudoTable({ source, result, exifClipValue, parameterClipValue, ima
   const rowAxis = useMemo(() => Array.from({ length: HS_Y_PSEUDO_ROW_COUNT }, (_, index) => parseFiniteNumber(source?.pseudoBvFields[index]?.value)), [source]);
   const columnAxis = useMemo(() => Array.from({ length: HS_Y_PSEUDO_COLUMN_COUNT }, (_, index) => parseFiniteNumber(source?.pseudoClipFields[index]?.value)), [source]);
   const validAxes = Boolean(source) && rowAxis.every(Number.isFinite) && columnAxis.every(Number.isFinite);
+  const scatterLayerRef = useRef<HTMLDivElement>(null);
+  const scatterCanvasRef = useRef<HTMLCanvasElement>(null);
+  const scatterPoints = useMemo(() => showScatter ? hsYPseudoScatterPoints(heatmapPoints, rowAxis, columnAxis) : [],
+    [heatmapPoints, rowAxis, columnAxis, showScatter]);
+  const [hoveredScatterPoint, setHoveredScatterPoint] = useState<FaceScatterPoint | null>(null);
+  useEffect(() => {
+    if (!showScatter || !scatterPoints.some((point) => point.path === hoveredScatterPoint?.path)) {
+      setHoveredScatterPoint(null);
+    }
+  }, [hoveredScatterPoint?.path, scatterPoints, showScatter]);
+  useEffect(() => {
+    const layer = scatterLayerRef.current;
+    const canvas = scatterCanvasRef.current;
+    if (!showScatter || !validAxes || !layer || !canvas) return;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    const draw = () => {
+      const { width, height } = canvas.getBoundingClientRect();
+      if (width <= 0 || height <= 0) return;
+      const ratio = window.devicePixelRatio || 1;
+      const pixelWidth = Math.round(width * ratio);
+      const pixelHeight = Math.round(height * ratio);
+      if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+      if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      context.clearRect(0, 0, width, height);
+      context.strokeStyle = getComputedStyle(canvas).getPropertyValue("--colorBrandForeground1").trim();
+      context.lineWidth = 2;
+      context.beginPath();
+      context.moveTo(0, 1);
+      context.lineTo(width - 1, 1);
+      context.moveTo(1, 0);
+      context.lineTo(1, height - 1);
+      context.stroke();
+      context.fillStyle = context.strokeStyle;
+      context.beginPath();
+      context.moveTo(width, 1);
+      context.lineTo(width - 7, -3);
+      context.lineTo(width - 7, 5);
+      context.closePath();
+      context.fill();
+      context.beginPath();
+      context.moveTo(1, height);
+      context.lineTo(-3, height - 7);
+      context.lineTo(5, height - 7);
+      context.closePath();
+      context.fill();
+      const pointColor = getComputedStyle(canvas).getPropertyValue("--colorPaletteYellowForeground2").trim();
+      const selectedPointColor = getComputedStyle(canvas).getPropertyValue("--colorBrandForeground1").trim();
+      const pointOutlineColor = getComputedStyle(canvas).getPropertyValue("--colorNeutralBackground1").trim();
+      const hoveredPath = hoveredScatterPoint?.path;
+      for (const point of scatterPoints) {
+        if (point.path === hoveredPath) continue;
+        const x = point.x / 100 * width;
+        const y = point.y / 100 * height;
+        context.fillStyle = point.selected ? selectedPointColor : pointColor;
+        context.strokeStyle = pointOutlineColor;
+        context.beginPath();
+        context.arc(x, y, point.selected ? 4.5 : 3.5, 0, Math.PI * 2);
+        context.fill();
+        context.lineWidth = 1;
+        context.stroke();
+      }
+      const hovered = hoveredPath ? scatterPoints.find((point) => point.path === hoveredPath) : undefined;
+      if (hovered) {
+        const x = hovered.x / 100 * width;
+        const y = hovered.y / 100 * height;
+        context.beginPath();
+        context.arc(x, y, 6, 0, Math.PI * 2);
+        context.strokeStyle = hovered.selected ? selectedPointColor : pointColor;
+        context.lineWidth = 1;
+        context.globalAlpha = 0.62;
+        context.stroke();
+        context.globalAlpha = 1;
+        context.fillStyle = hovered.selected ? selectedPointColor : pointColor;
+        context.strokeStyle = pointOutlineColor;
+        context.beginPath();
+        context.arc(x, y, hovered.selected ? 5 : 3.5, 0, Math.PI * 2);
+        context.fill();
+        context.lineWidth = 1;
+        context.stroke();
+      }
+    };
+    const observer = new ResizeObserver(draw);
+    observer.observe(layer);
+    draw();
+    return () => observer.disconnect();
+  }, [hoveredScatterPoint?.path, scatterPoints, showScatter, validAxes]);
   const heatmap = useMemo(() => {
     const bvAxis = Array.from({ length: HS_Y_PSEUDO_ROW_COUNT }, (_, index) => parseFiniteNumber(source?.pseudoBvFields[index]?.value));
     const clipAxis = Array.from({ length: HS_Y_PSEUDO_COLUMN_COUNT }, (_, index) => parseFiniteNumber(source?.pseudoClipFields[index]?.value));
@@ -10698,10 +10776,54 @@ function HsYPseudoTable({ source, result, exifClipValue, parameterClipValue, ima
   const parameterPercentText = formatComputedNumber(parameterFinalLtmOe / 1000);
   const parameterClipText = formatComputedNumber(parseFiniteNumber(parameterClipValue));
   const exifPseudoText = Number.isFinite(exifPseudoDelta) ? String(Math.round(exifPseudoDelta)) : "-";
-  return <div style={{ ...hsYParameterGridStyle(HS_Y_PSEUDO_COLUMN_COUNT), border: 0, borderRadius: 0 }} role="table" aria-label="BT Pseudo_Y">
-    <div style={{ ...hsYTableHeaderStyle, background: hsYSubcardTitleStyle.background, position: "relative", padding: "4px 76px", minHeight: 32 }} role="caption">
-      BT Pseudo_Y
-      <div style={{ ...thresholdGroupActionsStyle, position: "absolute", right: 6 }}>
+  const exifOeClipText = hsYFormatOeClipPair(imageFinalLtmOe, parseFiniteNumber(exifClipValue));
+  const parameterOeClipText = hsYFormatOeClipPair(parameterFinalLtmOe, parseFiniteNumber(parameterClipValue));
+  const hoveredDeltaY = hoveredScatterPoint
+    ? heatmapPoints.find((point) => point.path === hoveredScatterPoint.path)?.deltaY ?? NaN : NaN;
+  const scatterStatus = hoveredScatterPoint
+    ? `BV ${formatComputedNumber(hoveredScatterPoint.bv)} / Clip% ${formatComputedNumber(hoveredScatterPoint.dr)} / ΔY ${formatComputedNumber(hoveredDeltaY)}`
+    : heatmapLoading ? t("hs_y.pseudo_loading") : heatmapFailed
+      ? t("hs_y.pseudo_failed") : t("hs_y.pseudo_points", { count: heatmapPoints.length });
+  return <div
+    className={showScatter ? "hs-y-pseudo-scatter-grid" : undefined}
+    style={{ ...hsYParameterGridStyle(HS_Y_PSEUDO_COLUMN_COUNT), position: "relative", border: 0, borderRadius: 0 }}
+    role="table"
+    aria-label="BT Pseudo_Y"
+    onPointerMove={showScatter ? (event) => {
+      const layer = scatterLayerRef.current;
+      if (!layer) return;
+      const rect = layer.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const nearest = nearestFaceScatterPoint(scatterPoints,
+        (event.clientX - rect.left) / rect.width * 100,
+        (event.clientY - rect.top) / rect.height * 100,
+        rect.width, rect.height);
+      setHoveredScatterPoint((current) => current?.path === nearest?.path ? current : nearest);
+    } : undefined}
+    onPointerLeave={showScatter ? () => setHoveredScatterPoint(null) : undefined}
+    onClickCapture={showScatter ? (event) => {
+      const layer = scatterLayerRef.current;
+      if (!layer) return;
+      const rect = layer.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const nearest = nearestFaceScatterPoint(scatterPoints,
+        (event.clientX - rect.left) / rect.width * 100,
+        (event.clientY - rect.top) / rect.height * 100,
+        rect.width, rect.height);
+      if (nearest) {
+        event.stopPropagation();
+        onSelectHeatmapImages?.([nearest.path], { toggle: event.ctrlKey || event.metaKey, focusPath: nearest.path });
+      }
+    } : undefined}
+  >
+    <div style={{ ...hsYTableHeaderStyle, background: hsYSubcardTitleStyle.background, position: "relative", padding: "4px 6px", minHeight: 32,
+      display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)", gap: 6 }} role="caption">
+      <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "left",
+        color: hoveredScatterPoint ? "var(--colorBrandForeground1)" : "var(--colorNeutralForeground3)", fontSize: 10 }} role="status" aria-live="polite">
+        {showScatter ? scatterStatus : ""}
+      </span>
+      <span>BT Pseudo_Y</span>
+      <div style={{ ...thresholdGroupActionsStyle, position: "static", justifySelf: "end" }}>
         <button type="button" disabled={!validAxes} aria-pressed={showHeatmap}
           title={t("hs_y.pseudo_heatmap_toggle")}
           aria-label={t("hs_y.pseudo_heatmap_toggle")}
@@ -10750,23 +10872,27 @@ function HsYPseudoTable({ source, result, exifClipValue, parameterClipValue, ima
           tooltip={showHeatmap ? status : undefined} editing={editing} />;
       })}
     </div>)}
-    {showScatter && validAxes && <HsYPseudoScatter points={heatmapLoading || heatmapFailed ? [] : heatmapPoints}
-      rowAxis={rowAxis} columnAxis={columnAxis} loading={heatmapLoading} failed={heatmapFailed}
-      onSelectImages={onSelectHeatmapImages} />}
+    {showScatter && validAxes && <div
+      ref={scatterLayerRef}
+      className="face-bv-dr-scatter-layer hs-y-pseudo-scatter-layer"
+      style={{ gridColumn: "2 / -1", gridRow: `3 / ${3 + rows.length}`, inset: 0 }}
+    >
+      <canvas ref={scatterCanvasRef} className="face-bv-dr-scatter-canvas" aria-hidden="true" />
+    </div>}
     <div style={hsYClipConversionStyle} role="note" aria-label={t("hs_y.clip_conversion_title")}>
       <div style={hsYClipConversionHeaderStyle}>
         <span style={hsYClipConversionTitleStyle}>{t("hs_y.clip_conversion_title")}</span>
         <FormulaHelpPopover label={t("hs_y.clip_conversion_title")} width={680}>
           <div className="grid gap-3 px-4 py-3 text-[13px] leading-6" style={{ color: "var(--colorNeutralForeground1)" }}>
             <table className="w-full border-collapse text-left tabular-nums">
-              <thead><tr>{[t("hs_y.clip_formula_source"), "Final_LTM_OE", "Clip%", "Pseudo Delta-Y"].map((label) =>
+              <thead><tr>{[t("hs_y.clip_formula_source"), "Final_LTM_OE(Clip%)", "Pseudo Delta-Y", "GreenS Delta-Y", "BT_Y"].map((label) =>
                 <th key={label} className="border-b px-2 py-1 font-medium" style={{ borderColor: "var(--colorNeutralStroke2)" }}>{label}</th>)}</tr></thead>
               <tbody>
-                <tr><th className="border-b px-2 py-1 font-normal" style={{ borderColor: "var(--colorNeutralStroke2)" }}>{t("hs_y.exif_value")}</th>
-                  {[oeText, exifClipText, exifPseudoText].map((value, index) => <td key={index} className="border-b px-2 py-1 text-left"
+                <tr><th className="border-b px-2 py-1 font-normal" style={{ borderColor: "var(--colorNeutralStroke2)" }}>{t("hs_y.clip_conversion_exif")}</th>
+                  {[exifOeClipText, exifPseudoText, formatComputedNumber(finalY.greenSuppressDelta), formatComputedNumber(finalY.exifBtFinalY)].map((value, index) => <td key={index} className="border-b px-2 py-1 text-left"
                     style={{ borderColor: "var(--colorNeutralStroke2)" }}>{value}</td>)}</tr>
                 <tr><th className="border-b px-2 py-1 font-normal" style={{ borderColor: "var(--colorNeutralStroke2)" }}>{t("hs_y.parameter_value")}</th>
-                  {[formatComputedNumber(parameterFinalLtmOe), parameterClipText, formatOneDecimalNumber(result.value)].map((value, index) => <td key={index} className="border-b px-2 py-1 text-left"
+                  {[parameterOeClipText, formatOneDecimalNumber(result.value), formatComputedNumber(finalY.greenSuppressDelta), formatOneDecimalNumber(finalY.parameterBtFinalY)].map((value, index) => <td key={index} className="border-b px-2 py-1 text-left"
                     style={{ borderColor: "var(--colorNeutralStroke2)" }}>{value}</td>)}</tr>
               </tbody>
             </table>
@@ -10778,18 +10904,26 @@ function HsYPseudoTable({ source, result, exifClipValue, parameterClipValue, ima
       </div>
       <div style={hsYClipConversionTableWrapStyle} role="table" aria-label={t("hs_y.clip_conversion_title")}>
         <div role="row" style={hsYClipConversionGridStyle}>
-          {[t("hs_y.clip_formula_source"), "Final_LTM_OE", "Clip%", "Pseudo Delta-Y"].map((label) =>
-            <div key={label} role="columnheader" style={hsYClipConversionHeaderCellStyle}>{label}</div>)}
+          {[t("hs_y.clip_formula_source"), "Final_LTM_OE(Clip%)", "Pseudo Delta-Y", "GreenS Delta-Y", "BT_Y"].map((label) =>
+            <div key={label} role="columnheader" style={{ ...hsYClipConversionHeaderCellStyle, whiteSpace: "nowrap" }}>{label}</div>)}
         </div>
         <div role="row" style={hsYClipConversionGridStyle}>
-          <div role="rowheader" style={hsYClipConversionLabelStyle}>{t("hs_y.exif_value")}</div>
-          {[oeText, exifClipText, exifPseudoText].map((value, index) =>
-            <div key={index} role="cell" style={index === 2 ? hsYClipConversionPseudoStyle : hsYClipConversionValueStyle}>{value}</div>)}
+          <div role="rowheader" style={hsYClipConversionLabelStyle}>{t("hs_y.clip_conversion_exif")}</div>
+          {[
+            { value: exifOeClipText, style: hsYClipConversionOeStyle },
+            { value: exifPseudoText, style: hsYClipConversionPseudoStyle },
+            { value: formatComputedNumber(finalY.greenSuppressDelta), style: hsYClipConversionValueStyle },
+            { value: formatComputedNumber(finalY.exifBtFinalY), style: hsYClipConversionValueStyle },
+          ].map(({ value, style }, index) => <div key={index} role="cell" style={style}>{value}</div>)}
         </div>
         <div role="row" style={hsYClipConversionGridStyle}>
           <div role="rowheader" style={hsYClipConversionLabelStyle}>{t("hs_y.parameter_value")}</div>
-          {[formatComputedNumber(parameterFinalLtmOe), parameterClipText, formatOneDecimalNumber(result.value)].map((value, index) =>
-            <div key={index} role="cell" style={index === 2 ? hsYClipConversionPseudoStyle : hsYClipConversionValueStyle}>{value}</div>)}
+          {[
+            { value: parameterOeClipText, style: hsYClipConversionOeStyle },
+            { value: formatOneDecimalNumber(result.value), style: hsYClipConversionPseudoStyle },
+            { value: formatComputedNumber(finalY.greenSuppressDelta), style: hsYClipConversionValueStyle },
+            { value: formatOneDecimalNumber(finalY.parameterBtFinalY), style: hsYClipConversionValueStyle },
+          ].map(({ value, style }, index) => <div key={index} role="cell" style={style}>{value}</div>)}
         </div>
       </div>
     </div>
@@ -14561,7 +14695,7 @@ const thresholdFormulaStyle: CSSProperties = {
   borderBottom: "1px solid var(--colorNeutralStroke2)",
   background: "var(--colorNeutralBackground1)",
   color: "var(--colorNeutralForeground2)",
-  fontFamily: "ui-monospace, Consolas, monospace",
+  fontFamily: "var(--luxe-font-monospace)",
   fontSize: 12,
 };
 
@@ -14665,7 +14799,7 @@ const mtwvFormulaTextStyle: CSSProperties = {
   flexWrap: "wrap",
   gap: 6,
   color: "var(--colorNeutralForeground2)",
-  fontFamily: "ui-monospace, Consolas, monospace",
+  fontFamily: "var(--luxe-font-monospace)",
   fontSize: 12,
   lineHeight: "18px",
 };
@@ -14796,7 +14930,7 @@ const touchMeterParamGridStyle: CSSProperties = {
   borderRadius: 6,
   background: "color-mix(in srgb, var(--colorNeutralBackground1) 92%, var(--colorBrandBackground2))",
   boxShadow: "0 1px 4px rgba(0, 0, 0, 0.10)",
-  fontFamily: "\"Microsoft YaHei\", \"Noto Sans CJK SC\", \"PingFang SC\", ui-monospace, Consolas, monospace",
+  fontFamily: "var(--luxe-font-monospace)",
   fontSize: 10,
   fontWeight: 820,
 };
@@ -14837,7 +14971,7 @@ function touchMeterParamInputStyle(jumpable: boolean, focused: boolean): CSSProp
       : "none",
     cursor: "text",
     font: "inherit",
-    fontFamily: "ui-monospace, Consolas, monospace",
+    fontFamily: "var(--luxe-font-monospace)",
     fontWeight: 850,
     textAlign: "center",
     boxSizing: "border-box",
@@ -14891,7 +15025,7 @@ const touchCalcHeaderDetailStyle: CSSProperties = {
   overflowY: "hidden",
   whiteSpace: "nowrap",
   color: "var(--colorNeutralForeground3)",
-  fontFamily: "ui-monospace, Consolas, monospace",
+  fontFamily: "var(--luxe-font-monospace)",
   fontSize: 10,
   lineHeight: "15px",
   textAlign: "right",
@@ -14902,7 +15036,7 @@ const touchCalcFormulaTextStyle: CSSProperties = {
   whiteSpace: "normal",
   overflowWrap: "anywhere",
   color: "var(--colorNeutralForeground2)",
-  fontFamily: "ui-monospace, Consolas, monospace",
+  fontFamily: "var(--luxe-font-monospace)",
   fontSize: 11,
   lineHeight: "18px",
   fontWeight: 650,
@@ -14911,7 +15045,7 @@ const touchCalcFormulaTextStyle: CSSProperties = {
 const touchCalcValueStyle: CSSProperties = {
   flex: "0 0 auto",
   color: "var(--colorBrandForeground1)",
-  fontFamily: "ui-monospace, Consolas, monospace",
+  fontFamily: "var(--luxe-font-monospace)",
   fontSize: 16,
   fontWeight: 950,
 };
@@ -14923,7 +15057,7 @@ const touchStableBodyStyle: CSSProperties = {
   minWidth: 0,
   padding: 12,
   background: "var(--colorNeutralBackground1)",
-  fontFamily: "\"Microsoft YaHei\", \"Noto Sans CJK SC\", \"PingFang SC\", sans-serif",
+  fontFamily: "var(--luxe-font-interface)",
 };
 
 const touchStableExplainStyle: CSSProperties = {
@@ -14960,7 +15094,7 @@ const touchStableFormulaBoxStyle: CSSProperties = {
   borderRadius: "8px 8px 0 0",
   background: "color-mix(in srgb, #fef3c7 74%, var(--colorNeutralBackground1))",
   color: "var(--colorNeutralForeground1)",
-  fontFamily: "ui-monospace, Consolas, monospace",
+  fontFamily: "var(--luxe-font-monospace)",
   fontSize: 13,
   fontWeight: 850,
   overflowWrap: "anywhere",
@@ -14999,7 +15133,7 @@ const touchStableParamValueStyle: CSSProperties = {
   display: "block",
   marginTop: 4,
   color: "var(--colorBrandForeground1)",
-  fontFamily: "ui-monospace, Consolas, monospace",
+  fontFamily: "var(--luxe-font-monospace)",
   fontSize: 18,
   fontWeight: 950,
 };
@@ -15113,7 +15247,7 @@ function mtwvStatValueStyle(strong: boolean): CSSProperties {
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
     color: strong ? "var(--colorBrandForeground1)" : "var(--colorNeutralForeground1)",
-    fontFamily: "ui-monospace, Consolas, monospace",
+    fontFamily: "var(--luxe-font-monospace)",
     fontSize: strong ? 17 : 13,
     fontWeight: 900,
   };
@@ -15197,7 +15331,7 @@ const hsTargetTermTitleStyle: CSSProperties = {
 
 const hsTargetTermTitleValueStyle: CSSProperties = {
   color: "var(--colorNeutralForeground1)",
-  fontFamily: "ui-monospace, Consolas, monospace",
+  fontFamily: "var(--luxe-font-monospace)",
   fontWeight: 900,
 };
 
@@ -15236,7 +15370,7 @@ const hsTargetTermEquationStyle: CSSProperties = {
 
 const hsTargetTermFormulaStyle: CSSProperties = {
   color: "var(--colorNeutralForeground3)",
-  fontFamily: "ui-monospace, Consolas, monospace",
+  fontFamily: "var(--luxe-font-monospace)",
   fontSize: 11,
   overflow: "hidden",
   textOverflow: "ellipsis",
@@ -15245,7 +15379,7 @@ const hsTargetTermFormulaStyle: CSSProperties = {
 
 const hsTargetTermValueStyle: CSSProperties = {
   color: "var(--colorBrandForeground1)",
-  fontFamily: "ui-monospace, Consolas, monospace",
+  fontFamily: "var(--luxe-font-monospace)",
   fontSize: 18,
   fontWeight: 900,
 };
@@ -15271,7 +15405,7 @@ function nsLowBndRangeStyle(clamped: boolean): CSSProperties {
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
     color: clamped ? "var(--colorPaletteRedForeground1)" : "var(--colorNeutralForeground3)",
-    fontFamily: "ui-monospace, Consolas, monospace",
+    fontFamily: "var(--luxe-font-monospace)",
     fontSize: 11,
     fontWeight: 800,
   };
@@ -15284,7 +15418,7 @@ const nsTargetDerivedThdStyle: CSSProperties = {
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
   color: "var(--colorNeutralForeground3)",
-  fontFamily: "ui-monospace, Consolas, monospace",
+  fontFamily: "var(--luxe-font-monospace)",
   fontSize: 11,
   fontWeight: 800,
 };
@@ -15329,7 +15463,7 @@ function hsTargetMetricRowStyle(kind: "cwv" | "thd" | "y" | "wet", missing: bool
     background,
     boxShadow: "0 1px 0 color-mix(in srgb, var(--colorNeutralForeground1) 6%, transparent), inset 0 1px 0 color-mix(in srgb, var(--colorNeutralForeground1) 10%, transparent)",
     color: valueColor,
-    fontFamily: "ui-monospace, Consolas, monospace",
+    fontFamily: "var(--luxe-font-monospace)",
     fontSize: 11,
     fontWeight: 800,
   };
@@ -15344,7 +15478,7 @@ function hsTargetContributionStyle(active: boolean): CSSProperties {
     minWidth: 0,
     paddingTop: 2,
     color: active ? "var(--colorNeutralForeground1)" : "var(--colorNeutralForeground3)",
-    fontFamily: "ui-monospace, Consolas, monospace",
+    fontFamily: "var(--luxe-font-monospace)",
     fontSize: 12,
     fontWeight: 900,
   };
@@ -15626,7 +15760,7 @@ function nsNorTParamValueCellInputStyle(editable: boolean): CSSProperties {
     outline: "none",
     background: "transparent",
     color: "inherit",
-    fontFamily: "ui-monospace, Consolas, monospace",
+    fontFamily: "var(--luxe-font-monospace)",
     fontSize: 12,
     fontWeight: "inherit",
     textAlign: "center",
@@ -15680,7 +15814,7 @@ function nsNorTRowHeaderStyle(_strong: boolean): CSSProperties {
     borderBottom: nsNorTCurveTableBorder,
     background: nsCardPalette.labelBackground,
     color: nsCardPalette.labelForeground,
-    fontFamily: "ui-monospace, Consolas, monospace",
+    fontFamily: "var(--luxe-font-monospace)",
     fontSize: 11,
     fontWeight: 650,
   };
@@ -16000,7 +16134,7 @@ function nsNorTCellInputStyle(editable: boolean, active: boolean, variant: "axis
     outline: "none",
     background: "transparent",
     color: "inherit",
-    fontFamily: "ui-monospace, Consolas, monospace",
+    fontFamily: "var(--luxe-font-monospace)",
     fontSize: variant === "curve" ? 11 : 11,
     fontWeight: active ? 700 : 500,
     textAlign: "center",
@@ -16308,7 +16442,7 @@ const nsProbabilityCurveEditorLabelStyle: CSSProperties = {
   borderBottom: "1px solid color-mix(in srgb, var(--colorNeutralStroke2) 56%, transparent)",
   background: "color-mix(in srgb, var(--colorNeutralForeground1) 3%, var(--colorNeutralBackground1))",
   color: "var(--colorNeutralForeground2)",
-  fontFamily: "ui-monospace, Consolas, monospace",
+  fontFamily: "var(--luxe-font-monospace)",
   fontSize: 10,
   fontWeight: 850,
   textTransform: "none",
@@ -16347,7 +16481,7 @@ function nsProbabilityCurveEditorInputStyle(editable: boolean): CSSProperties {
     outline: "none",
     background: "transparent",
     color: editable ? "var(--colorNeutralForeground1)" : "var(--colorNeutralForegroundDisabled)",
-    fontFamily: "ui-monospace, Consolas, monospace",
+    fontFamily: "var(--luxe-font-monospace)",
     fontSize: 10,
     fontWeight: 800,
     textAlign: "center",
@@ -16417,7 +16551,7 @@ const nsDtPanelStyle: CSSProperties = {
 
 const nsDtSummaryTextStyle: CSSProperties = {
   color: "var(--colorBrandForeground1)",
-  fontFamily: "ui-monospace, Consolas, monospace",
+  fontFamily: "var(--luxe-font-monospace)",
   fontSize: 13,
   fontWeight: 600,
 };
@@ -16606,7 +16740,7 @@ function hsWeightSheetStyle(midCount: number): CSSProperties {
     boxSizing: "border-box",
     background: "var(--colorNeutralBackground1)",
     boxShadow: "0 1px 2px color-mix(in srgb, var(--colorNeutralForeground1) 6%, transparent)",
-    fontFamily: "ui-monospace, Consolas, monospace",
+    fontFamily: "var(--luxe-font-monospace)",
     fontSize: 10,
     lineHeight: 1.15,
   };
@@ -16798,7 +16932,7 @@ function hsDarkAreaGridStyle(columnCount: number, headerExtraRows = 0, dataRowCo
     border: HS_WEIGHT_FRAME_BORDER,
     borderRadius: "0 0 11px 11px",
     background: "var(--colorNeutralBackground1)",
-    fontFamily: "ui-monospace, Consolas, monospace",
+    fontFamily: "var(--luxe-font-monospace)",
     fontSize: compact ? 10 : 11,
     lineHeight: 1.1,
   };
@@ -16882,7 +17016,7 @@ const hsYSummaryStyle: CSSProperties = {
   padding: "0 12px 10px",
   borderBottom: "1px solid var(--colorNeutralStroke2)",
   color: "var(--colorBrandForeground1)",
-  fontFamily: "ui-monospace, Consolas, monospace",
+  fontFamily: "var(--luxe-font-monospace)",
   fontSize: 12,
   fontWeight: 700,
 };
@@ -17110,9 +17244,11 @@ const hsYClipConversionTitleStyle: CSSProperties = {
   fontWeight: 700,
 };
 
+const HS_Y_CLIP_CONVERSION_BORDER = "1px solid var(--colorNeutralStroke2)";
+
 const hsYClipConversionLabelStyle: CSSProperties = {
   padding: "4px 6px",
-  borderBottom: HS_WEIGHT_GRID_BORDER,
+  borderBottom: HS_Y_CLIP_CONVERSION_BORDER,
   color: "var(--colorNeutralForeground2)",
   fontSize: 10,
   fontWeight: 700,
@@ -17127,13 +17263,13 @@ const hsYClipConversionTableWrapStyle: CSSProperties = {
 
 const hsYClipConversionGridStyle: CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "minmax(70px, 0.8fr) minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.2fr)",
+  gridTemplateColumns: "minmax(48px, 0.55fr) minmax(130px, 1.55fr) minmax(84px, 1fr) minmax(88px, 1.05fr) minmax(50px, 0.6fr)",
   minWidth: 0,
 };
 
 const hsYClipConversionHeaderCellStyle: CSSProperties = {
   padding: "4px 5px",
-  borderBottom: HS_WEIGHT_MAJOR_BORDER,
+  borderBottom: HS_Y_CLIP_CONVERSION_BORDER,
   color: "var(--colorNeutralForeground2)",
   fontSize: 10,
   fontWeight: 700,
@@ -17144,7 +17280,7 @@ const hsYClipConversionHeaderCellStyle: CSSProperties = {
 
 const hsYClipConversionValueStyle: CSSProperties = {
   padding: "4px 5px",
-  borderBottom: `1px solid var(--colorNeutralStroke2)`,
+  borderBottom: HS_Y_CLIP_CONVERSION_BORDER,
   color: "var(--colorNeutralForeground1)",
   fontFamily: "var(--font-family-formula-expression, ui-monospace, Consolas, monospace)",
   fontVariantNumeric: "tabular-nums",
@@ -17159,6 +17295,11 @@ const hsYClipConversionPseudoStyle: CSSProperties = {
   ...hsYClipConversionValueStyle,
   color: "var(--colorBrandForeground1)",
   fontWeight: 800,
+};
+
+const hsYClipConversionOeStyle: CSSProperties = {
+  ...hsYClipConversionValueStyle,
+  textAlign: "center",
 };
 
 const hsYBrightTablesStyle: CSSProperties = {
@@ -17353,7 +17494,7 @@ function compactReadoutStyle(fillHeight: boolean): CSSProperties {
     border: "1px solid var(--colorNeutralStroke2)",
     borderRadius: 6,
     background: "var(--colorNeutralBackground1)",
-    fontFamily: "ui-monospace, Consolas, monospace",
+    fontFamily: "var(--luxe-font-monospace)",
     overflow: "hidden",
   };
 }
@@ -17405,7 +17546,7 @@ function metricButtonStyle(active: boolean, pressed: boolean, hovered: boolean, 
       : active
         ? "var(--colorBrandForeground1)"
         : "var(--colorNeutralForeground1)",
-    fontFamily: "ui-monospace, Consolas, monospace",
+    fontFamily: "var(--luxe-font-monospace)",
     cursor: disabled ? "not-allowed" : clickable ? "pointer" : "default",
     overflow: "hidden",
     transform: pressed ? "scale(0.985)" : "scale(1)",
@@ -17541,7 +17682,7 @@ const thresholdInputStyle: CSSProperties = {
   padding: "0 6px 0 8px",
   background: "transparent",
   color: "inherit",
-  fontFamily: "ui-monospace, Consolas, monospace",
+  fontFamily: "var(--luxe-font-monospace)",
   fontSize: 13,
   fontWeight: 800,
 };
@@ -17761,7 +17902,7 @@ const bindingPathInputStyle: CSSProperties = {
   outline: "none",
   background: "var(--colorNeutralBackground2)",
   color: "var(--colorNeutralForeground1)",
-  fontFamily: "ui-monospace, Consolas, monospace",
+  fontFamily: "var(--luxe-font-monospace)",
   fontSize: 11,
 };
 
@@ -17791,7 +17932,7 @@ const bindingValuesStyle: CSSProperties = {
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
   color: "var(--colorNeutralForeground3)",
-  fontFamily: "ui-monospace, Consolas, monospace",
+  fontFamily: "var(--luxe-font-monospace)",
   fontSize: 10,
 };
 
@@ -17871,7 +18012,7 @@ const thresholdTableStyle: CSSProperties = {
   border: "1px solid color-mix(in srgb, var(--colorNeutralStroke2) 78%, transparent)",
   borderRadius: 10,
   background: "var(--colorNeutralBackground1)",
-  fontFamily: "ui-monospace, Consolas, monospace",
+  fontFamily: "var(--luxe-font-monospace)",
   fontSize: 11,
   textAlign: "center",
 };
@@ -17899,7 +18040,7 @@ function mtwvHeatmapGridStyle(columnCount: number): CSSProperties {
     border: "1px solid color-mix(in srgb, var(--colorNeutralStroke2) 78%, transparent)",
     borderRadius: 10,
     background: "var(--colorNeutralBackground1)",
-    fontFamily: "ui-monospace, Consolas, monospace",
+    fontFamily: "var(--luxe-font-monospace)",
     fontSize: compact ? 10 : 11,
   };
 }
@@ -18284,7 +18425,7 @@ const ablRowLabelStyle: CSSProperties = {
   gap: 0,
   minWidth: 0,
   color: "var(--colorNeutralForeground1)",
-  fontFamily: "ui-monospace, Consolas, monospace",
+  fontFamily: "var(--luxe-font-monospace)",
   fontSize: 13,
   fontWeight: 850,
   overflowWrap: "anywhere",
@@ -18308,7 +18449,7 @@ const ablValueBoxStyle: CSSProperties = {
   borderRadius: 6,
   background: "color-mix(in srgb, var(--colorBrandBackground2) 22%, var(--colorNeutralBackground3))",
   color: "var(--colorBrandForeground1)",
-  fontFamily: "ui-monospace, Consolas, monospace",
+  fontFamily: "var(--luxe-font-monospace)",
   fontSize: 12,
   fontWeight: 850,
   lineHeight: "26px",
@@ -18529,7 +18670,7 @@ function faceProbTableStyle(columnCount: number, hasAxisHeader = false): CSSProp
     borderRadius: 0,
     overflow: "hidden",
     background: "var(--colorNeutralBackground1)",
-    fontFamily: "ui-monospace, Consolas, monospace",
+    fontFamily: "var(--luxe-font-monospace)",
     fontSize: `clamp(8px, 2.2cqw, ${normalizedColumnCount > 12 ? 10 : normalizedColumnCount > 9 ? 11 : 12}px)`,
   };
 }
@@ -18670,7 +18811,7 @@ const faceMetricGroupTitleStyle: CSSProperties = {
 const faceMetricSourceStyle: CSSProperties = {
   minWidth: 0,
   color: "var(--colorNeutralForeground3)",
-  fontFamily: "ui-monospace, Consolas, monospace",
+  fontFamily: "var(--luxe-font-monospace)",
   fontSize: 11,
   fontWeight: 600,
   lineHeight: "16px",
@@ -18742,7 +18883,7 @@ function faceBvDrTableStyle(columnCount: number): CSSProperties {
     borderRadius: 0,
     overflow: "hidden",
     background: "var(--colorNeutralBackground1)",
-    fontFamily: "ui-monospace, Consolas, monospace",
+    fontFamily: "var(--luxe-font-monospace)",
     fontSize: normalizedColumnCount > 8 ? 10 : 11,
   };
 }
@@ -18857,7 +18998,7 @@ const sourceSectionTitleStyle: CSSProperties = {
 const sourceSectionSubtitleStyle: CSSProperties = {
   flex: "0 0 auto",
   color: "var(--colorNeutralForeground2)",
-  fontFamily: "ui-monospace, Consolas, monospace",
+  fontFamily: "var(--luxe-font-monospace)",
   fontSize: 11,
   fontWeight: 600,
 };
@@ -18886,7 +19027,7 @@ const labelStyle: CSSProperties = {
   whiteSpace: "normal",
   overflowWrap: "anywhere",
   color: "var(--colorNeutralForeground1)",
-  fontFamily: "ui-monospace, Consolas, monospace",
+  fontFamily: "var(--luxe-font-monospace)",
   fontSize: 12,
   lineHeight: "18px",
 };
@@ -18901,7 +19042,7 @@ const valueBoxStyle: CSSProperties = {
   borderRadius: 2,
   background: "var(--colorNeutralBackground3)",
   color: "var(--colorNeutralForeground1)",
-  fontFamily: "ui-monospace, Consolas, monospace",
+  fontFamily: "var(--luxe-font-monospace)",
   fontSize: 12,
   lineHeight: "28px",
 };

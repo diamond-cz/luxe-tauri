@@ -525,7 +525,7 @@ test('monospaced tooltip styling is opt-in and leaves ordinary tooltips unchange
     theme: { background: 'var(--colorNeutralBackground1)', borderColor: 'var(--colorNeutralStroke2)', color: 'var(--colorNeutralForeground1)', boxShadow: 'none' },
     wrap: true, maxWidth: 720 };
   const formula = TooltipPortal({ ...props, monospace: true });
-  assert.match(formula.props.style.fontFamily, /Consolas.*monospace/);
+  assert.equal(formula.props.style.fontFamily, 'var(--luxe-font-monospace)');
   assert.equal(formula.props.style.fontVariantNumeric, 'tabular-nums');
   assert.match(formula.props.className, /text-xs leading-5/);
   assert.equal(formula.props.style.whiteSpace, 'pre-wrap');
@@ -848,27 +848,63 @@ test('HS Pseudo_Y image projection converts OE into the table axis and rejects m
   assert.equal(hsYPseudoImagePoint('no-delta.toml', 0, { AE_TAG_OEV6_Final_OE: '0' }, false).clip, 0);
 });
 
-test('HS Pseudo_Y scatter selects the nearest BV/Clip image and forwards toggle and focus', () => {
-  const selected = [], hovered = [];
-  const { HsYPseudoScatter } = loadSelected(chartPath, ['HsYPseudoScatter'], {
-    useTranslation: () => ({ t }), useMemo: fn => fn(), useState: () => ['a.toml', path => hovered.push(path)],
+test('HS Pseudo_Y scatter maps BV/Clip values to table cells and selects nearest points', () => {
+  const { hsYPseudoScatterPoints, nearestFaceScatterPoint } = loadSelected(chartPath,
+    ['hsYPseudoScatterPoints', 'nearestFaceScatterPoint']);
+  const points = hsYPseudoScatterPoints([
+    { path: 'a.toml', bv: -1000, clip: 4, deltaY: 105, selected: false },
+    { path: 'b.toml', bv: 8000, clip: 200, deltaY: 200, selected: true },
+  ], [-1000, 8000], [4, 200]);
+  assert.deepEqual(points.map(({ x, y, selected, dr }) => ({ x, y, selected, dr })), [
+    { x: 25, y: 25, selected: false, dr: 4 },
+    { x: 75, y: 75, selected: true, dr: 200 },
+  ]);
+  assert.equal(nearestFaceScatterPoint(points, 25, 25, 800, 500).path, 'a.toml');
+  assert.equal(nearestFaceScatterPoint(points, 50, 50, 800, 500), null);
+  const chartSource = readFileSync(new URL(chartPath, import.meta.url), 'utf8');
+  const table = chartSource.slice(chartSource.indexOf('function HsYPseudoTable('));
+  assert.match(table, /className=\{showScatter \? "hs-y-pseudo-scatter-grid"/);
+  assert.match(table, /gridRow: `3 \/ \$\{3 \+ rows\.length\}`/);
+  assert.match(table, /onClickCapture=\{showScatter \?/);
+  assert.match(table, /face-bv-dr-scatter-canvas/);
+  assert.doesNotMatch(table, /<HsYPseudoScatter/);
+});
+
+test('HS Pseudo_Y hover stays in the caption and the conversion table preserves source precision rules', () => {
+  const { hsYFormatOeClipPair } = loadSelected(chartPath, ['hsYFormatOeClipPair'], {
+    formatComputedNumber: value => String(value),
   });
-  const tree = HsYPseudoScatter({
-    points: [{ path: 'a.toml', bv: -1000, clip: 4, deltaY: 105, selected: false },
-      { path: 'b.toml', bv: 8000, clip: 200, deltaY: 200, selected: true }],
-    rowAxis: [-1000, 8000], columnAxis: [4, 200], loading: false, failed: false,
-    onSelectImages: (paths, options) => selected.push({ paths, options }),
-  });
-  const svg = nodesOfType(tree, 'svg')[0];
-  const event = { currentTarget: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 160 }) },
-    clientX: 200, clientY: 40, ctrlKey: true, metaKey: false };
-  svg.props.onPointerMove(event);
-  assert.deepEqual(hovered, ['a.toml']);
-  svg.props.onClick(event);
-  assert.deepEqual(selected, [{ paths: ['a.toml'], options: { toggle: true, focusPath: 'a.toml' } }]);
-  svg.props.onClick({ ...event, clientX: 400, clientY: 80 });
-  assert.equal(selected.length, 1);
-  assert.equal(nodesOfType(tree, 'path').length, 2);
+  assert.equal(hsYFormatOeClipPair(31292, 312.92), '31292(313%)');
+  assert.equal(hsYFormatOeClipPair(31292.5, 312.925), '31293(313%)');
+  assert.equal(hsYFormatOeClipPair(NaN, 12), '-');
+  const { hsYClipConversionHeaderCellStyle, hsYClipConversionGridStyle, hsYClipConversionLabelStyle,
+    hsYClipConversionValueStyle, hsYClipConversionOeStyle } = loadSelected(chartPath,
+    ['hsYClipConversionHeaderCellStyle', 'hsYClipConversionGridStyle', 'hsYClipConversionLabelStyle', 'hsYClipConversionValueStyle', 'hsYClipConversionOeStyle']);
+  assert.equal(hsYClipConversionOeStyle.textAlign, 'center');
+  assert.equal(hsYClipConversionHeaderCellStyle.borderBottom, '1px solid var(--colorNeutralStroke2)');
+  assert.equal(hsYClipConversionLabelStyle.borderBottom, hsYClipConversionHeaderCellStyle.borderBottom);
+  assert.equal(hsYClipConversionValueStyle.borderBottom, hsYClipConversionHeaderCellStyle.borderBottom);
+  assert.equal(hsYClipConversionLabelStyle.whiteSpace, 'nowrap');
+  assert.equal(hsYClipConversionGridStyle.gridTemplateColumns,
+    'minmax(48px, 0.55fr) minmax(130px, 1.55fr) minmax(84px, 1fr) minmax(88px, 1.05fr) minmax(50px, 0.6fr)');
+
+  const source = readFileSync(new URL(chartPath, import.meta.url), 'utf8');
+  const table = source.slice(source.indexOf('function HsYPseudoTable('));
+  assert.match(table, /role="status" aria-live="polite"/);
+  assert.match(table, /BV \$\{formatComputedNumber\(hoveredScatterPoint\.bv\)\} \/ Clip%.*ΔY/);
+  assert.match(table, /\[t\("hs_y\.clip_formula_source"\), "Final_LTM_OE\(Clip%\)", "Pseudo Delta-Y", "GreenS Delta-Y", "BT_Y"\]/);
+  assert.match(table, /hsYClipConversionHeaderCellStyle, whiteSpace: "nowrap"/);
+  assert.match(table, /value: formatComputedNumber\(finalY\.greenSuppressDelta\)/);
+  assert.match(table, /value: formatOneDecimalNumber\(finalY\.parameterBtFinalY\)/);
+  assert.doesNotMatch(table, /face-bv-dr-scatter-tooltip/);
+
+  const localeDir = new URL('../src-tauri/resources/translations/', import.meta.url);
+  for (const locale of ['zh_CN', 'zh_TW', 'en_US', 'ja_JP', 'tr_TR']) {
+    const messages = JSON.parse(readFileSync(new URL(`${locale}.json`, localeDir), 'utf8'));
+    assert.ok(messages['hs_y.clip_conversion_exif'], `${locale} has the conversion EXIF label`);
+  }
+  const chinese = JSON.parse(readFileSync(new URL('zh_CN.json', localeDir), 'utf8'));
+  assert.equal(chinese['hs_y.clip_conversion_exif'], 'EXIF数值');
 });
 
 test('HS Pseudo_Y count cells select hit images and block loading or failed results', () => {
@@ -968,12 +1004,12 @@ test('HS Y card shows EXIF values, pending parameter results and requested range
 
 test('HS Y GreenS Delta-Y is reused for Final_Y parameter result', () => {
   const styleNames = [
-    'hsYRangeCardStyle', 'hsYSubcardTitleStyle', 'hsYFinalTableStyle', 'hsYFinalHeaderStyle', 'hsYFinalParameterStyle',
+    'hsYRangeCardStyle', 'hsYSubcardTitleStyle', 'hsYFinalComparisonTitleStyle', 'hsYFinalTableStyle', 'hsYFinalHeaderStyle', 'hsYFinalParameterStyle',
     'hsYFinalLabelStyle', 'hsYReadOnlyCellStyle', 'hsYMechanismHeaderStyle', 'hsYMechanismHelpButtonStyle',
     'hsYFinalGroupedTintedParameterStyle', 'hsYFinalGroupedTintedLabelStyle', 'hsYFinalGroupedTintedCellStyle',
     'hsYFinalGroupedPlainParameterStyle', 'hsYFinalGroupedPlainLabelStyle', 'hsYFinalGroupedPlainCellStyle', 'hsYFinalMergedInputStyle',
   ];
-  const { HsYFinalComparisonTable } = loadSelected(chartPath, ['HsYFinalComparisonTable'], {
+  const { HsYFinalComparisonTable, hsYFinalYComparison } = loadSelected(chartPath, ['HsYFinalComparisonTable', 'hsYFinalYComparison'], {
     ...Object.fromEntries(styleNames.map(name => [name, {}])),
     useTranslation: () => ({ t }),
     parseFiniteNumber: value => value == null || value === '' ? NaN : Number(value),
@@ -989,14 +1025,17 @@ test('HS Y GreenS Delta-Y is reused for Final_Y parameter result', () => {
     AE_TAG_HSV6_BT_FINAL_Y: '6525',
     AE_TAG_OEV6_Final_OE: '8316', AE_TAG_OEV6_RGBMax_OE: '8400', AE_TAG_OEV6_LTM_OE: '0',
   };
-  const table = HsYFinalComparisonTable({ tomlData: data, source: null, pseudoDelta: 1621, editing: {} });
+  const finalY = hsYFinalYComparison(data, 1621);
+  const table = HsYFinalComparisonTable({ tomlData: data, source: null, finalY, editing: {} });
   const rows = nodesOfType(table, 'div').filter(node => node.props.role === 'row');
   const deltaRow = rows.find(node => visibleText(node).includes('GreenS Delta-Y'));
   const finalRow = rows.find(node => visibleText(node).includes('HSV6_BT_Final_Y'));
   assert.equal(visibleText(deltaRow), 'GreenS Delta-Y817817');
   assert.equal(visibleText(finalRow), 'HSV6_BT_Final_Y65256530.0');
 
-  const missing = HsYFinalComparisonTable({ tomlData: { ...data, AE_TAG_HSV6_BT_FINAL_Y: undefined }, source: null, pseudoDelta: 1621, editing: {} });
+  const missingData = { ...data, AE_TAG_HSV6_BT_FINAL_Y: undefined };
+  const missing = HsYFinalComparisonTable({ tomlData: missingData, source: null,
+    finalY: hsYFinalYComparison(missingData, 1621), editing: {} });
   const missingFinalRow = nodesOfType(missing, 'div').find(node => node.props.role === 'row' && visibleText(node).includes('HSV6_BT_Final_Y'));
   assert.equal(visibleText(missingFinalRow), 'HSV6_BT_Final_Y--');
 });

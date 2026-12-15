@@ -115,7 +115,7 @@ export function ImageSplitMode({ entry, schema, tomlData, hideImage = false }: P
     const observer = new ResizeObserver(draw);
     observer.observe(canvas);
     const themeObserver = new MutationObserver(draw);
-    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style"] });
     return () => {
       observer.disconnect();
       themeObserver.disconnect();
@@ -156,7 +156,7 @@ export function ImageSplitMode({ entry, schema, tomlData, hideImage = false }: P
       <Panel defaultSize={hideImage ? 54 : 38} minSize={24}>
         <div className="h-full w-full overflow-auto p-3">
           <table className="w-full text-xs"
-                 style={{ fontFamily: "ui-monospace, monospace" }}>
+                 style={{ fontFamily: "var(--luxe-font-monospace)" }}>
             <tbody>
               {(items as Array<{ label: string; toml_key: string }>).map((it, i) => (
                 <tr key={`${it.label}-${i}`}
@@ -358,7 +358,7 @@ function drawHistogramLabels(
   height: number,
 ) {
   ctx.fillStyle = palette.label;
-  ctx.font = "10px 'Segoe UI', sans-serif";
+  ctx.font = `10px ${getComputedStyle(document.documentElement).getPropertyValue("--luxe-font-interface").trim() || "sans-serif"}`;
   ctx.textBaseline = "bottom";
   for (const tick of HISTOGRAM_TICKS) {
     const x = plot.left + (tick / 255) * plotWidth;

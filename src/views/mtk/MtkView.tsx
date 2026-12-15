@@ -333,7 +333,7 @@ function ParsedSummary({ parsed }: { parsed: ParseResult }) {
            background:  "var(--colorNeutralBackground3)",
            borderColor: "var(--colorNeutralStroke2)",
            color:       "var(--colorNeutralForeground2)",
-           fontFamily:  "ui-monospace, SFMono-Regular, Consolas, monospace",
+           fontFamily: "var(--luxe-font-monospace)",
          }}>
       <div>变量：{parsed.var_type} {parsed.var_name}</div>
       <div>路径：{parsed.file}</div>

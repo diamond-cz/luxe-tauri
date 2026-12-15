@@ -76,8 +76,15 @@ export interface Settings {
   theme:          "dark" | "light" | "system" | string;
   scale:          number;       // percent, 50..=200
   cache_path:     string;
+  font_family:    string;
+  monospace_font_family: string;
   auto_update:    boolean;
   update_notify:  boolean;
+}
+
+export interface SystemFont {
+  family: string;
+  fixed_width: boolean;
 }
 
 export interface Shortcuts {

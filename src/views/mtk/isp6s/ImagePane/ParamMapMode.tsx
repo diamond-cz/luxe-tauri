@@ -347,7 +347,7 @@ function SourcePathBreadcrumb({ path }: { path: string }) {
   return (
     <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden"
       aria-label={`当前参数文件：${path || "未加载"}`}
-      style={{ fontFamily: '"Cascadia Code", "Cascadia Mono", Consolas, monospace', fontVariantNumeric: "tabular-nums" }}>
+      style={{ fontFamily: "var(--luxe-font-monospace)", fontVariantNumeric: "tabular-nums" }}>
       <Folder24Regular className="mr-1 h-4 w-4 shrink-0"
         style={{ color: "var(--colorNeutralForeground3)" }} aria-hidden="true" />
       {directoryParts.length === 0

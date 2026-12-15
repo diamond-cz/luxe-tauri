@@ -4,6 +4,7 @@ import {
   createLightTheme,
   Theme,
 } from "@fluentui/react-components";
+import { interfaceFontStack, monospaceFontStack } from "./fonts";
 
 // Brand ramp generated to roughly match LUXE's purple. Refined in M6.
 export const luxeBrand: BrandVariants = {
@@ -38,14 +39,11 @@ export const luxeLightTheme: Theme = {
   colorSubtleBackgroundSelected: "#E7E3F2",
 };
 
-/** Resolve the persisted theme key ("dark" | "light" | "system") to a Theme. */
-export function pickTheme(key: string): Theme {
-  if (key === "light") return luxeLightTheme;
-  if (key === "system") {
-    return typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-color-scheme: dark)").matches
-      ? luxeDarkTheme
-      : luxeLightTheme;
-  }
-  return luxeDarkTheme;
+/** Resolve persisted theme and interface font into a Fluent UI theme. */
+export function pickTheme(key: string, interfaceFont = "", monospaceFont = ""): Theme {
+  const base = key === "light" ? luxeLightTheme : key === "system"
+    ? typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches
+      ? luxeDarkTheme : luxeLightTheme
+    : luxeDarkTheme;
+  return { ...base, fontFamilyBase: interfaceFontStack(interfaceFont), fontFamilyMonospace: monospaceFontStack(monospaceFont) };
 }

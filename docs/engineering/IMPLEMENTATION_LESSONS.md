@@ -5213,3 +5213,88 @@ Edge headless夹具使用实际完整ChartMapMode/主题/Dnd，仅模拟IPC和�
 **验证**
 
 - `npm run typecheck`、Node 22.24.0 执行 `node --test --test-reporter=dot scripts/face-link-target.test.mjs` 与 `git diff --check` 均通过；未运行 Tauri/WebView2。
+
+### 2026-12-15：BT Pseudo_Y 散点叠加到参数网格
+
+**亮点**
+
+- BT Pseudo_Y 的散点按钮现复用 Face `fd_th_tbl` 的 Canvas 图层叠加模式：按 BV/Clip% 轴插值定位点，叠加在数值网格区域，选中图片使用品牌色、未选中图片使用黄色；最近点悬浮显示 BV/Clip%/ΔY，点击最近点选择图片，Ctrl/Meta 点击切换选择。
+- Canvas 只在散点模式启用且轴有效时挂载，尺寸由局部 `ResizeObserver` 更新并在卸载时断开；不再把额外 SVG 散点图作为表格底部行，移除旧独立图表实现。
+
+**痛点**
+
+- 旧散点图插入表格下方并使用独立坐标区，无法像 `fd_th_tbl` 在对应表格网格内呈现点位，且额外撑高卡片。
+
+**闭坑**
+
+- 表格覆盖层必须跨越数据网格行并排除 caption、BV/Clip 轴标题行和行标签列；指针坐标以覆盖层自身尺寸映射，避免包含轴标题偏移。Canvas 观察器必须随模式关闭或组件卸载清理。
+
+**验证**
+
+- `npm run typecheck`、Node 22.24.0 执行 `node --test --test-reporter=dot scripts/face-link-target.test.mjs` 与 `git diff --check` 均通过；未启动 Tauri/WebView2，散点叠加和选择交互需桌面验收。
+
+### 2026-12-15：BT Pseudo_Y 状态行与换算字段扩展
+
+**亮点**
+
+- 散点悬浮 BV/Clip%/ΔY 从点旁浮动框移至 BT Pseudo_Y 标题左侧单行状态，移除覆盖表格数值的 tooltip。
+- 换算表将 Final_LTM_OE 与 Clip% 合并显示为 `OE(Clip%)`，两数各自四舍五入到整数；Pseudo Delta-Y 仍按原 EXIF 整数、参数一位小数格式。新增 GreenS Delta-Y 与 BT_Y，复用 Final 对照表的 Green Suppress 和 BT Final 计算；EXIF 行标签使用五语种新 key，简体为“EXIF数值”。
+- 换算表标题行和两条数据分隔线统一为 1px 主题边框；Node 测试覆盖四舍五入、列映射、hover 状态行及五语言键存在性。
+
+**痛点**
+
+- 散点 tooltip 会遮挡 BT Pseudo_Y 单元格值；旧换算表独立显示 OE/Clip 两列，且没有 GreenS Delta-Y、BT_Y 对照。
+
+**闭坑**
+
+- 参数侧 BT_Y 应按 `BT_ORIG_Y + Pseudo Delta-Y + (EXIF BT_Final_Y - EXIF BT_OECORR_Y)` 复用左侧表格算法；参数 GreenS Delta-Y 当前与 EXIF GreenS Delta-Y相同。新标签必须同步五种语言；小数格式只针对 OE/Clip 列取整，Pseudo Delta-Y 沿用已有精度规则。
+
+**验证**
+
+- `npm run typecheck`、Node 22.24.0 执行 `node --test --test-reporter=dot scripts/face-link-target.test.mjs` 和 `git diff --check` 均通过；未启动 Tauri/WebView2，桌面排版和 hover 状态仍需验收。
+
+### 2026-12-15：BT Pseudo_Y 换算表长标题保持单行
+
+**亮点**
+
+- 可见换算表改为按字段语义分配五列：来源 48px 起、Final_LTM_OE(Clip%) 130px 起、其余三列分别按短标题分配空间；标题和 EXIF/参数来源标签使用 nowrap，避免长 OE/Clip 标题折行并增加表头高度。
+
+**痛点**
+
+- 五列等比例分配宽度时，Final_LTM_OE(Clip%) 标题宽度不足而换成两行，挤压相邻数据列并增加表格首行高度。
+
+**闭坑**
+
+- 混合技术字段的表格不可平均分列；为最长标题设置明确最小宽度，并给短字段缩小轨道，同时检验来源标签在窄列内不折行。
+
+**验证**
+
+- `npm run typecheck`、Node 22.24.0 执行 `node --test --test-reporter=dot scripts/face-link-target.test.mjs` 与 `git diff --check` 均通过；未运行 Tauri/WebView2，目标窗口下的单行效果仍需桌面截图确认。
+
+### 2026-12-15：应用界面/等宽字体设置与 OE 数据居中
+
+**亮点**
+
+- 通用设置新增 `FontSettings.tsx`：字体搜索、右侧预览、应用/取消和分别恢复默认；Fluent Dialog 管理模态焦点，颜色使用现有主题令牌。新增五语言资源。
+- `src/theme/fonts.ts` 统一家族转义、界面/等宽回退栈及 fixed-pitch 筛选；App 与列设置窗口应用相同偏好。源码、公式、Normal/Face 表、数值网格、提示及 Tailwind 字体接入变量，避免固定字体屏蔽用户选择。Canvas 直方图标签和图片列表文字宽度缓存同步字体变化。
+- `settings.font_family` / `settings.monospace_font_family` 经现有串行设置接口保存；旧 TOML 缺失字段默认为空字符串。系统字体通过 `list_system_fonts` blocking 任务枚举，最多返回 4096 个家族名称和字宽属性，完成即释放原生 GDI DC；列表关闭释放引用并隔离迟到结果，不缓存字体二进制。
+- HS Y 换算表两行的 Final_LTM_OE(Clip%) 数值使用专属居中样式，其他列格式保持原值。
+
+**痛点**
+
+- 原界面、源码和公式存在多处固定家族，仅修改 body 无法影响 Fluent 控件和内联字体。使用统一令牌代替逐个页面设置不同的用户偏好。
+- GDI `TMPF_FIXED_PITCH` 位含义反向，未置位才为固定字宽；若直接按标志名判断会错误过滤列表。配置保存失败必须留在弹窗显示错误，不能先应用后静默吞掉异常。
+- 浏览器组件验收使用模拟 IPC；本机没有编译新的 Tauri 接口，因此原生字体列表与重启后 TOML 恢复尚未实测。
+
+**闭坑**
+
+- 新字体只通过 `src/theme/fonts.ts` 构造回退栈；需要定制局部字体的预览区不得被全局样式属性选择器强制覆盖。字体字段的新增/重置同时检查 Rust schema、前端默认值与串行保存逻辑。
+- Windows 字体枚举仅由设置弹窗按需请求，使用 `DEFAULT_CHARSET` 且剔除竖排 `@` 家族；关闭后不将进行中结果重新写回列表。
+- 新增 Rust 命令同步注册 `commands/mod.rs` / `lib.rs` 和类型化 IPC，核对现有 capability 后无需新增系统权限。旧桌面二进制没有新命令，需 CI 生成新产物才能原生验收。
+
+**验证**
+
+- `npm run typecheck` 通过；Node 22 执行 sync:test 所列全部八个测试文件通过，新增字体搜索、回退、取消/应用/独立重置、保存失败及五语资源测试，现有 HS/Face/Tone/图片/工作区回归通过。
+- `rustfmt --check --edition 2021 src-tauri/src/commands/font_cmds.rs src-tauri/src/config/font_settings_tests.rs` 通过；既有 schema、commands/mod.rs 和 lib.rs 使用 `rustfmt --emit stdout --config skip_children=true` 解析通过。本地未执行 Cargo 或 Tauri 编译/测试；新增旧 TOML 往返和 Windows 枚举测试交 CI。
+- Edge 无头浏览器组件夹具：深浅主题两个字体弹窗共四种组合、应用设置、等宽列表过滤、560×620 小窗口操作区边界检查通过；枚举和保存 IPC 为模拟值。样式截图归档于 `docs/engineering/evidence/FONT_SETTINGS_{DARK,LIGHT}.png`。
+- `git diff --check` 通过；临时浏览器夹具、辅助脚本和隔离浏览器配置目录已清理，仅保留两张样式证据截图。

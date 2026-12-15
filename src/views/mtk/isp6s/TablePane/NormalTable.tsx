@@ -274,7 +274,7 @@ function SheetTable({ children }: { children: ReactNode }) {
       style={{
         borderCollapse: "collapse",
         color: "var(--normal-sheet-text, #202020)",
-        fontFamily: '"Microsoft YaHei", "Segoe UI", Arial, sans-serif',
+        fontFamily: "var(--luxe-font-interface)",
         fontSize: "clamp(8px, 2.2cqw, 12px)",
         tableLayout: "fixed",
         width: "100%",

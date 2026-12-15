@@ -27,7 +27,7 @@ export class ErrorBoundary extends React.Component<
       return (
         <div
           className="h-full w-full overflow-auto p-6 text-sm"
-          style={{ background: "#1b1b1f", color: "#ffb4b4", fontFamily: "monospace" }}
+          style={{ background: "#1b1b1f", color: "#ffb4b4", fontFamily: "var(--luxe-font-monospace)" }}
         >
           <h2 className="mb-2 text-base font-semibold">Render error</h2>
           <div className="mb-3 whitespace-pre-wrap">{this.state.error.message}</div>

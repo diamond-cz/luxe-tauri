@@ -901,7 +901,7 @@ function faceTableStyle(expanded = true, fitWidth = false): CSSProperties {
   return {
     borderCollapse: "collapse",
     color: "var(--normal-sheet-text, #202020)",
-    fontFamily: '"Microsoft YaHei", "Segoe UI", Arial, sans-serif',
+    fontFamily: "var(--luxe-font-interface)",
     fontSize: 12,
     tableLayout: "fixed",
     width: expanded && fitWidth ? "100%" : expanded ? FACE_TABLE_WIDTH : FACE_TABLE_COLUMN_WIDTHS[0],

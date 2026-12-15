@@ -328,7 +328,7 @@ function TooltipTag({
   );
 }
 
-const FONT_FAMILY = `'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif`;
+const FONT_FAMILY = "var(--luxe-font-interface)";
 
 function buildLayout(width: number, height: number): Layout {
   const safeWidth = Math.max(MIN_WIDTH, width);

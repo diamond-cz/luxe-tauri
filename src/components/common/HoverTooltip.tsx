@@ -365,7 +365,7 @@ function TooltipPortal({
         whiteSpace: wrap ? "pre-wrap" : "nowrap",
         wordBreak: wrap ? "break-word" : undefined,
         maxWidth,
-        fontFamily: monospace ? "Consolas, 'Cascadia Mono', 'Courier New', monospace" : undefined,
+        fontFamily: monospace ? "var(--luxe-font-monospace)" : undefined,
         fontVariantNumeric: monospace ? "tabular-nums" : undefined,
         pointerEvents,
       }}

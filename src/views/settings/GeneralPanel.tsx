@@ -9,6 +9,7 @@ import { setActiveLocale } from "@/locales/i18n";
 import type { Settings } from "@/types/ipc";
 import { SectionTitle } from "@/components/settings/SectionTitle";
 import { SettingRow } from "@/components/settings/SettingRow";
+import { FontSettings } from "./FontSettings";
 
 const SCALE_OPTIONS = [90, 100, 110, 125, 150] as const;
 const SELECT_WIDTH = 200;
@@ -144,6 +145,14 @@ export function GeneralPanel() {
             {t("reset", { defaultValue: "重置默认" })}
           </Button>
         </SettingRow>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <SectionTitle title={t("font_section_title")} />
+        <FontSettings settings={settings} onSave={async (next) => {
+          await saveSettings(next);
+          setSettings(next);
+        }} />
       </section>
 
       {/* ────────── 更新 ────────── */}

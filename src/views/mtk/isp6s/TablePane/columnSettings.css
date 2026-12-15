@@ -147,7 +147,7 @@ html.dark .column-settings-row:hover {
   border-color: var(--colorNeutralStroke2);
   background: var(--colorNeutralBackground2);
   color: var(--colorNeutralForeground1);
-  font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  font-family: var(--luxe-font-interface);
 }
 
 .column-settings-help code {
@@ -155,7 +155,7 @@ html.dark .column-settings-row:hover {
   border-radius: 3px;
   background: var(--colorNeutralBackground3);
   color: var(--colorBrandForeground1);
-  font-family: "Cascadia Code", Consolas, "Segoe UI Symbol", monospace;
+  font-family: var(--luxe-font-monospace);
   font-size: 0.95em;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
@@ -186,7 +186,7 @@ html.dark .column-settings-row:hover {
   top: 9px;
   left: 0;
   color: var(--colorBrandForeground1);
-  font-family: "Cascadia Code", Consolas, monospace;
+  font-family: var(--luxe-font-monospace);
   font-variant-numeric: tabular-nums;
   content: counter(help-rule, decimal-leading-zero);
 }
@@ -203,7 +203,7 @@ html.dark .column-settings-row:hover {
   align-items: center;
   gap: 6px;
   color: var(--colorNeutralForeground1);
-  font-family: "Cascadia Code", Consolas, "Segoe UI Symbol", monospace;
+  font-family: var(--luxe-font-monospace);
   white-space: nowrap;
 }
 
@@ -214,7 +214,7 @@ html.dark .column-settings-row:hover {
 .column-settings-threshold-input input {
   min-width: 0;
   text-align: left;
-  font-family: "Cascadia Code", Consolas, monospace;
+  font-family: var(--luxe-font-monospace);
   font-variant-numeric: tabular-nums;
 }
 

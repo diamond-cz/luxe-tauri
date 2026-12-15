@@ -96,6 +96,8 @@ pub struct Settings {
     #[serde(default = "default_theme")]          pub theme:          String, // "dark" | "light" | "system"
     #[serde(default = "default_scale")]          pub scale:          u32,   // 50..=200 (percent)
     #[serde(default)]                            pub cache_path:     String,
+    #[serde(default)]                            pub font_family:    String,
+    #[serde(default)]                            pub monospace_font_family: String,
     #[serde(default)]                            pub auto_update:    bool,
     #[serde(default = "default_true_settings")]  pub update_notify:  bool,
 }
@@ -105,6 +107,10 @@ fn default_theme() -> String { "dark".into() }
 fn default_scale() -> u32 { 100 }
 fn default_true_settings() -> bool { true }
 
+#[cfg(test)]
+#[path = "font_settings_tests.rs"]
+mod font_settings_tests;
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
@@ -113,6 +119,8 @@ impl Default for Settings {
             theme:          "dark".into(),
             scale:          100,
             cache_path:     String::new(),
+            font_family:    String::new(),
+            monospace_font_family: String::new(),
             auto_update:    false,
             update_notify:  true,
         }

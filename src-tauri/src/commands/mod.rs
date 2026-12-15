@@ -1,6 +1,7 @@
 pub mod close_cmds;
 pub mod cpp_cmds;
 pub mod fs_cmds;
+pub mod font_cmds;
 pub mod i18n_cmds;
 pub mod image_cmds;
 pub mod image_sync_cmds;

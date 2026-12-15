@@ -256,7 +256,7 @@ const saveButtonStyle: CSSProperties = {
 const tableStyle: CSSProperties = {
   display: "grid", width: "100%", height: "100%", minWidth: 0, minHeight: 0, boxSizing: "border-box",
   borderTop: "1px solid var(--normal-sheet-line)", borderLeft: "1px solid var(--normal-sheet-line)",
-  fontFamily: "ui-monospace, Consolas, monospace", fontVariantNumeric: "tabular-nums",
+  fontFamily: "var(--luxe-font-monospace)", fontVariantNumeric: "tabular-nums",
 };
 const rowStyle: CSSProperties = {
   display: "grid", minHeight: 0, minWidth: 0,

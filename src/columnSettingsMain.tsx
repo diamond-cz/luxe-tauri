@@ -6,6 +6,7 @@ import { loadState } from "@/ipc/stateIo";
 import { bootstrapI18n } from "@/locales/i18n";
 import { localeAt } from "@/locales";
 import { pickTheme } from "@/theme/fluent-tokens";
+import { interfaceFontStack, monospaceFontStack } from "@/theme/fonts";
 import { ColumnSettingsWindow } from "@/views/mtk/isp6s/TablePane/ColumnSettingsWindow";
 import { consumeColumnSettingsBootstrap } from "@/views/mtk/isp6s/TablePane/columnSettingsBootstrap";
 import "./styles/globals.css";
@@ -24,11 +25,17 @@ applyThemeClass(initialTheme);
 
 function ColumnSettingsApp() {
   const [theme, setTheme] = useState(initialTheme);
+  const [fontFamily, setFontFamily] = useState("");
+  const [monospaceFont, setMonospaceFont] = useState("");
   useEffect(() => {
     let active = true;
     void loadState().then((state) => {
       if (!active) return;
       if (!bootstrap) setTheme(state.settings.theme);
+      setFontFamily(state.settings.font_family ?? "");
+      setMonospaceFont(state.settings.monospace_font_family ?? "");
+      document.documentElement.style.setProperty("--luxe-font-interface", interfaceFontStack(state.settings.font_family));
+      document.documentElement.style.setProperty("--luxe-font-monospace", monospaceFontStack(state.settings.monospace_font_family));
       void bootstrapI18n(localeAt(state.settings.language))
         .catch((error) => console.warn("load column settings translations", error));
     }).catch((error) => console.warn("load column settings preferences", error));
@@ -36,7 +43,7 @@ function ColumnSettingsApp() {
   }, []);
   useEffect(() => { applyThemeClass(theme); }, [theme]);
 
-  return <FluentProvider id="column-settings-theme-root" theme={pickTheme(theme)} className="h-full" applyStylesToPortals={false}>
+  return <FluentProvider id="column-settings-theme-root" theme={pickTheme(theme, fontFamily, monospaceFont)} className="h-full" applyStylesToPortals={false}>
     <ErrorBoundary><ColumnSettingsWindow initialSchema={bootstrap?.schema} /></ErrorBoundary>
   </FluentProvider>;
 }

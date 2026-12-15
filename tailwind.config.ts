@@ -20,13 +20,8 @@ export default {
         },
       },
       fontFamily: {
-        sans: [
-          "Segoe UI Variable",
-          "Segoe UI",
-          "system-ui",
-          "ui-sans-serif",
-          "sans-serif",
-        ],
+        sans: ["var(--luxe-font-interface)"],
+        mono: ["var(--luxe-font-monospace)"],
       },
     },
   },

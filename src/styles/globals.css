@@ -111,8 +111,10 @@
 
 /* CJK monospaced fonts keep a Chinese glyph on two Latin character cells. */
 :root {
-  --font-family-formula: "Sarasa Mono SC", "Noto Sans Mono CJK SC", "NSimSun", "MS Gothic", monospace;
-  --font-family-formula-expression: "Cascadia Code", "Consolas", "Sarasa Mono SC", monospace;
+  --luxe-font-interface: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --luxe-font-monospace: "Cascadia Mono", Consolas, "Sarasa Mono SC", "Noto Sans Mono CJK SC", monospace;
+  --font-family-formula: var(--luxe-font-monospace);
+  --font-family-formula-expression: var(--luxe-font-monospace);
 }
 .formula-panel,
 .formula-panel :where(table, th, td, span, p, code, strong, div, dt, dd, button) {
@@ -292,8 +294,7 @@ html, body, #root {
   margin:   0;
   background: var(--luxe-bg);
   color:      var(--luxe-fg);
-  font-family:
-    "Segoe UI Variable", "Segoe UI", system-ui, ui-sans-serif, sans-serif;
+  font-family: var(--luxe-font-interface);
   overflow: hidden;
   transition: background 120ms ease-out, color 120ms ease-out;
 }
@@ -335,6 +336,116 @@ html.light .luxe-update-log-backdrop {
 .luxe-update-log-surface {
   animation: luxe-dialog-in 160ms ease-out;
   box-shadow: 0 24px 72px rgba(0, 0, 0, 0.34) !important;
+}
+
+.luxe-font-dialog-backdrop {
+  background: color-mix(in srgb, var(--colorNeutralBackground1) 58%, transparent);
+}
+.luxe-font-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(720px, calc(100vw - 40px));
+  max-height: min(650px, calc(100dvh - 40px));
+  padding: 20px 24px 0;
+  overflow: hidden;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: 8px;
+  color: var(--colorNeutralForeground1);
+  background: var(--colorNeutralBackground1);
+  box-shadow: 0 20px 60px color-mix(in srgb, var(--colorNeutralForeground1) 28%, transparent);
+}
+.luxe-font-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.luxe-font-dialog-header h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+.luxe-font-dialog-header p {
+  margin: 4px 0 0;
+  color: var(--colorNeutralForeground3);
+  font-size: 12px;
+}
+.luxe-font-setting-trigger { max-width: 270px; }
+.luxe-font-setting-row .truncate.text-xs { white-space: normal; }
+.luxe-font-error { color: var(--colorPaletteRedForeground1); font-size: 12px; }
+@media (max-width: 900px) {
+  .luxe-font-setting-row { flex-wrap: wrap; }
+  .luxe-font-setting-row > :last-child { flex-wrap: wrap; margin-left: auto; }
+  .luxe-font-setting-trigger { max-width: 210px; }
+}
+.luxe-font-dialog-content {
+  display: grid;
+  grid-template-columns: minmax(190px, 0.86fr) minmax(0, 1.14fr);
+  gap: 16px;
+  min-height: 0;
+  flex: 1;
+}
+.luxe-font-list,
+.luxe-font-preview {
+  min-width: 0;
+  min-height: 240px;
+  max-height: 360px;
+  overflow: auto;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: 6px;
+  background: var(--colorNeutralBackground2);
+}
+.luxe-font-list { padding: 4px; }
+.luxe-font-list > button {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 4px;
+  color: var(--colorNeutralForeground1);
+  background: transparent;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.luxe-font-list > button:hover { background: var(--colorNeutralBackground3); }
+.luxe-font-list > button.is-selected {
+  color: var(--colorNeutralForeground1);
+  background: var(--colorNeutralBackground4);
+  box-shadow: inset 3px 0 var(--colorBrandForeground1);
+}
+.luxe-font-list-message {
+  padding: 12px 8px;
+  color: var(--colorNeutralForeground3);
+  font-size: 12px;
+}
+.luxe-font-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+}
+.luxe-font-preview-family { font-size: 21px; overflow-wrap: anywhere; }
+.luxe-font-preview p { margin: 0; color: var(--colorNeutralForeground2); font-size: 13px; }
+.luxe-font-preview small { color: var(--colorNeutralForeground3); font-size: 11px; overflow-wrap: anywhere; }
+.luxe-font-load-warning { color: var(--colorPaletteYellowForeground2); font-size: 12px; }
+.luxe-font-dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0 -24px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--colorNeutralStroke2);
+  background: var(--colorNeutralBackground2);
+}
+@media (max-width: 620px) {
+  .luxe-font-dialog { padding: 16px 16px 0; }
+  .luxe-font-dialog-content { grid-template-columns: minmax(0, 1fr); overflow: auto; }
+  .luxe-font-list, .luxe-font-preview { min-height: 180px; max-height: 240px; }
+  .luxe-font-dialog-footer { margin: 0 -16px; padding: 12px 16px; }
 }
 
 @media (max-width: 640px) {
@@ -450,7 +561,7 @@ html.light .luxe-update-log-backdrop {
   background: var(--colorNeutralBackground1);
   box-shadow: 0 2px 8px color-mix(in srgb, var(--colorNeutralForeground1) 18%, transparent);
   content: attr(data-label);
-  font: 600 10px/1.2 ui-monospace, Consolas, monospace;
+  font: 600 10px/1.2 var(--luxe-font-monospace);
   opacity: 0;
   pointer-events: none;
   white-space: nowrap;
@@ -489,7 +600,7 @@ html.light .luxe-update-log-backdrop {
   color: var(--colorNeutralForeground1);
   background: var(--colorNeutralBackground1);
   box-shadow: 0 4px 14px color-mix(in srgb, var(--colorNeutralForeground1) 20%, transparent);
-  font: 600 11px/1.2 ui-monospace, Consolas, monospace;
+  font: 600 11px/1.2 var(--luxe-font-monospace);
   animation: face-bv-dr-scatter-tooltip-in 140ms ease-out both;
   pointer-events: none;
   white-space: nowrap;

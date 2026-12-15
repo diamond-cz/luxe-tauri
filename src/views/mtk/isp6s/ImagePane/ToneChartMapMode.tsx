@@ -872,7 +872,7 @@ function ToneLceFaceL0Grid({ fields, position, controls }: {
   return <div className="min-w-0 overflow-x-auto border-b" style={{ borderColor: "var(--colorNeutralStroke2)" }}>
     <div style={{ display: "grid", gridTemplateColumns: `128px repeat(${LCE_FACE_L0_COLUMNS}, minmax(0, 1fr))`,
       gridTemplateRows: "minmax(36px, auto) 26px 26px", width: "100%", minWidth: 0, boxSizing: "border-box",
-      border: `2px solid ${lceFrameColor}`, fontFamily: "ui-monospace, Consolas, monospace", fontVariantNumeric: "tabular-nums" }}>
+      border: `2px solid ${lceFrameColor}`, fontFamily: "var(--luxe-font-monospace)", fontVariantNumeric: "tabular-nums" }}>
       <div className="flex min-w-0 items-center justify-center border-b border-r px-2 text-center text-[10px] font-bold"
         style={{ ...lceRowHeaderStyle, gridColumn: 1, gridRow: "1 / span 3" }}>i4LCEfaceTbL0</div>
       {groups.map((group) => <div key={group.title} className="flex min-w-0 items-center border-b border-r px-2 text-[10px] leading-4"
@@ -948,7 +948,7 @@ function ToneLceValueGrid({ tableId, title, labels, rows, previewRows, bracket, 
         gridTemplateRows: fillHeight ? `40px repeat(${labels.length}, minmax(26px, 1fr))` : "40px",
         gridAutoRows: 26, height: fillHeight ? "100%" : undefined,
         width: "100%", minWidth: 0, boxSizing: "border-box", border: `2px solid ${lceFrameColor}`,
-        fontFamily: "ui-monospace, Consolas, monospace", fontVariantNumeric: "tabular-nums" }}>
+        fontFamily: "var(--luxe-font-monospace)", fontVariantNumeric: "tabular-nums" }}>
         <ToneCorner top="LV" bottom={tableId === "ratio" ? "Ratio" : tableId === "face" ? "Face" : title} />
         {Array.from({ length: count }, (_, index) => <div key={`h:${index}`} className="flex min-w-0 items-center justify-center border-b border-r px-1 font-mono text-[10px] font-bold"
           style={{ ...lceAxisHeaderStyle,
@@ -991,7 +991,7 @@ function ToneLceMatrixGrid({ tableId, title, rows, lvBracket, drBracket, control
     <div className="min-w-0 overflow-x-auto">
       <div style={{ display: "grid", gridTemplateColumns: `72px repeat(${count}, minmax(0, 1fr))`, gridTemplateRows: "40px", gridAutoRows: 26,
         width: "100%", minWidth: 0, boxSizing: "border-box", border: `2px solid ${lceFrameColor}`,
-        fontFamily: "ui-monospace, Consolas, monospace", fontVariantNumeric: "tabular-nums" }}>
+        fontFamily: "var(--luxe-font-monospace)", fontVariantNumeric: "tabular-nums" }}>
         <ToneCorner top="LV" bottom="DR" />
         {Array.from({ length: count }, (_, index) => <div key={`h:${index}`} className="flex min-w-0 items-center justify-center border-b border-r px-1 font-mono text-[10px] font-bold"
           style={{ ...lceAxisHeaderStyle,

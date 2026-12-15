@@ -32,6 +32,7 @@ import { loadImageHoverPreview, loadImageThumbnailBatch, loadImageTomlFieldsBatc
 import { MetadataProgress } from "./MetadataProgress";
 import { useImagePreview, useImagePreviewUrl } from "@/hooks/useImagePreviewUrl";
 import { ensureDirectory } from "@/ipc/shell";
+import { interfaceFontStack } from "@/theme/fonts";
 import { flushStateNow, loadState, saveImageTableMode, saveStateSection } from "@/ipc/stateIo";
 import type { Isp6sSchemaRoot } from "@/ipc/cppParser";
 import type { ImageTableModeColumns } from "@/types/ipc";
@@ -2476,7 +2477,7 @@ export function ImageTab({
     >
       <table className="w-full text-xs"
            style={{
-                fontFamily: '"Segoe UI", Arial, sans-serif',
+                fontFamily: "var(--luxe-font-interface)",
                 fontSize: 13,
                 color: "var(--colorNeutralForeground1)",
                 background: entries.length === 0 ? "transparent" : "var(--colorNeutralBackground1)",
@@ -2935,7 +2936,7 @@ function LcePreviewInfoTable({
   const items = schema.preview_info?.items ?? [];
   return (
     <div className="h-full w-full overflow-auto p-3" data-isp6s-details-scroll="true">
-      <table className="w-full text-xs" style={{ fontFamily: "ui-monospace, monospace" }}>
+      <table className="w-full text-xs" style={{ fontFamily: "var(--luxe-font-monospace)" }}>
         <tbody>
           {(items as LcePreviewInfoItem[]).map((it, i) => (
             <tr key={`${it.label}-${i}`} style={{ borderBottom: "1px solid var(--colorNeutralStroke3)" }}>
@@ -3116,15 +3117,22 @@ function expandImageColumnKeys(columns: ReadonlyArray<ReadonlyArray<string>>): s
 }
 
 let imageColumnMeasureContext: CanvasRenderingContext2D | null = null;
+let imageColumnMeasureFont = "";
 const imageColumnMeasureCache = new Map<string, number>();
 function estimateImageColumnTextWidth(value: string): number {
+  const family = interfaceFontStack(useSettingsStore.getState().settings.font_family);
+  if (imageColumnMeasureFont !== family) {
+    imageColumnMeasureFont = family;
+    imageColumnMeasureCache.clear();
+    if (imageColumnMeasureContext) imageColumnMeasureContext.font = `13px ${family}`;
+  }
   const text = value || "-";
   const cached = imageColumnMeasureCache.get(text);
   if (cached !== undefined) return cached;
   if (imageColumnMeasureCache.size >= 4096) imageColumnMeasureCache.clear();
   if (!imageColumnMeasureContext) {
     imageColumnMeasureContext = document.createElement("canvas").getContext("2d");
-    if (imageColumnMeasureContext) imageColumnMeasureContext.font = '13px "Segoe UI", Arial, sans-serif';
+    if (imageColumnMeasureContext) imageColumnMeasureContext.font = `13px ${family}`;
   }
   if (imageColumnMeasureContext) {
     const width = Math.ceil(imageColumnMeasureContext.measureText(text).width + 20);

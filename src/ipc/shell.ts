@@ -1,5 +1,5 @@
 import { call } from "@/ipc/client";
-import type { Shortcuts, Settings } from "@/types/ipc";
+import type { Shortcuts, Settings, SystemFont } from "@/types/ipc";
 import { flushStateNow, saveStateSection } from "./stateIo";
 
 /* ---- locales ---- */
@@ -45,6 +45,9 @@ export const quitApp = async () => {
 /* ---- settings convenience ---- */
 export const saveSettings = (next: Settings) =>
   saveStateSection("settings", next);
+
+export const listSystemFonts = () =>
+  call<SystemFont[]>("list_system_fonts");
 
 /* ---- fs helpers ---- */
 export const getConfigDir = () =>

@@ -107,6 +107,7 @@ pub fn run() {
             commands::state_cmds::save_state_section,
             commands::state_cmds::save_image_table_mode,
             commands::state_cmds::flush_state_now,
+            commands::font_cmds::list_system_fonts,
             commands::window_cmds::compute_adaptive_geometry,
             commands::window_cmds::current_avail_rect,
             commands::window_cmds::apply_window_geometry,

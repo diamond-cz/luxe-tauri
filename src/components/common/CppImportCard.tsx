@@ -165,7 +165,7 @@ export function CppImportCard({
             background:  "var(--colorNeutralBackground3)",
             borderColor: "var(--colorNeutralStroke2)",
             color:       "var(--colorNeutralForeground2)",
-            fontFamily:  "ui-monospace, SFMono-Regular, Consolas, monospace",
+            fontFamily: "var(--luxe-font-monospace)",
           }}
         >
           <div>变量：{s.parsed.var_type} {s.parsed.var_name}</div>

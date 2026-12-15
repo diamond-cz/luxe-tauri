@@ -8,6 +8,7 @@
 | 功能 | [ToneMap LCE Target](features/TONE_LCE_TARGET.md) | 顶部双图横向适配、TOML分割比例、公式栏与Target/LVTarget/Prob层级、计算链与验证 |
 | 工程 | [ToneTool LCE 曲线分析](engineering/TONE_TOOL_CURVE_ANALYSIS.md) | REA 归档证据、Python 3.5 静态字节码、P/O/Gain、对数上下界和项目实现边界 |
 | 功能 | [参数源码编码兼容](features/SOURCE_ENCODING.md) | AE/Tone/CA-LTM 的 GBK/Unicode 加载、统一坐标、保留编码保存及回归验证 |
+| 功能 | [应用字体设置](features/FONT_SETTINGS.md) | 界面/等宽字体选择、系统枚举、预览与应用、回退和 TOML 持久化 |
 | 功能 | [MTK JPEG 私有 EXIF](features/MTK_NATIVE_EXIF.md) | TOML优先复用、JPEG补缺合并/DP权威覆盖、单一来源、SIMD/有界并发与验证 |
 | 性能 | [CPU 与内存维护](performance/MEMORY_RECOVERY.md) | 缓存预算、异步请求隔离、清理入口及验证方法 |
 | 性能 | [进程、内存与线程检查](performance/PROCESS_MEMORY_THREAD_AUDIT.md) | 进程归属、1378个历史Crashpad清理、分阶段退出/重启、插件按需建窗与CI循环验收 |

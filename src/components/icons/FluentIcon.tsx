@@ -26,10 +26,13 @@ import {
   Open24Regular,
   ArrowExit24Filled,
   Apps24Regular,
+  TextFont24Regular, Code24Regular,
 } from "@fluentui/react-icons";
 import type { FluentIcon as RFluentIcon } from "@fluentui/react-icons";
 
 export type LuxeIconName =
+  | "ic_fluent_text_font_regular"
+  | "ic_fluent_code_regular"
   | "ic_fluent_home_filled"
   | "ic_fluent_home_regular"
   | "ic_fluent_settings_filled"
@@ -54,6 +57,8 @@ export type LuxeIconName =
   | "ic_fluent_sign_out_filled";
 
 const REGISTRY: Record<LuxeIconName, RFluentIcon> = {
+  ic_fluent_text_font_regular: TextFont24Regular,
+  ic_fluent_code_regular: Code24Regular,
   ic_fluent_home_filled:                     Home24Filled,
   ic_fluent_home_regular:                    Home24Regular,
   ic_fluent_settings_filled:                 Settings24Filled,

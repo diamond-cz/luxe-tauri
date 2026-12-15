@@ -3,6 +3,7 @@ import { FluentProvider } from "@fluentui/react-components";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 
 import { pickTheme } from "@/theme/fluent-tokens";
+import { interfaceFontStack, monospaceFontStack } from "@/theme/fonts";
 import { SideNav } from "@/components/shell/SideNav";
 import { TitleBar } from "@/components/shell/TitleBar";
 import { CloseBehaviorDialog } from "@/components/shell/CloseBehaviorDialog";
@@ -21,7 +22,13 @@ const SettingsView = lazy(() => import("@/views/settings/SettingsView").then(({ 
 
 export default function App() {
   const themeKey = useSettingsStore((s) => s.settings.theme);
-  const theme    = pickTheme(themeKey);
+  const fontFamily = useSettingsStore((s) => s.settings.font_family);
+  const monospaceFontFamily = useSettingsStore((s) => s.settings.monospace_font_family);
+  const theme    = pickTheme(themeKey, fontFamily, monospaceFontFamily);
+  useEffect(() => {
+    document.documentElement.style.setProperty("--luxe-font-interface", interfaceFontStack(fontFamily));
+    document.documentElement.style.setProperty("--luxe-font-monospace", monospaceFontStack(monospaceFontFamily));
+  }, [fontFamily, monospaceFontFamily]);
 
   return (
     <FluentProvider theme={theme} className="h-full" applyStylesToPortals={false}>

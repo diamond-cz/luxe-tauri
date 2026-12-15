@@ -736,7 +736,7 @@ function pathMatchesPrefix(path: string, prefix: string): boolean {
 const sourceScrollerStyle: CSSProperties = {
   background: "var(--colorNeutralBackground1)",
   color: "var(--colorNeutralForeground1)",
-  fontFamily: "ui-monospace, Consolas, monospace",
+  fontFamily: "var(--luxe-font-monospace)",
   fontSize: 12,
   lineHeight: `${LINE_H}px`,
 };
@@ -834,7 +834,7 @@ const linePathTextStyle: CSSProperties = {
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
   color: "var(--colorNeutralForeground2)",
-  fontFamily: "ui-monospace, Consolas, monospace",
+  fontFamily: "var(--luxe-font-monospace)",
   fontSize: 11,
   fontWeight: 700,
 };
@@ -862,7 +862,7 @@ const linePathRegionTextStyle: CSSProperties = {
   minWidth: 34,
   textAlign: "center",
   color: "var(--colorNeutralForeground2)",
-  fontFamily: "ui-monospace, Consolas, monospace",
+  fontFamily: "var(--luxe-font-monospace)",
   fontSize: 11,
   fontWeight: 800,
 };

@@ -8,6 +8,8 @@ const DEFAULT_SETTINGS: Settings = {
   theme:          "dark",
   scale:          100,
   cache_path:     "",
+  font_family:    "",
+  monospace_font_family: "",
   auto_update:    false,
   update_notify:  true,
 };
