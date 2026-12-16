@@ -243,7 +243,7 @@ function comparisonTextStyle(highlight: boolean): CSSProperties {
 
 const cardStyle: CSSProperties = {
   display: "flex", flexDirection: "column", width: "100%", height: "100%", minWidth: 0, minHeight: 0,
-  borderRadius: "0 0 7px 7px", overflow: "hidden", background: "var(--colorNeutralBackground1)",
+  borderRadius: 0, overflow: "hidden", background: "var(--colorNeutralBackground1)",
 };
 const headerStyle: CSSProperties = {
   display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, height: 32, flexShrink: 0, padding: "0 8px 0 10px",

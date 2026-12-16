@@ -5298,3 +5298,22 @@ Edge headless夹具使用实际完整ChartMapMode/主题/Dnd，仅模拟IPC和�
 - `rustfmt --check --edition 2021 src-tauri/src/commands/font_cmds.rs src-tauri/src/config/font_settings_tests.rs` 通过；既有 schema、commands/mod.rs 和 lib.rs 使用 `rustfmt --emit stdout --config skip_children=true` 解析通过。本地未执行 Cargo 或 Tauri 编译/测试；新增旧 TOML 往返和 Windows 枚举测试交 CI。
 - Edge 无头浏览器组件夹具：深浅主题两个字体弹窗共四种组合、应用设置、等宽列表过滤、560×620 小窗口操作区边界检查通过；枚举和保存 IPC 为模拟值。样式截图归档于 `docs/engineering/evidence/FONT_SETTINGS_{DARK,LIGHT}.png`。
 - `git diff --check` 通过；临时浏览器夹具、辅助脚本和隔离浏览器配置目录已清理，仅保留两张样式证据截图。
+
+### 2026-12-16：详情 bcompare 与 Tone.cpp 底角改为直角
+
+**亮点**
+
+- `Isp6sAeVisual.tsx` 的 `DetailsPanel` 统一使用 `8px 8px 0 0`，移除 bcompare/tone_cpp 的四角圆角特例；外卡片顶部圆角保持原样。
+- 两页共用的 `ImagePane/ParaCheckMode.tsx` 将内容卡片 `cardStyle.borderRadius` 从 `0 0 7px 7px` 改为 `0`，使内部表格底边不再被圆角裁切。
+
+**痛点**
+
+- 外层详情卡片和内部对比表容器分别裁切底角，仅修改外层仍会留下内表圆角。检索确认 ParaCheckMode 仅在 bcompare 与 Tone.cpp 详情页挂载。
+
+**闭坑**
+
+- 核对外卡片与内表容器两层 overflow/radius；其他详情页原先已为底部直角，无需改动其内容组件。
+
+**验证**
+
+- `npm run typecheck` 与 `git diff --check` 均通过。未启动 Tauri/WebView2，实际桌面底角效果尚未截图复验。
