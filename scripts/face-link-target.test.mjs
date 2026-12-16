@@ -7,6 +7,51 @@ import ts from 'typescript';
 const chartPath = '../src/views/mtk/isp6s/ImagePane/ChartMapMode.tsx';
 const tablePath = '../src/views/mtk/isp6s/TablePane/FaceTable.tsx';
 
+test('HS and NS live calculations belong to the committed EXIF snapshot, not just the parameter file', () => {
+  const text = readFileSync(new URL(chartPath, import.meta.url), 'utf8');
+  const source = ts.createSourceFile(chartPath, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const view = source.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'ChartMapMode');
+  const declarations = new Map();
+  for (const statement of view.body.statements) if (ts.isVariableStatement(statement)) {
+    for (const declaration of statement.declarationList.declarations) if (ts.isIdentifier(declaration.name)) {
+      declarations.set(declaration.name.text, declaration.getText(source));
+    }
+  }
+  const a = { BV: '100' }, b = { BV: '200' };
+  const sourceIdentity = 'AE.cpp:HS';
+  const selectedNames = ['nsProbability', 'hsTargetAreaThdValues', 'hsTargetWeightWetValues'];
+  const globals = {
+    sourceIdentity, tomlData: b,
+    liveNsProbability: { identity: sourceIdentity, imageData: a, value: 12 }, baseNsProbability: 34,
+    liveHsAreaThdValues: { identity: sourceIdentity, imageData: a, values: { BT: 10 } }, baseHsAreaThdValues: { BT: 20 },
+    liveHsWeightWetValues: { identity: sourceIdentity, imageData: a, values: { bright: 100 } }, baseHsWeightWetValues: { bright: 200 },
+    useMemo: fn => fn(), mergeLiveHsValues: (base, live) => ({ ...base, ...live }),
+  };
+  const { outputText } = ts.transpileModule(selectedNames.map(name => `const ${declarations.get(name)};`).join('\n')
+    + `\nreturn { ${selectedNames.join(', ')} };`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } });
+  const evaluate = values => new Function(...Object.keys(values), outputText)(...Object.values(values));
+  assert.deepEqual(evaluate(globals), {
+    nsProbability: 34, hsTargetAreaThdValues: { BT: 20 }, hsTargetWeightWetValues: { bright: 200 },
+  });
+  assert.deepEqual(evaluate({ ...globals, tomlData: a }), {
+    nsProbability: 12, hsTargetAreaThdValues: { BT: 10 }, hsTargetWeightWetValues: { bright: 100 },
+  });
+
+  const initial = { identity: sourceIdentity, imageData: a, values: { BT: 10, MT: 15 } };
+  let current = initial;
+  const callbackGlobals = { sourceIdentity, tomlData: b, useCallback: fn => fn,
+    setLiveHsAreaThdValues: update => { current = update(current); } };
+  const callbackCode = ts.transpileModule(`const ${declarations.get('updateLiveHsAreaThdValue')}; return updateLiveHsAreaThdValue;`,
+    { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+  const update = new Function(...Object.keys(callbackGlobals), callbackCode)(...Object.values(callbackGlobals));
+  update('BT', 10);
+  assert.equal(current.imageData, b);
+  assert.deepEqual(current.values, { BT: 10 }, 'previous image MT cannot leak into a new snapshot');
+  const committed = current;
+  update('BT', 10);
+  assert.equal(current, committed, 'identical report does not trigger another update');
+});
+
 // Execute the real calculation functions and their declaration dependencies,
 // without mounting unrelated charts or importing the Tauri window runtime.
 function loadSelected(relative, names, globals = {}) {

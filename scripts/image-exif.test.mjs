@@ -393,6 +393,7 @@ function hookRunner() {
       });
     },
   };
+  hooks.useCallback = (callback, deps) => hooks.useMemo(() => callback, deps);
   hooks.useId = () => `exif-test-${cursor++}`;
   hooks.useLayoutEffect = hooks.useEffect;
   return { hooks, render(component, props) {
@@ -526,37 +527,99 @@ test('image clicks read prepared TOML without starting a new progress channel or
   assert.equal(h.runner.updatesAfterDispose, 0);
 });
 
-test('the current-image workspace effect reads only TOML, isolates stale replies and reuses its last selection', async () => {
-  const text = readFileSync(new URL('../src/views/mtk/isp6s/Isp6sAeVisual.tsx', import.meta.url), 'utf8');
-  const source = ts.createSourceFile('Isp6sAeVisual.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const view = source.statements.find((node) => ts.isFunctionDeclaration(node) && node.name?.text === 'Isp6sAeVisual');
-  const effect = view.body.statements.find((node) => ts.isExpressionStatement(node) && node.getText(source).startsWith('useEffect(')
-    && node.getText(source).includes('const requestId = ++selectedTomlLoadRef.current'));
-  assert.ok(effect);
+function selectedTomlHarness() {
   const runner = hookRunner(), loads = [];
-  const { Probe } = loadModule('../src/views/mtk/isp6s/Isp6sAeVisual.tsx', {
+  const { useSelectedImageToml } = loadModule('../src/views/mtk/isp6s/useSelectedImageToml.ts', {
     react: runner.hooks, '@/ipc/imageScan': { loadImageToml: (path, progress) => {
       const task = { path, progress, ...deferred() }; loads.push(task); return task.promise;
     } },
-  }, {}, `import {useEffect,useState,useRef} from 'react'; import {loadImageToml} from '@/ipc/imageScan';
-    export function Probe({currentEntry,imageDir,imageDataRevision,session}) {
-      const [selectedTomlData,setSelectedTomlData]=useState({});
-      const selectedTomlLoadRef=useRef(0); ${effect.getText(source)}
-      return {selectedTomlData};
-    }`);
-  const props = { currentEntry: entry('a'), imageDir: { dir: 'C:/images', entries: [entry('a'), entry('b')] }, imageDataRevision: 0, session: {} };
-  runner.render(Probe, props);
+  });
+  const entries = [entry('a'), entry('b'), entry('c')];
+  const props = { entry: entries[0], entries, dir: 'C:/images', revision: 0, session: {} };
+  return { runner, loads, props, render: (next = props) => runner.render(useSelectedImageToml, next) };
+}
+
+test('selected-image reads isolate stale replies without progress and reuse the last complete selection', async () => {
+  const { runner, loads, props, render } = selectedTomlHarness();
+  render();
   assert.equal(loads[0].progress, undefined);
-  const next = { ...props, currentEntry: entry('b') }; runner.render(Probe, next);
+  const next = { ...props, entry: props.entries[1] }; render(next);
   loads[0].resolve({ stale: 'a' }); await tick();
-  assert.deepEqual(runner.render(Probe, next).selectedTomlData, {});
+  assert.deepEqual(render(next).data, {});
   assert.equal(loads[1].progress, undefined);
   loads[1].resolve({ fresh: 'b' }); await tick();
-  assert.equal(runner.render(Probe, next).selectedTomlData.fresh, 'b');
+  assert.equal(render(next).data.fresh, 'b');
+  assert.equal(render(next).pending, false);
   assert.equal(props.session.selectedToml.data.fresh, 'b');
   runner.dispose();
-  // Session survives the view, not a whole-directory data cache.
   assert.equal(props.session.selectedToml.path, entry('b').toml_path);
+});
+
+test('image changes retain the complete EXIF object until the next image is ready, without an empty frame', async () => {
+  const { loads, props, render } = selectedTomlHarness();
+  render();
+  const first = { BV: '10', BT_Y: '4000', NS_PROB: '128' };
+  loads[0].resolve(first); await tick();
+  assert.equal(render().data, first);
+  const next = { ...props, entry: props.entries[1] };
+  const duringLoad = render(next);
+  assert.equal(duringLoad.data, first);
+  assert.equal(duringLoad.pending, true);
+  const second = { BV: '20', BT_Y: '5000', NS_PROB: '256' };
+  loads[1].resolve(second); await tick();
+  assert.equal(render(next).data, second);
+  assert.equal(render(next).pending, false);
+});
+
+test('the click handler and selected-image effect share their in-flight TOML read', async () => {
+  const { loads, props, render } = selectedTomlHarness();
+  render(); loads[0].resolve({ a: '1' }); await tick();
+  const current = render();
+  const click = current.read(props.entries[1].toml_path);
+  const next = { ...props, entry: props.entries[1] };
+  render(next);
+  assert.equal(loads.length, 2);
+  assert.equal(render(next).read(props.entries[1].toml_path), click);
+  loads[1].resolve({ b: '2' }); await tick();
+  assert.equal(render(next).data.b, '2');
+  const same = { ...props, entry: { ...props.entries[1] } };
+  render(same);
+  assert.equal(loads.length, 2, 'equivalent selected entry does not reload metadata');
+});
+
+test('snapshot reuse is scoped by directory, dataset, content revision and workspace', async () => {
+  for (const change of [
+    props => ({ ...props, dir: 'C:/other' }),
+    props => ({ ...props, entries: props.entries.slice() }),
+    props => ({ ...props, revision: 1 }),
+    props => ({ ...props, session: {} }),
+  ]) {
+    const { loads, props, render } = selectedTomlHarness();
+    render(); loads[0].resolve({ old: 'data' }); await tick(); render();
+    const next = change({ ...props, entry: props.entries[1] });
+    assert.deepEqual(render(next).data, {}, 'new dataset never displays the old EXIF');
+    loads[1].resolve({ fresh: 'data' }); await tick();
+    assert.deepEqual(render(next).data, { fresh: 'data' });
+  }
+});
+
+test('rapid A/B/A selection rejects late replies; failed and absent images clear the visible data', async () => {
+  const { runner, loads, props, render } = selectedTomlHarness();
+  render(); loads[0].resolve({ first: 'a' }); await tick(); render();
+  const b = { ...props, entry: props.entries[1] };
+  render(b);
+  render(); await tick(); // A is available from the single last-selection snapshot.
+  loads[1].resolve({ stale: 'b' }); await tick();
+  assert.deepEqual(render().data, { first: 'a' });
+  assert.equal(props.session.selectedToml.path, props.entry.toml_path);
+  render(b); loads[2].reject(new Error('missing TOML')); await tick();
+  assert.deepEqual(render(b).data, {});
+  assert.equal(render(b).pending, false);
+  assert.equal(props.session.selectedToml, null);
+  assert.deepEqual(render({ ...props, entry: undefined }).data, {});
+  render({ ...props, entry: props.entries[2] });
+  runner.dispose(); loads[3].resolve({ late: 'c' }); await tick();
+  assert.equal(runner.updatesAfterDispose, 0);
 });
 
 test('the embedded search row precedes module tabs and source diagnostics stay inside Detail', async () => {

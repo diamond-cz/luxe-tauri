@@ -5,7 +5,7 @@ import { PanelBottomExpand20Regular } from "@fluentui/react-icons";
 import { useTranslation } from "react-i18next";
 import { ResizeHandle } from "@/components/common/ResizeHandle";
 import { getIsp6sSchema, type Isp6sSchemaRoot } from "@/ipc/cppParser";
-import { loadImageToml, type ExifParseProgress, type ImageEntry } from "@/ipc/imageScan";
+import type { ExifParseProgress, ImageEntry } from "@/ipc/imageScan";
 import { replaceWorkspaceImageMetadata, ImageExifTaskError, parseWorkspaceImageExif } from "@/services/imageExifService";
 import { ImageExifOverwriteDialog } from "./TablePane/ImageExifOverwriteDialog";
 import type { ToastKind } from "@/components/common/Toast";
@@ -23,6 +23,7 @@ import { workspaceSession, type DetailsTab, type ScrollPosition, type WorkspaceS
 import { WorkspaceColumns, WorkspaceHideButton } from "./WorkspaceColumns";
 import { panelMotionStyle, usePanelCollapseTransition } from "./usePanelCollapseTransition";
 import { publishImageSelection } from "@/services/imageSyncService";
+import { useSelectedImageToml } from "./useSelectedImageToml";
 
 const ImagePane = lazy(() => import("./ImagePane/ImagePane").then(({ ImagePane }) => ({ default: ImagePane })));
 
@@ -158,33 +159,9 @@ export function Isp6sAeVisual({
   const currentIndex = selectedIndex >= 0 && selectedIndex < imageDir.entries.length ? selectedIndex : imageDir.current;
   const currentEntry = imageDir.entries[currentIndex];
   const setImageDir   = useMtkStore((s) => s.setImageDir);
-  const [selectedTomlData, setSelectedTomlData] = useState<Record<string, string>>({});
-  const selectedTomlLoadRef = useRef(0);
-
-  useEffect(() => {
-    const requestId = ++selectedTomlLoadRef.current;
-    if (!currentEntry || !imageDir.dir) {
-      setSelectedTomlData({});
-      return;
-    }
-    const cached = session.selectedToml;
-    if (cached?.dir === imageDir.dir && cached.path === currentEntry.toml_path && cached.revision === imageDataRevision) {
-      setSelectedTomlData(cached.data);
-      return;
-    }
-    let active = true;
-    setSelectedTomlData({});
-    void loadImageToml(currentEntry.toml_path).then((data) => {
-      if (!active || requestId !== selectedTomlLoadRef.current) return;
-      session.selectedToml = { dir: imageDir.dir ?? "", path: currentEntry.toml_path, revision: imageDataRevision, data };
-      setSelectedTomlData(data);
-    }).catch(() => {
-      if (active && requestId === selectedTomlLoadRef.current) setSelectedTomlData({});
-    }).finally(() => {
-      active = false;
-    });
-    return () => { active = false; };
-  }, [currentEntry?.jpg_path, currentEntry?.toml_path, imageDir.dir, imageDir.entries, imageDataRevision, session]);
+  const { data: selectedTomlData, pending: selectedTomlPending, read: readSelectedToml } = useSelectedImageToml({
+    entry: currentEntry, entries: imageDir.entries, dir: imageDir.dir, revision: imageDataRevision, session,
+  });
 
   useEffect(() => {
     if (!imageDir.dir) {
@@ -342,7 +319,7 @@ export function Isp6sAeVisual({
     const selectionRevision = useMtkStore.getState().imageDir[imageDirKey].loadRevision;
     if (cachedToml) return;
     try {
-      const tomlData = await loadImageToml(selectedEntry.toml_path);
+      const tomlData = await readSelectedToml(selectedEntry.toml_path);
       if (!selectionIsCurrent()) return;
       session.selectedToml = { dir: imageDir.dir ?? "", path: selectedEntry.toml_path, revision: imageDataRevision, data: tomlData };
       setImageDir(isp, imageTabIdx, {
@@ -570,6 +547,7 @@ export function Isp6sAeVisual({
           visibleHeatmapPaths={filteredHeatmapPaths}
           selectedHeatmapPaths={selectedHeatmapPaths}
           tomlData={selectedTomlData}
+          imageDataPending={selectedTomlPending}
           onSelectHeatmapImages={onSelectHeatmapImages}
           onCalculatorSourcePathChange={setCalculatorSourcePath}
           onSourceEditorBindingChange={setSourceEditorBinding}

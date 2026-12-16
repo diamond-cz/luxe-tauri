@@ -5317,3 +5317,29 @@ Edge headless夹具使用实际完整ChartMapMode/主题/Dnd，仅模拟IPC和�
 **验证**
 
 - `npm run typecheck` 与 `git diff --check` 均通过。未启动 Tauri/WebView2，实际桌面底角效果尚未截图复验。
+
+### 2026-12-16：HS/NS 切图保留完整 EXIF 快照消除缺失态闪烁
+
+**亮点**
+
+- `useSelectedImageToml.ts` 接管选中图的显示快照：同一数据集切图时保留完整对象，读取完成后一次替换；以目录、entries 引用、元数据 revision、workspace session 限定范围，失败/无选图/数据集变化显示空数据，迟到请求不更新状态。
+- `Isp6sAeVisual.tsx` 点击处理器与显示 effect 共用局部进行中读取，保留已有 loadRevision 检查；`ImagePane` 用 aria-busy 表达正在读取，不增加布局占位、不卸载图表。
+- `ChartMapMode.tsx` 的 live HS 阈值/权重和 NS 概率同时绑定源码身份与 EXIF 快照，避免新图应用前一张图的插值结果。重复相同回传结果仍返回原 state。
+
+**痛点**
+
+- 原选中图 effect 每次先执行 `setSelectedTomlData({})`，数值、缺失提示和 Target 背景在空值/有效值之间切换，是可定位的闪烁来源；卡片 key 本身稳定，未发现图片 key 导致这些卡片重挂载。原点击处理器和 effect 还各自读取同一 TOML。
+- live 子卡结果原先只认参数文件，图片已切换而子卡 effect 尚未回传时会短暂使用旧图计算值。
+- 第一轮浏览器夹具参数缺省值不合理导致 renderer 退出，修正为真实回归参数轴及缺失字段返回空后完成验证；没有将失败夹具或实际桌面性能写成通过。
+
+**闭坑**
+
+- 无闪烁不能通过永久忽略新 EXIF 或取消请求隔离实现；切图时保留旧完整结果仅限同一数据集的加载期，最终失败必须清空，快速 A→B→A、换目录/换 entries/元数据更新都需回归。
+- 组件需要随数据变化重新执行计算和 React 协调，但 DOM 结构应保留；不要随图片改卡片 key，也不要在 loading 时用整卡占位替换已有组件。
+- 只有当前显示快照及既有最后选中图快照，无全目录新增缓存；进行中请求完成释放引用，卸载后不 setState。
+
+**验证**
+
+- `npm run typecheck` 通过；Node 定向 EXIF 53 项通过，覆盖同目录无空帧、共享读取、迟到回复、目录/entries/revision/session 隔离、失败清空和卸载。Node 22 执行 sync:test 所列全部八个测试文件通过，覆盖图片同步、工作区持久化、EXIF、标题栏、Face/HS/NS、Tone、排序和字体设置。
+- Edge 无头组件检查通过（真实 ChartMapMode 与 useSelectedImageToml、模拟 IPC）：200ms 切图延迟，HS 123 / NS 39 个 section/input 节点保持原实例，空数据帧 0、参数源码重读 0、输入焦点保留。证据在 `IMAGE_SWITCH_COMPONENT_CHECK.json` 与两张 HS/NS 截图；未在 Tauri/WebView2 运行产物中验收，未测量 CPU/内存或承诺具体性能降幅。
+- `git diff --check` 通过；临时浏览器夹具及专属配置目录已清理，保留 JSON 与两张截图证据；未运行本地 Rust/Tauri 编译。

@@ -1026,20 +1026,23 @@ export function ChartMapMode({
   const [hsSourceIdentity, setHsSourceIdentity] = useState<string | null>(null);
   const [liveHsAreaThdValues, setLiveHsAreaThdValues] = useState<{
     identity: string | null;
+    imageData: Record<string, string> | null;
     values: Partial<Record<HsTargetTermId, number>>;
-  }>({ identity: null, values: {} });
+  }>({ identity: null, imageData: null, values: {} });
   const [liveHsWeightWetValues, setLiveHsWeightWetValues] = useState<{
     identity: string | null;
+    imageData: Record<string, string> | null;
     values: Partial<Record<HsWeightToneId, number>>;
-  }>({ identity: null, values: {} });
+  }>({ identity: null, imageData: null, values: {} });
   const [nsAreaCellPreview, setNsAreaCellPreview] = useState<{
     identity: string | null;
     preview: NsAreaCellPreview | null;
   }>({ identity: null, preview: null });
   const [liveNsProbability, setLiveNsProbability] = useState<{
     identity: string | null;
+    imageData: Record<string, string> | null;
     value: number;
-  }>({ identity: null, value: NaN });
+  }>({ identity: null, imageData: null, value: NaN });
   const [liveNsDtBounds, setLiveNsDtBounds] = useState<{
     source: NsDtSource | null; bounds: NsLowBndBounds | null;
   }>({ source: null, bounds: null });
@@ -1450,7 +1453,7 @@ export function ChartMapMode({
     const cdfProb = source ? interpolateNsProbabilityCurve(source.cdf, cdf) : NaN;
     return Number.isFinite(bvProb) && Number.isFinite(cdfProb) ? bvProb * cdfProb / 1024 : NaN;
   }, [currentNsProbabilitySource, imageBvValue, nsCdfValue]);
-  const nsProbability = liveNsProbability.identity === sourceIdentity
+  const nsProbability = liveNsProbability.identity === sourceIdentity && liveNsProbability.imageData === tomlData
     ? liveNsProbability.value
     : baseNsProbability;
   const hsTargetInputs = useMemo(
@@ -1525,12 +1528,14 @@ export function ChartMapMode({
     };
   }, [b2dValue, currentHsWeightSource, imageBvValue, midratioValue]);
   const hsTargetAreaThdValues = useMemo(
-    () => mergeLiveHsValues(baseHsAreaThdValues, liveHsAreaThdValues.identity === sourceIdentity ? liveHsAreaThdValues.values : {}),
-    [baseHsAreaThdValues, liveHsAreaThdValues, sourceIdentity],
+    () => mergeLiveHsValues(baseHsAreaThdValues, liveHsAreaThdValues.identity === sourceIdentity
+      && liveHsAreaThdValues.imageData === tomlData ? liveHsAreaThdValues.values : {}),
+    [baseHsAreaThdValues, liveHsAreaThdValues, sourceIdentity, tomlData],
   );
   const hsTargetWeightWetValues = useMemo(
-    () => mergeLiveHsValues(baseHsWeightWetValues, liveHsWeightWetValues.identity === sourceIdentity ? liveHsWeightWetValues.values : {}),
-    [baseHsWeightWetValues, liveHsWeightWetValues, sourceIdentity],
+    () => mergeLiveHsValues(baseHsWeightWetValues, liveHsWeightWetValues.identity === sourceIdentity
+      && liveHsWeightWetValues.imageData === tomlData ? liveHsWeightWetValues.values : {}),
+    [baseHsWeightWetValues, liveHsWeightWetValues, sourceIdentity, tomlData],
   );
   const calculatedMainThdValue = useMemo(() => {
     const rows = mainTargetThreshold;
@@ -1595,11 +1600,12 @@ export function ChartMapMode({
   const updateLiveHsAreaThdValue = useCallback((id: HsTargetTermId, value: number) => {
     setLiveHsAreaThdValues((current) => {
       const identity = sourceIdentity;
-      const values = current.identity === identity ? current.values : {};
-      if (current.identity === identity && Object.is(values[id], value)) return current;
-      return { identity, values: { ...values, [id]: value } };
+      const sameImage = current.identity === identity && current.imageData === tomlData;
+      const values = sameImage ? current.values : {};
+      if (sameImage && Object.is(values[id], value)) return current;
+      return { identity, imageData: tomlData, values: { ...values, [id]: value } };
     });
-  }, [sourceIdentity]);
+  }, [sourceIdentity, tomlData]);
   const updateNsAreaCellPreview = useCallback((preview: NsAreaCellPreview | null) => {
     setNsAreaCellPreview({ identity: sourceIdentity, preview });
   }, [sourceIdentity]);
@@ -1607,20 +1613,20 @@ export function ChartMapMode({
     setLiveHsWeightWetValues((current) => {
       const identity = sourceIdentity;
       const nextValues = { ...values };
-      if (current.identity === identity && sameHsValueMap(current.values, nextValues)) return current;
-      return { identity, values: nextValues };
+      if (current.identity === identity && current.imageData === tomlData && sameHsValueMap(current.values, nextValues)) return current;
+      return { identity, imageData: tomlData, values: nextValues };
     });
-  }, [sourceIdentity]);
+  }, [sourceIdentity, tomlData]);
   const updateLiveHsBrightThdValue = useCallback((value: number) => updateLiveHsAreaThdValue("BT", value), [updateLiveHsAreaThdValue]);
   const updateLiveHsMiddleThdValue = useCallback((value: number) => updateLiveHsAreaThdValue("MT", value), [updateLiveHsAreaThdValue]);
   const updateLiveHsDarkThdValue = useCallback((value: number) => updateLiveHsAreaThdValue("DT", value), [updateLiveHsAreaThdValue]);
   const updateLiveNsProbability = useCallback((value: number) => {
     setLiveNsProbability((current) => {
       const identity = sourceIdentity;
-      if (current.identity === identity && Object.is(current.value, value)) return current;
-      return { identity, value };
+      if (current.identity === identity && current.imageData === tomlData && Object.is(current.value, value)) return current;
+      return { identity, imageData: tomlData, value };
     });
-  }, [sourceIdentity]);
+  }, [sourceIdentity, tomlData]);
   const updateLiveNsDtBounds = useCallback((bounds: NsLowBndBounds | null) => {
     setLiveNsDtBounds((current) => {
       if (current.source === currentNsDtSource && Object.is(current.bounds?.low, bounds?.low)

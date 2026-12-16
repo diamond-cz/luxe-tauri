@@ -209,6 +209,12 @@ FaceLink_final = limit(FaceLink_raw, low, high)  // 每条链路使用自己的�
 
 ## 性能约束
 
+切图 EXIF 显示由 `useSelectedImageToml.ts` 管理：同一目录、entries、元数据代次和 workspace 中保留上一份完整快照，新图片读取完成后原位替换，不先提交空 `{}`；读取失败、无选中图片或数据集身份变化时显示为空。读取期间 `ImagePane` 设置 `aria-busy`，不会插入 loading 行或卸载卡片。显示更新允许 React 对数据差异进行协调，不阻止必要的计算与数据渲染。
+
+点击处理器与显示 effect 共享当前进行中的 TOML 请求，不新增完成结果缓存；迟到结果由 effect 清理和现有 store 选择代次分别隔离。HS 区域阈值、HS 权重与 NS Probability 子卡回传结果须同时匹配参数源码身份和当前 EXIF 对象，避免新图片套用旧图片结果。
+
+2026-12-16 前端浏览器组件检查使用真实 ChartMapMode、模拟参数和 200ms 元数据 IPC：HS 123 个、NS 39 个 section/input 节点保留实例，连续观测空 EXIF 帧为 0、切图新增参数源码读取为 0、焦点保留；并非 WebView2 桌面性能测量。证据：[检查数据](../engineering/evidence/IMAGE_SWITCH_COMPONENT_CHECK.json)、[HS](../engineering/evidence/IMAGE_SWITCH_HS.png)、[NS](../engineering/evidence/IMAGE_SWITCH_NS.png)。
+
 - 图片 TOML 必须批量读取，不能在每个单元格内发起 IPC。
 - 统计结果只在热力图开启时计算，并使用 `useMemo` 或等价的稳定输入缓存。
 - 只保存图片路径集合，不保存图片对象、缩略图或完整 TOML，筛选完成后沿用现有图片列表清理流程。

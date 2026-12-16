@@ -55,6 +55,7 @@ interface Props {
   entry:       ImageEntry | undefined;
   entries:     ImageEntry[];
   imageDataRevision?: number;
+  imageDataPending?: boolean;
   visibleHeatmapPaths?: string[] | null;
   selectedHeatmapPaths?: string[];
   tomlData:    Record<string, string>;
@@ -229,7 +230,7 @@ function useSourceDraft(filePath: string, importRevision: number) {
 }
 
 export function ImagePane({
-  mode, toneMode = false, toneParsed, caLtmParsed, caLtmPath, caLtmRevision = 0, caLtmStatus, caLtmMessage, onMode, filePath, importRevision, onCppPathChange, schema, entry, entries, imageDataRevision = 0, visibleHeatmapPaths, selectedHeatmapPaths = [], tomlData, onSelectHeatmapImages, onCalculatorSourcePathChange, onSourceEditorBindingChange, scrollSession, onHide,
+  mode, toneMode = false, toneParsed, caLtmParsed, caLtmPath, caLtmRevision = 0, caLtmStatus, caLtmMessage, onMode, filePath, importRevision, onCppPathChange, schema, entry, entries, imageDataRevision = 0, imageDataPending = false, visibleHeatmapPaths, selectedHeatmapPaths = [], tomlData, onSelectHeatmapImages, onCalculatorSourcePathChange, onSourceEditorBindingChange, scrollSession, onHide,
 }: Props) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const chartWrapRef = useRef<HTMLDivElement | null>(null);
@@ -428,7 +429,7 @@ export function ImagePane({
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-hidden">
+      <div className="min-h-0 flex-1 overflow-hidden" aria-busy={imageDataPending}>
         {effectiveMode === "chart_map" && (toneMode ? Boolean(toneSource.chartPath || caLtmPath) : Boolean(toneSource.chartPath)) && (
           <div ref={chartWrapRef}
                style={{ width: "100%", height: "100%" }}

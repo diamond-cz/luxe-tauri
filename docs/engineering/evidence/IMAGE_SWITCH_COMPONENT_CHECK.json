@@ -1,0 +1,42 @@
+{
+  "result": [
+    {
+      "tab": "HS",
+      "nodes": 123,
+      "retained": true,
+      "frames": 27,
+      "emptyFrames": 0,
+      "loadingFrames": 13,
+      "sourceReloads": 0,
+      "focusRetained": true,
+      "bt": "6000",
+      "titles": [
+        "Histogram Stretch TargetHS Target = ((CW",
+        "HS YEXIF: DT_Y 300 / MT_Y 1100 / BT_Y 60",
+        "HS WeightBV 2500 / B2D - / Mid 5(MT%:400",
+        "HS Bright AreaBV 2500 / EVD 5BT_THD:-|12",
+        "HS Middle AreaBV 2500 / Corr_B2M -MT_THD",
+        "HS Dark AreaBV 2500 / B2D -DT_THD:-|-BVB"
+      ]
+    },
+    {
+      "tab": "NS",
+      "nodes": 39,
+      "retained": true,
+      "frames": 29,
+      "emptyFrames": 0,
+      "loadingFrames": 13,
+      "sourceReloads": 0,
+      "focusRetained": true,
+      "bt": "7000",
+      "titles": [
+        "Night Scene TargetNS Target = max(Normal",
+        "NS ProbabilityBV 5000 / CDF 1100NS Prob:",
+        "NS NorT AreaBV 5000 / NS_EVD 5NS_OE_THD:",
+        "NS BT AreaBV 5000 / NS_EVD 5NS_BT_THD:30",
+        "NS DT Area图片EXIF: THD 200 / Limit 900参数:"
+      ]
+    }
+  ],
+  "errors": []
+}
