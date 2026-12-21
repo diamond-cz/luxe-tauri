@@ -1,9 +1,0 @@
-{
-  "permissions": {
-    "allow": [
-      "Bash(npm run *)",
-      "Bash(kill bjxo7gmco *)",
-      "Bash(cargo check *)"
-    ]
-  }
-}
