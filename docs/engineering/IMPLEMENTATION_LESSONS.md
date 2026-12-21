@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-21：智能体与技能文件仅保留本地
+**亮点**：`.gitignore` 统一忽略 `.agents/`、`.archify/`、`.claude/`、`.codex/`、`.skills/`、根目录 `skills/` 及 `AGENTS.md`、`CLAUDE.md`、`SKILL.md`；对已经跟踪的智能体文件使用 `git rm --cached`，不删除本地副本。
+**痛点**：`.archify/` 和 `.claude/` 虽已有忽略规则，其历史跟踪文件仍会进入提交；忽略规则不会自动取消跟踪，也不会清除远端历史。
+**闭坑**：新增智能体目录时同步检查忽略规则与索引；保留 `.github/` 工作流和业务源码的正常跟踪，不使用强制添加绕过这些规则。
+**验证**：`git check-ignore --no-index` 的十个智能体/技能路径检查全部命中；`git ls-files -- .agents .archify .claude .codex AGENTS.md` 无输出；`.github/workflows/ci.yml` 与 `src/main.tsx` 未被忽略；`git diff --check` 和 `git diff --cached --check` 通过（仅 LF/CRLF 提示）。未执行提交、推送或历史清理；仅 Git 配置与文档改动，未运行应用构建或桌面验收。
+
 ### 2026-12-12：HS 顶层卡片四角对称圆角
 **亮点**：`ChartMapMode.tsx` 新增 `hsMetricCardStyle`，仅覆盖 HS Target、HS Y、HS Weight 和三个 HS Area 顶层卡片，将顶部12px圆角扩展为四角一致12px；卡片现有 `overflow: hidden` 会同步裁切底部内容背景。
 **痛点**：HS 卡片复用全局 `thresholdCardStyle` 的顶部圆角，底角为0，与用户要求的卡片内外圆角对称不符。

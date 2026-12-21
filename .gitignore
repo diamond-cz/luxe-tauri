@@ -32,9 +32,16 @@ Thumbs.db
 .tauri-updater.key.pub
 .tauri-updater.password
 
-# Claude model workspace
-/.claude/
-/.archify/
+# Local AI agent workspaces, instructions and skills
+.agents/
+.archify/
+.claude/
+.codex/
+.skills/
+/skills/
+AGENTS.md
+CLAUDE.md
+SKILL.md
 
 # Local analysis, browser fixtures and scratch files (workspace root only)
 /.tmp-*
