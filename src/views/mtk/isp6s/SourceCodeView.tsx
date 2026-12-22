@@ -51,35 +51,9 @@ interface SourceArea {
   rangeIndices: number[];
 }
 
-export interface SourceCodeDraft {
-  filePath: string;
-  text: string;
-  savedText: string;
-  initialText: string;
-  lineEnding: "\n" | "\r\n";
-  version: number;
-  loadVersion: number;
-}
-
-export function normalizeSourceText(rawText: string): Pick<SourceCodeDraft, "text" | "lineEnding"> {
-  const lineEnding = rawText.includes("\r\n") ? "\r\n" : "\n";
-  return {
-    text: rawText.replace(/\r\n/g, "\n"),
-    lineEnding,
-  };
-}
-
-export function serializeSourceText(draft: Pick<SourceCodeDraft, "text" | "lineEnding">): string {
-  return draft.text.replace(/\n/g, draft.lineEnding);
-}
-
-export function sourceDraftDirty(draft: SourceCodeDraft | null): boolean {
-  return Boolean(draft && draft.text !== draft.savedText);
-}
-
-export function sourceDraftCanRestore(draft: SourceCodeDraft | null): boolean {
-  return Boolean(draft && draft.text !== draft.initialText);
-}
+import type { SourceCodeDraft } from "@/features/source/documentSession";
+export { normalizeSourceText, serializeSourceText, sourceDraftDirty, sourceDraftCanRestore } from "@/features/source/documentSession";
+export type { SourceCodeDraft } from "@/features/source/documentSession";
 
 export function SourceCodeView({
   draft,

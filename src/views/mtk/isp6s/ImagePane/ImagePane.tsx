@@ -4,20 +4,14 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { ImageEntry } from "@/ipc/imageScan";
 import type { ParseResult } from "@/types/cpp_parser";
 import { rememberSourceScroll, type WorkspaceSession } from "../workspaceSession";
-import { cppClearCache, type CardSourceSpec, type Isp6sSchemaRoot } from "@/ipc/cppParser";
-import { readTextFile, writeTempTextFile, writeTextFile } from "@/ipc/text";
+import { type CardSourceSpec, type Isp6sSchemaRoot } from "@/ipc/cppParser";
 import { HoverTooltip } from "@/components/common/HoverTooltip";
 import { useIsp6sVisualStore } from "@/stores/isp6sVisualStore";
+import { useSourceDraft } from "@/hooks/useSourceDraft";
 import { WorkspaceHideButton } from "@/views/mtk/isp6s/WorkspaceColumns";
 import { ChartMapMode, type ChartSourceJumpDetails } from "./ChartMapMode";
 import { ToneChartMapMode } from "./ToneChartMapMode";
 import { ParamMapMode, type ChartPreviewTarget, type SourceOverride } from "./ParamMapMode";
-import {
-  normalizeSourceText,
-  serializeSourceText,
-  sourceDraftDirty,
-  type SourceCodeDraft,
-} from "../SourceCodeView";
 import {
   ChartMultiple24Regular,
   Code24Regular,
@@ -70,164 +64,6 @@ const TABS: { id: PreviewMode; label: string; Icon: React.ComponentType<{ classN
   { id: "chart_map",   label: "图表映射", Icon: ChartMultiple24Regular },
   { id: "param_map",   label: "源码映射", Icon: Code24Regular },
 ];
-
-const sourceHistorySnapshots = new Map<string, { revision: number; text: string }>();
-const SOURCE_HISTORY_LIMIT = 3;
-
-function sourceHistorySnapshot(path: string) {
-  const snapshot = sourceHistorySnapshots.get(path);
-  if (snapshot) {
-    sourceHistorySnapshots.delete(path);
-    sourceHistorySnapshots.set(path, snapshot);
-  }
-  return snapshot;
-}
-
-function rememberSourceHistory(path: string, snapshot: { revision: number; text: string }) {
-  sourceHistorySnapshots.delete(path);
-  sourceHistorySnapshots.set(path, snapshot);
-  while (sourceHistorySnapshots.size > SOURCE_HISTORY_LIMIT) {
-    sourceHistorySnapshots.delete(sourceHistorySnapshots.keys().next().value!);
-  }
-}
-
-function useSourceDraft(filePath: string, importRevision: number) {
-  const [draft, setDraft] = useState<SourceCodeDraft | null>(null);
-  const draftRef = useRef<SourceCodeDraft | null>(null);
-  const undoHistoryRef = useRef<string[]>([]);
-  const redoHistoryRef = useRef<string[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [tempDraft, setTempDraft] = useState<{ version: number; path: string; sourcePath: string } | null>(null);
-  const [tempPending, setTempPending] = useState(false);
-  const currentDraft = draft?.filePath === filePath ? draft : null;
-  const dirty = sourceDraftDirty(currentDraft);
-  const tempReady = Boolean(currentDraft && tempDraft && tempDraft.sourcePath === filePath && tempDraft.version === currentDraft.version);
-  const resolvePath = dirty && tempReady ? tempDraft!.path : filePath;
-  const chartPath = filePath ? (dirty
-    ? (tempReady ? tempDraft!.path : tempDraft?.sourcePath === filePath ? tempDraft.path : filePath)
-    : filePath) : null;
-  const chartRevision = dirty ? (tempReady ? tempDraft!.version : 0) : currentDraft?.version ?? 0;
-
-  useEffect(() => {
-    let cancelled = false;
-    setDraft(null);
-    draftRef.current = null;
-    undoHistoryRef.current = [];
-    redoHistoryRef.current = [];
-    setError(null);
-    setTempDraft(null);
-    setTempPending(false);
-    if (!filePath) return;
-    readTextFile(filePath)
-      .then((rawText) => {
-        if (cancelled) return;
-        const normalized = normalizeSourceText(rawText);
-        const previousSnapshot = sourceHistorySnapshot(filePath);
-        const initialText = previousSnapshot?.revision === importRevision ? previousSnapshot.text : normalized.text;
-        if (previousSnapshot?.revision !== importRevision) {
-          rememberSourceHistory(filePath, { revision: importRevision, text: normalized.text });
-        }
-        const nextDraft: SourceCodeDraft = {
-          filePath, text: normalized.text, savedText: normalized.text, initialText,
-          lineEnding: normalized.lineEnding, version: 0, loadVersion: 1,
-        };
-        draftRef.current = nextDraft;
-        setDraft(nextDraft);
-      })
-      .catch((reason) => {
-        if (!cancelled) setError(reason instanceof Error ? reason.message : String(reason));
-      });
-    return () => { cancelled = true; };
-  }, [filePath, importRevision]);
-
-  useEffect(() => {
-    if (!draft || !dirty || draft.filePath !== filePath) {
-      setTempPending(false);
-      return;
-    }
-    if (tempDraft?.version === draft.version) return;
-    let cancelled = false;
-    setTempPending(true);
-    writeTempTextFile(filePath, serializeSourceText(draft))
-      .then(async (path) => {
-        await cppClearCache();
-        if (!cancelled) setTempDraft({ version: draft.version, path, sourcePath: filePath });
-      })
-      .catch((reason) => {
-        if (!cancelled) setError(reason instanceof Error ? reason.message : String(reason));
-      })
-      .finally(() => { if (!cancelled) setTempPending(false); });
-    return () => { cancelled = true; };
-  }, [dirty, draft, filePath, tempDraft]);
-
-  const onTextChange = useCallback((text: string) => {
-    const current = draftRef.current;
-    if (!current || current.filePath !== filePath || current.text === text) return;
-    undoHistoryRef.current.push(current.text);
-    redoHistoryRef.current = [];
-    if (undoHistoryRef.current.length > 100) undoHistoryRef.current.shift();
-    const nextDraft = { ...current, text, version: current.version + 1 };
-    draftRef.current = nextDraft;
-    setDraft(nextDraft);
-  }, [filePath]);
-
-  const onSave = useCallback(async () => {
-    const currentDraft = draftRef.current;
-    if (!currentDraft || currentDraft.filePath !== filePath) return;
-    await writeTextFile(filePath, serializeSourceText(currentDraft));
-    await cppClearCache();
-    const current = draftRef.current;
-    if (current?.filePath === filePath) {
-      const nextDraft = { ...current, savedText: currentDraft.text, version: current.version + 1 };
-      draftRef.current = nextDraft;
-      setDraft(nextDraft);
-      if (current.text === currentDraft.text) setTempDraft(null);
-    }
-  }, [filePath]);
-
-  const onSaveAs = useCallback(async (path: string) => {
-    const current = draftRef.current;
-    if (current?.filePath === filePath) await writeTextFile(path, serializeSourceText(current));
-  }, [filePath]);
-
-  const onRestore = useCallback(() => {
-    const current = draftRef.current;
-    if (!current || current.filePath !== filePath || current.text === current.initialText) return;
-    undoHistoryRef.current.push(current.text);
-    redoHistoryRef.current = [];
-    const nextDraft = { ...current, text: current.initialText, version: current.version + 1 };
-    draftRef.current = nextDraft;
-    setDraft(nextDraft);
-    setTempDraft(null);
-  }, [filePath]);
-
-  const onUndo = useCallback(() => {
-    const current = draftRef.current;
-    if (current?.filePath !== filePath) return;
-    const previous = undoHistoryRef.current.pop();
-    if (previous === undefined) return;
-    redoHistoryRef.current.push(current.text);
-    const nextDraft = { ...current, text: previous, version: current.version + 1 };
-    draftRef.current = nextDraft;
-    setDraft(nextDraft);
-  }, [filePath]);
-
-  const onRedo = useCallback(() => {
-    const current = draftRef.current;
-    if (current?.filePath !== filePath) return;
-    const nextText = redoHistoryRef.current.pop();
-    if (nextText === undefined) return;
-    undoHistoryRef.current.push(current.text);
-    const nextDraft = { ...current, text: nextText, version: current.version + 1 };
-    draftRef.current = nextDraft;
-    setDraft(nextDraft);
-  }, [filePath]);
-
-  const getText = useCallback(() => draftRef.current?.filePath === filePath ? draftRef.current.text : "", [filePath]);
-  return { draft: currentDraft, error, dirty, tempReady, tempPending,
-    resolvePath, chartPath, chartRevision, getText, onTextChange, onSave, onSaveAs, onRestore,
-    onUndo, onRedo, undoHistoryRef, redoHistoryRef };
-}
 
 export function ImagePane({
   mode, toneMode = false, toneParsed, caLtmParsed, caLtmPath, caLtmRevision = 0, caLtmStatus, caLtmMessage, onMode, filePath, importRevision, onCppPathChange, schema, entry, entries, imageDataRevision = 0, imageDataPending = false, visibleHeatmapPaths, selectedHeatmapPaths = [], tomlData, onSelectHeatmapImages, onCalculatorSourcePathChange, onSourceEditorBindingChange, scrollSession, onHide,

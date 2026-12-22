@@ -1,0 +1,121 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import ts from "typescript";
+import { loadPureTsModule } from "../helpers/load-pure-ts.mjs";
+const require = createRequire(import.meta.url);
+const domain = await loadPureTsModule(new URL("../../src/features/source/documentSession.ts", import.meta.url));
+function load(path, overrides) {
+  const code = ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const module = { exports: {} };
+  new Function("require", "module", "exports", code)(id => overrides[id] ?? require(id), module, module.exports);
+  return module.exports;
+}
+const tick = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
+
+function setup() {
+  const stores = load("../../src/stores/documentStore.ts", { "@/features/source/documentSession": domain });
+  const values = [], refs = [], effects = [];
+  let cursor = 0, ref = 0, effect = 0;
+  const react = {
+    useState(initial) { const i = cursor++; if (!(i in values)) values[i] = initial;
+      return [values[i], next => { values[i] = typeof next === "function" ? next(values[i]) : next; }]; },
+    useRef(initial) { const i = ref++; return refs[i] ??= { current: initial }; },
+    useCallback: fn => fn,
+    useEffect(fn, deps) { const i = effect++, previous = effects[i];
+      if (!previous || deps.some((value, j) => value !== previous.deps[j])) {
+        previous?.cleanup?.(); effects[i] = { deps, pending: fn };
+      }
+    },
+  };
+  let finishSave, rejectSave;
+  let reads = 0;
+  const hook = load("../../src/hooks/useSourceDraft.ts", {
+    react,
+    "@/features/source/documentSession": domain,
+    "@/stores/documentStore": { ...stores, useDocumentStore: Object.assign(selector => selector(stores.useDocumentStore.getState()), { getState: stores.useDocumentStore.getState }) },
+    "@/ipc/cppParser": { cppClearCache: async () => {} },
+    "@/ipc/text": {
+      readTextFile: async () => { reads++; return "int x = 1;\r\n"; },
+      writeTempTextFile: async () => "TEMP/draft.cpp",
+      writeTextFile: () => new Promise((resolve, reject) => { finishSave = resolve; rejectSave = reject; }),
+    },
+  }).useSourceDraft;
+  return {
+    stores,
+    render(path = "AE.cpp", revision = 1) { cursor = ref = effect = 0; const result = hook(path, revision);
+      for (const e of effects) if (e.pending) { const fn = e.pending; delete e.pending; e.cleanup = fn(); }
+      return result;
+    },
+    unmount() { effects.forEach(e => e.cleanup?.()); effects.length = 0; values.length = 0; refs.length = 0; },
+    finish: () => finishSave(), fail: () => rejectSave(new Error("disk-full")), reads: () => reads,
+  };
+}
+
+test("real source hook and field editor share one session across route/file/remount and reimport", async () => {
+  const app = setup();
+  app.render(); await tick();
+  let view = app.render();
+  const fields = await loadPureTsModule(new URL("../../src/views/mtk/isp6s/ImagePane/paraCheckSource.ts", import.meta.url));
+  const original = view.draft.text;
+  const edited = fields.replaceParaCheckField(original, original,
+    { path: "[0].0", value: "1", line: 1, column_start: 8, column_end: 9 }, "2");
+  assert.ok(edited);
+  view.onTextChange(edited);
+  app.unmount();
+  app.render("Tone.cpp"); await tick();
+  app.unmount();
+  view = app.render();
+  assert.equal(view.draft.text, edited);
+  assert.equal(view.undoHistoryRef.current.length, 1);
+  view.onUndo(); view = app.render(); assert.equal(view.dirty, false);
+  view.onRedo(); app.render("AE.cpp", 2); await tick();
+  view = app.render("AE.cpp", 2); assert.equal(view.draft.text, edited);
+  app.unmount();
+});
+
+test("real save hook preserves newer edits and leaves failed writes dirty", async () => {
+  const app = setup(); app.render(); await tick();
+  let view = app.render(); view.onTextChange("R"); view = app.render();
+  const pending = view.onSave(); view.onTextChange("R+1"); app.finish(); await pending;
+  view = app.render(); assert.equal(view.draft.text, "R+1"); assert.equal(view.draft.savedText, "R"); assert.equal(view.dirty, true);
+  const failed = view.onSave(); app.fail(); await assert.rejects(failed, /disk-full/);
+  assert.equal(app.render().dirty, true);
+  app.unmount();
+});
+
+test("session capacity never evicts dirty or mounted documents and releases clean unmounted entries", () => {
+  const app = setup(); const store = app.stores.useDocumentStore;
+  for (let i = 0; i < 16; i++) store.getState().open(`${i}.cpp`, "a", 1);
+  const release = app.stores.retainDocument("0.cpp");
+  store.getState().edit("1.cpp", "dirty", 0);
+  store.getState().open("new.cpp", "b", 1);
+  assert.ok(store.getState().sessions["0.cpp"]);
+  assert.equal(store.getState().sessions["1.cpp"].draft.text, "dirty");
+  assert.equal(store.getState().sessions["2.cpp"], undefined);
+  release();
+  for (const [path, session] of Object.entries(store.getState().sessions))
+    store.getState().edit(path, "all dirty", session.draft.version);
+  assert.throws(() => store.getState().open("overflow.cpp", "x", 1), /session-limit/);
+  assert.equal(Object.keys(store.getState().sessions).length, 16);
+});
+
+test("field patch uses decoded UTF-8 columns with Chinese and surrogate pairs and refuses mismatches", async () => {
+  const fields = await loadPureTsModule(new URL("../../src/views/mtk/isp6s/ImagePane/paraCheckSource.ts", import.meta.url));
+  const text = "/* 中文😀 */ int x = 1;\n";
+  const start = text.indexOf("1");
+  const column = new TextEncoder().encode(text.slice(0, start)).length;
+  const field = { value: "1", line: 1, column_start: column, column_end: column + 1 };
+  assert.equal(fields.replaceParaCheckField(text, text, field, "2"), text.replace("1", "2"));
+  assert.equal(fields.replaceParaCheckField(text, text.replace("1", "name"), field, "2"), null);
+});
+
+test("late disk reads cannot populate a view after changing files", async () => {
+  const app = setup(); app.render("A.cpp"); app.render("B.cpp"); await tick();
+  assert.equal(app.stores.useDocumentStore.getState().sessions["A.cpp"], undefined);
+  assert.equal(app.render("B.cpp").draft.filePath, "B.cpp");
+  app.unmount();
+});

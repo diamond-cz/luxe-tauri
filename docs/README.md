@@ -14,6 +14,7 @@
 | 性能 | [进程、内存与线程检查](performance/PROCESS_MEMORY_THREAD_AUDIT.md) | 进程归属、1378个历史Crashpad清理、分阶段退出/重启、插件按需建窗与CI循环验收 |
 | 性能 | [图片列表排序检查](performance/IMAGE_TABLE_SORT_AUDIT.md) | 排序泄漏边界、1万行组件压力测试、10万行算法基准、分块取消与首排取舍 |
 | 配置 | [本地工作状态](config/LOCAL_STATE.md) | 状态文件位置、迁移和开发验证 |
+| 工程 | [方案 A 实施与验收](engineering/PLAN_A_PROGRESS.md) | 完整 A0–A6 清单、DocumentSession 首切片、验证与未完成边界 |
 | 工程 | [架构与渐进重构](engineering/ARCHITECTURE.md) | 业务模块边界、统一测试发现、已完成迁移与后续拆分范围 |
 | 接入 | [HiViewer 接入与参考](integrations/hiviewer/README.md) | LUXE 插件与外部宿主的归属、历史参考来源及版本限制 |
 | 工程 | [实现亮点与痛点账本](engineering/IMPLEMENTATION_LESSONS.md) | 可复用方案、实际根因、闭坑条件和验证记录 |

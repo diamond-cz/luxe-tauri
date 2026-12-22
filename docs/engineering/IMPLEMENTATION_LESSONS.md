@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-22：方案 A 首切片——主 WebView 文档会话
+**亮点**：`features/source/documentSession.ts` 提供纯状态变换，`stores/documentStore.ts` 唯一持有已接受的源码草稿；`hooks/useSourceDraft.ts` 接入原 `ImagePane` 源码与字段编辑绑定，路由卸载保留 dirty 草稿和历史，undo/redo 单调递增 revision、undo 回保存内容可 clean，保存回执仅推进实际写入 snapshot 的基线。最多 16 个会话，未挂载 clean 会话可淘汰，dirty/reader 受保护；每个 undo/redo 历史最多 100 步和 8 MiB 估算载荷。完整 A0–A6 与缺口见 `PLAN_A_PROGRESS.md`。
+**痛点**：原草稿和 undo 归组件实例，不能通过仅保留初次读取文本恢复编辑历史；store 不能反向导入视图内 `SourceCodeDraft`，所以把类型与原规范化函数迁入 feature，并由原视图重导出保持调用兼容。隔离工作区无依赖，获准按原锁安装；Node 22 虽已在 npm 缓存，Git Bash PATH 调整未生效，早期命令仍是 Node 24，发现后显式调用 Node 22 重跑，不将早期结果冒充规范基线。新 hook 从 CRLF 视图提取时混入 LF/CRLF，暂存区检查将 CR 识别为尾随空白；统一该新文件为 LF 后重新暂存检查。
+**闭坑**：集成测试加载真实 hook/store 并用既有字段替换器验证跨页/文件/重导入、保存期间编辑、失败 dirty、旧读取丢弃、reader/容量保护和中文/emoji UTF-8 列。当前历史仍是有界全文 snapshot，不是增量 patch 引擎；安全磁盘 token/原子保存、内存 parse、完整 stale patch、未提交 IME/控件关闭屏障、全局文本字节预算和退出确认均未完成，不能把本切片称为完整 A1/A2 或完整方案 A。
+**验证**：`npm ci --ignore-scripts --no-audit --no-fund` 安装既有 247 包，未改 manifest/lock、未运行安装脚本；该安装进程为 Node 24。随后显式以现成 `node.exe` v22.24.0 运行 `scripts/run-tests.mjs --list`、`node_modules/typescript/bin/tsc --noEmit`、`scripts/sync-version.mjs --check`、`scripts/run-tests.mjs`：原基线 297/297，修改后 306/306 通过，类型/版本检查通过；新增定向 9/9 通过；`git diff --check` 通过。未改 Rust，未本地运行 Cargo/Tauri 构建或测试；未推送/开 PR/触发 CI，未进行真实桌面、截图或磁盘故障验收。
+
 ### 2026-12-21：业务模块化第一批与统一回归入口
 **亮点**：新增 `src/features/mtk/model/isp.ts`、`config/ispTabs.ts`，迁移全部页面、store、服务及测试引用，消除服务读取页面配置的反向依赖；`isp6s/ae/model.ts` 与 `targetCalculations.ts` 从 `ChartMapMode.tsx` 原样提取 91 个声明（23 个类型、68 个函数/常量），页面由 19,055 行降至 18,287 行。新计算测试转译并导入完整模块，现有 UI/加载/编辑回归继续使用真实模块导出。`scripts/run-tests.mjs` 与主 CI 共用自动发现入口，覆盖 `scripts/`、`src/`、`tests/`；保留旧测试子集命令。7 份 HiViewer 通用文档迁入 `docs/integrations/hiviewer/reference/`，`plugins/README.md` 改为 LUXE 实际插件入口；公共约定进入 `CONTRIBUTING.md`，架构与未完成范围见 `docs/engineering/ARCHITECTURE.md`。
 **痛点**：实际 `imageSyncService.ts` 不只导入 `IspId`，还读取 `ISP_LIST/ISP_TABS`，只迁类型不能纠正依赖方向，因此同步迁移无 React 依赖的配置。历史公式测试通过 AST 进入组件内部，提取后需让旧 UI 测试消费完整计算模块，而不是保留两份公式。新执行器的失败传播测试首次失败：从 `node:test` 内启动子执行器时，继承 `NODE_TEST_CONTEXT` 会干扰新测试进程并导致错误的成功状态；删除该内部环境标记后，真实失败子进程返回 1。外部参考的原始上游提交/采集时间没有记录，不能虚构版本，现明确标注未知；未随附宿主文件不再伪装为本地有效链接。
