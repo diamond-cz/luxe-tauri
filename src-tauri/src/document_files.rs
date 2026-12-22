@@ -231,6 +231,23 @@ impl DocumentFiles {
         text: &str,
         commit: impl FnOnce(&Path, &Path) -> std::io::Result<()>,
     ) -> Result<SavedDocument, DocumentFailure> {
+        // Recovery belongs to the known disk token even when a partial native failure
+        // removed the target path. Do not overwrite diagnostics with canonicalize's I/O error.
+        if let Some(baseline) = self
+            .baselines
+            .values()
+            .find(|baseline| baseline.token == expected_token)
+        {
+            if let Some((native_code, paths)) = baseline.recovery.as_ref() {
+                let mut failure = DocumentFailure::new(
+                    "recovery_required",
+                    "resolve the prior replacement failure before retrying",
+                );
+                failure.native_code = *native_code;
+                failure.recovery = paths.clone();
+                return Err(failure);
+            }
+        }
         let path = fs::canonicalize(path)?;
         let baseline = self
             .baselines
@@ -362,6 +379,28 @@ mod tests {
         fs::write(&path, bytes).unwrap();
         path
     }
+    #[test]
+    fn missing_destination_retry_retains_original_native_failure_and_recovery_paths() {
+        let path = fixture(b"old");
+        let mut files = DocumentFiles::default();
+        let opened = files.open(&path).unwrap();
+        let first = files
+            .save_with(&path, &opened.disk_token, "new", |_, target| {
+                fs::remove_file(target)?;
+                Err(std::io::Error::from_raw_os_error(1176))
+            })
+            .unwrap_err();
+        assert!(!path.exists());
+        let retry = files.save(&path, &opened.disk_token, "retry").unwrap_err();
+        assert_eq!(retry.code, "recovery_required");
+        assert_eq!(retry.native_code, Some(1176));
+        assert_eq!(retry.recovery, first.recovery);
+        assert!(!path.exists());
+        assert_eq!(fs::read(&retry.recovery[0]).unwrap(), b"old");
+        assert_eq!(fs::read(&retry.recovery[1]).unwrap(), b"new");
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
     #[test]
     fn exact_bytes_conflict_and_mixed_newlines_are_preserved() {
         let path = fixture(b"a\r\nb\nc\r\n");
