@@ -18,6 +18,8 @@ pub async fn open_document_file(path: String) -> DocumentResponse<OpenDocument> 
         Err(error) => DocumentResponse::Error {
             code: "task".into(),
             message: error.to_string(),
+            native_code: None,
+            recovery: Vec::new(),
         },
     }
 }
@@ -86,6 +88,8 @@ pub async fn save_document_file(
         Err(error) => DocumentResponse::Error {
             code: "task".into(),
             message: error.to_string(),
+            native_code: None,
+            recovery: Vec::new(),
         },
     }
 }
