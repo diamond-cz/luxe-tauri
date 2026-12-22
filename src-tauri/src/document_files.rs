@@ -116,6 +116,23 @@ fn bounded_read(path: &Path) -> Result<Vec<u8>, DocumentFailure> {
     }
     Ok(bytes)
 }
+fn requested_identity(path: &Path, known: &Path) -> bool {
+    if path == known {
+        return true;
+    }
+    if let Ok(canonical) = fs::canonicalize(path) {
+        return canonical == known;
+    }
+    // Only the returned canonical identity (or its canonical parent + same filename)
+    // is accepted after deletion; arbitrary missing paths must not expose recovery data.
+    match (path.parent(), path.file_name()) {
+        (Some(parent), Some(name)) => {
+            fs::canonicalize(parent).is_ok_and(|parent| parent.join(name) == known)
+        }
+        _ => false,
+    }
+}
+
 fn token() -> String {
     format!(
         "{}:{}",
@@ -231,22 +248,26 @@ impl DocumentFiles {
         text: &str,
         commit: impl FnOnce(&Path, &Path) -> std::io::Result<()>,
     ) -> Result<SavedDocument, DocumentFailure> {
-        // Recovery belongs to the known disk token even when a partial native failure
-        // removed the target path. Do not overwrite diagnostics with canonicalize's I/O error.
-        if let Some(baseline) = self
+        // Bind the token to its known source before returning recovery diagnostics.
+        let (known_path, known) = self
             .baselines
-            .values()
-            .find(|baseline| baseline.token == expected_token)
-        {
-            if let Some((native_code, paths)) = baseline.recovery.as_ref() {
-                let mut failure = DocumentFailure::new(
-                    "recovery_required",
-                    "resolve the prior replacement failure before retrying",
-                );
-                failure.native_code = *native_code;
-                failure.recovery = paths.clone();
-                return Err(failure);
-            }
+            .iter()
+            .find(|(_, baseline)| baseline.token == expected_token)
+            .ok_or_else(|| DocumentFailure::new("conflict", "unknown disk token"))?;
+        if !requested_identity(path, known_path) {
+            return Err(DocumentFailure::new(
+                "conflict",
+                "disk token belongs to another source",
+            ));
+        }
+        if let Some((native_code, paths)) = known.recovery.as_ref() {
+            let mut failure = DocumentFailure::new(
+                "recovery_required",
+                "resolve the prior replacement failure before retrying",
+            );
+            failure.native_code = *native_code;
+            failure.recovery = paths.clone();
+            return Err(failure);
         }
         let path = fs::canonicalize(path)?;
         let baseline = self
@@ -281,6 +302,7 @@ impl DocumentFiles {
                 "source or baseline budget exceeded",
             ));
         }
+        safe_replace::check_artifact_budget(&path, 2, (bytes.len() + baseline.bytes.len()) as u64)?;
         let temporary = path.with_file_name(format!(
             ".luxe-{}-{}.tmp",
             std::process::id(),
@@ -396,6 +418,77 @@ mod tests {
         assert_eq!(fs::read(&retry.recovery[0]).unwrap(), b"old");
         assert_eq!(fs::read(&retry.recovery[1]).unwrap(), b"new");
         fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn recovery_tokens_are_bound_to_the_known_path_even_when_it_is_missing() {
+        let path = fixture(b"A");
+        let other = path.with_file_name("B.cpp");
+        fs::write(&other, b"B").unwrap();
+        let mut files = DocumentFiles::default();
+        let a = files.open(&path).unwrap();
+        let b = files.open(&other).unwrap();
+        let original = files
+            .save_with(&path, &a.disk_token, "new A", |_, target| {
+                fs::remove_file(target)?;
+                Err(std::io::Error::from_raw_os_error(1176))
+            })
+            .unwrap_err();
+        let retry = files.save(&path, &a.disk_token, "retry").unwrap_err();
+        assert_eq!(retry.code, "recovery_required");
+        assert_eq!(retry.recovery, original.recovery);
+        for (request, token) in [
+            (&other, a.disk_token.as_str()),
+            (&path, b.disk_token.as_str()),
+            (&path, "unknown"),
+        ] {
+            let mismatch = files.save(request, token, "wrong").unwrap_err();
+            assert_eq!(mismatch.code, "conflict");
+            assert!(mismatch.recovery.is_empty());
+            assert_eq!(mismatch.native_code, None);
+        }
+        assert_eq!(fs::read(&other).unwrap(), b"B");
+        assert!(!path.exists());
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn exhausted_artifact_budget_does_not_create_new_temporaries_on_repeated_save() {
+        let path = fixture(b"source");
+        let directory = path.parent().unwrap();
+        for index in 0..16 {
+            fs::write(
+                directory.join(format!(".luxe-recovery-full-{index}.bak")),
+                vec![0; 1024],
+            )
+            .unwrap();
+        }
+        let mut files = DocumentFiles::default();
+        for _ in 0..20 {
+            let opened = files.open(&path).unwrap();
+            assert!(files
+                .save(&path, &opened.disk_token, &"new".repeat(1024))
+                .is_err());
+            files.release(&opened.disk_token);
+        }
+        assert_eq!(fs::read_dir(directory).unwrap().count(), 17);
+        assert_eq!(fs::read(&path).unwrap(), b"source");
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn artifact_byte_budget_is_checked_before_any_new_source_bytes_are_written() {
+        let path = fixture(b"source");
+        let directory = path.parent().unwrap();
+        let full = fs::File::create(directory.join(".luxe-full.tmp")).unwrap();
+        full.set_len(64 * 1024 * 1024).unwrap();
+        drop(full);
+        let mut files = DocumentFiles::default();
+        let opened = files.open(&path).unwrap();
+        assert!(files.save(&path, &opened.disk_token, "new").is_err());
+        assert_eq!(fs::read_dir(directory).unwrap().count(), 2);
+        assert_eq!(fs::read(&path).unwrap(), b"source");
+        fs::remove_dir_all(directory).unwrap();
     }
 
     #[test]

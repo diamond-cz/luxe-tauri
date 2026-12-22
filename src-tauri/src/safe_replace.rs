@@ -4,6 +4,34 @@
 use std::fs;
 #[path = "protected_file.rs"]
 mod protected_file;
+pub fn check_artifact_budget(
+    target: &Path,
+    additional_files: usize,
+    additional_bytes: u64,
+) -> io::Result<()> {
+    let parent = target
+        .parent()
+        .ok_or_else(|| io::Error::other("target has no artifact directory"))?;
+    let mut files = additional_files;
+    let mut bytes = additional_bytes;
+    for entry in fs::read_dir(parent)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with(".luxe-") && (name.ends_with(".tmp") || name.ends_with(".bak")) {
+            files = files.saturating_add(1);
+            bytes = bytes.saturating_add(entry.metadata()?.len());
+        }
+        if files > 16 || bytes > 64 * 1024 * 1024 {
+            return Err(io::Error::other("source artifact budget exhausted; verify recovery files and explicitly clean resolved copies before saving"));
+        }
+    }
+    if files > 16 || bytes > 64 * 1024 * 1024 {
+        return Err(io::Error::other("source artifact budget exhausted"));
+    }
+    Ok(())
+}
+
 pub fn create_restricted(path: &Path, source: &Path) -> io::Result<std::fs::File> {
     protected_file::create_new(path, source)
 }
@@ -25,26 +53,7 @@ pub fn commit(
     original: &[u8],
     replace: impl FnOnce(&Path, &Path) -> io::Result<()>,
 ) -> Result<(), ReplacementFailure> {
-    let recovery_budget = (|| -> io::Result<()> {
-        let parent = target
-            .parent()
-            .ok_or_else(|| io::Error::other("target has no recovery directory"))?;
-        let mut count = 0usize;
-        let mut bytes = 0u64;
-        for entry in fs::read_dir(parent)? {
-            let entry = entry?;
-            let name = entry.file_name();
-            let name = name.to_string_lossy();
-            if name.starts_with(".luxe-recovery-") && name.ends_with(".bak") {
-                count += 1;
-                bytes = bytes.saturating_add(entry.metadata()?.len());
-                if count >= 16 || bytes.saturating_add(original.len() as u64) > 64 * 1024 * 1024 {
-                    return Err(io::Error::other("recovery budget exhausted; inspect and explicitly clean verified .luxe-recovery-*.bak files before another save"));
-                }
-            }
-        }
-        Ok(())
-    })();
+    let recovery_budget = check_artifact_budget(target, 1, original.len() as u64);
     if let Err(error) = recovery_budget {
         return Err(ReplacementFailure {
             error,

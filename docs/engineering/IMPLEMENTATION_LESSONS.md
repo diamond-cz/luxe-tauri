@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-22：F6补充——恢复token身份绑定与写前总artifact预算
+**亮点**：恢复查询先绑定token到已知canonical身份；目标消失仍可用其已知路径重试获取诊断，不同文件/任意缺失路径/unknown token均conflict且不泄露其他文件恢复路径。保存写replacement前按new temp+old backup预检，统计同目录全部`.luxe-*.tmp/.bak`的16项/64MiB上限，commit前再核预算，不自动删唯一副本。
+**痛点**：先前仅按token找recovery而没核请求path；备份预算不含replacement且在写后执行，显式reload后重复失败可累积temp。预算须在任何新敏感字节写入前保留本次空间，而不是仅限制cache或bak。
+**闭坑**：TEMP正负例覆盖A缺失重试保原码/资料、B-tokenA、A-tokenB、unknown无资料；16个bak满额后20次open/save不新增文件，64MiB tmp满额拒写，旧副本不删。当前全服务锁只给同进程串行预留，跨进程目录竞争不构成原子全局quota，明确残余限制；半写/sync失败未覆盖不称已测。
+**验证**：固定提交Rust格式与Windows CI结果由阶段报告记录，未运行本地Cargo/Tauri构建，不扩展客户数据使用许可。
+
 ### 2026-12-22：F5——敏感临时文件写入前复制源安全描述符
 **亮点**：`protected_file.rs` 在Windows用源owner/group/DACL构造SECURITY_ATTRIBUTES，内存中设置DACL_PROTECTED后CREATE_NEW，任何字节写入前阻止父目录追加宽松继承；恢复备份与原文件替换temp共用入口。不改源文件ACL或系统策略、不新增依赖；EFS属性明确拒绝，不将加密源透明解密到普通明文副本。保存失败副本仍保留，不因权限修复破坏F4。
 **痛点**：普通OpenOptions创建相邻文件继承目录ACL，可能宽于被保护源DACL；写完再收权限存在暴露窗口，不能接受。原恢复测试collision命名实际只测missing-parent，现纠正名称；恢复是可定位副本/人工no-clobber操作，不冒称已有生产自动恢复API。
