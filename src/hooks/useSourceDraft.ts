@@ -38,7 +38,7 @@ export function useSourceDraft(filePath: string, importRevision: number) {
         if (!cancelled) setError(reason instanceof Error ? reason.message : String(reason));
       }).finally(cancelLoad);
     }
-    return () => { cancelled = true; cancelLoad(); release(); };
+    return () => { cancelled = true; release(); cancelLoad(); };
   }, [filePath, importRevision]);
 
   useEffect(() => {

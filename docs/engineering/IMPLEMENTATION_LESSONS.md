@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-22：独立审查修复——共享 reader 的加载活性
+**亮点**：同一路径且同一不可变 session 基线的 reader 共享 publication ticket；只有最后一个 reader 离开才可取消其 ticket，挂载/卸载不再把稳定 reader 的待处理读取作废。真实读取仍可分别进行，先成功发布者推进 session 后，其他旧结果仍因身份不匹配被拒绝。
+**痛点**：F1 的“每次 beginLoad 覆盖最新 generation”防回滚但损害活性：短命 reader 卸载后，稳定 reader 的旧 ticket 无法发布，且同参数 effect 不自动重跑。不能通过无条件恢复旧 ticket 重新引入 F1。
+**闭坑**：新增双 hook 取消、三个短命 reader、重挂 fresh 读取、no-op edit 可重载与 session 替换拒旧结果测试；继续保留 revision 900/1 和 edit/undo/save clean 后旧结果拒绝。useCallback 的模拟不能替代真实 React StrictMode/空闲收敛和原生输入验收。
+**验证**：显式 Node 22.24.0 下新 reader 测试 3/3，通过真实 hook 模拟与当前会话专项回归；类型检查通过。F2 独立提交不包含正在开发的 A2 文件服务/DTO；完整方案 A、Windows 保存与原生验收仍未完成。
+
 ### 2026-12-22：独立审查修复——多 reader 旧读取不能回滚 clean 会话
 **亮点**：`documentStore.ts` 分配共享加载 generation 并捕获发起时不可变 session 身份；`useSourceDraft.ts` 只通过该 ticket 发布读取结果，结束/卸载只清理自己的 ticket。不同 consumer 的 importRevision 不再被当作全局时间；期间 edit/undo/save 即使回到 clean，也会使旧读取失效。
 **痛点**：首切片只防 dirty 或相同 importRevision；独立审查给出两个 hook 同路径乱序读取，新 reader 保存 clean 后旧 reader 回包可回滚文本/基线/历史。importRevision 属各 consumer，比较数值大小不是修复。

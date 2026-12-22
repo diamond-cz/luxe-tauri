@@ -7,7 +7,7 @@ import {
 // Only this store owns accepted drafts. React controls may still hold uncommitted IME/field text.
 const SESSION_LIMIT = 16;
 const readers = new Map<string, number>();
-const loads = new Map<string, number>();
+const loads = new Map<string, { generation: number; previous: DocumentSession | undefined }>();
 let loadSequence = 0;
 export function retainDocument(path: string): () => void {
   readers.set(path, (readers.get(path) ?? 0) + 1);
@@ -31,15 +31,21 @@ interface DocumentState {
 export const useDocumentStore = create<DocumentState>((set, get) => ({
   sessions: {},
   beginLoad: (path) => {
-    const generation = ++loadSequence;
-    loads.set(path, generation);
-    return { generation, previous: get().sessions[path] };
+    const previous = get().sessions[path];
+    const shared = loads.get(path);
+    if (shared && shared.previous === previous) return shared;
+    const ticket = { generation: ++loadSequence, previous };
+    loads.set(path, ticket);
+    return ticket;
   },
-  cancelLoad: (path, generation) => { if (loads.get(path) === generation) loads.delete(path); },
+  cancelLoad: (path, generation) => {
+    // A departing reader cannot cancel the publication lease of a surviving reader.
+    if (!readers.has(path) && loads.get(path)?.generation === generation) loads.delete(path);
+  },
   completeLoad: (path, text, importRevision, ticket) => {
     // Import revisions belong to consumers, not a shared clock. Compare load ownership
     // and the immutable session identity captured before I/O (including save/undo changes).
-    if (loads.get(path) !== ticket.generation || get().sessions[path] !== ticket.previous) return;
+    if (loads.get(path)?.generation !== ticket.generation || get().sessions[path] !== ticket.previous) return;
     loads.delete(path);
     get().open(path, text, importRevision);
   },
