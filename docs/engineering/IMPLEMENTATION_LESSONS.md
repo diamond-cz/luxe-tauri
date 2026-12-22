@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-22：A1——内存源码快照与来源版本事务patch
+**亮点**：实际useSourceDraft不再写明文临时解析文件，parse_source_snapshot复用parser::parse_source返回document/session/revision+不可变handle，所有既有cpp查询与card_source可读内存快照；前端120ms合并、每owner一active一latest pending，Rust单任务和32项/估算32MiB预算，取消/旧结果明确release。sourcePatches纯模块先验证整批UTF8 range/expectedText/来源session+revision后事务提交，通用输入/字段adapter与ParaCheckMode显式来源投影均接真实store，不新建第二草稿权威。
+**痛点**：仅将临时文件改成String仍会让card_source继续磁盘read，故将解析与source读取一致适配；只debounce不能阻止慢invoke积压，增加latest-only调度并回收迟到句柄。DOM UTF16差分不能切断代理对，patch必须校验UTF8字符边界且stale时整批拒绝。原cpp adapter受影响文件rustfmt仅格式化、不变算法。
+**闭坑**：真实hook+fake timer测试合并/取消/失败恢复/旧handle释放，纯patch测试批量全成全拒/范围重叠/expectedText/emoji；其他卡片内部字段来源仍需A3逐卡审计，通用差分adapter不等于全部业务位置已证明。旧write_temp_text_file兼容API未删但src生产调用已无；不触历史临时文件。IME/输入关闭屏障/总草稿预算/canonical alias及copy自身partial故障矩阵仍未完成。
+**验证**：显式Node22.24.0 typecheck/version与336/336通过，相关Rust rustfmt静态通过；新增Rust snapshot测试由对应SHA WindowsCI执行，本地无Cargo/Tauri构建。已核d7d9caf两个CI success：Validate51042444297（lib126passed/2ignored，lease/SaveAs各命名用例ok）、插件51042444323；它们不代本内存解析新代码CI或原生StrictMode/IME/桌面验收。
+
 ### 2026-12-22：CI闭坑——结构化错误DTO的所有构造分支必须同步
 **亮点**：Windows CI在271afd3发现text_cmds.rs两个task错误构造缺native_code/recovery，按CI精确行号补齐，不运行本地Cargo或改依赖绕过。
 **痛点**：F4曾在独立暂存内容补字段，但lease/SaveAs工作树仍保留两处旧构造；随后独立提交时重新带回，Node与rustfmt均不能检查Rust类型完整性。后续不得将部分暂存后的工作树误认成完全承接已提交更改。

@@ -1,7 +1,12 @@
 import { call } from "./client";
+import type { SourceSnapshotResult } from "@/types/ipc";
 import type { FieldEntry, ParseResult, StructNode } from "@/types/cpp_parser";
 
 /** Mirror of `src-tauri/src/commands/cpp_cmds.rs`. Path arg is the AE.cpp/...cpp file path. */
+
+export const parseSourceSnapshot = (documentId: string, sessionId: number, revision: number, contents: string) =>
+  call<SourceSnapshotResult>("parse_source_snapshot", { documentId, sessionId, revision, contents });
+export const releaseSourceSnapshot = (handle: string) => call<void>("release_source_snapshot", { handle });
 
 export const parseCppFile = (path: string) =>
   call<ParseResult>("parse_cpp_file", { path });

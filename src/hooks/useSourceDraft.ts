@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { retainDocument, useDocumentStore } from "@/stores/documentStore";
 import { serializeSourceText, sourceDraftDirty } from "@/features/source/documentSession";
-import { DocumentFileError, openDocumentFile, releaseDocumentFile, saveDocumentFile, prepareDocumentCopy, saveDocumentCopy, writeTempTextFile } from "@/ipc/text";
+import { DocumentFileError, openDocumentFile, releaseDocumentFile, saveDocumentFile, prepareDocumentCopy, saveDocumentCopy } from "@/ipc/text";
+import type { SourcePatchTransaction } from "@/features/source/sourcePatches";
+import { latestSourceParser } from "@/features/source/latestSourceParser";
+import type { SourceCodeDraft } from "@/features/source/documentSession";
+import { sourceTextTransaction } from "@/features/source/sourcePatches";
 import { queueDocumentWrite } from "@/features/source/documentWrites";
-import { cppClearCache } from "@/ipc/cppParser";
+import { cppClearCache, parseSourceSnapshot, releaseSourceSnapshot } from "@/ipc/cppParser";
 
 export function useSourceDraft(filePath: string, importRevision: number) {
   const session = useDocumentStore((state) => state.sessions[filePath]);
@@ -15,11 +19,14 @@ export function useSourceDraft(filePath: string, importRevision: number) {
   const dirty = sourceDraftDirty(currentDraft);
   const tempReady = Boolean(currentDraft && tempDraft && tempDraft.sourcePath === filePath && tempDraft.version === currentDraft.version);
   const resolvePath = dirty && tempReady ? tempDraft!.path : filePath;
-  const chartPath = filePath ? (dirty
-    ? (tempReady ? tempDraft!.path : tempDraft?.sourcePath === filePath ? tempDraft.path : filePath)
-    : filePath) : null;
+  const chartPath = filePath ? (dirty ? (tempReady ? tempDraft!.path : null) : filePath) : null;
   const chartRevision = dirty ? (tempReady ? tempDraft!.version : 0) : currentDraft?.version ?? 0;
   const current = useCallback(() => useDocumentStore.getState().sessions[filePath]?.draft, [filePath]);
+  const parseQueue = useRef<ReturnType<typeof latestSourceParser<SourceCodeDraft, Awaited<ReturnType<typeof parseSourceSnapshot>>>>>();
+  parseQueue.current ??= latestSourceParser(
+    (snapshot) => parseSourceSnapshot(snapshot.filePath, snapshot.sessionId, snapshot.version, snapshot.text),
+    (result) => { void releaseSourceSnapshot(result.handle).catch((error) => console.warn("release canceled parse result", error)); },
+  );
 
   useEffect(() => {
     // A successful peer load supersedes this reader's prior load failure.
@@ -64,21 +71,43 @@ export function useSourceDraft(filePath: string, importRevision: number) {
   }, [filePath, importRevision]);
 
   useEffect(() => {
-    if (!draft || !dirty) { setTempPending(false); return; }
-    if (tempDraft?.version === draft.version && tempDraft.sourcePath === filePath) return;
-    let cancelled = false;
+    if (!draft || !dirty) { setTempDraft(null); setTempPending(false); return; }
+    let canceled = false;
+    let ownedHandle: string | undefined;
     setTempPending(true);
-    writeTempTextFile(filePath, serializeSourceText(draft))
-      .then(async (path) => {
-        await cppClearCache();
-        if (!cancelled) setTempDraft({ version: draft.version, path, sourcePath: filePath });
-      })
-      .catch((reason) => {
-        if (!cancelled) setError(reason instanceof Error ? reason.message : String(reason));
-      })
-      .finally(() => { if (!cancelled) setTempPending(false); });
-    return () => { cancelled = true; };
-  }, [dirty, draft, filePath, tempDraft]);
+    const timer = setTimeout(() => {
+      parseQueue.current!.load(draft).then((result) => {
+        if (!result) return;
+        const latest = current();
+        if (canceled || result.document_id !== filePath || result.session_id !== latest?.sessionId || result.revision !== latest.version) {
+          void releaseSourceSnapshot(result.handle).catch((error) => console.warn("release obsolete source snapshot", error));
+          return;
+        }
+        ownedHandle = result.handle;
+        setError(null);
+        setTempDraft({ version: result.revision, path: result.handle, sourcePath: filePath });
+      }).catch((reason) => {
+        if (!canceled) { setTempDraft(null); setError(reason instanceof Error ? reason.message : String(reason)); }
+      }).finally(() => { if (!canceled) setTempPending(false); });
+    }, 120);
+    return () => {
+      canceled = true;
+      clearTimeout(timer);
+      parseQueue.current!.cancel();
+      if (ownedHandle) void releaseSourceSnapshot(ownedHandle).catch((error) => console.warn("release source snapshot", error));
+    };
+  }, [dirty, draft?.sessionId, draft?.version, filePath, current]);
+
+  const onPatch = useCallback((transaction: SourcePatchTransaction): boolean => {
+    try {
+      useDocumentStore.getState().patch(filePath, transaction);
+      setError(null);
+      return true;
+    } catch (reason) {
+      setError(new DocumentFileError("stale_projection", reason instanceof Error ? reason.message : String(reason)).message);
+      return false;
+    }
+  }, [filePath]);
 
   const onTextChange = useCallback((text: string) => {
     const snapshot = current();
@@ -87,7 +116,7 @@ export function useSourceDraft(filePath: string, importRevision: number) {
       setError(new DocumentFileError("stale_projection", "").message);
       return;
     }
-    useDocumentStore.getState().edit(filePath, text, draft.version);
+    useDocumentStore.getState().patch(filePath, sourceTextTransaction(draft.text, text, draft.sessionId, draft.version));
     setError(null);
   }, [current, filePath, draft]);
 
@@ -152,5 +181,5 @@ export function useSourceDraft(filePath: string, importRevision: number) {
   redoHistoryRef.current = session?.future ?? [];
   return { draft: currentDraft, error, dirty, tempReady, tempPending,
     resolvePath, chartPath, chartRevision, getText, onTextChange, onSave, onSaveAs, onRestore,
-    onUndo, onRedo, undoHistoryRef, redoHistoryRef };
+    onUndo, onRedo, onPatch, undoHistoryRef, redoHistoryRef };
 }

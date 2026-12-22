@@ -20,15 +20,18 @@ use crate::error::AppResult;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CardSourceSpec {
-    #[serde(default)] pub keywords:    Vec<String>,
-    #[serde(default)] pub paths:       Vec<String>,
-    #[serde(default)] pub line_ranges: Vec<[u32; 2]>,
+    #[serde(default)]
+    pub keywords: Vec<String>,
+    #[serde(default)]
+    pub paths: Vec<String>,
+    #[serde(default)]
+    pub line_ranges: Vec<[u32; 2]>,
     /// "block" | "line" | <int>  (default "block")
     #[serde(default = "default_context")]
-    pub context:   toml::Value,
+    pub context: toml::Value,
     /// "first" | "min"  (default "first")
     #[serde(default = "default_jump_to")]
-    pub jump_to:   String,
+    pub jump_to: String,
     /// "ranges" | "union" (default "ranges")
     #[serde(default = "default_highlight")]
     pub highlight: String,
@@ -37,37 +40,51 @@ pub struct CardSourceSpec {
 impl Default for CardSourceSpec {
     fn default() -> Self {
         Self {
-            keywords:    Vec::new(),
-            paths:       Vec::new(),
+            keywords: Vec::new(),
+            paths: Vec::new(),
             line_ranges: Vec::new(),
-            context:     default_context(),
-            jump_to:     default_jump_to(),
-            highlight:   default_highlight(),
+            context: default_context(),
+            jump_to: default_jump_to(),
+            highlight: default_highlight(),
         }
     }
 }
 
-fn default_context()   -> toml::Value { toml::Value::String("block".into()) }
-fn default_jump_to()   -> String      { "first".into() }
-fn default_highlight() -> String      { "ranges".into() }
+fn default_context() -> toml::Value {
+    toml::Value::String("block".into())
+}
+fn default_jump_to() -> String {
+    "first".into()
+}
+fn default_highlight() -> String {
+    "ranges".into()
+}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct CardSourceHit {
     /// One or many (start, end) — 1-indexed inclusive line ranges.
-    pub ranges:        Vec<[u32; 2]>,
+    pub ranges: Vec<[u32; 2]>,
     /// The line to scroll to (1-indexed).
-    pub jump_line:     u32,
+    pub jump_line: u32,
     /// "ranges" (highlight each range separately) or "union" (merge into one).
-    pub highlight:     String,
+    pub highlight: String,
 }
 
 /// Resolve the spec against the parsed AE.cpp + on-disk source.
 pub fn resolve(
-    cpp_path:  &Path,
-    parsed:    &ParseResult,
-    spec:      &CardSourceSpec,
+    cpp_path: &Path,
+    parsed: &ParseResult,
+    spec: &CardSourceSpec,
 ) -> AppResult<CardSourceHit> {
     let source = crate::source_text::read_source(cpp_path)?;
+    resolve_source(&source, parsed, spec)
+}
+
+pub fn resolve_source(
+    source: &str,
+    parsed: &ParseResult,
+    spec: &CardSourceSpec,
+) -> AppResult<CardSourceHit> {
     let lines: Vec<&str> = source.lines().collect();
 
     let mut ranges: Vec<[u32; 2]> = Vec::new();
@@ -94,7 +111,9 @@ pub fn resolve(
         let mut ln: Vec<u32> = fields.iter().map(|f| f.line).collect();
         ln.sort_unstable();
         ln.dedup();
-        if ln.is_empty() { continue; }
+        if ln.is_empty() {
+            continue;
+        }
         // For paths we always span from min..=max as one block.
         let r = [*ln.first().unwrap(), *ln.last().unwrap()];
         push_unique(&mut ranges, r);
@@ -113,17 +132,17 @@ pub fn resolve(
     // ── jump_to ────────────────────────────────────────────────
     let jump_line = match spec.jump_to.as_str() {
         "min" => ranges.iter().map(|r| r[0]).min().unwrap_or(1),
-        _     => ranges[0][0], // "first"
+        _ => ranges[0][0], // "first"
     };
 
     // ── highlight policy ──────────────────────────────────────
     let final_ranges = match spec.highlight.as_str() {
         "union" => merge_overlapping(ranges.clone()),
-        _       => ranges, // "ranges"
+        _ => ranges, // "ranges"
     };
 
     Ok(CardSourceHit {
-        ranges:    final_ranges,
+        ranges: final_ranges,
         jump_line,
         highlight: spec.highlight.clone(),
     })
@@ -132,16 +151,16 @@ pub fn resolve(
 #[derive(Debug, Clone)]
 enum ContextKind {
     Line,
-    Block,           // expand to surrounding {...} braces (best-effort)
-    Span(u32),       // n lines forward
+    Block,     // expand to surrounding {...} braces (best-effort)
+    Span(u32), // n lines forward
 }
 impl ContextKind {
     fn parse(v: &toml::Value) -> Self {
         match v {
-            toml::Value::String(s) if s == "line"  => ContextKind::Line,
+            toml::Value::String(s) if s == "line" => ContextKind::Line,
             toml::Value::String(s) if s == "block" => ContextKind::Block,
-            toml::Value::Integer(n) if *n > 0      => ContextKind::Span(*n as u32),
-            _                                      => ContextKind::Block,
+            toml::Value::Integer(n) if *n > 0 => ContextKind::Span(*n as u32),
+            _ => ContextKind::Block,
         }
     }
 }
@@ -177,7 +196,7 @@ fn expand_context(lines: &[&str], hit_line: u32, kind: &ContextKind) -> [u32; 2]
             // Walk forward + backward looking for the enclosing {/} pair.
             let total = lines.len() as u32;
             let start = find_block_start(lines, hit_line).unwrap_or(hit_line);
-            let end   = find_block_end(lines,   hit_line).unwrap_or(hit_line);
+            let end = find_block_end(lines, hit_line).unwrap_or(hit_line);
             [start.max(1), end.min(total)]
         }
     }

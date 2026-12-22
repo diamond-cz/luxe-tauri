@@ -1,6 +1,13 @@
 /* TypeScript mirror of the Rust types. Keep field names in sync with
  * `src-tauri/src/config/state_schema.rs` and `src-tauri/src/window_geom.rs`. */
 
+export interface SourceSnapshotResult {
+  document_id: string;
+  session_id: number;
+  revision: number;
+  handle: string;
+}
+
 export type DocumentFileResponse<T> = { status: "ok"; value: T }
   | { status: "error"; code: string; message: string; native_code?: number | null; recovery?: string[] };
 export interface DocumentFileSnapshot {

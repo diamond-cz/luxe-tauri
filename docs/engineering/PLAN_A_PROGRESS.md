@@ -13,7 +13,7 @@
 | 阶段 | 范围 | 当前状态 |
 | --- | --- | --- |
 | A0 | 最新基线、规则、统一测试发现、既有重构确认 | 已核对；Node 22 基线 297/297，类型/版本检查通过 |
-| A1 | 主 WebView 唯一 DocumentSession、跨页草稿、revision、dirty、事务 undo/redo、内存解析和版本化 patch | **部分实现**：真实源码及字段编辑入口接入单一前端会话；内存解析和完整 stale patch 合同待做 |
+| A1 | 主 WebView 唯一 DocumentSession、跨页草稿、revision、dirty、事务 undo/redo、内存解析和版本化 patch | **部分实现**：真实编辑共享会话；脏源码内存parse快照、事务UTF-8 patch与ParaCheckMode显式来源revision接入；其余卡片字段来源审计及输入/关闭屏障待做 |
 | A2 | 磁盘 token、编码/BOM/换行、安全原子保存、外部冲突和保存期间编辑 | **部分实现**：原文件保存、独立 token lease、安全 SaveAs 副本、F4–F6恢复/权限/预算防线；输入屏障、完整故障及原生矩阵待做，不能称完成 |
 | A3 | 一个 NS/HS 卡片拆 View/controller/patch/chart projection | 待做，不改变数值结果和布局 |
 | A4 | 自定义列存储 adapter、受限 AST/求值，排序规则与调度分离 | 待做，保原排序/限流合同 |
@@ -81,10 +81,22 @@ F5在写任何替换/恢复字节前，通过源安全描述符+protected DACL�
 
 已核实Draft PR [#1](https://github.com/diamond-cz/luxe-tauri/pull/1)不ready。`fba4f91`的[Windows CI](https://github.com/diamond-cz/luxe-tauri/actions/runs/51033414854)通过F4模拟后置条件；`430889a`的[Windows CI](https://github.com/diamond-cz/luxe-tauri/actions/runs/51037215097)通过DACL/保护位、真实普通重复CREATE_NEW错误码、EFS属性策略及F6目标缺失测试。1176/1177为实际删除/改名TEMP目标后返回指定码，不是原生危险错误诱发；不等同客户桌面或全权限验收。
 
+## A1 内存解析与事务patch首切片
+
+脏源码的实际 `useSourceDraft` 解析链路不再调用 `writeTempTextFile`。现使用 `parse_source_snapshot(documentId, sessionId, revision, contents)`，Rust复用既有 `parser::parse_source`，返回携原身份/版本的不可变handle；现有字段/路径/卡片定位API可查询该handle，卡片定位改读cache提供的内存source，不访问草稿磁盘文件。旧兼容write_temp_text_file命令仍保留给历史接口/编码测试，但src中已无其生产调用方；不清理用户历史目录或宣称历史临时文件已自动擦除。
+
+解析在前端120ms合并，owner最多一个active+一个最新pending，过期pending立即释放文本引用；在途invoke不能撤销，迟到结果必须release handle。Rust单解析任务Semaphore限流，snapshot至多32项/估算32MiB（正文+序列化parse结果保守估算），单正文16MiB；不逐键IPC、不让缓存trim撤销仍被view持有的snapshot；卸载/换版/取消/失败回收明确。响应永久丢失仍受容量上限，非耐久后台文档权威。
+
+`sourcePatches.ts`事务带sessionId/revision及解码UTF-8起止范围、expectedText、replacement，全部验证边界/范围/不重叠/token后才倒序应用并形成一个undo事务。常规源输入与既有ChartMap/ToneChart字段回调先通过“渲染snapshot→精确变更区间”兼容adapter进入同一事务，不使用最新store revision给旧全文背书。`ParaCheckMode`已进一步显式携其parse投影session/revision与token UTF-8范围，旧投影提交拒绝而非按新全文重定位。
+
+实际入口审计：ImagePane给ChartMapMode/ToneChartMapMode的onSourceDraftTextChange、ParamMapMode的onDraftTextChange均接新hook；bcompare/Tone.cpp的SourceEditorBinding带onPatch供ParaCheckMode使用。其他卡片内部的字段映射/临时预览仍须在A3逐卡迁显式投影合同，不因公共adapter已接就称全部字段语义已独立验收。自由文本暂不引入rope/增量引擎，也不将完整session迁Rust。
+
+本地显式Node22类型/版本检查及336/336通过；真实hook模拟覆盖合并、旧解析release、传输失败后新版本恢复、真实字段事务/旧投影拒绝，纯模块覆盖批量全成全拒/中文emoji字节边界。新增Rust snapshot不依赖磁盘/精确release/预算测试等待本提交Windows CI；非实际React StrictMode、IME、桌面截图或完整大文档内存基准。
+
 ## 下一切片顺序
 
 1. 完成当前lease/SaveAs固定SHA的Windows CI，补齐安全支持范围与拒绝策略；扩大故障矩阵时只用TEMP，不借绿CI解除客户数据禁用。
-2. 用既有 `parser::parse_source` 代替临时文件草稿解析，字段地址携带 parse revision、expected token 和 UTF-8 范围；治理旧临时解析文件写入生命周期与安全，不能只忽略迟到回调。
+2. 继续其他实际字段入口的显式投影与事务审计，补copy服务自身partial-failure注入、句柄丢失/并发查询生命周期测试；不把公共helper通过当完整链路通过。
 3. 控件IME/数值暂态的保存前、离页、关闭和更新屏障；完整session身份/总草稿字节预算/canonical alias合同，保现文档唯一权威。
 4. 继续 A3–A5 单卡、公式/排序和宿主边界拆分，最后完整 A6 候选冻结与独立验收。
 

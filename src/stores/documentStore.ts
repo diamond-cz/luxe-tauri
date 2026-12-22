@@ -1,3 +1,4 @@
+import { applySourcePatches, type SourcePatchTransaction } from "@/features/source/sourcePatches";
 import { create } from "zustand";
 import {
   acknowledgeDocumentSave, editDocument, openDocument, sourceDraftDirty, travelDocument,
@@ -35,6 +36,7 @@ interface DocumentState {
   cancelLoad: (path: string, generation: number) => void;
   settleLoad: (path: string, generation: number) => void;
   completeLoad: (path: string, text: string, importRevision: number, ticket: { generation: number; previous: DocumentSession | undefined }, baseline?: DocumentFileBaseline) => void;
+  patch: (path: string, transaction: SourcePatchTransaction) => void;
   edit: (path: string, text: string, revision: number) => void;
   travel: (path: string, direction: "undo" | "redo") => void;
   saved: (path: string, snapshot: SourceCodeDraft, diskToken?: string) => void;
@@ -80,6 +82,12 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
     }
     sessions[path] = next;
     return { sessions };
+  }),
+  patch: (path, transaction) => set((state) => {
+    const current = state.sessions[path];
+    if (!current) throw new Error("missing-document-session");
+    const text = applySourcePatches(current.draft.text, transaction, current.draft.sessionId, current.draft.version);
+    return { sessions: { ...state.sessions, [path]: editDocument(current, text, transaction.revision) } };
   }),
   edit: (path, text, revision) => set((state) => {
     const current = state.sessions[path];

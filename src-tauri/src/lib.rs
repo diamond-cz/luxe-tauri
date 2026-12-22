@@ -133,6 +133,8 @@ pub fn run() {
             commands::fs_cmds::ensure_directory,
             commands::fs_cmds::resolve_dropped_path,
             commands::cpp_cmds::parse_cpp_file,
+            commands::cpp_cmds::parse_source_snapshot,
+            commands::cpp_cmds::release_source_snapshot,
             commands::cpp_cmds::cpp_get_fields_at_path,
             commands::cpp_cmds::cpp_get_values_at_path,
             commands::cpp_cmds::cpp_get_node_at_path,

@@ -5,7 +5,7 @@ import { Save24Regular } from "@fluentui/react-icons";
 import { parseCppFile, type Isp6sSchemaRoot } from "@/ipc/cppParser";
 import type { FieldEntry } from "@/types/cpp_parser";
 import type { SourceEditorBinding } from "./ImagePane";
-import { isParaCheckNumber, locateParaCheckField, replaceParaCheckField } from "./paraCheckSource";
+import { isParaCheckNumber, locateParaCheckField } from "./paraCheckSource";
 
 interface Props {
   filePath: string;
@@ -16,6 +16,8 @@ interface Props {
 }
 
 interface SourceSnapshot {
+  sessionId: number;
+  revision: number;
   filePath: string;
   importRevision: number;
   text: string;
@@ -41,11 +43,13 @@ export function ParaCheckMode({ filePath, schema, tomlData, sourceEditor, toneMo
   const resolveFilePath = sourceEditor?.resolveFilePath;
   const sourceText = sourceEditor?.text;
   const importRevision = sourceEditor?.importRevision;
+  const sessionId = sourceEditor?.sessionId;
+  const revision = sourceEditor?.revision;
 
   useEffect(() => { trackPendingEdit(null); }, [filePath, importRevision, trackPendingEdit]);
 
   useEffect(() => {
-    if (!filePath || !resolveFilePath || sourceText === undefined || importRevision === undefined) {
+    if (!filePath || !resolveFilePath || sourceText === undefined || importRevision === undefined || sessionId === undefined || revision === undefined) {
       setLoading(false);
       return;
     }
@@ -53,7 +57,7 @@ export function ParaCheckMode({ filePath, schema, tomlData, sourceEditor, toneMo
     setLoading(true);
     parseCppFile(resolveFilePath).then((parsed) => {
       if (!cancelled) {
-        setSnapshot({ filePath, importRevision, text: sourceText, fields: parsed.fields });
+        setSnapshot({ filePath, importRevision, sessionId, revision, text: sourceText, fields: parsed.fields });
         setError(null);
       }
     }).catch((reason) => {
@@ -62,9 +66,10 @@ export function ParaCheckMode({ filePath, schema, tomlData, sourceEditor, toneMo
       if (!cancelled) setLoading(false);
     });
     return () => { cancelled = true; };
-  }, [filePath, resolveFilePath, sourceText, importRevision]);
+  }, [filePath, resolveFilePath, sourceText, importRevision, sessionId, revision]);
 
-  const currentSnapshot = snapshot?.filePath === filePath && snapshot.importRevision === importRevision ? snapshot : null;
+  const currentSnapshot = snapshot?.filePath === filePath && snapshot.importRevision === importRevision
+    && snapshot.sessionId === sessionId && snapshot.revision === revision ? snapshot : null;
   const rows = useMemo(() => items.map((item) => {
     const field = currentSnapshot?.fields.find((candidate) => candidate.path === item.cpp_path
       || !toneMode && (candidate.path.startsWith(`${item.cpp_path}[`) || candidate.path.startsWith(`${item.cpp_path}.`))) ?? null;
@@ -93,13 +98,16 @@ export function ParaCheckMode({ filePath, schema, tomlData, sourceEditor, toneMo
   const commitCell = (field: FieldEntry, value: string): boolean => {
     const editor = editorRef.current;
     if (!editor || !currentSnapshot || editor.filePath !== currentSnapshot.filePath
-      || editor.importRevision !== currentSnapshot.importRevision) return false;
-    const next = replaceParaCheckField(currentSnapshot.text, editor.getText(), field, value);
-    if (next === null) {
-      setError("无法定位对应源码数值，请等待源码同步后重试");
-      return false;
-    }
-    editor.onTextChange(next);
+      || editor.importRevision !== currentSnapshot.importRevision || editor.sessionId !== currentSnapshot.sessionId
+      || editor.revision !== currentSnapshot.revision) return false;
+    const target = locateParaCheckField(currentSnapshot.text, currentSnapshot.text, field);
+    if (!target || !isParaCheckNumber(value)) return false;
+    const encoder = new TextEncoder();
+    const accepted = editor.onPatch({ sessionId: currentSnapshot.sessionId, revision: currentSnapshot.revision,
+      patches: [{ startUtf8: encoder.encode(currentSnapshot.text.slice(0, target.start)).length,
+        endUtf8: encoder.encode(currentSnapshot.text.slice(0, target.end)).length,
+        expectedText: target.value, text: value }] });
+    if (!accepted) return false;
     setError(null);
     return true;
   };

@@ -6,19 +6,22 @@ import ts from "typescript";
 import { loadPureTsModule } from "../helpers/load-pure-ts.mjs";
 const require = createRequire(import.meta.url);
 const writeQueue = await loadPureTsModule(new URL("../../src/features/source/documentWrites.ts", import.meta.url));
+const parserQueue = await loadPureTsModule(new URL("../../src/features/source/latestSourceParser.ts", import.meta.url));
+const patches = await loadPureTsModule(new URL("../../src/features/source/sourcePatches.ts", import.meta.url));
 const domain = await loadPureTsModule(new URL("../../src/features/source/documentSession.ts", import.meta.url));
 function load(path, overrides) {
   const code = ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const module = { exports: {} };
-  new Function("require", "module", "exports", code)(id => overrides[id] ?? require(id), module, module.exports);
+  new Function("require", "module", "exports", "setTimeout", "clearTimeout", code)(id => overrides[id] ?? require(id), module, module.exports,
+    overrides.setTimeout ?? setTimeout, overrides.clearTimeout ?? clearTimeout);
   return module.exports;
 }
 const tick = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
 
 function setup(options = {}) {
-  const stores = options.stores ?? load("../../src/stores/documentStore.ts", { "@/features/source/documentSession": domain });
+  const stores = options.stores ?? load("../../src/stores/documentStore.ts", { "@/features/source/documentSession": domain, "@/features/source/sourcePatches": patches });
   const values = [], refs = [], effects = [];
   let cursor = 0, ref = 0, effect = 0;
   const react = {
@@ -34,14 +37,23 @@ function setup(options = {}) {
   };
   let finishSave, rejectSave;
   const saves = [];
-  const released = [], copies = [];
+  const released = [], copies = [], parses = [], snapshotReleases = [];
+  const timers = new Map(); let timerId = 0;
   let reads = 0;
   const hook = load("../../src/hooks/useSourceDraft.ts", {
     react,
     "@/features/source/documentWrites": writeQueue,
+    "@/features/source/latestSourceParser": parserQueue,
+    "@/features/source/sourcePatches": patches,
     "@/features/source/documentSession": domain,
     "@/stores/documentStore": { ...stores, useDocumentStore: Object.assign(selector => selector(stores.useDocumentStore.getState()), { getState: stores.useDocumentStore.getState }) },
-    "@/ipc/cppParser": { cppClearCache: async () => {} },
+    setTimeout: fn => { const id = ++timerId; timers.set(id, fn); return id; },
+    clearTimeout: id => timers.delete(id),
+    "@/ipc/cppParser": {
+      cppClearCache: async () => {},
+      parseSourceSnapshot: (documentId, sessionId, revision, contents) => new Promise((resolve, reject) => parses.push({ documentId, sessionId, revision, contents, resolve, reject })),
+      releaseSourceSnapshot: async handle => { snapshotReleases.push(handle); },
+    },
     "@/ipc/text": {
       DocumentFileError: class extends Error { constructor(code) { super(code); this.code = code; } },
       releaseDocumentFile: async (token) => { released.push(token); },
@@ -62,7 +74,8 @@ function setup(options = {}) {
     },
   }).useSourceDraft;
   return {
-    stores, saves, released, copies,
+    stores, saves, released, copies, parses, snapshotReleases,
+    runTimers() { const queued = [...timers.values()]; timers.clear(); queued.forEach(fn => fn()); },
     render(path = "AE.cpp", revision = 1) { cursor = ref = effect = 0; const result = hook(path, revision);
       for (const e of effects) if (e.pending) { const fn = e.pending; delete e.pending; e.cleanup = fn(); }
       return result;
@@ -102,6 +115,45 @@ test("real save hook preserves newer edits and leaves failed writes dirty", asyn
   const failed = view.onSave(); await tick(); app.fail(); await assert.rejects(failed, /disk-full/);
   assert.equal(app.render().dirty, true);
   app.unmount();
+});
+
+test("actual editor binding applies a UTF-8 field transaction and rejects stale projection", async () => {
+  const app = setup(); app.render(); await tick(); let view = app.render();
+  const original = view.draft.text;
+  const field = original.indexOf("1");
+  const transaction = { sessionId: view.draft.sessionId, revision: view.draft.version,
+    patches: [{ startUtf8: new TextEncoder().encode(original.slice(0, field)).length,
+      endUtf8: new TextEncoder().encode(original.slice(0, field + 1)).length, expectedText: "1", text: "42" }] };
+  assert.equal(view.onPatch(transaction), true);
+  const accepted = app.stores.useDocumentStore.getState().sessions["AE.cpp"];
+  assert.equal(accepted.draft.text, original.replace("1", "42")); assert.equal(accepted.past.length, 1);
+  assert.equal(view.onPatch(transaction), false);
+  assert.equal(app.stores.useDocumentStore.getState().sessions["AE.cpp"], accepted);
+  app.render().onUndo(); assert.equal(app.render().draft.text, original); app.unmount();
+});
+
+test("dirty parsing uses a versioned memory snapshot, coalesces typing, and releases obsolete results", async () => {
+  const app = setup(); app.render(); await tick(); let view = app.render();
+  view.onTextChange("draft R1"); view = app.render();
+  view.onTextChange("draft R2"); app.render(); app.runTimers();
+  assert.equal(app.parses.length, 1); const first = app.parses[0];
+  assert.equal(first.contents, "draft R2");
+  view = app.render(); view.onTextChange("draft R3"); app.render();
+  first.resolve({ document_id: first.documentId, session_id: first.sessionId, revision: first.revision, handle: "memory-old" });
+  await tick(); assert.ok(app.snapshotReleases.includes("memory-old"));
+  app.runTimers(); const next = app.parses[1];
+  next.resolve({ document_id: next.documentId, session_id: next.sessionId, revision: next.revision, handle: "memory-current" });
+  await tick(); view = app.render(); assert.equal(view.resolvePath, "memory-current"); assert.equal(view.tempReady, true);
+  app.unmount(); assert.ok(app.snapshotReleases.includes("memory-current"));
+});
+
+test("parse failure preserves dirty text and a later revision can recover", async () => {
+  const app = setup(); app.render(); await tick(); let view = app.render();
+  view.onTextChange("incomplete"); app.render(); app.runTimers(); app.parses[0].reject(new Error("parse failed")); await tick();
+  view = app.render(); assert.equal(view.draft.text, "incomplete"); assert.equal(view.dirty, true); assert.equal(view.tempReady, false);
+  view.onTextChange("valid"); app.render(); app.runTimers(); const next = app.parses[1];
+  next.resolve({ document_id: next.documentId, session_id: next.sessionId, revision: next.revision, handle: "recovered" });
+  await tick(); assert.equal(app.render().resolvePath, "recovered"); app.unmount();
 });
 
 test("Save As uses the checked copy service and leaves source identity, undo and dirty unchanged", async () => {

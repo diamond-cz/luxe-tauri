@@ -20,7 +20,11 @@ import {
 
 export type PreviewMode = "para_check" | "param_map" | "chart_map";
 
+import type { SourcePatchTransaction } from "@/features/source/sourcePatches";
 export interface SourceEditorBinding {
+  sessionId: number;
+  revision: number;
+  onPatch: (transaction: SourcePatchTransaction) => boolean;
   filePath: string;
   importRevision: number;
   resolveFilePath: string | null;
@@ -216,6 +220,9 @@ export function ImagePane({
       filePath,
       importRevision,
       resolveFilePath: toneSource.dirty ? (toneSource.tempReady ? toneSource.resolvePath : null) : filePath,
+      sessionId: toneSource.draft.sessionId,
+      revision: toneSource.draft.version,
+      onPatch: toneSource.onPatch,
       text: toneSource.draft.text,
       savedText: toneSource.draft.savedText,
       getText: toneSource.getText,
@@ -224,7 +231,7 @@ export function ImagePane({
       onSourceJump: toneMode ? handleToneSourceJump : handleSourceJump,
     } : null);
   }, [filePath, importRevision, toneSource.draft, toneSource.dirty, toneSource.tempReady, toneSource.resolvePath,
-    toneSource.getText, toneSource.onTextChange, toneSource.onSave, handleSourceJump, handleToneSourceJump,
+    toneSource.getText, toneSource.onTextChange, toneSource.onPatch, toneSource.onSave, handleSourceJump, handleToneSourceJump,
     toneMode, onSourceEditorBindingChange]);
   useEffect(() => () => onSourceEditorBindingChange?.(null), [onSourceEditorBindingChange]);
 

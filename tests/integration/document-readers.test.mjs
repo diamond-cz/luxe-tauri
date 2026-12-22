@@ -5,6 +5,8 @@ import { createRequire } from "node:module";
 import ts from "typescript";
 import { loadPureTsModule } from "../helpers/load-pure-ts.mjs";
 const require = createRequire(import.meta.url);
+const parserQueue = await loadPureTsModule(new URL("../../src/features/source/latestSourceParser.ts", import.meta.url));
+const patches = await loadPureTsModule(new URL("../../src/features/source/sourcePatches.ts", import.meta.url));
 const domain = await loadPureTsModule(new URL("../../src/features/source/documentSession.ts", import.meta.url));
 function load(path, overrides) {
   const code = ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), {
@@ -16,7 +18,7 @@ function load(path, overrides) {
 }
 const tick = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
 function scenario() {
-  const stores = load("../../src/stores/documentStore.ts", { "@/features/source/documentSession": domain });
+  const stores = load("../../src/stores/documentStore.ts", { "@/features/source/documentSession": domain, "@/features/source/sourcePatches": patches });
   const pending = [], released = [];
   let lease = 0;
   function reader() {
@@ -36,7 +38,9 @@ function scenario() {
     const read = () => new Promise((resolve, reject) => { resolve.reject = reject; pending.push(resolve); });
     const hook = load("../../src/hooks/useSourceDraft.ts", {
       react,
-      "@/features/source/documentSession": domain,
+      "@/features/source/latestSourceParser": parserQueue,
+    "@/features/source/sourcePatches": patches,
+    "@/features/source/documentSession": domain,
       "@/features/source/documentWrites": { queueDocumentWrite: (_path, write) => write() },
       "@/stores/documentStore": { ...stores, useDocumentStore: Object.assign(selector => selector(stores.useDocumentStore.getState()), { getState: stores.useDocumentStore.getState }) },
       "@/ipc/cppParser": { cppClearCache: async () => {} },
