@@ -1,6 +1,7 @@
 pub mod commands;
 pub mod config;
 pub mod cpp_parser;
+pub mod document_files;
 pub mod error;
 pub mod events;
 pub mod image_scan;
@@ -159,6 +160,9 @@ pub fn run() {
             commands::image_cmds::load_image_hover_preview,
             commands::image_sync_cmds::publish_image_selection,
             commands::image_sync_cmds::complete_image_sync_selection,
+            commands::text_cmds::open_document_file,
+            commands::text_cmds::save_document_file,
+            commands::text_cmds::release_document_file,
             commands::text_cmds::read_text_file,
             commands::text_cmds::write_temp_text_file,
             commands::text_cmds::write_text_file,

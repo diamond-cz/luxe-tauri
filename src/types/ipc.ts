@@ -1,6 +1,17 @@
 /* TypeScript mirror of the Rust types. Keep field names in sync with
  * `src-tauri/src/config/state_schema.rs` and `src-tauri/src/window_geom.rs`. */
 
+export type DocumentFileResponse<T> = { status: "ok"; value: T }
+  | { status: "error"; code: string; message: string };
+export interface DocumentFileSnapshot {
+  canonical_path: string;
+  text: string;
+  disk_token: string;
+  encoding: string;
+  newline: "lf" | "crlf" | "mixed";
+}
+export interface DocumentFileSaved { disk_token: string }
+
 /** On-demand EXIF detail contract; never persisted in the workspace state. */
 export interface ImageTomlSection {
   name: string;

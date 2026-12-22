@@ -1,4 +1,51 @@
+use crate::document_files::{DocumentFiles, DocumentResponse, OpenDocument, SavedDocument};
 use crate::error::AppResult;
+use once_cell::sync::Lazy;
+use parking_lot::Mutex;
+
+// Exact on-disk baselines only. No draft, undo history or frontend session authority lives here.
+static DOCUMENT_FILES: Lazy<Mutex<DocumentFiles>> =
+    Lazy::new(|| Mutex::new(DocumentFiles::default()));
+
+#[tauri::command]
+pub async fn open_document_file(path: String) -> DocumentResponse<OpenDocument> {
+    match tauri::async_runtime::spawn_blocking(move || DOCUMENT_FILES.lock().open(Path::new(&path)))
+        .await
+    {
+        Ok(result) => result.into(),
+        Err(error) => DocumentResponse::Error {
+            code: "task".into(),
+            message: error.to_string(),
+        },
+    }
+}
+
+#[tauri::command]
+pub fn release_document_file(disk_token: String) {
+    DOCUMENT_FILES.lock().release(&disk_token);
+}
+
+#[tauri::command]
+pub async fn save_document_file(
+    path: String,
+    expected_disk_token: String,
+    contents: String,
+) -> DocumentResponse<SavedDocument> {
+    match tauri::async_runtime::spawn_blocking(move || {
+        DOCUMENT_FILES
+            .lock()
+            .save(Path::new(&path), &expected_disk_token, &contents)
+    })
+    .await
+    {
+        Ok(result) => result.into(),
+        Err(error) => DocumentResponse::Error {
+            code: "task".into(),
+            message: error.to_string(),
+        },
+    }
+}
+
 use std::{
     collections::hash_map::DefaultHasher,
     hash::{Hash, Hasher},
@@ -30,9 +77,17 @@ pub fn write_temp_text_file(name_hint: String, contents: String) -> AppResult<St
         .chars()
         .filter(|ch| ch.is_ascii_alphanumeric() || *ch == '-' || *ch == '_')
         .collect::<String>();
-    let stem = if stem.is_empty() { "source".into() } else { stem };
-    let ext = hint.extension().and_then(|value| value.to_str()).unwrap_or("cpp");
-    let dir = std::env::temp_dir().join("luxe-tauri-drafts")
+    let stem = if stem.is_empty() {
+        "source".into()
+    } else {
+        stem
+    };
+    let ext = hint
+        .extension()
+        .and_then(|value| value.to_str())
+        .unwrap_or("cpp");
+    let dir = std::env::temp_dir()
+        .join("luxe-tauri-drafts")
         .join(std::process::id().to_string());
     std::fs::create_dir_all(&dir)?;
     let path = dir.join(format!("{stem}-{hash:016x}.{ext}"));

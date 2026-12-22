@@ -5,8 +5,9 @@
 use std::io::{self, ErrorKind};
 use std::path::Path;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Encoding {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Encoding {
     Utf8,
     Utf8Bom,
     Utf16Le,
@@ -18,7 +19,7 @@ fn invalid(message: impl Into<String>) -> io::Error {
     io::Error::new(ErrorKind::InvalidData, message.into())
 }
 
-fn decode(bytes: &[u8]) -> io::Result<(String, Encoding)> {
+pub(crate) fn decode(bytes: &[u8]) -> io::Result<(String, Encoding)> {
     if bytes.starts_with(&[0xff, 0xfe, 0, 0]) || bytes.starts_with(&[0, 0, 0xfe, 0xff]) {
         return Err(invalid("UTF-32 source files are not supported"));
     }
@@ -69,7 +70,7 @@ fn decode(bytes: &[u8]) -> io::Result<(String, Encoding)> {
     Ok((text, encoding))
 }
 
-fn encode(text: &str, encoding: Encoding) -> io::Result<Vec<u8>> {
+pub(crate) fn encode(text: &str, encoding: Encoding) -> io::Result<Vec<u8>> {
     if text.contains('\0') {
         return Err(invalid("Source contains NUL characters"));
     }

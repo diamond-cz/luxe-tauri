@@ -38,6 +38,13 @@ test("save R acknowledges only R while R+1 stays dirty; old-load replies are ign
   assert.equal(m.acknowledgeDocumentSave(s, { ...writing, loadVersion: 99 }), s);
 });
 
+test("save acknowledgements cannot cross an evicted and reopened session incarnation", () => {
+  const old = m.openDocument("AE.cpp", "old", 1);
+  const reopened = m.openDocument("AE.cpp", "new", 1);
+  assert.notEqual(old.draft.sessionId, reopened.draft.sessionId);
+  assert.equal(m.acknowledgeDocumentSave(reopened, old.draft, "old-token"), reopened);
+});
+
 test("history is bounded and edits retain UTF-16 text without rewriting it", () => {
   let s = m.openDocument("Tone.cpp", "中文😀", 1);
   for (let i = 0; i < 150; i++) s = m.editDocument(s, `中文😀${i}`, s.draft.version);

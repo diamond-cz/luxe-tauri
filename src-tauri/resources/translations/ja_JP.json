@@ -1,4 +1,11 @@
 {
+  "document.error.conflict": "パラメーターファイルが外部で変更されました。再読み込みするか、別のコピーとして保存してください。",
+  "document.error.encoding": "元の文字コードで無損失に保存できません。元のファイルは変更されていません。",
+  "document.error.capacity": "文書またはディスク基準の容量上限を超えました。不要な文書を保存して閉じてください。",
+  "document.error.mixed_newlines": "改行形式が混在するファイルの行数が変わりました。元の改行を保持するには別のコピーとして保存してください。",
+  "document.error.stale_projection": "古い版に基づく編集です。エディターを更新して再試行してください。",
+  "document.error.missing_baseline": "有効なディスク基準がありません。保存する前にファイルを再読み込みしてください。",
+  "document.error.io": "ファイル操作に失敗しました：{{detail}}",
   "hs_y.pseudo_heatmap_toggle": "BT Pseudo_Y 直交座標ヒートマップを切り替え。有効時に右クリックで値/ヒット数を切り替え",
   "hs_y.pseudo_scatter_toggle": "BT Pseudo_Y 画像の BV/Clip% 散布図を切り替え",
   "hs_y.pseudo_loading": "集計中…",

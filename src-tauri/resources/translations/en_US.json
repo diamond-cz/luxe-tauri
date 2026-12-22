@@ -1,4 +1,11 @@
 {
+  "document.error.conflict": "The source changed on disk. Reload it or save a separate copy.",
+  "document.error.encoding": "The edit cannot be saved losslessly in the original encoding. The original file was not modified.",
+  "document.error.capacity": "The document or disk baseline exceeds the capacity limit. Save and close unused documents first.",
+  "document.error.mixed_newlines": "The line count changed in a mixed-newline file. Save a separate copy to preserve the original line endings.",
+  "document.error.stale_projection": "This edit uses an outdated revision. Refresh the editor and try again.",
+  "document.error.missing_baseline": "No valid disk baseline is available. Reload the file before saving.",
+  "document.error.io": "File operation failed: {{detail}}",
   "hs_y.pseudo_heatmap_toggle": "Toggle BT Pseudo_Y Cartesian heatmap; right-click while enabled to switch values/hit counts",
   "hs_y.pseudo_scatter_toggle": "Toggle BT Pseudo_Y image BV/Clip% scatter plot",
   "hs_y.pseudo_loading": "Counting…",

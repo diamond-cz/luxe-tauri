@@ -1,4 +1,11 @@
 {
+  "document.error.conflict": "參數檔案已被外部修改，請重新載入或另存副本。",
+  "document.error.encoding": "編輯內容無法以原編碼無損儲存，原檔案未修改。",
+  "document.error.capacity": "文件或磁碟基準超過容量限制，請先儲存並關閉不需要的文件。",
+  "document.error.mixed_newlines": "混合換行檔案的行數已改變，請另存副本，以免改寫原始換行。",
+  "document.error.stale_projection": "目前編輯依據舊版本，請重新整理編輯檢視後再試。",
+  "document.error.missing_baseline": "缺少有效磁碟基準，請重新載入檔案後儲存。",
+  "document.error.io": "檔案操作失敗：{{detail}}",
   "hs_y.pseudo_heatmap_toggle": "切換 BT Pseudo_Y 笛卡兒熱力圖；開啟後按右鍵切換參數值/命中數",
   "hs_y.pseudo_scatter_toggle": "切換 BT Pseudo_Y 圖片 BV/Clip% 散佈圖",
   "hs_y.pseudo_loading": "統計中…",

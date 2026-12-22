@@ -1,5 +1,8 @@
 /** Main-WebView document state. No React, IPC, filesystem or persistent configuration. */
+let nextSessionId = 0;
+
 export interface SourceCodeDraft {
+  sessionId: number;
   filePath: string;
   text: string;
   savedText: string;
@@ -9,7 +12,15 @@ export interface SourceCodeDraft {
   loadVersion: number;
 }
 
+export interface DocumentFileBaseline {
+  canonical_path: string;
+  disk_token: string;
+  encoding: string;
+  newline: "lf" | "crlf" | "mixed";
+}
+
 export interface DocumentSession {
+  baseline?: DocumentFileBaseline;
   draft: SourceCodeDraft;
   importRevision: number;
   past: string[];
@@ -35,14 +46,14 @@ export function sourceDraftCanRestore(draft: SourceCodeDraft | null): boolean {
   return Boolean(draft && draft.text !== draft.initialText);
 }
 
-export function openDocument(filePath: string, rawText: string, importRevision: number, previous?: DocumentSession): DocumentSession {
+export function openDocument(filePath: string, rawText: string, importRevision: number, previous?: DocumentSession, baseline?: DocumentFileBaseline): DocumentSession {
   // Reimport and route remount never silently replace an edited session.
   if (previous && (sourceDraftDirty(previous.draft) || previous.importRevision === importRevision)) return previous;
   const normalized = normalizeSourceText(rawText);
   return {
-    draft: { filePath, ...normalized, savedText: normalized.text, initialText: normalized.text,
+    draft: { sessionId: previous?.draft.sessionId ?? ++nextSessionId, filePath, ...normalized, savedText: normalized.text, initialText: normalized.text,
       version: previous ? previous.draft.version + 1 : 0, loadVersion: (previous?.draft.loadVersion ?? 0) + 1 },
-    importRevision, past: [], future: [],
+    importRevision, baseline, past: [], future: [],
   };
 }
 
@@ -73,7 +84,8 @@ export function travelDocument(session: DocumentSession, direction: "undo" | "re
 }
 
 /** The acknowledgement advances only the baseline actually written, never the current text. */
-export function acknowledgeDocumentSave(session: DocumentSession, saved: SourceCodeDraft): DocumentSession {
-  if (saved.filePath !== session.draft.filePath || saved.loadVersion !== session.draft.loadVersion) return session;
-  return { ...session, draft: { ...session.draft, savedText: saved.text } };
+export function acknowledgeDocumentSave(session: DocumentSession, saved: SourceCodeDraft, diskToken?: string): DocumentSession {
+  if (saved.sessionId !== session.draft.sessionId || saved.filePath !== session.draft.filePath || saved.loadVersion !== session.draft.loadVersion) return session;
+  return { ...session, baseline: session.baseline && diskToken ? { ...session.baseline, disk_token: diskToken } : session.baseline,
+    draft: { ...session.draft, savedText: saved.text } };
 }

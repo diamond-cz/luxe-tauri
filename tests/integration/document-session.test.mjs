@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import ts from "typescript";
 import { loadPureTsModule } from "../helpers/load-pure-ts.mjs";
 const require = createRequire(import.meta.url);
+const writeQueue = await loadPureTsModule(new URL("../../src/features/source/documentWrites.ts", import.meta.url));
 const domain = await loadPureTsModule(new URL("../../src/features/source/documentSession.ts", import.meta.url));
 function load(path, overrides) {
   const code = ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), {
@@ -32,20 +33,29 @@ function setup(options = {}) {
     },
   };
   let finishSave, rejectSave;
+  const saves = [];
   let reads = 0;
   const hook = load("../../src/hooks/useSourceDraft.ts", {
     react,
+    "@/features/source/documentWrites": writeQueue,
     "@/features/source/documentSession": domain,
     "@/stores/documentStore": { ...stores, useDocumentStore: Object.assign(selector => selector(stores.useDocumentStore.getState()), { getState: stores.useDocumentStore.getState }) },
     "@/ipc/cppParser": { cppClearCache: async () => {} },
     "@/ipc/text": {
-      readTextFile: async () => { reads++; return options.read ? options.read() : "int x = 1;\r\n"; },
+      DocumentFileError: class extends Error { constructor(code) { super(code); this.code = code; } },
+      openDocumentFile: async (path) => { reads++; return { canonical_path: path, disk_token: "opened", encoding: "Utf8", newline: "crlf",
+        text: options.read ? await options.read() : "int x = 1;\r\n" }; },
       writeTempTextFile: async () => "TEMP/draft.cpp",
-      writeTextFile: () => new Promise((resolve, reject) => { finishSave = resolve; rejectSave = reject; }),
+      saveDocumentFile: (path, token, contents) => new Promise((resolve, reject) => {
+        saves.push({ path, token, contents });
+        const index = saves.length;
+        finishSave = () => resolve({ disk_token: `saved-${index}` }); rejectSave = reject;
+      }),
+      writeTextFile: async () => {},
     },
   }).useSourceDraft;
   return {
-    stores,
+    stores, saves,
     render(path = "AE.cpp", revision = 1) { cursor = ref = effect = 0; const result = hook(path, revision);
       for (const e of effects) if (e.pending) { const fn = e.pending; delete e.pending; e.cleanup = fn(); }
       return result;
@@ -80,10 +90,34 @@ test("real source hook and field editor share one session across route/file/remo
 test("real save hook preserves newer edits and leaves failed writes dirty", async () => {
   const app = setup(); app.render(); await tick();
   let view = app.render(); view.onTextChange("R"); view = app.render();
-  const pending = view.onSave(); view.onTextChange("R+1"); app.finish(); await pending;
+  const pending = view.onSave(); view.onTextChange("R+1"); await tick(); app.finish(); await pending;
   view = app.render(); assert.equal(view.draft.text, "R+1"); assert.equal(view.draft.savedText, "R"); assert.equal(view.dirty, true);
-  const failed = view.onSave(); app.fail(); await assert.rejects(failed, /disk-full/);
+  const failed = view.onSave(); await tick(); app.fail(); await assert.rejects(failed, /disk-full/);
   assert.equal(app.render().dirty, true);
+  app.unmount();
+});
+
+test("a field callback from an old rendered projection cannot replace newer text", async () => {
+  const app = setup(); app.render(); await tick();
+  const old = app.render();
+  old.onTextChange("accepted");
+  old.onTextChange("obsolete full source");
+  assert.equal(app.stores.useDocumentStore.getState().sessions["AE.cpp"].draft.text, "accepted");
+  assert.equal(app.render().error, "stale_projection");
+  app.unmount();
+});
+
+test("consecutive saves are serialized and the second uses the acknowledged token", async () => {
+  const app = setup(); app.render(); await tick();
+  let view = app.render(); view.onTextChange("first"); view = app.render();
+  const first = view.onSave();
+  view.onTextChange("second"); view = app.render(); const second = view.onSave();
+  await tick(); assert.equal(app.saves.length, 1); assert.equal(app.saves[0].token, "opened");
+  app.finish(); await first; await tick();
+  assert.equal(app.saves.length, 2); assert.equal(app.saves[1].token, "saved-1");
+  assert.equal(app.saves[1].contents, "second");
+  app.finish(); await second;
+  assert.equal(app.render().dirty, false);
   app.unmount();
 });
 
@@ -121,7 +155,7 @@ test("two real hook consumers reject an older disk read after the newer reader e
   newer.render("shared.cpp", 1); await tick();
   let view = newer.render("shared.cpp", 1);
   view.onTextChange("int x = 3;\n"); view = newer.render("shared.cpp", 1);
-  const save = view.onSave(); newer.finish(); await save;
+  const save = view.onSave(); await tick(); newer.finish(); await save;
   const before = older.stores.useDocumentStore.getState().sessions["shared.cpp"];
   assert.equal(before.draft.savedText, "int x = 3;\n");
   assert.equal(domain.sourceDraftDirty(before.draft), false);

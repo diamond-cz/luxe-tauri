@@ -1,4 +1,11 @@
 {
+  "document.error.conflict": "参数文件已被外部修改，请重新载入或另存副本。",
+  "document.error.encoding": "编辑内容无法用原编码无损保存，原文件未修改。",
+  "document.error.capacity": "文档或磁盘基线超过容量限制，请先保存并关闭不需要的文档。",
+  "document.error.mixed_newlines": "混合换行文件的行数已改变，请另存副本，避免改写原始换行。",
+  "document.error.stale_projection": "当前编辑基于旧版本，请刷新编辑视图后重试。",
+  "document.error.missing_baseline": "缺少有效磁盘基线，请重新载入文件后保存。",
+  "document.error.io": "文件操作失败：{{detail}}",
   "hs_y.pseudo_heatmap_toggle": "切换 BT Pseudo_Y 笛卡尔热力图；开启后右键切换参数值/命中数",
   "hs_y.pseudo_scatter_toggle": "切换 BT Pseudo_Y 图片 BV/Clip% 散点图",
   "hs_y.pseudo_loading": "统计中…",

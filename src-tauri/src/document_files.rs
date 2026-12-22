@@ -1,0 +1,412 @@
+//! File snapshots, not editable drafts. The WebView remains the sole document-session owner.
+//! Tokens identify exact retained disk bytes; no digest algorithm or timestamp-only comparison.
+use std::collections::HashMap;
+use std::fs::{self, OpenOptions};
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use serde::Serialize;
+
+use crate::source_text::{decode, encode, Encoding};
+
+const FILE_LIMIT: usize = 16 * 1024 * 1024;
+const BASELINE_BUDGET: usize = 64 * 1024 * 1024;
+const BASELINE_LIMIT: usize = 32;
+static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+
+#[derive(Debug, Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum DocumentResponse<T> {
+    Ok { value: T },
+    Error { code: String, message: String },
+}
+impl<T> From<Result<T, DocumentFailure>> for DocumentResponse<T> {
+    fn from(result: Result<T, DocumentFailure>) -> Self {
+        match result {
+            Ok(value) => Self::Ok { value },
+            Err(error) => Self::Error {
+                code: error.code.into(),
+                message: error.message,
+            },
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct DocumentFailure {
+    pub code: &'static str,
+    pub message: String,
+}
+impl DocumentFailure {
+    fn new(code: &'static str, message: impl ToString) -> Self {
+        Self {
+            code,
+            message: message.to_string(),
+        }
+    }
+}
+impl From<std::io::Error> for DocumentFailure {
+    fn from(error: std::io::Error) -> Self {
+        Self::new("io", error)
+    }
+}
+
+#[derive(Serialize)]
+pub struct OpenDocument {
+    pub canonical_path: String,
+    pub text: String,
+    pub disk_token: String,
+    pub encoding: String,
+    pub newline: String,
+}
+#[derive(Debug, Serialize)]
+pub struct SavedDocument {
+    pub disk_token: String,
+}
+struct Baseline {
+    token: String,
+    bytes: Vec<u8>,
+    encoding: Encoding,
+    endings: Vec<bool>,
+}
+#[derive(Default)]
+pub struct DocumentFiles {
+    baselines: HashMap<PathBuf, Baseline>,
+}
+fn bounded_read(path: &Path) -> Result<Vec<u8>, DocumentFailure> {
+    let mut bytes = Vec::new();
+    fs::File::open(path)?
+        .take((FILE_LIMIT + 1) as u64)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() > FILE_LIMIT {
+        return Err(DocumentFailure::new("capacity", "source exceeds 16 MiB"));
+    }
+    Ok(bytes)
+}
+fn token() -> String {
+    format!(
+        "{}:{}",
+        std::process::id(),
+        NEXT_ID.fetch_add(1, Ordering::Relaxed)
+    )
+}
+fn endings(text: &str) -> Vec<bool> {
+    text.match_indices('\n')
+        .map(|(index, _)| index > 0 && text.as_bytes()[index - 1] == b'\r')
+        .collect()
+}
+fn newline_kind(endings: &[bool]) -> &'static str {
+    if endings.iter().any(|v| *v) && endings.iter().any(|v| !*v) {
+        "mixed"
+    } else if endings.first() == Some(&true) {
+        "crlf"
+    } else {
+        "lf"
+    }
+}
+fn disk_text(text: &str, original: &[bool]) -> Result<String, DocumentFailure> {
+    let normalized = text.replace("\r\n", "\n");
+    if newline_kind(original) == "mixed" && normalized.matches('\n').count() != original.len() {
+        return Err(DocumentFailure::new(
+            "mixed_newlines",
+            "line count changed in mixed-newline source; save to a separate file",
+        ));
+    }
+    let mut output = String::with_capacity(normalized.len());
+    for (index, part) in normalized.split_inclusive('\n').enumerate() {
+        if let Some(body) = part.strip_suffix('\n') {
+            output.push_str(body);
+            if original
+                .get(index)
+                .copied()
+                .unwrap_or_else(|| original.first().copied().unwrap_or(false))
+            {
+                output.push('\r');
+            }
+            output.push('\n');
+        } else {
+            output.push_str(part);
+        }
+    }
+    Ok(output)
+}
+
+impl DocumentFiles {
+    pub fn open(&mut self, path: &Path) -> Result<OpenDocument, DocumentFailure> {
+        let path = fs::canonicalize(path)?;
+        let bytes = bounded_read(&path)?;
+        let (text, encoding) = decode(&bytes).map_err(|e| DocumentFailure::new("encoding", e))?;
+        let used: usize = self
+            .baselines
+            .iter()
+            .filter(|(p, _)| *p != &path)
+            .map(|(_, b)| b.bytes.len())
+            .sum();
+        if used + bytes.len() > BASELINE_BUDGET
+            || (!self.baselines.contains_key(&path) && self.baselines.len() >= BASELINE_LIMIT)
+        {
+            return Err(DocumentFailure::new(
+                "capacity",
+                "disk baseline budget exhausted",
+            ));
+        }
+        let token = self
+            .baselines
+            .get(&path)
+            .filter(|baseline| baseline.bytes == bytes)
+            .map(|baseline| baseline.token.clone())
+            .unwrap_or_else(token);
+        let endings = endings(&text);
+        let result = OpenDocument {
+            canonical_path: path.to_string_lossy().into_owned(),
+            text,
+            disk_token: token.clone(),
+            encoding: format!("{encoding:?}"),
+            newline: newline_kind(&endings).into(),
+        };
+        self.baselines.insert(
+            path,
+            Baseline {
+                token,
+                bytes,
+                encoding,
+                endings,
+            },
+        );
+        Ok(result)
+    }
+
+    pub fn release(&mut self, disk_token: &str) {
+        self.baselines
+            .retain(|_, baseline| baseline.token != disk_token);
+    }
+
+    pub fn save(
+        &mut self,
+        path: &Path,
+        expected_token: &str,
+        text: &str,
+    ) -> Result<SavedDocument, DocumentFailure> {
+        self.save_with(path, expected_token, text, replace)
+    }
+
+    fn save_with(
+        &mut self,
+        path: &Path,
+        expected_token: &str,
+        text: &str,
+        commit: impl FnOnce(&Path, &Path) -> std::io::Result<()>,
+    ) -> Result<SavedDocument, DocumentFailure> {
+        let path = fs::canonicalize(path)?;
+        let baseline = self
+            .baselines
+            .get(&path)
+            .filter(|b| b.token == expected_token)
+            .ok_or_else(|| {
+                DocumentFailure::new(
+                    "conflict",
+                    "disk token is stale or belongs to another source",
+                )
+            })?;
+        if bounded_read(&path)? != baseline.bytes {
+            return Err(DocumentFailure::new("conflict", "source changed on disk"));
+        }
+        let text = disk_text(text, &baseline.endings)?;
+        let bytes =
+            encode(&text, baseline.encoding).map_err(|e| DocumentFailure::new("encoding", e))?;
+        let used: usize = self.baselines.values().map(|b| b.bytes.len()).sum();
+        if bytes.len() > FILE_LIMIT || used - baseline.bytes.len() + bytes.len() > BASELINE_BUDGET {
+            return Err(DocumentFailure::new(
+                "capacity",
+                "source or baseline budget exceeded",
+            ));
+        }
+        let temporary = path.with_file_name(format!(
+            ".luxe-{}-{}.tmp",
+            std::process::id(),
+            NEXT_ID.fetch_add(1, Ordering::Relaxed)
+        ));
+        let mut created = false;
+        let result = (|| -> Result<(), DocumentFailure> {
+            if !fs::metadata(&path)?.is_file() || fs::metadata(&path)?.permissions().readonly() {
+                return Err(DocumentFailure::new(
+                    "io",
+                    "source is not a writable regular file",
+                ));
+            }
+            let mut file = OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&temporary)?;
+            created = true;
+            file.write_all(&bytes)?;
+            file.sync_all()?;
+            drop(file);
+            // This check is NOT an OS compare-and-swap against noncooperating writers.
+            if bounded_read(&path)? != baseline.bytes {
+                return Err(DocumentFailure::new(
+                    "conflict",
+                    "source changed before replacement",
+                ));
+            }
+            commit(&temporary, &path)?;
+            Ok(())
+        })();
+        if result.is_err() && created {
+            let _ = fs::remove_file(&temporary);
+        }
+        result?;
+        let next = token();
+        let baseline = self
+            .baselines
+            .get_mut(&path)
+            .expect("baseline retained under exclusive service access");
+        baseline.bytes = bytes;
+        baseline.token = next.clone();
+        baseline.endings = endings(&text);
+        Ok(SavedDocument { disk_token: next })
+    }
+}
+
+#[cfg(windows)]
+fn replace(temporary: &Path, target: &Path) -> std::io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::core::PCWSTR;
+    use windows::Win32::Storage::FileSystem::{ReplaceFileW, REPLACE_FILE_FLAGS};
+    let source: Vec<u16> = temporary.as_os_str().encode_wide().chain(Some(0)).collect();
+    let target: Vec<u16> = target.as_os_str().encode_wide().chain(Some(0)).collect();
+    // Both paths are live terminated buffers, same directory/volume; no pre-delete or backup overwrite.
+    unsafe {
+        ReplaceFileW(
+            PCWSTR(target.as_ptr()),
+            PCWSTR(source.as_ptr()),
+            PCWSTR::null(),
+            REPLACE_FILE_FLAGS(0),
+            None,
+            None,
+        )
+    }
+    .map_err(std::io::Error::other)
+}
+#[cfg(not(windows))]
+fn replace(temporary: &Path, target: &Path) -> std::io::Result<()> {
+    fs::rename(temporary, target)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn fixture(bytes: &[u8]) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "luxe-document-{}-{}",
+            std::process::id(),
+            NEXT_ID.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("AE.cpp");
+        fs::write(&path, bytes).unwrap();
+        path
+    }
+    #[test]
+    fn exact_bytes_conflict_and_mixed_newlines_are_preserved() {
+        let path = fixture(b"a\r\nb\nc\r\n");
+        let mut files = DocumentFiles::default();
+        let opened = files.open(&path).unwrap();
+        let saved = files.save(&path, &opened.disk_token, "A\nb\nc\n").unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"A\r\nb\nc\r\n");
+        assert_eq!(
+            files
+                .save(&path, &saved.disk_token, "A\nnew\nb\nc\n")
+                .unwrap_err()
+                .code,
+            "mixed_newlines"
+        );
+        fs::write(&path, b"external").unwrap();
+        assert_eq!(
+            files.save(&path, &saved.disk_token, "x").unwrap_err().code,
+            "conflict"
+        );
+        assert_eq!(fs::read(&path).unwrap(), b"external");
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+    #[test]
+    fn failed_commit_preserves_source_and_removes_temporary_file() {
+        let path = fixture(b"before");
+        let mut files = DocumentFiles::default();
+        let opened = files.open(&path).unwrap();
+        let result = files.save_with(&path, &opened.disk_token, "after", |_, _| {
+            Err(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                "injected",
+            ))
+        });
+        assert_eq!(result.unwrap_err().code, "io");
+        assert_eq!(fs::read(&path).unwrap(), b"before");
+        assert_eq!(fs::read_dir(path.parent().unwrap()).unwrap().count(), 1);
+        files.save(&path, &opened.disk_token, "retry").unwrap();
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+    #[test]
+    fn rejected_encoding_and_stale_tokens_never_change_disk() {
+        let path = fixture(b"before");
+        let mut files = DocumentFiles::default();
+        let opened = files.open(&path).unwrap();
+        assert_eq!(
+            files
+                .save(&path, &opened.disk_token, "bad\0text")
+                .unwrap_err()
+                .code,
+            "encoding"
+        );
+        assert_eq!(fs::read(&path).unwrap(), b"before");
+        let saved = files.save(&path, &opened.disk_token, "after").unwrap();
+        files.release(&opened.disk_token);
+        assert_eq!(
+            files
+                .save(&path, &opened.disk_token, "stale")
+                .unwrap_err()
+                .code,
+            "conflict"
+        );
+        files.save(&path, &saved.disk_token, "latest").unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"latest");
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn gbk_unrepresentable_edit_keeps_original_bytes() {
+        let bytes = encode("中文\r\n", Encoding::Gbk).unwrap();
+        let path = fixture(&bytes);
+        let mut files = DocumentFiles::default();
+        let opened = files.open(&path).unwrap();
+        assert_eq!(
+            files
+                .save(&path, &opened.disk_token, "中文😀\n")
+                .unwrap_err()
+                .code,
+            "encoding"
+        );
+        assert_eq!(fs::read(&path).unwrap(), bytes);
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn unicode_boms_roundtrip_and_encoding_errors_do_not_write() {
+        for encoding in [
+            Encoding::Utf8,
+            Encoding::Utf8Bom,
+            Encoding::Utf16Le,
+            Encoding::Utf16Be,
+        ] {
+            let bytes = encode("中文\r\n", encoding).unwrap();
+            let path = fixture(&bytes);
+            let mut files = DocumentFiles::default();
+            let opened = files.open(&path).unwrap();
+            files.save(&path, &opened.disk_token, "中文\n").unwrap();
+            assert_eq!(fs::read(&path).unwrap(), bytes);
+            fs::remove_dir_all(path.parent().unwrap()).unwrap();
+        }
+    }
+}

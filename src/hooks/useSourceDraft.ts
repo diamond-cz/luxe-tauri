@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { retainDocument, useDocumentStore } from "@/stores/documentStore";
 import { serializeSourceText, sourceDraftDirty } from "@/features/source/documentSession";
-import { readTextFile, writeTempTextFile, writeTextFile } from "@/ipc/text";
+import { DocumentFileError, openDocumentFile, releaseDocumentFile, saveDocumentFile, writeTempTextFile, writeTextFile } from "@/ipc/text";
+import { queueDocumentWrite } from "@/features/source/documentWrites";
 import { cppClearCache } from "@/ipc/cppParser";
 
 export function useSourceDraft(filePath: string, importRevision: number) {
@@ -21,6 +22,11 @@ export function useSourceDraft(filePath: string, importRevision: number) {
   const current = useCallback(() => useDocumentStore.getState().sessions[filePath]?.draft, [filePath]);
 
   useEffect(() => {
+    // A successful peer load supersedes this reader's prior load failure.
+    if (draft) setError(null);
+  }, [draft?.sessionId, draft?.loadVersion]);
+
+  useEffect(() => {
     if (!filePath) return;
     const release = retainDocument(filePath);
     let cancelled = false;
@@ -32,10 +38,21 @@ export function useSourceDraft(filePath: string, importRevision: number) {
     if (!existing || (!sourceDraftDirty(existing.draft) && existing.importRevision !== importRevision)) {
       const ticket = useDocumentStore.getState().beginLoad(filePath);
       settleLoad = () => useDocumentStore.getState().settleLoad(filePath, ticket.generation);
-      readTextFile(filePath).then((rawText) => {
-        if (!cancelled) useDocumentStore.getState().completeLoad(filePath, rawText, importRevision, ticket);
+      openDocumentFile(filePath).then((file) => {
+        if (!cancelled) {
+          const before = useDocumentStore.getState().sessions;
+          useDocumentStore.getState().completeLoad(filePath, file.text, importRevision, ticket, file);
+          const after = useDocumentStore.getState().sessions;
+          const retained = new Set(Object.values(after).map((session) => session.baseline?.disk_token));
+          for (const session of Object.values(before)) {
+            const token = session.baseline?.disk_token;
+            if (token && !retained.has(token)) void releaseDocumentFile(token).catch((error) => console.warn("release document baseline", error));
+          }
+        }
       }).catch((reason) => {
-        if (!cancelled) setError(reason instanceof Error ? reason.message : String(reason));
+        if (!cancelled) setError(reason instanceof Error && reason.message.startsWith("document-session-limit")
+          ? new DocumentFileError("capacity", reason.message).message
+          : reason instanceof Error ? reason.message : String(reason));
       }).finally(settleLoad);
     }
     return () => { cancelled = true; release(); };
@@ -60,15 +77,32 @@ export function useSourceDraft(filePath: string, importRevision: number) {
 
   const onTextChange = useCallback((text: string) => {
     const snapshot = current();
-    if (snapshot) useDocumentStore.getState().edit(filePath, text, snapshot.version);
-  }, [current, filePath]);
+    if (!snapshot || !draft) return;
+    if (snapshot.sessionId !== draft.sessionId || snapshot.version !== draft.version) {
+      setError(new DocumentFileError("stale_projection", "").message);
+      return;
+    }
+    useDocumentStore.getState().edit(filePath, text, draft.version);
+    setError(null);
+  }, [current, filePath, draft]);
 
   const onSave = useCallback(async () => {
     const snapshot = current();
     if (!snapshot) return;
-    await writeTextFile(filePath, serializeSourceText(snapshot));
-    // Saving R must not mark an edit accepted during the write (R+1) as saved.
-    useDocumentStore.getState().saved(filePath, snapshot);
+    const identity = useDocumentStore.getState().sessions[filePath]?.baseline?.canonical_path ?? filePath;
+    await queueDocumentWrite(identity, async () => {
+      const latest = useDocumentStore.getState().sessions[filePath];
+      if (latest?.draft.sessionId !== snapshot.sessionId || latest.draft.loadVersion !== snapshot.loadVersion)
+        throw new DocumentFileError("stale_projection", "session replaced before queued write");
+      if (!latest.baseline) throw new DocumentFileError("missing_baseline", "");
+      const saved = await saveDocumentFile(latest.baseline.canonical_path, latest.baseline.disk_token, serializeSourceText(snapshot));
+      // Saving R must not mark an edit accepted during the write (R+1) as saved.
+      useDocumentStore.getState().saved(filePath, snapshot, saved.disk_token);
+    }, snapshot.text.length * 2).catch((reason) => {
+      if (reason instanceof Error && "code" in reason && reason.code === "capacity")
+        throw new DocumentFileError("capacity", reason.message);
+      throw reason;
+    });
     await cppClearCache();
     if (current()?.text === snapshot.text) setTempDraft(null);
   }, [current, filePath]);

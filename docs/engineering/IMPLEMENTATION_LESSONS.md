@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-22：A2 首切片——磁盘基线与安全覆盖服务
+**亮点**：`document_files.rs` 保留有界原磁盘字节而非草稿，新增 open/save/release DTO 与类型化 IPC，复用原 source_text 编解码；严格预编码、同目录 create_new/temp/sync、二次原字节冲突复核与 Windows ReplaceFileW，错误前端映射现五语言。`documentWrites.ts` 按 canonical 路径串行，限制队列条目与估算文本载荷；sessionId/loadVersion 阻止淘汰重开旧 ACK，回调按渲染 revision 拒绝旧全文覆盖。
+**痛点**：保存队列必须在执行时读取最新已确认 disk token，而非入队时捕获旧 token；保存 R 不能把 R+1 标 clean。混合换行无法凭单一 lineEnding 无损增删行，本切片逐行保留且增删行拒绝，不能静默规范化。Rust token 只是原字节 lease，不新造密码摘要或第二会话权威；检查/replace 仍非对外部写者的 OS CAS。
+**闭坑**：新增 Node IPC/队列预算/连续保存/旧 session incarnation/旧渲染回调测试；Rust TEMP fixtures 覆盖字节冲突、编码/BOM、失败 replace 清理重试，Windows 实际语义交 CI。磁盘基线 32 项/64 MiB、单图文档16 MiB上限；取消读取的基线清理仅有容量上限，完整 lease 生命周期后续完善。SaveAs 旧服务、内存 parse/patch、IME/关闭/更新屏障、全局草稿预算和路径别名统一未完成，不宣称完整 A1/A2 或 A。
+**验证**：显式 Node v22.24.0 下类型/版本检查与完整 322/322 Node 测试通过，`rustfmt --check --edition 2021` 对 document_files.rs/source_text.rs/text_cmds.rs 通过；lib.rs 基线本就未满足整体 rustfmt，本轮仅注册模块/命令不扩散格式化。未运行本地 Cargo/Tauri 编译/测试；Rust TEMP行为、原生桌面与截图未验证，CI/PR结果另报。未增加或升级依赖、未改 manifest/lock、语言列表、算法/UI布局或发行机制。
+
 ### 2026-12-22：独立审查修复——加载 lease 的路径级回收
 **亮点**：最后 reader 的幂等 release 按路径撤销当前 lease，不依赖该 reader 是否持有当前 ticket；请求的 settle 与 reader 离开分离，只有同代最后请求结束才回收 lease，旧 finally 不能清掉新代次。只读计数仅暴露 readers/loads 数量，不泄露正文。
 **痛点**：F2 修复只让持 ticket 的 reader 取消；无读取的最后 reader 或旧基线 reader 退出时无法清除新 ticket，`loads.previous` 长期引用已淘汰会话。安全、活性和回收必须分别建状态转换测试，不能只补某个竞态。

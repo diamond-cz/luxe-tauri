@@ -1,4 +1,11 @@
 {
+  "document.error.conflict": "Kaynak dosya diskte değiştirildi. Yeniden yükleyin veya ayrı bir kopya kaydedin.",
+  "document.error.encoding": "Düzenleme özgün kodlamayla kayıpsız kaydedilemiyor. Özgün dosya değiştirilmedi.",
+  "document.error.capacity": "Belge veya disk referansı kapasite sınırını aşıyor. Önce kullanılmayan belgeleri kaydedip kapatın.",
+  "document.error.mixed_newlines": "Karma satır sonlu dosyada satır sayısı değişti. Özgün satır sonlarını korumak için ayrı bir kopya kaydedin.",
+  "document.error.stale_projection": "Bu düzenleme eski bir sürüme dayanıyor. Düzenleyiciyi yenileyip tekrar deneyin.",
+  "document.error.missing_baseline": "Geçerli bir disk referansı yok. Kaydetmeden önce dosyayı yeniden yükleyin.",
+  "document.error.io": "Dosya işlemi başarısız: {{detail}}",
   "hs_y.pseudo_heatmap_toggle": "BT Pseudo_Y Kartezyen ısı haritasını aç/kapat; açıkken sağ tıklayarak değer/isabet sayısını değiştir",
   "hs_y.pseudo_scatter_toggle": "BT Pseudo_Y görüntü BV/Clip% dağılım grafiğini aç/kapat",
   "hs_y.pseudo_loading": "Sayılıyor…",

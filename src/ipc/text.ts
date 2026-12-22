@@ -1,4 +1,23 @@
 import { call } from "./client";
+import { i18n } from "@/locales/i18n";
+import type { DocumentFileResponse, DocumentFileSnapshot, DocumentFileSaved } from "@/types/ipc";
+
+export class DocumentFileError extends Error {
+  constructor(readonly code: string, readonly detail: string) {
+    const key = ["conflict", "encoding", "capacity", "mixed_newlines", "stale_projection", "missing_baseline"].includes(code) ? code : "io";
+    super(String(i18n.t(`document.error.${key}`, { detail })));
+  }
+}
+function documentValue<T>(result: DocumentFileResponse<T>): T {
+  if (result.status === "error") throw new DocumentFileError(result.code, result.message);
+  return result.value;
+}
+export const openDocumentFile = async (path: string) =>
+  documentValue(await call<DocumentFileResponse<DocumentFileSnapshot>>("open_document_file", { path }));
+export const releaseDocumentFile = (diskToken: string) =>
+  call<void>("release_document_file", { diskToken });
+export const saveDocumentFile = async (path: string, expectedDiskToken: string, contents: string) =>
+  documentValue(await call<DocumentFileResponse<DocumentFileSaved>>("save_document_file", { path, expectedDiskToken, contents }));
 
 export const readTextFile = (path: string) => call<string>("read_text_file", { path });
 

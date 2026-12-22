@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import {
   acknowledgeDocumentSave, editDocument, openDocument, sourceDraftDirty, travelDocument,
-  type DocumentSession, type SourceCodeDraft,
+  type DocumentSession, type SourceCodeDraft, type DocumentFileBaseline,
 } from "@/features/source/documentSession";
 
 // Only this store owns accepted drafts. React controls may still hold uncommitted IME/field text.
@@ -30,14 +30,14 @@ export function documentSessionResourceCounts(): { readers: number; loads: numbe
 
 interface DocumentState {
   sessions: Record<string, DocumentSession>;
-  open: (path: string, text: string, importRevision: number) => void;
+  open: (path: string, text: string, importRevision: number, baseline?: DocumentFileBaseline) => void;
   beginLoad: (path: string) => { generation: number; previous: DocumentSession | undefined };
   cancelLoad: (path: string, generation: number) => void;
   settleLoad: (path: string, generation: number) => void;
-  completeLoad: (path: string, text: string, importRevision: number, ticket: { generation: number; previous: DocumentSession | undefined }) => void;
+  completeLoad: (path: string, text: string, importRevision: number, ticket: { generation: number; previous: DocumentSession | undefined }, baseline?: DocumentFileBaseline) => void;
   edit: (path: string, text: string, revision: number) => void;
   travel: (path: string, direction: "undo" | "redo") => void;
-  saved: (path: string, snapshot: SourceCodeDraft) => void;
+  saved: (path: string, snapshot: SourceCodeDraft, diskToken?: string) => void;
 }
 
 export const useDocumentStore = create<DocumentState>((set, get) => ({
@@ -61,16 +61,16 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
     const entry = loads.get(path);
     if (entry?.generation === generation && --entry.pending === 0) loads.delete(path);
   },
-  completeLoad: (path, text, importRevision, ticket) => {
+  completeLoad: (path, text, importRevision, ticket, baseline) => {
     // Import revisions belong to consumers, not a shared clock. Compare load ownership
     // and the immutable session identity captured before I/O (including save/undo changes).
     if (loads.get(path)?.generation !== ticket.generation || get().sessions[path] !== ticket.previous) return;
     loads.delete(path);
-    get().open(path, text, importRevision);
+    get().open(path, text, importRevision, baseline);
   },
-  open: (path, text, importRevision) => set((state) => {
+  open: (path, text, importRevision, baseline) => set((state) => {
     const previous = state.sessions[path];
-    const next = openDocument(path, text, importRevision, previous);
+    const next = openDocument(path, text, importRevision, previous, baseline);
     if (next === previous) return state;
     const sessions = { ...state.sessions };
     if (!previous && Object.keys(sessions).length >= SESSION_LIMIT) {
@@ -90,8 +90,8 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
     const current = state.sessions[path];
     return current ? { sessions: { ...state.sessions, [path]: travelDocument(current, direction) } } : state;
   }),
-  saved: (path, snapshot) => set((state) => {
+  saved: (path, snapshot, diskToken) => set((state) => {
     const current = state.sessions[path];
-    return current ? { sessions: { ...state.sessions, [path]: acknowledgeDocumentSave(current, snapshot) } } : state;
+    return current ? { sessions: { ...state.sessions, [path]: acknowledgeDocumentSave(current, snapshot, diskToken) } } : state;
   }),
 }));
