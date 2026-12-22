@@ -110,7 +110,7 @@ function serviceHarness({ failRegistration = false } = {}) {
     '@/ipc/imageScan': { loadImageToml: (path) => { const load = { path, ...deferred() }; loads.push(load); return load.promise; } },
     '@/locales/i18n': { i18n: { t: (key) => key } },
     '@/stores/mtkStore': { useMtkStore },
-    '@/views/mtk/ispTabs': loadModule('../src/views/mtk/ispTabs.ts'),
+    '@/features/mtk/config/ispTabs': loadModule('../src/features/mtk/config/ispTabs.ts'),
     './imageSyncMatching': matching,
     './imageSyncReceiver': receiverModule,
   });

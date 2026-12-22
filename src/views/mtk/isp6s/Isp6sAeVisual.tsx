@@ -11,7 +11,7 @@ import { ImageExifOverwriteDialog } from "./TablePane/ImageExifOverwriteDialog";
 import type { ToastKind } from "@/components/common/Toast";
 import { useMtkStore, DEFAULT_IMAGE_DIR_STATE } from "@/stores/mtkStore";
 import { useIsp6sVisualStore } from "@/stores/isp6sVisualStore";
-import type { IspId } from "../ispTabs";
+import type { IspId } from "@/features/mtk/model/isp";
 import { LceTab, TablePane } from "./TablePane/TablePane";
 import { NormalTable } from "./TablePane/NormalTable";
 import { FaceTable } from "./TablePane/FaceTable";

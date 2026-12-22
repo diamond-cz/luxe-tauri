@@ -1,8 +1,10 @@
 # 视图与媒体处理
 
-[返回开发指南](README.md) · [Host API](api-v1.md) · [排错](development.md)
+> 外部宿主历史参考：从 LUXE 仓库原 `plugins/` 文档迁入，原始上游提交未记录，内容不保证与当前 HiViewer 一致。本文中的源码路径、工具链及命令属于 HiViewer，不属于 LUXE；未随附的文件以“宿主参考，未随附”标注。接入入口见 [说明](../README.md)。
 
-需要交互面板、Canvas 或视频控件时使用 View；一次性计算并返回表格使用 Worker。自动支持新文件格式则使用 [imageDecoders](image-decoders.md)。
+[返回开发指南](README.md) · [Host API](api-v1.md) · 排错（宿主参考，未随附：`development.md`）
+
+需要交互面板、Canvas 或视频控件时使用 View；一次性计算并返回表格使用 Worker。自动支持新文件格式则使用 imageDecoders（宿主参考，未随附：`image-decoders.md`）。
 
 ## 1. 创建图片视图
 
@@ -100,11 +102,11 @@ npm run plugin -- dev plugins/local-image-tool
 
 ## 3. 图片分析与 EXIF
 
-Worker 中没有 `document` / DOM Canvas；使用 `OffscreenCanvas`、`createImageBitmap`。参考 [`image-analysis/main.ts`](../../plugins/examples/image-analysis/main.ts)，获取预览 → 读取字节 → 计算 → `bitmap.close()` → `media.release()` → 返回报告。
+Worker 中没有 `document` / DOM Canvas；使用 `OffscreenCanvas`、`createImageBitmap`。参考 `image-analysis/main.ts`（宿主参考，未随附：`../../plugins/examples/image-analysis/main.ts`），获取预览 → 读取字节 → 计算 → `bitmap.close()` → `media.release()` → 返回报告。
 
 预览为 sRGB 8 位显示数据，不是 RAW 传感器值或 HDR 浮点帧。计算亮度、噪声或锐度时，应说明缩放和色彩空间条件；图像尺寸用 `width/height`，原尺寸用 `sourceWidth/sourceHeight`。
 
-EXIF 使用 `api.metadata.read(file.path)`，返回 `Record<string, string>`，字段不保证存在。参考 [`exif-provider/main.ts`](../../plugins/examples/exif-provider/main.ts)。大报告应限制行数，缺失字段显示明确占位。扩展结果以报告或视图呈现，不自动合并进内置 EXIF，也不提供原文件元数据写入 API。
+EXIF 使用 `api.metadata.read(file.path)`，返回 `Record<string, string>`，字段不保证存在。参考 `exif-provider/main.ts`（宿主参考，未随附：`../../plugins/examples/exif-provider/main.ts`）。大报告应限制行数，缺失字段显示明确占位。扩展结果以报告或视图呈现，不自动合并进内置 EXIF，也不提供原文件元数据写入 API。
 
 ## 4. 视频视图
 
@@ -140,4 +142,4 @@ npm run plugin -- dev plugins/local-video-tool
 
 iframe 使用 `sandbox="allow-scripts"`。插件可操作自己的 DOM，通过消息桥调用公开 API；不能访问父窗口 DOM、Tauri invoke、宿主 localStorage、任意网络或嵌入子 iframe。不要使用 eval、动态 Function 或要求放宽 CSP 的构建方式。
 
-本地附加资源放入 `ui/`；程序读取使用 `api.assets.read('ui/data.json')`。浏览器模拟器目前没有实现此 API，需在桌面验证。需要原生计算时按 [sidecar 指南](native-sidecars.md) 声明方法并调用，不能直接从页面启动程序。
+本地附加资源放入 `ui/`；程序读取使用 `api.assets.read('ui/data.json')`。浏览器模拟器目前没有实现此 API，需在桌面验证。需要原生计算时按 sidecar 指南（宿主参考，未随附：`native-sidecars.md`） 声明方法并调用，不能直接从页面启动程序。

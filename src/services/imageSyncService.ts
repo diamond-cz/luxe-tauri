@@ -2,7 +2,8 @@ import { completeSelection, listenForSelection, publishSelection } from "@/ipc/i
 import { loadImageToml } from "@/ipc/imageScan";
 import { i18n } from "@/locales/i18n";
 import { useMtkStore } from "@/stores/mtkStore";
-import { ISP_LIST, ISP_TABS, type IspId } from "@/views/mtk/ispTabs";
+import { ISP_LIST, ISP_TABS } from "@/features/mtk/config/ispTabs";
+import type { IspId } from "@/features/mtk/model/isp";
 import type { ImageSyncMessage, ImageSyncResult } from "@/types/imageSync";
 import { findIndexedImage } from "./imageSyncMatching";
 import { createImageSyncReceiver } from "./imageSyncReceiver";

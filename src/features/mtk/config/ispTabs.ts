@@ -1,11 +1,11 @@
+import type { IspId } from "@/features/mtk/model/isp";
+
 /**
  * Per-ISP tab table — mirrors `ISP_TABS` in
  * `D:/Image_process/hiz/src/ui/pages/page_mtk/begun_card.py:39-54`.
  *
  *   file_hint = null → render a "待开发" placeholder instead of an import card
  */
-export type IspId = "ISP46" | "ISP6S" | "ISP7S";
-
 export interface IspTab {
   /** Display label */
   label:      string;

@@ -21,7 +21,7 @@ npm ci
 npm run typecheck
 ```
 
-使用 npm 和已提交的锁文件；Tauri CLI 已包含在开发依赖中。
+使用 npm 和已提交的锁文件；Tauri CLI 已包含在开发依赖中。开发流程、完整测试入口与提交要求见 [参与开发](CONTRIBUTING.md)，当前目录边界及重构进度见 [架构说明](docs/engineering/ARCHITECTURE.md)。
 
 HiViewer 图片联动插件的功能边界、GitHub Actions 构建产物和手动安装验收步骤见 [`plugins/luxe-image-sync/README.md`](plugins/luxe-image-sync/README.md)。
 
@@ -30,6 +30,8 @@ HiViewer 图片联动插件的功能边界、GitHub Actions 构建产物和手�
 | ---------------------- | --------------------------------- |
 | `npm run dev`          | 仅启动 Vite，完整桌面功能需 Tauri |
 | `npm run typecheck`    | TypeScript 类型检查               |
+| `npm test`             | 全部 Node 脚本、同目录业务和集成测试（主 CI 同入口） |
+| `npm run test:list`     | 查看自动发现的 Node 测试文件清单 |
 | `npm run build`        | 类型检查并生成前端`dist/`，由 CI 执行 |
 | `npm run rust:test`    | Rust 测试，由 GitHub Actions 执行 |
 | `npm run release:test` | 版本同步与发布清单脚本测试        |
@@ -66,6 +68,7 @@ Get-ChildItem $env:TEMP -Directory -Filter "luxe-rust-test-*" -ErrorAction Silen
 | 路径                                       | 内容                          |
 | ------------------------------------------ | ----------------------------- |
 | `src/views/`、`src/components/`            | React 页面和通用组件          |
+| `src/features/`                            | 按业务内聚的模型、配置和纯计算（渐进迁移） |
 | `src/stores/`、`src/ipc/`、`src/services/` | Zustand 状态、IPC 和服务      |
 | `src-tauri/src/`                           | Rust 命令、解析器、窗口与配置 |
 | `src-tauri/resources/`                     | 随应用打包的表格、映射和翻译  |

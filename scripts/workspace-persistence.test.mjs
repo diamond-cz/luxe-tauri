@@ -231,7 +231,7 @@ function mtkCallback(marker, globals) {
 
 test('failed CA-LTM restore notifies once across route remounts and explicit selection can retry', async () => {
   const store = loadModule('../src/stores/mtkStore.ts').useMtkStore;
-  const { ISP_TABS } = loadModule('../src/views/mtk/ispTabs.ts');
+  const { ISP_TABS } = loadModule('../src/features/mtk/config/ispTabs.ts');
   store.getState().hydrate({ current_isp: 1, current_tab: 1, outer_splitter: [], inner_splitter: [],
     cpp_paths: { 'ISP6S|0': 'AE.cpp', 'ISP6S|1': 'Tone.cpp', 'ISP6S|CA-LTM': 'missing/CA_LTM.cpp' } });
   store.getState().setImport('ISP6S', 0, { status: 'done', parsed: { fields: [], comments: [] } });
@@ -268,7 +268,7 @@ test('failed CA-LTM restore notifies once across route remounts and explicit sel
 });
 
 test('parse and filesystem failures stay terminal until retry while interrupted restore can resume', async () => {
-  const { ISP_TABS } = loadModule('../src/views/mtk/ispTabs.ts');
+  const { ISP_TABS } = loadModule('../src/features/mtk/config/ispTabs.ts');
   for (const failure of ['parse', 'filesystem']) {
     const store = loadModule('../src/stores/mtkStore.ts').useMtkStore;
     store.getState().hydrate({ current_isp: 1, current_tab: 0, outer_splitter: [], inner_splitter: [], cpp_path: 'AE.cpp' });

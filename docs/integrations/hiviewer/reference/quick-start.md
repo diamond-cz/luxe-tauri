@@ -1,6 +1,8 @@
 # 快速入门：第一个 JS/TS 插件
 
-[返回开发指南](README.md) · [Manifest 参考](manifest.md) · [调试与发布](development.md)
+> 外部宿主历史参考：从 LUXE 仓库原 `plugins/` 文档迁入，原始上游提交未记录，内容不保证与当前 HiViewer 一致。本文中的源码路径、工具链及命令属于 HiViewer，不属于 LUXE；未随附的文件以“宿主参考，未随附”标注。接入入口见 [说明](../README.md)。
+
+[返回开发指南](README.md) · [Manifest 参考](manifest.md) · 调试与发布（宿主参考，未随附：`development.md`）
 
 目标：选中文件，运行“文件概览”，得到文件名和大小报告。以下 manifest 与源码可完整复制，仅需 `selection.read` 权限。
 
@@ -103,7 +105,7 @@ npm run plugin -- dev plugins/local-file-summary
 
 访问 `http://127.0.0.1:4179/__plugin`，选择测试文件和 `run` 命令，点击运行。预期出现带 `title`、`columns`、`rows` 的结果。`Stop` 取消执行。
 
-模拟器使用模拟 Host API。修改 `main.ts` 后在另一终端重新 `build`，刷新页面；修改 manifest 后重启 `dev`。完整模拟能力差异见[调试指南](development.md)。
+模拟器使用模拟 Host API。修改 `main.ts` 后在另一终端重新 `build`，刷新页面；修改 manifest 后重启 `dev`。完整模拟能力差异见调试指南（宿主参考，未随附：`development.md`）。
 
 ## 6. 桌面安装和验收
 
@@ -128,9 +130,9 @@ npm run plugin -- pack plugins/local-file-summary plugins/artifacts/file-summary
 
 ## 下一步
 
-- 像素分析：[`image-analysis/main.ts`](../../plugins/examples/image-analysis/main.ts)。
-- EXIF 报告：[`exif-provider/main.ts`](../../plugins/examples/exif-provider/main.ts)。
+- 像素分析：`image-analysis/main.ts`（宿主参考，未随附：`../../plugins/examples/image-analysis/main.ts`）。
+- EXIF 报告：`exif-provider/main.ts`（宿主参考，未随附：`../../plugins/examples/exif-provider/main.ts`）。
 - 图片处理和视频界面：[视图指南](views.md)。
-- 本机计算：[Rust sidecar](native-sidecars.md)。
-- PSD 等新格式：[自动解码器](image-decoders.md)。
-- 使用 AI 开发：[任务模板](ai-development.md)。
+- 本机计算：Rust sidecar（宿主参考，未随附：`native-sidecars.md`）。
+- PSD 等新格式：自动解码器（宿主参考，未随附：`image-decoders.md`）。
+- 使用 AI 开发：任务模板（宿主参考，未随附：`ai-development.md`）。

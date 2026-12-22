@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-21：业务模块化第一批与统一回归入口
+**亮点**：新增 `src/features/mtk/model/isp.ts`、`config/ispTabs.ts`，迁移全部页面、store、服务及测试引用，消除服务读取页面配置的反向依赖；`isp6s/ae/model.ts` 与 `targetCalculations.ts` 从 `ChartMapMode.tsx` 原样提取 91 个声明（23 个类型、68 个函数/常量），页面由 19,055 行降至 18,287 行。新计算测试转译并导入完整模块，现有 UI/加载/编辑回归继续使用真实模块导出。`scripts/run-tests.mjs` 与主 CI 共用自动发现入口，覆盖 `scripts/`、`src/`、`tests/`；保留旧测试子集命令。7 份 HiViewer 通用文档迁入 `docs/integrations/hiviewer/reference/`，`plugins/README.md` 改为 LUXE 实际插件入口；公共约定进入 `CONTRIBUTING.md`，架构与未完成范围见 `docs/engineering/ARCHITECTURE.md`。
+**痛点**：实际 `imageSyncService.ts` 不只导入 `IspId`，还读取 `ISP_LIST/ISP_TABS`，只迁类型不能纠正依赖方向，因此同步迁移无 React 依赖的配置。历史公式测试通过 AST 进入组件内部，提取后需让旧 UI 测试消费完整计算模块，而不是保留两份公式。新执行器的失败传播测试首次失败：从 `node:test` 内启动子执行器时，继承 `NODE_TEST_CONTEXT` 会干扰新测试进程并导致错误的成功状态；删除该内部环境标记后，真实失败子进程返回 1。外部参考的原始上游提交/采集时间没有记录，不能虚构版本，现明确标注未知；未随附宿主文件不再伪装为本地有效链接。
+**闭坑**：`tests/integration/architecture.test.mjs` 检查 feature/service/store/IPC/common 不导入 views、AE 计算仅类型导入及维护文档链接目标存在；执行器测试覆盖新增嵌套测试、空集合、缺失根目录和失败退出。迁移不改 IPC/TOML、公式精度、缺值及不同插值函数的既有策略，不新建 store/缓存。`ChartMapMode.tsx` 仍很大，卡片 UI、源码加载/映射、TablePane、图片工作区及 Rust `image_scan` 的剩余拆分未完成；插件 Schema 跟踪策略未改变。新文件必须正常提交，不能只提交旧路径删除。
+**验证**：初始统一发现基线 285/285 通过；在 `npx --yes --package=node@22 -c 'node --version && npm run typecheck && npm run version:check && npm test'` 下使用 Node v22.24.0，类型与版本检查通过、297/297 Node 测试通过；Node/TypeScript AST 对比确认迁出的 91 个声明除 `export` 外与 HEAD 原定义逐字一致。`git diff --check` 通过（仅 LF/CRLF 提示）。未执行前端/Rust/Tauri 构建、Rust 测试、CI 远程任务、安装包或桌面交互验收；本轮没有 Rust 和视觉布局改动。
+
 ### 2026-12-21：智能体与技能文件仅保留本地
 **亮点**：`.gitignore` 统一忽略 `.agents/`、`.archify/`、`.claude/`、`.codex/`、`.skills/`、根目录 `skills/` 及 `AGENTS.md`、`CLAUDE.md`、`SKILL.md`；对已经跟踪的智能体文件使用 `git rm --cached`，不删除本地副本。
 **痛点**：`.archify/` 和 `.claude/` 虽已有忽略规则，其历史跟踪文件仍会进入提交；忽略规则不会自动取消跟踪，也不会清除远端历史。

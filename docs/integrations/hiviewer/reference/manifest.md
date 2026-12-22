@@ -1,8 +1,10 @@
 # Manifest 与包结构参考
 
+> 外部宿主历史参考：从 LUXE 仓库原 `plugins/` 文档迁入，原始上游提交未记录，内容不保证与当前 HiViewer 一致。本文中的源码路径、工具链及命令属于 HiViewer，不属于 LUXE；未随附的文件以“宿主参考，未随附”标注。接入入口见 [说明](../README.md)。
+
 [返回开发指南](README.md) · [Host API](api-v1.md)
 
-编辑器 Schema：[`manifest.v1.json`](../../plugins/schema/manifest.v1.json)。CLI 校验器：[`package.mjs`](../../plugins/tools/package.mjs)。桌面最终由 [`manifest.rs`](../../src-tauri/src/plugins/manifest.rs) 和 [`package.rs`](../../src-tauri/src/plugins/package.rs) 校验；编辑器提示不能代替安装验证。
+编辑器 Schema：`manifest.v1.json`（宿主参考，未随附：`../../plugins/schema/manifest.v1.json`）。CLI 校验器：`package.mjs`（宿主参考，未随附：`../../plugins/tools/package.mjs`）。桌面最终由 `manifest.rs`（宿主参考，未随附：`../../src-tauri/src/plugins/manifest.rs`） 和 `package.rs`（宿主参考，未随附：`../../src-tauri/src/plugins/package.rs`） 校验；编辑器提示不能代替安装验证。
 
 ## 顶层字段
 
@@ -20,7 +22,7 @@
 | `backend` | 否 | executable 位于 bin/、target 为平台标识；transport 为 stdio-jsonl（默认）或 stdio-framed；需要 `native.execute` |
 | `ui` | 否 | entry 必须为 `ui/` 下的 `.html` |
 | `contributions` | 否 | 最多 64 个功能入口，引用已声明命令 |
-| `imageDecoders` | 否 | 最多 16 个[自动格式提供器](image-decoders.md) |
+| `imageDecoders` | 否 | 最多 16 个自动格式提供器（宿主参考，未随附：`image-decoders.md`） |
 | `dataVersion` | 否 | 默认 1，范围 1–1000000 |
 | `localizations` | 否 | 插件自带的 `locale -> key -> string` 覆盖；最多 16 个语言，每语言最多 128 项（这是插件 manifest 上限，不代表宿主当前仅支持或必须支持 16 种语言） |
 | `$schema` | 否 | 编辑器提示地址，与运行时 API 版本无关 |
@@ -54,7 +56,7 @@
 - `requiresSelection` 默认 false；设为 true 仅控制无选择时禁用入口，不自动读取文件。
 - `handler` 默认 `worker`：执行 `main.js` 默认导出的 `commands[id]`。`view` 打开 `ui.entry`；`sidecar` 调用 `method`。
 - `method` 最长 128 字节，只含 ASCII 字母、数字、`/_.-`，禁止 `host/`、`plugin/` 前缀。sidecar 命令必填。Worker / View 调用后端的方法也需通过 manifest 声明进入白名单。
-- `kind` 接受 `image-analysis`、`image-viewer`、`video-viewer`、`exif-provider`、`details-panel`。前四类组织工具入口；`details-panel` 将命令挂载到图片/视频详情侧栏，见[详情面板扩展](details-panels.md)。
+- `kind` 接受 `image-analysis`、`image-viewer`、`video-viewer`、`exif-provider`、`details-panel`。前四类组织工具入口；`details-panel` 将命令挂载到图片/视频详情侧栏，见详情面板扩展（宿主参考，未随附：`details-panels.md`）。
 - `mediaTypes` 仅用于 `details-panel`，可填写 `["image"]`、`["video"]` 或 `["image", "video"]`；省略时支持两类。空数组、重复值和其他类型无效。每个贡献的 `command` 必须引用已声明命令。
 
 ## 权限选择
@@ -116,4 +118,4 @@ plugin.hvp                 # ZIP，manifest 直接位于包根
 
 包文件最多 128 MiB，解压后最多 256 MiB，单文件最多 128 MiB，文件数最多 2048，manifest 最多 64 KiB。路径使用 `/`，拒绝绝对路径、`..`、链接、Windows 设备名和仅大小写不同的重复文件。不要手工改摘要或已安装文件；重新打包和安装。
 
-JS/TS 包通常可跨桌面平台使用，仍需核对 WebView API。原生包每份只声明一个平台，见 [Rust sidecar 指南](native-sidecars.md)。
+JS/TS 包通常可跨桌面平台使用，仍需核对 WebView API。原生包每份只声明一个平台，见 Rust sidecar 指南（宿主参考，未随附：`native-sidecars.md`）。

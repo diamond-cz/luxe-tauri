@@ -8,7 +8,8 @@ import { flushStateNow, saveStateSection } from "@/ipc/stateIo";
 import { useMtkStore } from "@/stores/mtkStore";
 import { Toast, type ToastKind } from "@/components/common/Toast";
 
-import { ISP_LIST, ISP_TABS, type IspId } from "./ispTabs";
+import { ISP_LIST, ISP_TABS } from "@/features/mtk/config/ispTabs";
+import type { IspId } from "@/features/mtk/model/isp";
 import { IspSelectBar } from "./IspSelectBar";
 import { isDebugParserExecutable } from "./debugParserPath";
 

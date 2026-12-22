@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
 import type { Mtk } from "@/types/ipc";
 import type { ParseResult } from "@/types/cpp_parser";
-import type { IspId } from "@/views/mtk/ispTabs";
+import type { IspId } from "@/features/mtk/model/isp";
 import type { ExifParseProgress, ImageEntry } from "@/ipc/imageScan";
 import type { ImageMetadataPreparationSummary } from "@/types/ipc";
 

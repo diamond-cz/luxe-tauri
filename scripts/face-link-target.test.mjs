@@ -3,6 +3,9 @@ import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import ts from 'typescript';
+import { loadPureTsModule } from '../tests/helpers/load-pure-ts.mjs';
+
+const aeCalculations = await loadPureTsModule(new URL('../src/features/mtk/isp6s/ae/targetCalculations.ts', import.meta.url));
 
 const chartPath = '../src/views/mtk/isp6s/ImagePane/ChartMapMode.tsx';
 const tablePath = '../src/views/mtk/isp6s/TablePane/FaceTable.tsx';
@@ -55,6 +58,9 @@ test('HS and NS live calculations belong to the committed EXIF snapshot, not jus
 // Execute the real calculation functions and their declaration dependencies,
 // without mounting unrelated charts or importing the Tauri window runtime.
 function loadSelected(relative, names, globals = {}) {
+  // UI tests still select component declarations. Moved calculations are loaded
+  // as a complete real module, not re-extracted or duplicated in this harness.
+  if (relative === chartPath) globals = { ...aeCalculations, ...globals };
   const url = new URL(relative, import.meta.url);
   const source = ts.createSourceFile(relative, readFileSync(url, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const declarations = new Map();
@@ -78,7 +84,10 @@ function loadSelected(relative, names, globals = {}) {
     };
     visit(statement);
   };
-  names.forEach(name => { assert.ok(declarations.has(name), name); include(name); });
+  names.forEach(name => {
+    assert.ok(declarations.has(name) || Object.hasOwn(globals, name), name);
+    include(name);
+  });
   const code = source.statements.filter(statement => selected.has(statement)).map(statement => statement.getText(source)).join('\n')
     + `\nmodule.exports = { ${names.join(', ')} };`;
   const { outputText } = ts.transpileModule(code, { compilerOptions: {

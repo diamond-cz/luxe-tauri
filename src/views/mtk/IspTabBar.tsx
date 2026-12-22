@@ -1,4 +1,4 @@
-import type { IspTab } from "./ispTabs";
+import type { IspTab } from "@/features/mtk/config/ispTabs";
 
 interface Props {
   tabs:    IspTab[];

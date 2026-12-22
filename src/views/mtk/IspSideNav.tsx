@@ -1,4 +1,5 @@
-import { ISP_LIST, type IspId } from "./ispTabs";
+import { ISP_LIST } from "@/features/mtk/config/ispTabs";
+import type { IspId } from "@/features/mtk/model/isp";
 
 interface Props {
   current:  IspId;

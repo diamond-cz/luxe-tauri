@@ -1,6 +1,6 @@
 import { replaceImageMetadata, loadImageToml, parseImageExif, prepareImageMetadata, scanImageDir, type ExifParseProgress, type ExifParseSummary, type ImageEntry, type ImageMetadataPreparationResult } from "@/ipc/imageScan";
 import { useMtkStore } from "@/stores/mtkStore";
-import type { IspId } from "@/views/mtk/ispTabs";
+import type { IspId } from "@/features/mtk/model/isp";
 
 export class ImageExifTaskError extends Error {
   constructor(readonly code: "empty" | "busy" | "changed" | "parser_required") { super(code); }

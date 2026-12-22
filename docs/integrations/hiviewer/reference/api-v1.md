@@ -1,8 +1,10 @@
 # Host API v1 参考
 
-[返回开发指南](README.md) · [Manifest](manifest.md) · [错误排查](development.md)
+> 外部宿主历史参考：从 LUXE 仓库原 `plugins/` 文档迁入，原始上游提交未记录，内容不保证与当前 HiViewer 一致。本文中的源码路径、工具链及命令属于 HiViewer，不属于 LUXE；未随附的文件以“宿主参考，未随附”标注。接入入口见 [说明](../README.md)。
 
-公开类型以 [`plugins/sdk/typescript/index.ts`](../../plugins/sdk/typescript/index.ts) 为准。下列方法由 Worker 的命令参数 `api` 或 View 的 `window.hiviewer` 提供；View 先 `await api.ready`。不要直接调用宿主私有 IPC 或自己构造会话身份。
+[返回开发指南](README.md) · [Manifest](manifest.md) · 错误排查（宿主参考，未随附：`development.md`）
+
+公开类型以 `plugins/sdk/typescript/index.ts`（宿主参考，未随附：`../../plugins/sdk/typescript/index.ts`） 为准。下列方法由 Worker 的命令参数 `api` 或 View 的 `window.hiviewer` 提供；View 先 `await api.ready`。不要直接调用宿主私有 IPC 或自己构造会话身份。
 
 宿主校验错误通常带 `plugins/<code>`；底层 IO、JSON 解析和插件业务错误也可能是原始文本。API 失败通过 Promise 拒绝传递，调用方应捕获并显示可理解的错误。
 
@@ -91,7 +93,7 @@ activate 在命令前执行，正常结束调用 deactivate；强制取消直接
 
 JSONL 每行一个 JSON-RPC 消息。Framed 格式为 `u32 little-endian payloadLength + u8 kind + payload`，kind 0 为 UTF-8 JSON，kind 1 为 `u16 LE channelLength + UTF-8 channel + bytes`。长度包含 kind。v1 的二进制通道方向为后端到宿主。保留 host/ 前缀，但当前返回 -32601，不发布 host callback capability。发送 plugin/progress 通知可更新原生命令进度。
 
-独立 sidecar 命令接收 `{files, configuration}`；files 仅在 selection.read 已授权时提供。Worker/View 的 backend.invoke 只发送自己传入的 params。Rust 完整示例、目标平台和二进制复制步骤见 [native-sidecars.md](native-sidecars.md)。
+独立 sidecar 命令接收 `{files, configuration}`；files 仅在 selection.read 已授权时提供。Worker/View 的 backend.invoke 只发送自己传入的 params。Rust 完整示例、目标平台和二进制复制步骤见 native-sidecars.md（宿主参考，未随附：`native-sidecars.md`）。
 
 ## 自动图片格式
 
@@ -101,7 +103,7 @@ probe 接收 `{path, configuration, maxEdge: null, maxPixels}`，返回 `{width,
 
 PNG 必须为 RGB8/RGBA8，已完成方向与色彩归一。宿主验证实际 PNG 尺寸、颜色类型、输出上限和会话版本。请求总期限 35 秒（含排队/握手），单 RPC 30 秒，同时最多两个请求；源文件不超过 256 MiB，源/输出不超过 32 Mi 像素，单边不超过 32768，二进制帧不超过 64 MiB。
 
-Rust SDK 的 `image::probe` 和 `image::png` 构造响应；详细说明见 [image-decoders.md](image-decoders.md)。
+Rust SDK 的 `image::probe` 和 `image::png` 构造响应；详细说明见 image-decoders.md（宿主参考，未随附：`image-decoders.md`）。
 
 ## 媒体与限额
 

@@ -7,7 +7,8 @@ import { Panel, PanelGroup, type ImperativePanelHandle } from "react-resizable-p
 import { HoverTooltip } from "@/components/common/HoverTooltip";
 import { ResizeHandle } from "@/components/common/ResizeHandle";
 import type { ToastKind } from "@/components/common/Toast";
-import { ISP_LIST, ISP_TABS, type IspId, type IspTab } from "./ispTabs";
+import { ISP_LIST, ISP_TABS, type IspTab } from "@/features/mtk/config/ispTabs";
+import type { IspId } from "@/features/mtk/model/isp";
 import { resolveDroppedPath } from "@/ipc/shell";
 import { isDebugParserExecutable } from "./debugParserPath";
 

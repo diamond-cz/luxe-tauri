@@ -1,5 +1,7 @@
 # Hiviewer 插件开发手册
 
+> 外部宿主历史参考：从 LUXE 仓库原 `plugins/` 文档迁入，原始上游提交未记录，内容不保证与当前 HiViewer 一致。本文中的源码路径、工具链及命令属于 HiViewer，不属于 LUXE；未随附的文件以“宿主参考，未随附”标注。接入入口见 [说明](../README.md)。
+
 > 基于 `plugins/schema/manifest.v1.json`、`plugins/sdk/`、`src-tauri/src/plugins/` 和 `src/hiviewer/plugins/` 的完整开发参考。
 
 ---
