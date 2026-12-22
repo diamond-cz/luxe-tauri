@@ -1,4 +1,5 @@
 {
+  "document.error.target_open": "Farklı Kaydet hedefi zaten açık. O belgeyi düzenleyip kaydedin veya yeni bir dosya adı seçin.",
   "document.error.recovery_required": "Dosya değiştirme tamamlanmadı (sistem kodu {{code}}). Otomatik yeniden denemeyin. Taslağı koruyun ve kurtarma kopyalarını inceleyin:\n{{paths}}",
   "document.error.same_source": "Farklı bir dosya adı seçin. Geçerli kaynak için Kaydet seçeneğini kullanın.",
   "document.error.conflict": "Kaynak dosya diskte değiştirildi. Yeniden yükleyin veya ayrı bir kopya kaydedin.",

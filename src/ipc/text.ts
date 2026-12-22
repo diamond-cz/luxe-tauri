@@ -4,7 +4,7 @@ import type { DocumentFileResponse, DocumentFileSnapshot, DocumentFileSaved, Doc
 
 export class DocumentFileError extends Error {
   constructor(readonly code: string, readonly detail: string, readonly nativeCode?: number | null, readonly recovery: string[] = []) {
-    const key = ["conflict", "encoding", "capacity", "mixed_newlines", "stale_projection", "missing_baseline", "same_source", "recovery_required"].includes(code) ? code : "io";
+    const key = ["conflict", "encoding", "capacity", "mixed_newlines", "stale_projection", "missing_baseline", "same_source", "target_open", "recovery_required"].includes(code) ? code : "io";
     super(String(i18n.t(`document.error.${key}`, { detail, paths: recovery.join("\n"), code: nativeCode ?? "unknown" })));
   }
 }

@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-22：SaveAs不得绕过另一个已打开文档的基线
+**亮点**：文件服务在SaveAs实际提交前拒绝具有活动磁盘baseline的目标（same-source另有明确错误），避免把另一文档已打开/已编辑的文件当普通覆盖目标。用户切到该文档保存或选新名字；不暗中retarget当前session，原undo/dirty不变。
+**痛点**：仅校验SaveAs目标磁盘快照仍可能绕过应用内另一session的保存基线。当前canonical路径可识别的活动目标保守拒绝，尚未把hardlink别名认作同身份；该剩余边界不冒称已解决。
+**闭坑**：Windows TEMP测试打开源和另一目标，SaveAs拒绝且目标字节不变，目标原token仍能正常保存。错误补齐既有五语言；禁止以“副本”名义写入同路径或已打开目标。完整canonical alias/输入屏障/内存parse仍后续A1工作。
+**验证**：本地Node22完整回归与Rust静态检查见阶段报告；Rust新增行为等后续Windows CI，不运行本地Cargo/Tauri。
+
 ### 2026-12-22：A2——独立文件lease与安全SaveAs副本
 **亮点**：每个open独立磁盘token，取消/输家/容量拒绝回包在finally释放自己未采用lease，重载淘汰只释放旧token，旧release不伤新保存ACK。`prepare_document_copy/save_document_copy`接入真实另存入口，不再直接write_text_file；已有目标按快照复核+安全替换，新目标同目录hard-link no-clobber，目标token始终finally释放。沿用“另存副本”语义：原session路径、ID、undo、dirty不变，非暗中rename。
 **痛点**：按路径共享单token会让取消读取伤到另一个reader的有效基线；另存提示不能继续绕回旧直写API。新目标发布必须防检查后出现的覆盖竞态，不支持hard-link的文件系统只能failclosed。已有目标security descriptor不同于源则保守拒绝，不能为成功而扩大权限；新目标默认UTF8，已有目标保持其编码，混合换行复制策略见进度文档。

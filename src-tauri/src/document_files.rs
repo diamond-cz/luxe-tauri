@@ -319,6 +319,13 @@ impl DocumentFiles {
                 "use Save for the current source",
             ));
         }
+        if self
+            .baselines
+            .values()
+            .any(|baseline| baseline.path == target.path)
+        {
+            return Err(DocumentFailure::new("target_open", "Save As target is already open; edit and save through its existing document session"));
+        }
         let normalized = text.replace("\r\n", "\n");
         // Preserve mixed source endings when possible; after line insertion the copy adopts
         // the source's first ending explicitly, without rewriting the original document.
@@ -626,6 +633,29 @@ mod tests {
             encode("new target\r\n", Encoding::Utf16Le).unwrap()
         );
         assert_eq!(fs::read(&path).unwrap(), b"source\r\n");
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn copy_cannot_overwrite_another_open_document_session() {
+        let path = fixture(b"source");
+        let target = path.with_file_name("other.cpp");
+        fs::write(&target, b"other baseline").unwrap();
+        let mut files = DocumentFiles::default();
+        let source = files.open(&path).unwrap();
+        let other = files.open(&target).unwrap();
+        let prepared = files.prepare_copy(&target).unwrap();
+        assert_eq!(
+            files
+                .save_copy(&source.disk_token, &prepared.target_token, "bypass")
+                .unwrap_err()
+                .code,
+            "target_open"
+        );
+        assert_eq!(fs::read(&target).unwrap(), b"other baseline");
+        files
+            .save(&target, &other.disk_token, "through session")
+            .unwrap();
         fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 

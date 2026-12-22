@@ -1,4 +1,5 @@
 {
+  "document.error.target_open": "The Save As target is already open. Edit and save through that document, or choose a new filename.",
   "document.error.recovery_required": "File replacement did not complete (system code {{code}}). Do not retry automatically. Keep the current draft and inspect these recovery copies:\n{{paths}}",
   "document.error.same_source": "Choose a different filename. Use Save for the current source.",
   "document.error.conflict": "The source changed on disk. Reload it or save a separate copy.",
