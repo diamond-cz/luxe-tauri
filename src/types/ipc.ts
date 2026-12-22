@@ -2,7 +2,7 @@
  * `src-tauri/src/config/state_schema.rs` and `src-tauri/src/window_geom.rs`. */
 
 export type DocumentFileResponse<T> = { status: "ok"; value: T }
-  | { status: "error"; code: string; message: string };
+  | { status: "error"; code: string; message: string; native_code?: number | null; recovery?: string[] };
 export interface DocumentFileSnapshot {
   canonical_path: string;
   text: string;

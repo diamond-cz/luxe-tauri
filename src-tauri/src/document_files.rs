@@ -9,6 +9,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use serde::Serialize;
 
 use crate::source_text::{decode, encode, Encoding};
+#[path = "safe_replace.rs"]
+mod safe_replace;
 
 const FILE_LIMIT: usize = 16 * 1024 * 1024;
 const BASELINE_BUDGET: usize = 64 * 1024 * 1024;
@@ -18,8 +20,15 @@ static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 #[derive(Debug, Serialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum DocumentResponse<T> {
-    Ok { value: T },
-    Error { code: String, message: String },
+    Ok {
+        value: T,
+    },
+    Error {
+        code: String,
+        message: String,
+        native_code: Option<i32>,
+        recovery: Vec<String>,
+    },
 }
 impl<T> From<Result<T, DocumentFailure>> for DocumentResponse<T> {
     fn from(result: Result<T, DocumentFailure>) -> Self {
@@ -28,6 +37,8 @@ impl<T> From<Result<T, DocumentFailure>> for DocumentResponse<T> {
             Err(error) => Self::Error {
                 code: error.code.into(),
                 message: error.message,
+                native_code: error.native_code,
+                recovery: error.recovery,
             },
         }
     }
@@ -37,18 +48,38 @@ impl<T> From<Result<T, DocumentFailure>> for DocumentResponse<T> {
 pub struct DocumentFailure {
     pub code: &'static str,
     pub message: String,
+    pub native_code: Option<i32>,
+    pub recovery: Vec<String>,
 }
 impl DocumentFailure {
     fn new(code: &'static str, message: impl ToString) -> Self {
         Self {
             code,
             message: message.to_string(),
+            native_code: None,
+            recovery: Vec::new(),
         }
     }
 }
+impl From<safe_replace::ReplacementFailure> for DocumentFailure {
+    fn from(failure: safe_replace::ReplacementFailure) -> Self {
+        let mut result = Self::new("recovery_required", &failure.error);
+        result.native_code = failure.error.raw_os_error();
+        result.recovery = failure
+            .original_backup
+            .into_iter()
+            .chain(failure.replacement)
+            .map(|path| path.to_string_lossy().into_owned())
+            .collect();
+        result
+    }
+}
+
 impl From<std::io::Error> for DocumentFailure {
     fn from(error: std::io::Error) -> Self {
-        Self::new("io", error)
+        let mut failure = Self::new("io", &error);
+        failure.native_code = error.raw_os_error();
+        failure
     }
 }
 
@@ -69,6 +100,7 @@ struct Baseline {
     bytes: Vec<u8>,
     encoding: Encoding,
     endings: Vec<bool>,
+    recovery: Option<(Option<i32>, Vec<String>)>,
 }
 #[derive(Default)]
 pub struct DocumentFiles {
@@ -172,6 +204,7 @@ impl DocumentFiles {
                 bytes,
                 encoding,
                 endings,
+                recovery: None,
             },
         );
         Ok(result)
@@ -209,6 +242,15 @@ impl DocumentFiles {
                     "disk token is stale or belongs to another source",
                 )
             })?;
+        if let Some((native_code, paths)) = baseline.recovery.as_ref() {
+            let mut failure = DocumentFailure::new(
+                "recovery_required",
+                "resolve the prior replacement failure before retrying",
+            );
+            failure.native_code = *native_code;
+            failure.recovery = paths.clone();
+            return Err(failure);
+        }
         if bounded_read(&path)? != baseline.bytes {
             return Err(DocumentFailure::new("conflict", "source changed on disk"));
         }
@@ -228,6 +270,7 @@ impl DocumentFiles {
             NEXT_ID.fetch_add(1, Ordering::Relaxed)
         ));
         let mut created = false;
+        let mut replacement_started = false;
         let result = (|| -> Result<(), DocumentFailure> {
             if !fs::metadata(&path)?.is_file() || fs::metadata(&path)?.permissions().readonly() {
                 return Err(DocumentFailure::new(
@@ -250,11 +293,21 @@ impl DocumentFiles {
                     "source changed before replacement",
                 ));
             }
-            commit(&temporary, &path)?;
+            replacement_started = true;
+            safe_replace::commit(&temporary, &path, &baseline.bytes, commit)
+                .map_err(DocumentFailure::from)?;
             Ok(())
         })();
-        if result.is_err() && created {
+        if result.is_err() && created && !replacement_started {
             let _ = fs::remove_file(&temporary);
+        }
+        if let Err(failure) = result.as_ref() {
+            if failure.code == "recovery_required" {
+                self.baselines
+                    .get_mut(&path)
+                    .expect("baseline retained")
+                    .recovery = Some((failure.native_code, failure.recovery.clone()));
+            }
         }
         result?;
         let next = token();
@@ -287,7 +340,8 @@ fn replace(temporary: &Path, target: &Path) -> std::io::Result<()> {
             None,
         )
     }
-    .map_err(std::io::Error::other)
+    // Preserve the Win32 code (not merely a formatted HRESULT) for recovery diagnostics.
+    .map_err(|error| std::io::Error::from_raw_os_error(error.code().0 & 0xffff))
 }
 #[cfg(not(windows))]
 fn replace(temporary: &Path, target: &Path) -> std::io::Result<()> {
@@ -341,10 +395,21 @@ mod tests {
                 "injected",
             ))
         });
-        assert_eq!(result.unwrap_err().code, "io");
+        let failure = result.unwrap_err();
+        assert_eq!(failure.code, "recovery_required");
         assert_eq!(fs::read(&path).unwrap(), b"before");
-        assert_eq!(fs::read_dir(path.parent().unwrap()).unwrap().count(), 1);
-        files.save(&path, &opened.disk_token, "retry").unwrap();
+        assert_eq!(failure.recovery.len(), 2);
+        assert_eq!(fs::read(&failure.recovery[0]).unwrap(), b"before");
+        assert_eq!(fs::read(&failure.recovery[1]).unwrap(), b"after");
+        assert_eq!(
+            files
+                .save(&path, &opened.disk_token, "retry")
+                .unwrap_err()
+                .code,
+            "recovery_required"
+        );
+        let reloaded = files.open(&path).unwrap();
+        files.save(&path, &reloaded.disk_token, "retry").unwrap();
         fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
     #[test]

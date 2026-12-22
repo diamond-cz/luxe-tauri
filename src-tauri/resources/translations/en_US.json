@@ -1,4 +1,5 @@
 {
+  "document.error.recovery_required": "File replacement did not complete (system code {{code}}). Do not retry automatically. Keep the current draft and inspect these recovery copies:\n{{paths}}",
   "document.error.conflict": "The source changed on disk. Reload it or save a separate copy.",
   "document.error.encoding": "The edit cannot be saved losslessly in the original encoding. The original file was not modified.",
   "document.error.capacity": "The document or disk baseline exceeds the capacity limit. Save and close unused documents first.",

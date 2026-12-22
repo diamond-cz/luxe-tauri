@@ -1,4 +1,5 @@
 {
+  "document.error.recovery_required": "檔案替換未完成（系統代碼 {{code}}）。請勿自動重試；保留目前草稿，並檢查復原副本：\n{{paths}}",
   "document.error.conflict": "參數檔案已被外部修改，請重新載入或另存副本。",
   "document.error.encoding": "編輯內容無法以原編碼無損儲存，原檔案未修改。",
   "document.error.capacity": "文件或磁碟基準超過容量限制，請先儲存並關閉不需要的文件。",

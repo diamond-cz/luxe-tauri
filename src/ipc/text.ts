@@ -3,13 +3,13 @@ import { i18n } from "@/locales/i18n";
 import type { DocumentFileResponse, DocumentFileSnapshot, DocumentFileSaved } from "@/types/ipc";
 
 export class DocumentFileError extends Error {
-  constructor(readonly code: string, readonly detail: string) {
-    const key = ["conflict", "encoding", "capacity", "mixed_newlines", "stale_projection", "missing_baseline"].includes(code) ? code : "io";
-    super(String(i18n.t(`document.error.${key}`, { detail })));
+  constructor(readonly code: string, readonly detail: string, readonly nativeCode?: number | null, readonly recovery: string[] = []) {
+    const key = ["conflict", "encoding", "capacity", "mixed_newlines", "stale_projection", "missing_baseline", "recovery_required"].includes(code) ? code : "io";
+    super(String(i18n.t(`document.error.${key}`, { detail, paths: recovery.join("\n"), code: nativeCode ?? "unknown" })));
   }
 }
 function documentValue<T>(result: DocumentFileResponse<T>): T {
-  if (result.status === "error") throw new DocumentFileError(result.code, result.message);
+  if (result.status === "error") throw new DocumentFileError(result.code, result.message, result.native_code, result.recovery);
   return result.value;
 }
 export const openDocumentFile = async (path: string) =>

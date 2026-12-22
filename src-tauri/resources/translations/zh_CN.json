@@ -1,4 +1,5 @@
 {
+  "document.error.recovery_required": "文件替换未完成（系统代码 {{code}}）。请勿自动重试；保留当前草稿，并检查恢复副本：\n{{paths}}",
   "document.error.conflict": "参数文件已被外部修改，请重新载入或另存副本。",
   "document.error.encoding": "编辑内容无法用原编码无损保存，原文件未修改。",
   "document.error.capacity": "文档或磁盘基线超过容量限制，请先保存并关闭不需要的文档。",

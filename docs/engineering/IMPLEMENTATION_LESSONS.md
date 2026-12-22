@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-22：F4——Windows 部分替换失败保留恢复副本
+**亮点**：`safe_replace.rs` 在调用 native replace 前用唯一 create_new 文件独立写入并 sync 旧字节，失败保留旧备份和仍可定位的新临时文件，结构化返回 native_code/recovery；不把 ReplaceFileW 错误假定成“目标未变”。1175/1176/1177 和权限/共享冲突保留 Win32 码，同基线失败后阻止盲重试，前端不推进 savedText/dirty。备份清理失败仅日志保留，不把已提交的新文件谎报成未保存。
+**痛点**：独立审查依据微软 API 合同指出 ReplaceFileW 在1176/1177时可能已移走目标；原无条件清理 temp 会删除重要恢复副本。修复不能仅将 backup=NULL 改固定名，也不能把错误吞成成功。本方案提供可定位副本和人工恢复入口，不自动覆盖外部新写者；sync/replace仍不是对不合作写者的OS CAS或断电持久证明。
+**闭坑**：TEMP故障模拟真实删除/改名目标再返回1176/1177，核对旧/新字节保留；覆盖恢复准备失败、人工no-clobber恢复失败、成功后备份清理失败，区分模拟后置条件与真正原生错误触发。恢复副本不得自动清理或部署到客户数据目录试验；Draft PR未ready，完整A1/A2及A3-A6仍未完成。
+**验证**：F4固定提交的Node/Rust静态与Windows CI结果见阶段报告；没有本地Cargo/Tauri构建，没有真实客户文件或原生1176触发验收。原b3f21fb的Windows绿CI只证明原测试范围，不抵消本缺陷。
+
 ### 2026-12-22：A2 首切片——磁盘基线与安全覆盖服务
 **亮点**：`document_files.rs` 保留有界原磁盘字节而非草稿，新增 open/save/release DTO 与类型化 IPC，复用原 source_text 编解码；严格预编码、同目录 create_new/temp/sync、二次原字节冲突复核与 Windows ReplaceFileW，错误前端映射现五语言。`documentWrites.ts` 按 canonical 路径串行，限制队列条目与估算文本载荷；sessionId/loadVersion 阻止淘汰重开旧 ACK，回调按渲染 revision 拒绝旧全文覆盖。
 **痛点**：保存队列必须在执行时读取最新已确认 disk token，而非入队时捕获旧 token；保存 R 不能把 R+1 标 clean。混合换行无法凭单一 lineEnding 无损增删行，本切片逐行保留且增删行拒绝，不能静默规范化。Rust token 只是原字节 lease，不新造密码摘要或第二会话权威；检查/replace 仍非对外部写者的 OS CAS。
