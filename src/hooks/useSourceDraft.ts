@@ -24,18 +24,21 @@ export function useSourceDraft(filePath: string, importRevision: number) {
     if (!filePath) return;
     const release = retainDocument(filePath);
     let cancelled = false;
+    let cancelLoad = () => {};
     setError(null);
     setTempDraft(null);
     setTempPending(false);
     const existing = useDocumentStore.getState().sessions[filePath];
     if (!existing || (!sourceDraftDirty(existing.draft) && existing.importRevision !== importRevision)) {
+      const ticket = useDocumentStore.getState().beginLoad(filePath);
+      cancelLoad = () => useDocumentStore.getState().cancelLoad(filePath, ticket.generation);
       readTextFile(filePath).then((rawText) => {
-        if (!cancelled) useDocumentStore.getState().open(filePath, rawText, importRevision);
+        if (!cancelled) useDocumentStore.getState().completeLoad(filePath, rawText, importRevision, ticket);
       }).catch((reason) => {
         if (!cancelled) setError(reason instanceof Error ? reason.message : String(reason));
-      });
+      }).finally(cancelLoad);
     }
-    return () => { cancelled = true; release(); };
+    return () => { cancelled = true; cancelLoad(); release(); };
   }, [filePath, importRevision]);
 
   useEffect(() => {

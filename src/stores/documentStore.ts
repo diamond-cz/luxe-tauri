@@ -7,6 +7,8 @@ import {
 // Only this store owns accepted drafts. React controls may still hold uncommitted IME/field text.
 const SESSION_LIMIT = 16;
 const readers = new Map<string, number>();
+const loads = new Map<string, number>();
+let loadSequence = 0;
 export function retainDocument(path: string): () => void {
   readers.set(path, (readers.get(path) ?? 0) + 1);
   return () => {
@@ -18,13 +20,29 @@ export function retainDocument(path: string): () => void {
 interface DocumentState {
   sessions: Record<string, DocumentSession>;
   open: (path: string, text: string, importRevision: number) => void;
+  beginLoad: (path: string) => { generation: number; previous: DocumentSession | undefined };
+  cancelLoad: (path: string, generation: number) => void;
+  completeLoad: (path: string, text: string, importRevision: number, ticket: { generation: number; previous: DocumentSession | undefined }) => void;
   edit: (path: string, text: string, revision: number) => void;
   travel: (path: string, direction: "undo" | "redo") => void;
   saved: (path: string, snapshot: SourceCodeDraft) => void;
 }
 
-export const useDocumentStore = create<DocumentState>((set) => ({
+export const useDocumentStore = create<DocumentState>((set, get) => ({
   sessions: {},
+  beginLoad: (path) => {
+    const generation = ++loadSequence;
+    loads.set(path, generation);
+    return { generation, previous: get().sessions[path] };
+  },
+  cancelLoad: (path, generation) => { if (loads.get(path) === generation) loads.delete(path); },
+  completeLoad: (path, text, importRevision, ticket) => {
+    // Import revisions belong to consumers, not a shared clock. Compare load ownership
+    // and the immutable session identity captured before I/O (including save/undo changes).
+    if (loads.get(path) !== ticket.generation || get().sessions[path] !== ticket.previous) return;
+    loads.delete(path);
+    get().open(path, text, importRevision);
+  },
   open: (path, text, importRevision) => set((state) => {
     const previous = state.sessions[path];
     const next = openDocument(path, text, importRevision, previous);

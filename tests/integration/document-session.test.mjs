@@ -16,8 +16,8 @@ function load(path, overrides) {
 }
 const tick = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
 
-function setup() {
-  const stores = load("../../src/stores/documentStore.ts", { "@/features/source/documentSession": domain });
+function setup(options = {}) {
+  const stores = options.stores ?? load("../../src/stores/documentStore.ts", { "@/features/source/documentSession": domain });
   const values = [], refs = [], effects = [];
   let cursor = 0, ref = 0, effect = 0;
   const react = {
@@ -39,7 +39,7 @@ function setup() {
     "@/stores/documentStore": { ...stores, useDocumentStore: Object.assign(selector => selector(stores.useDocumentStore.getState()), { getState: stores.useDocumentStore.getState }) },
     "@/ipc/cppParser": { cppClearCache: async () => {} },
     "@/ipc/text": {
-      readTextFile: async () => { reads++; return "int x = 1;\r\n"; },
+      readTextFile: async () => { reads++; return options.read ? options.read() : "int x = 1;\r\n"; },
       writeTempTextFile: async () => "TEMP/draft.cpp",
       writeTextFile: () => new Promise((resolve, reject) => { finishSave = resolve; rejectSave = reject; }),
     },
@@ -111,6 +111,39 @@ test("field patch uses decoded UTF-8 columns with Chinese and surrogate pairs an
   const field = { value: "1", line: 1, column_start: column, column_end: column + 1 };
   assert.equal(fields.replaceParaCheckField(text, text, field, "2"), text.replace("1", "2"));
   assert.equal(fields.replaceParaCheckField(text, text.replace("1", "name"), field, "2"), null);
+});
+
+test("two real hook consumers reject an older disk read after the newer reader edits and saves clean", async () => {
+  let completeOld;
+  const older = setup({ read: () => new Promise(resolve => { completeOld = resolve; }) });
+  const newer = setup({ stores: older.stores, read: async () => "int x = 2;\n" });
+  older.render("shared.cpp", 900); // Consumer-local revisions are deliberately incomparable.
+  newer.render("shared.cpp", 1); await tick();
+  let view = newer.render("shared.cpp", 1);
+  view.onTextChange("int x = 3;\n"); view = newer.render("shared.cpp", 1);
+  const save = view.onSave(); newer.finish(); await save;
+  const before = older.stores.useDocumentStore.getState().sessions["shared.cpp"];
+  assert.equal(before.draft.savedText, "int x = 3;\n");
+  assert.equal(domain.sourceDraftDirty(before.draft), false);
+  completeOld("int x = 1;\n"); await tick();
+  assert.equal(older.stores.useDocumentStore.getState().sessions["shared.cpp"], before);
+  assert.equal(before.past.length, 1);
+  older.unmount(); newer.unmount();
+});
+
+test("a read cannot replace a session advanced through edit and undo even when it is clean again", async () => {
+  const app = setup(); app.render("A.cpp"); await tick();
+  let complete;
+  const reader = setup({ stores: app.stores, read: () => new Promise(resolve => { complete = resolve; }) });
+  reader.render("A.cpp", 500);
+  let view = app.render("A.cpp"); view.onTextChange("changed");
+  view = app.render("A.cpp"); view.onUndo();
+  const before = app.stores.useDocumentStore.getState().sessions["A.cpp"];
+  assert.equal(domain.sourceDraftDirty(before.draft), false);
+  complete("obsolete disk"); await tick();
+  assert.equal(app.stores.useDocumentStore.getState().sessions["A.cpp"], before);
+  assert.equal(before.future.length, 1);
+  app.unmount(); reader.unmount();
 });
 
 test("late disk reads cannot populate a view after changing files", async () => {
