@@ -7,21 +7,33 @@ import {
 // Only this store owns accepted drafts. React controls may still hold uncommitted IME/field text.
 const SESSION_LIMIT = 16;
 const readers = new Map<string, number>();
-const loads = new Map<string, { generation: number; previous: DocumentSession | undefined }>();
+const loads = new Map<string, { generation: number; previous: DocumentSession | undefined; pending: number }>();
 let loadSequence = 0;
 export function retainDocument(path: string): () => void {
   readers.set(path, (readers.get(path) ?? 0) + 1);
+  let released = false;
   return () => {
+    if (released) return;
+    released = true;
     const remaining = (readers.get(path) ?? 1) - 1;
     if (remaining) readers.set(path, remaining);
-    else readers.delete(path);
+    else {
+      readers.delete(path);
+      // Path ownership ends even when this last reader never started the current request.
+      loads.delete(path);
+    }
   };
 }
+export function documentSessionResourceCounts(): { readers: number; loads: number } {
+  return { readers: [...readers.values()].reduce((count, value) => count + value, 0), loads: loads.size };
+}
+
 interface DocumentState {
   sessions: Record<string, DocumentSession>;
   open: (path: string, text: string, importRevision: number) => void;
   beginLoad: (path: string) => { generation: number; previous: DocumentSession | undefined };
   cancelLoad: (path: string, generation: number) => void;
+  settleLoad: (path: string, generation: number) => void;
   completeLoad: (path: string, text: string, importRevision: number, ticket: { generation: number; previous: DocumentSession | undefined }) => void;
   edit: (path: string, text: string, revision: number) => void;
   travel: (path: string, direction: "undo" | "redo") => void;
@@ -33,14 +45,21 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
   beginLoad: (path) => {
     const previous = get().sessions[path];
     const shared = loads.get(path);
-    if (shared && shared.previous === previous) return shared;
+    if (shared && shared.previous === previous) {
+      shared.pending++;
+      return { generation: shared.generation, previous };
+    }
     const ticket = { generation: ++loadSequence, previous };
-    loads.set(path, ticket);
+    loads.set(path, { ...ticket, pending: 1 });
     return ticket;
   },
   cancelLoad: (path, generation) => {
     // A departing reader cannot cancel the publication lease of a surviving reader.
     if (!readers.has(path) && loads.get(path)?.generation === generation) loads.delete(path);
+  },
+  settleLoad: (path, generation) => {
+    const entry = loads.get(path);
+    if (entry?.generation === generation && --entry.pending === 0) loads.delete(path);
   },
   completeLoad: (path, text, importRevision, ticket) => {
     // Import revisions belong to consumers, not a shared clock. Compare load ownership

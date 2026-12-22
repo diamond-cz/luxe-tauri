@@ -32,7 +32,7 @@ function scenario() {
         }
       },
     };
-    const read = () => new Promise(resolve => pending.push(resolve));
+    const read = () => new Promise((resolve, reject) => { resolve.reject = reject; pending.push(resolve); });
     const hook = load("../../src/hooks/useSourceDraft.ts", {
       react,
       "@/features/source/documentSession": domain,
@@ -46,14 +46,14 @@ function scenario() {
       },
     }).useSourceDraft;
     return {
-      render(revision = 1) { stateIndex = refIndex = effectIndex = 0; const result = hook("shared.cpp", revision);
+      render(revision = 1, path = "shared.cpp") { stateIndex = refIndex = effectIndex = 0; const result = hook(path, revision);
         for (const e of effects) if (e.fn) { const fn = e.fn; delete e.fn; e.cleanup = fn(); }
         return result;
       },
       unmount() { effects.forEach(e => e.cleanup?.()); effects.length = 0; },
     };
   }
-  return { reader, pending, store: stores.useDocumentStore };
+  return { reader, pending, store: stores.useDocumentStore, counts: stores.documentSessionResourceCounts, retain: stores.retainDocument };
 }
 
 test("surviving real hook reader still publishes when its newer peer unmounts", async () => {
@@ -73,6 +73,58 @@ test("three short-lived readers cannot starve a stable reader and remount can re
   await tick(); assert.equal(stable.render().draft?.text, "stable"); stable.unmount();
   const remount = s.reader(); remount.render(2); s.pending[4]("fresh"); await tick();
   assert.equal(remount.render(2).draft?.text, "fresh"); remount.unmount();
+});
+
+test("last reader without a request releases the departed reader's current lease", async () => {
+  const s = scenario(); s.store.getState().open("shared.cpp", "clean", 1);
+  const a = s.reader(), b = s.reader(); a.render(1); b.render(2);
+  assert.equal(s.pending.length, 1); b.unmount();
+  s.pending[0]("unused reply"); await tick();
+  assert.equal(s.counts().loads, 0); // Completed requests do not retain the captured session.
+  a.unmount(); assert.deepEqual(s.counts(), { readers: 0, loads: 0 });
+  const c = s.reader(); c.render(2); s.pending[1]("fresh"); await tick();
+  assert.equal(c.render(2).draft.text, "fresh"); c.unmount();
+});
+
+test("last reader releases a different-baseline lease and old finally cannot delete a fresh request", async () => {
+  const s = scenario(); s.store.getState().open("shared.cpp", "base1", 1);
+  const a = s.reader(); a.render(2);
+  s.store.getState().open("shared.cpp", "base2", 3);
+  const b = s.reader(); b.render(4); b.unmount(); a.unmount();
+  assert.deepEqual(s.counts(), { readers: 0, loads: 0 });
+  const c = s.reader(); c.render(5);
+  s.pending[0]("old1"); s.pending[1]("old2"); await tick();
+  assert.equal(s.counts().loads, 1);
+  s.pending[2]("fresh"); await tick(); assert.equal(c.render(5).draft.text, "fresh");
+  c.unmount(); assert.deepEqual(s.counts(), { readers: 0, loads: 0 });
+});
+
+test("64 released paths leave no reader or load references after clean-session eviction", async () => {
+  const s = scenario();
+  for (let i = 0; i < 64; i++) {
+    const path = `source-${i}.cpp`;
+    s.store.getState().open(path, `text-${i}`, 1);
+    const a = s.reader(), b = s.reader(); a.render(1, path); b.render(2, path);
+    b.unmount(); s.pending[i]("unused"); await tick(); a.unmount();
+    assert.deepEqual(s.counts(), { readers: 0, loads: 0 });
+  }
+  assert.equal(Object.keys(s.store.getState().sessions).length, 16);
+});
+
+test("request failure settles its lease and retry owns a fresh generation", async () => {
+  const s = scenario(), a = s.reader(); a.render();
+  s.pending[0].reject(new Error("read failed")); await tick();
+  assert.equal(s.counts().loads, 0); assert.match(a.render().error, /read failed/);
+  a.render(2); s.pending[1]("recovered"); await tick();
+  assert.equal(a.render(2).draft.text, "recovered");
+  a.unmount(); assert.deepEqual(s.counts(), { readers: 0, loads: 0 });
+});
+
+test("release is idempotent and cannot remove another reader's registration", () => {
+  const s = scenario(), releaseA = s.retain("shared.cpp");
+  releaseA(); const releaseB = s.retain("shared.cpp"); releaseA();
+  assert.equal(s.counts().readers, 1); releaseB();
+  assert.deepEqual(s.counts(), { readers: 0, loads: 0 });
 });
 
 test("no-op edit permits reload but actual session replacement rejects old publication", () => {

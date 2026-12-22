@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-22：独立审查修复——加载 lease 的路径级回收
+**亮点**：最后 reader 的幂等 release 按路径撤销当前 lease，不依赖该 reader 是否持有当前 ticket；请求的 settle 与 reader 离开分离，只有同代最后请求结束才回收 lease，旧 finally 不能清掉新代次。只读计数仅暴露 readers/loads 数量，不泄露正文。
+**痛点**：F2 修复只让持 ticket 的 reader 取消；无读取的最后 reader 或旧基线 reader 退出时无法清除新 ticket，`loads.previous` 长期引用已淘汰会话。安全、活性和回收必须分别建状态转换测试，不能只补某个竞态。
+**闭坑**：真实 hook 模拟覆盖无请求幸存者、不同基线最后退出、旧 finally 后 fresh 请求、64 路径后 readers/loads 均为 0 且 clean sessions 为 16；保留 F1/F2、no-op edit 和 session 替换测试。模拟不是原生 React StrictMode/IME 验收；并行 reader 的本地旧 error 恢复仍是 A1 后续，不宣称已修。
+**验证**：F3 固定提交的专项与生命周期矩阵由阶段报告记录；未执行本地 Cargo/Tauri 编译或原生内存 MB 测量，不把 lease 引用问题夸大为已发生磁盘损坏。
+
 ### 2026-12-22：独立审查修复——共享 reader 的加载活性
 **亮点**：同一路径且同一不可变 session 基线的 reader 共享 publication ticket；只有最后一个 reader 离开才可取消其 ticket，挂载/卸载不再把稳定 reader 的待处理读取作废。真实读取仍可分别进行，先成功发布者推进 session 后，其他旧结果仍因身份不匹配被拒绝。
 **痛点**：F1 的“每次 beginLoad 覆盖最新 generation”防回滚但损害活性：短命 reader 卸载后，稳定 reader 的旧 ticket 无法发布，且同参数 effect 不自动重跑。不能通过无条件恢复旧 ticket 重新引入 F1。
