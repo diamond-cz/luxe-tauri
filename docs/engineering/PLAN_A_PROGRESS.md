@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | A0 | 最新基线、规则、统一测试发现、既有重构确认 | 已核对；Node 22 基线 297/297，类型/版本检查通过 |
 | A1 | 主 WebView 唯一 DocumentSession、跨页草稿、revision、dirty、事务 undo/redo、内存解析和版本化 patch | **部分实现**：真实源码及字段编辑入口接入单一前端会话；内存解析和完整 stale patch 合同待做 |
-| A2 | 磁盘 token、编码/BOM/换行、安全原子保存、外部冲突和保存期间编辑 | **首切片已实现，CI/原生未验**：open/save DTO、精确字节基线、严格预编码、同目录 temp 与 Windows ReplaceFileW、保存队列/session incarnation；SaveAs、输入屏障及完整故障矩阵待做 |
+| A2 | 磁盘 token、编码/BOM/换行、安全原子保存、外部冲突和保存期间编辑 | **部分实现**：原文件保存、独立 token lease、安全 SaveAs 副本、F4–F6恢复/权限/预算防线；输入屏障、完整故障及原生矩阵待做，不能称完成 |
 | A3 | 一个 NS/HS 卡片拆 View/controller/patch/chart projection | 待做，不改变数值结果和布局 |
 | A4 | 自定义列存储 adapter、受限 AST/求值，排序规则与调度分离 | 待做，保原排序/限流合同 |
 | A5 | 现 Rust crate 内部隔离 domain error/paths/services 与 Tauri 适配 | 待做，保缓存/取消/去重和 HiViewer 安全 ACK |
@@ -49,13 +49,13 @@
 | 真实字段替换、中文/emoji 的解码 UTF-8 列与 UTF-16 文本 | 已执行通过 |
 | 保存 R 时编辑 R+1、写失败 dirty 保留 | 已执行通过（IPC mock，非真实安全磁盘提交） |
 | 旧异步读取丢弃、会话容量及 reader 保护、历史预算 | 已执行通过 |
-| 外部冲突、安全原子替换、UTF-8/BOM/UTF-16/GBK 实际写入故障 | 待 A2 和 Windows CI，未实现/未执行新增验证 |
+| 外部冲突、安全原子替换、UTF-8/BOM/UTF-16/GBK 实际写入故障 | 已实现部分服务及Windows TEMP测试；F4/F5固定SHA CI通过，最新SaveAs/lease CI另记；不代表完整故障矩阵或用户桌面验收 |
 | 版本化内存 parse/patch、临时解析文件移除 | 待 A1 后续，本切片仍沿用既有临时解析路径 |
 | 全入口审计、IME 未提交状态关闭/切页屏障、退出保存确认 | 待做，不能以接入 hook 等同完整完成 |
 | 图片取消/缓存预算、HiViewer ACK | 本切片不改实现；既有 Node 回归覆盖部分合同，原生行为未验收 |
 | Tauri 窗口截图、实际路由/跨屏/中文输入与安装包交互 | 未执行，等待 CI 产物或授权现成运行版本 |
 
-## A2 首切片（非完整 A2 验收）
+## A2 首切片历史（b3f21fb，当时并非完整 A2 验收）
 
 `document_files.rs` 仅保留磁盘原字节和编码基线，不保留可编辑草稿或撤销历史。open 返回 canonical_path、text、disk_token、encoding、newline；save 返回新 token，错误是结构化 status/code/message。token 为进程内唯一序号，并通过保留的原字节做精确比较，不新增摘要/密码算法依赖。基线最多 32 项、总原字节 64 MiB，单源码 16 MiB；旧 clean 会话淘汰后释放对应 token，极端取消/失败读取残留仍受此容量限制，完整 lease/refcount 后续治理。
 
@@ -67,11 +67,25 @@
 
 本地 Node 22 类型/版本与 322/322 测试通过；Rust 新增的 TEMP 原字节冲突、混合换行、失败 commit 清理重试、BOM/UTF-16 和 GBK 不能编码测试仅提交 CI，未本地编译/执行。修改 Rust 文件 rustfmt 检查通过；lib.rs 整体已有基线格式差异，不为格式化扩散修改。真实 ReplaceFileW/ACL/磁盘满/原生交互尚未验收。
 
+## 当前 A2 后续：独立 lease 与安全 SaveAs 副本
+
+每次 open 分配独立原磁盘 token，不再按路径覆盖别的 reader 基线。取消、输家、容量拒绝的返回在 finally 释放各自未采用 token；重新载入/淘汰仅释放不再被前端采用的 token；原文件保存成功原子退休旧 token，旧 release 不伤新基线。不可达的IPC响应仍可能留下服务端基线，受32项/64MiB限制；不声称进程断线下的无限重试或崩溃恢复已完成。
+
+原有“另存为新参数文件”实际入口现走 prepare_document_copy/save_document_copy，不再直接 write_text_file。合同是**保存副本，不重命名当前文档**：原路径、sessionId、undo/redo及dirty保持原样。已有目标捕获原字节/编码后复核，继承原目标编码；新目标默认UTF-8、同目录hard-link no-clobber发布，目标已出现则拒绝，不支持hard-link的文件系统failclosed、不降级覆盖。目标token在成功/失败/队列拒绝后释放；同源目标拒绝并提示使用保存。混合换行副本在行数相同时保逐行结束符，增删行时副本使用源首种换行，原文件始终不动。
+
+原文件及已有SaveAs目标复用F4恢复协议：native前独立sync旧备份，失败保留可定位旧/新副本、nativeCode与恢复路径，禁止同token盲重试；目标缺失仍按token绑定的已知canonical身份提供恢复信息，不同路径/unknown token不泄露其他资料。文件lease释放不会删除磁盘恢复副本。
+
+F5在写任何替换/恢复字节前，通过源安全描述符+protected DACL原子创建；EFS属性拒绝。SaveAs新文件沿用源访问描述符；已有目标的owner/group/DACL若与源不同，保守拒绝而不扩权，用户需选择新文件名。非owner/NULL空DACL/真实EFS和复杂企业权限仍待验，不能为兼容性提权或改真实系统ACL。
+
+恢复文件使用`.luxe-recovery-*.bak`及`.luxe-*.tmp`可定位；不自动LRU清理唯一副本。写前预检本次新temp+旧backup所需空间，同目录相关文件合计最多16项/64MiB，提交前再检；同进程服务串行保证该预留，跨进程目录竞争仍非原子全局quota。用户须核对新/旧内容并显式手动清理已解决副本；尚无自动恢复/清理UI或持久化恢复索引，不宣称这些已交付。
+
+已核实Draft PR [#1](https://github.com/diamond-cz/luxe-tauri/pull/1)不ready。`fba4f91`的[Windows CI](https://github.com/diamond-cz/luxe-tauri/actions/runs/51033414854)通过F4模拟后置条件；`430889a`的[Windows CI](https://github.com/diamond-cz/luxe-tauri/actions/runs/51037215097)通过DACL/保护位、真实普通重复CREATE_NEW错误码、EFS属性策略及F6目标缺失测试。1176/1177为实际删除/改名TEMP目标后返回指定码，不是原生危险错误诱发；不等同客户桌面或全权限验收。
+
 ## 下一切片顺序
 
-1. 明确 open/save DTO：磁盘基线 token、编码/BOM/换行、保存 snapshot 和错误合同；保持 TS 会话唯一权威。
-2. Rust 同目录临时写、严格预编码、提交前冲突复核和 Windows 替换，TEMP/fixtures 故障测试；说明不合作写者的剩余竞态，不能承诺 OS 级 CAS。
-3. 前端同文件保存串行化、stale ACK/加载身份保护、保存前待提交输入屏障。
-4. 用既有 `parser::parse_source` 代替临时文件草稿解析，字段地址携带 parse revision、expected token 和 UTF-8 范围；再继续 A3–A5。
+1. 完成当前lease/SaveAs固定SHA的Windows CI，补齐安全支持范围与拒绝策略；扩大故障矩阵时只用TEMP，不借绿CI解除客户数据禁用。
+2. 用既有 `parser::parse_source` 代替临时文件草稿解析，字段地址携带 parse revision、expected token 和 UTF-8 范围；治理旧临时解析文件写入生命周期与安全，不能只忽略迟到回调。
+3. 控件IME/数值暂态的保存前、离页、关闭和更新屏障；完整session身份/总草稿字节预算/canonical alias合同，保现文档唯一权威。
+4. 继续 A3–A5 单卡、公式/排序和宿主边界拆分，最后完整 A6 候选冻结与独立验收。
 
 每个切片独立审查和提交；以上清单不得因为首切片完成而标记完整 A 已完成。

@@ -89,6 +89,79 @@ pub fn create_new(path: &Path, source: &Path) -> io::Result<File> {
     Ok(unsafe { File::from_raw_handle(handle.0) })
 }
 
+#[cfg(windows)]
+pub fn check_copy_target(source: &Path, target: &Path) -> io::Result<()> {
+    use std::os::windows::fs::MetadataExt;
+    reject_encrypted_attributes(std::fs::metadata(source)?.file_attributes())?;
+    reject_encrypted_attributes(std::fs::metadata(target)?.file_attributes())?;
+    if access_descriptor(source)? != access_descriptor(target)? {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "existing Save As target has a different security descriptor; select a new filename",
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn access_descriptor(path: &Path) -> io::Result<String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::core::{PCWSTR, PWSTR};
+    use windows::Win32::Foundation::{LocalFree, HLOCAL};
+    use windows::Win32::Security::Authorization::{
+        ConvertSecurityDescriptorToStringSecurityDescriptorW, GetNamedSecurityInfoW,
+        SDDL_REVISION_1, SE_FILE_OBJECT,
+    };
+    use windows::Win32::Security::{
+        DACL_SECURITY_INFORMATION, GROUP_SECURITY_INFORMATION, OWNER_SECURITY_INFORMATION,
+        PSECURITY_DESCRIPTOR,
+    };
+    let name: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    let info = DACL_SECURITY_INFORMATION | OWNER_SECURITY_INFORMATION | GROUP_SECURITY_INFORMATION;
+    let mut descriptor = PSECURITY_DESCRIPTOR::default();
+    let result = unsafe {
+        GetNamedSecurityInfoW(
+            PCWSTR(name.as_ptr()),
+            SE_FILE_OBJECT,
+            info,
+            None,
+            None,
+            None,
+            None,
+            &mut descriptor,
+        )
+    };
+    if result.0 != 0 {
+        return Err(io::Error::from_raw_os_error(result.0 as i32));
+    }
+    let mut string = PWSTR::null();
+    let converted = unsafe {
+        ConvertSecurityDescriptorToStringSecurityDescriptorW(
+            descriptor,
+            SDDL_REVISION_1,
+            info,
+            &mut string,
+            None,
+        )
+    };
+    let value = converted.map_err(native_error).and_then(|_| {
+        unsafe { string.to_string() }
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error.to_string()))
+    });
+    unsafe {
+        if !string.is_null() {
+            let _ = LocalFree(Some(HLOCAL(string.0.cast())));
+        }
+        let _ = LocalFree(Some(HLOCAL(descriptor.0)));
+    }
+    value
+}
+
+#[cfg(not(windows))]
+pub fn check_copy_target(_source: &Path, _target: &Path) -> io::Result<()> {
+    Ok(())
+}
+
 #[cfg(not(windows))]
 pub fn create_new(path: &Path, source: &Path) -> io::Result<File> {
     use std::os::unix::fs::{MetadataExt, OpenOptionsExt};

@@ -32,6 +32,10 @@ pub fn check_artifact_budget(
     Ok(())
 }
 
+pub fn check_copy_target(source: &Path, target: &Path) -> io::Result<()> {
+    protected_file::check_copy_target(source, target)
+}
+
 pub fn create_restricted(path: &Path, source: &Path) -> io::Result<std::fs::File> {
     protected_file::create_new(path, source)
 }

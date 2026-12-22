@@ -17,7 +17,8 @@ function load(path, overrides) {
 const tick = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
 function scenario() {
   const stores = load("../../src/stores/documentStore.ts", { "@/features/source/documentSession": domain });
-  const pending = [];
+  const pending = [], released = [];
+  let lease = 0;
   function reader() {
     const values = [], refs = [], effects = [];
     let stateIndex, refIndex, effectIndex;
@@ -41,7 +42,8 @@ function scenario() {
       "@/ipc/cppParser": { cppClearCache: async () => {} },
       "@/ipc/text": {
         readTextFile: read,
-        openDocumentFile: async () => ({ text: await read(), canonical_path: "shared.cpp", disk_token: "disk", encoding: "Utf8", newline: "lf" }),
+        releaseDocumentFile: async token => { released.push(token); },
+        openDocumentFile: async () => { const disk_token = `lease-${++lease}`; return { text: await read(), canonical_path: "shared.cpp", disk_token, encoding: "Utf8", newline: "lf" }; },
         writeTempTextFile: async () => "TEMP/draft.cpp", writeTextFile: async () => {},
       },
     }).useSourceDraft;
@@ -53,7 +55,7 @@ function scenario() {
       unmount() { effects.forEach(e => e.cleanup?.()); effects.length = 0; },
     };
   }
-  return { reader, pending, store: stores.useDocumentStore, counts: stores.documentSessionResourceCounts, retain: stores.retainDocument };
+  return { reader, pending, released, store: stores.useDocumentStore, counts: stores.documentSessionResourceCounts, retain: stores.retainDocument };
 }
 
 test("surviving real hook reader still publishes when its newer peer unmounts", async () => {
@@ -109,6 +111,17 @@ test("64 released paths leave no reader or load references after clean-session e
     assert.deepEqual(s.counts(), { readers: 0, loads: 0 });
   }
   assert.equal(Object.keys(s.store.getState().sessions).length, 16);
+});
+
+test("losing and canceled reader file leases are released without touching the adopted token", async () => {
+  const s = scenario(), a = s.reader(), b = s.reader();
+  a.render(); b.render();
+  s.pending[1]("winner"); await tick(); s.pending[0]("loser"); await tick();
+  assert.equal(s.store.getState().sessions["shared.cpp"].baseline.disk_token, "lease-2");
+  assert.deepEqual(s.released, ["lease-1"]);
+  a.unmount(); b.unmount();
+  const c = s.reader(); c.render(2); c.unmount(); s.pending[2]("canceled"); await tick();
+  assert.deepEqual(s.released, ["lease-1", "lease-3"]);
 });
 
 test("request failure settles its lease and retry owns a fresh generation", async () => {

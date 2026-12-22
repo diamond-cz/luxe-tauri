@@ -34,6 +34,7 @@ function setup(options = {}) {
   };
   let finishSave, rejectSave;
   const saves = [];
+  const released = [], copies = [];
   let reads = 0;
   const hook = load("../../src/hooks/useSourceDraft.ts", {
     react,
@@ -43,7 +44,13 @@ function setup(options = {}) {
     "@/ipc/cppParser": { cppClearCache: async () => {} },
     "@/ipc/text": {
       DocumentFileError: class extends Error { constructor(code) { super(code); this.code = code; } },
-      openDocumentFile: async (path) => { reads++; return { canonical_path: path, disk_token: "opened", encoding: "Utf8", newline: "crlf",
+      releaseDocumentFile: async (token) => { released.push(token); },
+      prepareDocumentCopy: async (path) => ({ canonical_path: path, target_token: "target-copy", exists: false }),
+      saveDocumentCopy: async (sourceToken, targetToken, contents) => {
+        copies.push({ sourceToken, targetToken, contents });
+        if (options.copyFailure) throw Object.assign(new Error(options.copyFailure), { code: options.copyFailure });
+      },
+      openDocumentFile: async (path) => { const index = ++reads; return { canonical_path: path, disk_token: index === 1 ? "opened" : `opened-${index}`, encoding: "Utf8", newline: "crlf",
         text: options.read ? await options.read() : "int x = 1;\r\n" }; },
       writeTempTextFile: async () => "TEMP/draft.cpp",
       saveDocumentFile: (path, token, contents) => new Promise((resolve, reject) => {
@@ -55,7 +62,7 @@ function setup(options = {}) {
     },
   }).useSourceDraft;
   return {
-    stores, saves,
+    stores, saves, released, copies,
     render(path = "AE.cpp", revision = 1) { cursor = ref = effect = 0; const result = hook(path, revision);
       for (const e of effects) if (e.pending) { const fn = e.pending; delete e.pending; e.cleanup = fn(); }
       return result;
@@ -95,6 +102,51 @@ test("real save hook preserves newer edits and leaves failed writes dirty", asyn
   const failed = view.onSave(); await tick(); app.fail(); await assert.rejects(failed, /disk-full/);
   assert.equal(app.render().dirty, true);
   app.unmount();
+});
+
+test("Save As uses the checked copy service and leaves source identity, undo and dirty unchanged", async () => {
+  const app = setup(); app.render(); await tick();
+  let view = app.render(); view.onTextChange("copy draft"); view = app.render();
+  const original = app.stores.useDocumentStore.getState().sessions["AE.cpp"];
+  await view.onSaveAs("C:/copy.cpp");
+  assert.deepEqual(app.copies, [{ sourceToken: "opened", targetToken: "target-copy", contents: "copy draft" }]);
+  assert.equal(app.stores.useDocumentStore.getState().sessions["AE.cpp"], original);
+  assert.ok(view.dirty); assert.ok(app.released.includes("target-copy"));
+  app.unmount();
+});
+
+test("Save As conflict releases target lease without retargeting or cleaning the source", async () => {
+  const app = setup({ copyFailure: "conflict" }); app.render(); await tick();
+  let view = app.render(); view.onTextChange("dirty source"); view = app.render();
+  const original = app.stores.useDocumentStore.getState().sessions["AE.cpp"];
+  await assert.rejects(view.onSaveAs("C:/copy.cpp"), /conflict/);
+  assert.deepEqual(app.released, ["target-copy"]);
+  assert.equal(app.stores.useDocumentStore.getState().sessions["AE.cpp"], original);
+  assert.ok(app.render().dirty); app.unmount();
+});
+
+test("canceled opens release their own lease and successful reload releases only the previous baseline", async () => {
+  let resolve;
+  const app = setup({ read: () => new Promise(done => { resolve = done; }) });
+  app.render(); app.unmount(); resolve("canceled"); await tick();
+  assert.deepEqual(app.released, ["opened"]);
+  app.render(); resolve("accepted"); await tick();
+  assert.equal(app.render().draft.text, "accepted");
+  assert.equal(app.released.includes("opened-2"), false);
+  app.render("AE.cpp", 2); resolve("fresh"); await tick();
+  assert.ok(app.released.includes("opened-2"));
+  assert.equal(app.released.includes("opened-3"), false);
+  app.unmount();
+});
+
+test("a rejected session admission releases its file baseline and leaves protected sessions intact", async () => {
+  const app = setup(), state = () => app.stores.useDocumentStore.getState();
+  for (let i = 0; i < 16; i++) { state().open(`dirty-${i}.cpp`, "a", 1); state().edit(`dirty-${i}.cpp`, "b", 0); }
+  app.render("overflow.cpp"); await tick();
+  assert.deepEqual(app.released, ["opened"]);
+  assert.equal(Object.keys(state().sessions).length, 16);
+  assert.equal(state().sessions["overflow.cpp"], undefined);
+  assert.equal(app.render("overflow.cpp").error, "capacity"); app.unmount();
 });
 
 test("a field callback from an old rendered projection cannot replace newer text", async () => {

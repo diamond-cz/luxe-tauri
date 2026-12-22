@@ -1,4 +1,6 @@
-use crate::document_files::{DocumentFiles, DocumentResponse, OpenDocument, SavedDocument};
+use crate::document_files::{
+    DocumentFiles, DocumentResponse, OpenDocument, SaveAsTarget, SavedDocument,
+};
 use crate::error::AppResult;
 use once_cell::sync::Lazy;
 use parking_lot::Mutex;
@@ -16,6 +18,21 @@ pub async fn open_document_file(path: String) -> DocumentResponse<OpenDocument> 
         Err(error) => DocumentResponse::Error {
             code: "task".into(),
             message: error.to_string(),
+        },
+    }
+}
+
+#[tauri::command]
+pub async fn prepare_document_copy(path: String) -> DocumentResponse<SaveAsTarget> {
+    match tauri::async_runtime::spawn_blocking(move || {
+        DOCUMENT_FILES.lock().prepare_copy(Path::new(&path))
+    })
+    .await
+    {
+        Ok(result) => result.into(),
+        Err(error) => DocumentResponse::Error {
+            code: "task".into(),
+            message: error.to_string(),
             native_code: None,
             recovery: Vec::new(),
         },
@@ -23,8 +40,33 @@ pub async fn open_document_file(path: String) -> DocumentResponse<OpenDocument> 
 }
 
 #[tauri::command]
-pub fn release_document_file(disk_token: String) {
-    DOCUMENT_FILES.lock().release(&disk_token);
+pub async fn save_document_copy(
+    source_token: String,
+    target_token: String,
+    contents: String,
+) -> DocumentResponse<()> {
+    match tauri::async_runtime::spawn_blocking(move || {
+        DOCUMENT_FILES
+            .lock()
+            .save_copy(&source_token, &target_token, &contents)
+    })
+    .await
+    {
+        Ok(result) => result.into(),
+        Err(error) => DocumentResponse::Error {
+            code: "task".into(),
+            message: error.to_string(),
+            native_code: None,
+            recovery: Vec::new(),
+        },
+    }
+}
+
+#[tauri::command]
+pub async fn release_document_file(disk_token: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || DOCUMENT_FILES.lock().release(&disk_token))
+        .await
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -44,8 +86,6 @@ pub async fn save_document_file(
         Err(error) => DocumentResponse::Error {
             code: "task".into(),
             message: error.to_string(),
-            native_code: None,
-            recovery: Vec::new(),
         },
     }
 }

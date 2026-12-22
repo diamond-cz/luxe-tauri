@@ -95,8 +95,20 @@ pub struct OpenDocument {
 pub struct SavedDocument {
     pub disk_token: String,
 }
+#[derive(Debug, Serialize)]
+pub struct SaveAsTarget {
+    pub canonical_path: String,
+    pub target_token: String,
+    pub exists: bool,
+}
+struct TargetBaseline {
+    path: PathBuf,
+    bytes: Option<Vec<u8>>,
+    encoding: Encoding,
+    recovery: Option<(Option<i32>, Vec<String>)>,
+}
 struct Baseline {
-    token: String,
+    path: PathBuf,
     bytes: Vec<u8>,
     encoding: Encoding,
     endings: Vec<bool>,
@@ -104,7 +116,8 @@ struct Baseline {
 }
 #[derive(Default)]
 pub struct DocumentFiles {
-    baselines: HashMap<PathBuf, Baseline>,
+    baselines: HashMap<String, Baseline>,
+    targets: HashMap<String, TargetBaseline>,
 }
 fn bounded_read(path: &Path) -> Result<Vec<u8>, DocumentFailure> {
     let mut bytes = Vec::new();
@@ -188,24 +201,18 @@ impl DocumentFiles {
         let (text, encoding) = decode(&bytes).map_err(|e| DocumentFailure::new("encoding", e))?;
         let used: usize = self
             .baselines
-            .iter()
-            .filter(|(p, _)| *p != &path)
-            .map(|(_, b)| b.bytes.len())
+            .values()
+            .map(|baseline| baseline.bytes.len())
             .sum();
-        if used + bytes.len() > BASELINE_BUDGET
-            || (!self.baselines.contains_key(&path) && self.baselines.len() >= BASELINE_LIMIT)
-        {
+        if used + bytes.len() > BASELINE_BUDGET || self.baselines.len() >= BASELINE_LIMIT {
             return Err(DocumentFailure::new(
                 "capacity",
                 "disk baseline budget exhausted",
             ));
         }
-        let token = self
-            .baselines
-            .get(&path)
-            .filter(|baseline| baseline.bytes == bytes)
-            .map(|baseline| baseline.token.clone())
-            .unwrap_or_else(token);
+        // Each open owns a separate lease. Releasing an ignored read cannot invalidate
+        // a baseline adopted by another reader, even for identical canonical paths.
+        let token = token();
         let endings = endings(&text);
         let result = OpenDocument {
             canonical_path: path.to_string_lossy().into_owned(),
@@ -215,9 +222,9 @@ impl DocumentFiles {
             newline: newline_kind(&endings).into(),
         };
         self.baselines.insert(
-            path,
+            token,
             Baseline {
-                token,
+                path,
                 bytes,
                 encoding,
                 endings,
@@ -228,8 +235,184 @@ impl DocumentFiles {
     }
 
     pub fn release(&mut self, disk_token: &str) {
-        self.baselines
-            .retain(|_, baseline| baseline.token != disk_token);
+        self.baselines.remove(disk_token);
+        self.targets.remove(disk_token);
+    }
+
+    pub fn prepare_copy(&mut self, target: &Path) -> Result<SaveAsTarget, DocumentFailure> {
+        let parent = target
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+            .ok_or_else(|| DocumentFailure::new("io", "save target must be absolute"))?;
+        if !target.is_absolute() {
+            return Err(DocumentFailure::new("io", "save target must be absolute"));
+        }
+        let name = target
+            .file_name()
+            .ok_or_else(|| DocumentFailure::new("io", "save target has no filename"))?;
+        let path = fs::canonicalize(parent)?.join(name);
+        let (path, bytes, encoding) = if path.try_exists()? {
+            let path = fs::canonicalize(path)?;
+            let bytes = bounded_read(&path)?;
+            let (_, encoding) =
+                decode(&bytes).map_err(|error| DocumentFailure::new("encoding", error))?;
+            (path, Some(bytes), encoding)
+        } else {
+            (path, None, Encoding::Utf8)
+        };
+        let used: usize = self
+            .targets
+            .values()
+            .map(|target| target.bytes.as_ref().map_or(0, Vec::len))
+            .sum();
+        if self.targets.len() >= 16 || used + bytes.as_ref().map_or(0, Vec::len) > BASELINE_BUDGET {
+            return Err(DocumentFailure::new(
+                "capacity",
+                "save-copy target budget exhausted",
+            ));
+        }
+        let id = token();
+        let result = SaveAsTarget {
+            canonical_path: path.to_string_lossy().into_owned(),
+            target_token: id.clone(),
+            exists: bytes.is_some(),
+        };
+        self.targets.insert(
+            id,
+            TargetBaseline {
+                path,
+                bytes,
+                encoding,
+                recovery: None,
+            },
+        );
+        Ok(result)
+    }
+
+    /// Save a separate copy: never rename, clean, or retarget the source session.
+    pub fn save_copy(
+        &mut self,
+        source_token: &str,
+        target_token: &str,
+        text: &str,
+    ) -> Result<(), DocumentFailure> {
+        let source = self
+            .baselines
+            .get(source_token)
+            .ok_or_else(|| DocumentFailure::new("conflict", "source lease expired"))?;
+        let target = self
+            .targets
+            .get(target_token)
+            .ok_or_else(|| DocumentFailure::new("conflict", "save target lease expired"))?;
+        if let Some((native_code, paths)) = target.recovery.as_ref() {
+            let mut failure = DocumentFailure::new(
+                "recovery_required",
+                "resolve the prior copy failure before retrying",
+            );
+            failure.native_code = *native_code;
+            failure.recovery = paths.clone();
+            return Err(failure);
+        }
+        if source.path == target.path {
+            return Err(DocumentFailure::new(
+                "same_source",
+                "use Save for the current source",
+            ));
+        }
+        let normalized = text.replace("\r\n", "\n");
+        // Preserve mixed source endings when possible; after line insertion the copy adopts
+        // the source's first ending explicitly, without rewriting the original document.
+        let serialized = if newline_kind(&source.endings) == "mixed"
+            && normalized.matches('\n').count() != source.endings.len()
+        {
+            disk_text(&normalized, &source.endings[..1])?
+        } else {
+            disk_text(&normalized, &source.endings)?
+        };
+        let bytes = encode(&serialized, target.encoding)
+            .map_err(|error| DocumentFailure::new("encoding", error))?;
+        if bytes.len() > FILE_LIMIT {
+            return Err(DocumentFailure::new("capacity", "copy exceeds 16 MiB"));
+        }
+        let verify = || -> Result<(), DocumentFailure> {
+            match &target.bytes {
+                Some(expected) => {
+                    if bounded_read(&target.path)? != *expected {
+                        return Err(DocumentFailure::new("conflict", "save target changed"));
+                    }
+                    if fs::metadata(&target.path)?.permissions().readonly() {
+                        return Err(DocumentFailure::new("io", "save target is read-only"));
+                    }
+                }
+                None if target.path.try_exists()? => {
+                    return Err(DocumentFailure::new("conflict", "save target appeared"))
+                }
+                None => {}
+            }
+            Ok(())
+        };
+        verify()?;
+        if target.bytes.is_some() {
+            safe_replace::check_copy_target(&source.path, &target.path)?;
+        }
+        safe_replace::check_artifact_budget(
+            &target.path,
+            if target.bytes.is_some() { 2 } else { 1 },
+            bytes.len() as u64
+                + target
+                    .bytes
+                    .as_ref()
+                    .map_or(0, |original| original.len() as u64),
+        )?;
+        let temporary = target.path.with_file_name(format!(
+            ".luxe-copy-{}-{}.tmp",
+            std::process::id(),
+            NEXT_ID.fetch_add(1, Ordering::Relaxed)
+        ));
+        let mut created = false;
+        let mut replacement_started = false;
+        let result = (|| -> Result<(), DocumentFailure> {
+            let mut file = safe_replace::create_restricted(&temporary, &source.path)?;
+            created = true;
+            file.write_all(&bytes)?;
+            file.sync_all()?;
+            drop(file);
+            verify()?;
+            if let Some(original) = target.bytes.as_ref() {
+                replacement_started = true;
+                safe_replace::commit(&temporary, &target.path, original, replace)
+                    .map_err(DocumentFailure::from)?;
+            } else {
+                // Same-directory hard-link publication is no-clobber even if a writer wins
+                // after verify. Unsupported filesystems fail closed; never fallback to overwrite.
+                fs::hard_link(&temporary, &target.path).map_err(|error| {
+                    if error.kind() == std::io::ErrorKind::AlreadyExists {
+                        DocumentFailure::new("conflict", error)
+                    } else {
+                        error.into()
+                    }
+                })?;
+                if let Err(error) = fs::remove_file(&temporary) {
+                    tracing::warn!(path = %temporary.display(), %error, "copy committed; extra temporary hard link retained after cleanup failure");
+                }
+            }
+            Ok(())
+        })();
+        if result.is_err() && created && !replacement_started {
+            let _ = fs::remove_file(&temporary);
+        }
+        if let Err(failure) = result.as_ref() {
+            if failure.code == "recovery_required" {
+                self.targets
+                    .get_mut(target_token)
+                    .expect("target retained")
+                    .recovery = Some((failure.native_code, failure.recovery.clone()));
+            }
+        }
+        if result.is_ok() {
+            self.targets.remove(target_token);
+        }
+        result
     }
 
     pub fn save(
@@ -248,19 +431,19 @@ impl DocumentFiles {
         text: &str,
         commit: impl FnOnce(&Path, &Path) -> std::io::Result<()>,
     ) -> Result<SavedDocument, DocumentFailure> {
-        // Bind the token to its known source before returning recovery diagnostics.
-        let (known_path, known) = self
-            .baselines
-            .iter()
-            .find(|(_, baseline)| baseline.token == expected_token)
-            .ok_or_else(|| DocumentFailure::new("conflict", "unknown disk token"))?;
-        if !requested_identity(path, known_path) {
+        let baseline = self.baselines.get(expected_token).ok_or_else(|| {
+            DocumentFailure::new(
+                "conflict",
+                "disk token is stale or belongs to another source",
+            )
+        })?;
+        if !requested_identity(path, &baseline.path) {
             return Err(DocumentFailure::new(
                 "conflict",
                 "disk token belongs to another source",
             ));
         }
-        if let Some((native_code, paths)) = known.recovery.as_ref() {
+        if let Some((native_code, paths)) = baseline.recovery.as_ref() {
             let mut failure = DocumentFailure::new(
                 "recovery_required",
                 "resolve the prior replacement failure before retrying",
@@ -270,24 +453,11 @@ impl DocumentFiles {
             return Err(failure);
         }
         let path = fs::canonicalize(path)?;
-        let baseline = self
-            .baselines
-            .get(&path)
-            .filter(|b| b.token == expected_token)
-            .ok_or_else(|| {
-                DocumentFailure::new(
-                    "conflict",
-                    "disk token is stale or belongs to another source",
-                )
-            })?;
-        if let Some((native_code, paths)) = baseline.recovery.as_ref() {
-            let mut failure = DocumentFailure::new(
-                "recovery_required",
-                "resolve the prior replacement failure before retrying",
-            );
-            failure.native_code = *native_code;
-            failure.recovery = paths.clone();
-            return Err(failure);
+        if baseline.path != path {
+            return Err(DocumentFailure::new(
+                "conflict",
+                "disk token belongs to another source",
+            ));
         }
         if bounded_read(&path)? != baseline.bytes {
             return Err(DocumentFailure::new("conflict", "source changed on disk"));
@@ -340,20 +510,20 @@ impl DocumentFiles {
         if let Err(failure) = result.as_ref() {
             if failure.code == "recovery_required" {
                 self.baselines
-                    .get_mut(&path)
+                    .get_mut(expected_token)
                     .expect("baseline retained")
                     .recovery = Some((failure.native_code, failure.recovery.clone()));
             }
         }
         result?;
         let next = token();
-        let baseline = self
+        let mut baseline = self
             .baselines
-            .get_mut(&path)
+            .remove(expected_token)
             .expect("baseline retained under exclusive service access");
         baseline.bytes = bytes;
-        baseline.token = next.clone();
         baseline.endings = endings(&text);
+        self.baselines.insert(next.clone(), baseline);
         Ok(SavedDocument { disk_token: next })
     }
 }
@@ -398,6 +568,141 @@ mod tests {
         fs::write(&path, bytes).unwrap();
         path
     }
+    #[test]
+    fn copy_uses_checked_target_and_never_changes_the_source_lease() {
+        let path = fixture(b"source\r\n");
+        let mut files = DocumentFiles::default();
+        let source = files.open(&path).unwrap();
+        let target = path.with_file_name("copy.cpp");
+        let prepared = files.prepare_copy(&target).unwrap();
+        assert!(!prepared.exists);
+        files
+            .save_copy(&source.disk_token, &prepared.target_token, "copy\n")
+            .unwrap();
+        assert_eq!(fs::read(&target).unwrap(), b"copy\r\n");
+        assert_eq!(fs::read(&path).unwrap(), b"source\r\n");
+        files
+            .save(&path, &source.disk_token, "source edit\n")
+            .unwrap();
+        let existing = files.prepare_copy(&target).unwrap();
+        fs::write(&target, b"external").unwrap();
+        assert_eq!(
+            files
+                .save_copy("expired-source", &existing.target_token, "bad")
+                .unwrap_err()
+                .code,
+            "conflict"
+        );
+        let current = files.open(&path).unwrap();
+        assert_eq!(
+            files
+                .save_copy(&current.disk_token, &existing.target_token, "bad")
+                .unwrap_err()
+                .code,
+            "conflict"
+        );
+        assert_eq!(fs::read(&target).unwrap(), b"external");
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn copy_replaces_an_unchanged_existing_target_with_original_encoding() {
+        let path = fixture(b"source\r\n");
+        let target = path.with_file_name("existing.cpp");
+        fs::write(
+            &target,
+            encode("old target\r\n", Encoding::Utf16Le).unwrap(),
+        )
+        .unwrap();
+        let mut files = DocumentFiles::default();
+        let source = files.open(&path).unwrap();
+        let prepared = files.prepare_copy(&target).unwrap();
+        assert!(prepared.exists);
+        files
+            .save_copy(&source.disk_token, &prepared.target_token, "new target\n")
+            .unwrap();
+        assert_eq!(
+            fs::read(&target).unwrap(),
+            encode("new target\r\n", Encoding::Utf16Le).unwrap()
+        );
+        assert_eq!(fs::read(&path).unwrap(), b"source\r\n");
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn copy_new_target_race_and_same_source_fail_closed() {
+        let path = fixture(b"source");
+        let mut files = DocumentFiles::default();
+        let source = files.open(&path).unwrap();
+        let target = path.with_file_name("new.cpp");
+        let prepared = files.prepare_copy(&target).unwrap();
+        fs::write(&target, b"winner").unwrap();
+        assert_eq!(
+            files
+                .save_copy(&source.disk_token, &prepared.target_token, "bad")
+                .unwrap_err()
+                .code,
+            "conflict"
+        );
+        assert_eq!(fs::read(&target).unwrap(), b"winner");
+        let same = files.prepare_copy(&path).unwrap();
+        assert_eq!(
+            files
+                .save_copy(&source.disk_token, &same.target_token, "bad")
+                .unwrap_err()
+                .code,
+            "same_source"
+        );
+        assert_eq!(fs::read(&path).unwrap(), b"source");
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn copy_preserves_source_mixed_endings_and_defaults_new_file_to_utf8() {
+        let path = fixture(&encode("中文\r\nb\nc\r\n", Encoding::Utf16Le).unwrap());
+        let mut files = DocumentFiles::default();
+        let source = files.open(&path).unwrap();
+        let target = path.with_file_name("new.cpp");
+        let prepared = files.prepare_copy(&target).unwrap();
+        files
+            .save_copy(&source.disk_token, &prepared.target_token, "中文\nb\nc\n")
+            .unwrap();
+        assert_eq!(fs::read(&target).unwrap(), "中文\r\nb\nc\r\n".as_bytes());
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn independent_open_leases_and_old_release_cannot_invalidate_an_adopted_baseline() {
+        let path = fixture(b"original");
+        let mut files = DocumentFiles::default();
+        let first = files.open(&path).unwrap();
+        let second = files.open(&path).unwrap();
+        assert_ne!(first.disk_token, second.disk_token);
+        files.release(&first.disk_token);
+        let saved = files.save(&path, &second.disk_token, "accepted").unwrap();
+        files.release(&first.disk_token);
+        files.release(&second.disk_token);
+        files.save(&path, &saved.disk_token, "latest").unwrap();
+        assert_eq!(files.baselines.len(), 1);
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn canceled_reads_release_capacity_without_discarding_live_leases() {
+        let path = fixture(b"original");
+        let mut files = DocumentFiles::default();
+        let adopted = files.open(&path).unwrap();
+        for _ in 0..64 {
+            let unused = files.open(&path).unwrap();
+            files.release(&unused.disk_token);
+        }
+        assert_eq!(files.baselines.len(), 1);
+        files
+            .save(&path, &adopted.disk_token, "still valid")
+            .unwrap();
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
     #[test]
     fn missing_destination_retry_retains_original_native_failure_and_recovery_paths() {
         let path = fixture(b"old");
@@ -514,7 +819,7 @@ mod tests {
         fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
     #[test]
-    fn failed_commit_preserves_source_and_removes_temporary_file() {
+    fn failed_commit_retains_recovery_copies_and_blocks_retry_until_reload() {
         let path = fixture(b"before");
         let mut files = DocumentFiles::default();
         let opened = files.open(&path).unwrap();

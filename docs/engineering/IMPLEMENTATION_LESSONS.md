@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-22：A2——独立文件lease与安全SaveAs副本
+**亮点**：每个open独立磁盘token，取消/输家/容量拒绝回包在finally释放自己未采用lease，重载淘汰只释放旧token，旧release不伤新保存ACK。`prepare_document_copy/save_document_copy`接入真实另存入口，不再直接write_text_file；已有目标按快照复核+安全替换，新目标同目录hard-link no-clobber，目标token始终finally释放。沿用“另存副本”语义：原session路径、ID、undo、dirty不变，非暗中rename。
+**痛点**：按路径共享单token会让取消读取伤到另一个reader的有效基线；另存提示不能继续绕回旧直写API。新目标发布必须防检查后出现的覆盖竞态，不支持hard-link的文件系统只能failclosed。已有目标security descriptor不同于源则保守拒绝，不能为成功而扩大权限；新目标默认UTF8，已有目标保持其编码，混合换行复制策略见进度文档。
+**闭坑**：Node新增lease取消/输家/淘汰与容量拒绝释放、SaveAs成功/冲突均不清dirty/retarget；Rust TEMP新增独立lease/旧release、64次取消释放、已有目标冲突/新目标出现/same-source/UTF16目标/混合换行副本。真实IPC响应遗失仍可能留下有界lease，完整断线回收未做；内存parse/patch、输入屏障、总草稿预算/canonical alias与A3-A6仍待完成，客户参数禁用不因本切片解除。
+**验证**：显式Node v22.24.0类型/版本与328/328测试通过、受影响Rust rustfmt通过；本地未执行Cargo/Tauri构建。F4固定fba4f91 Windows CI 51033414854通过；F5固定430889a CI 51037215097通过DACL/保护位/普通native错误及EFS属性策略，但未测非owner/NULL空DACL/真实EFS。最新lease/SaveAs的固定SHA CI结果在阶段报告单列，不用旧绿灯代替。
+
 ### 2026-12-22：F6补充——恢复token身份绑定与写前总artifact预算
 **亮点**：恢复查询先绑定token到已知canonical身份；目标消失仍可用其已知路径重试获取诊断，不同文件/任意缺失路径/unknown token均conflict且不泄露其他文件恢复路径。保存写replacement前按new temp+old backup预检，统计同目录全部`.luxe-*.tmp/.bak`的16项/64MiB上限，commit前再核预算，不自动删唯一副本。
 **痛点**：先前仅按token找recovery而没核请求path；备份预算不含replacement且在写后执行，显式reload后重复失败可累积temp。预算须在任何新敏感字节写入前保留本次空间，而不是仅限制cache或bak。

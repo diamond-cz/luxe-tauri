@@ -163,6 +163,8 @@ pub fn run() {
             commands::text_cmds::open_document_file,
             commands::text_cmds::save_document_file,
             commands::text_cmds::release_document_file,
+            commands::text_cmds::prepare_document_copy,
+            commands::text_cmds::save_document_copy,
             commands::text_cmds::read_text_file,
             commands::text_cmds::write_temp_text_file,
             commands::text_cmds::write_text_file,

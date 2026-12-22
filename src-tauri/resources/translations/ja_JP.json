@@ -1,5 +1,6 @@
 {
   "document.error.recovery_required": "ファイル置換が完了しませんでした（システムコード {{code}}）。自動再試行せず、現在の下書きを保持して復旧コピーを確認してください：\n{{paths}}",
+  "document.error.same_source": "別のファイル名を選択してください。現在のソースには「保存」を使用してください。",
   "document.error.conflict": "パラメーターファイルが外部で変更されました。再読み込みするか、別のコピーとして保存してください。",
   "document.error.encoding": "元の文字コードで無損失に保存できません。元のファイルは変更されていません。",
   "document.error.capacity": "文書またはディスク基準の容量上限を超えました。不要な文書を保存して閉じてください。",

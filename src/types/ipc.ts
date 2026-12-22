@@ -11,6 +11,7 @@ export interface DocumentFileSnapshot {
   newline: "lf" | "crlf" | "mixed";
 }
 export interface DocumentFileSaved { disk_token: string }
+export interface DocumentCopyTarget { canonical_path: string; target_token: string; exists: boolean }
 
 /** On-demand EXIF detail contract; never persisted in the workspace state. */
 export interface ImageTomlSection {
