@@ -15,6 +15,25 @@ test("slow parses retain one active and only the newest pending snapshot", async
   gates.shift()("latest-handle"); assert.equal(await pending.at(-1), "latest-handle");
 });
 
+test("structured busy admission retries at most twice and preserves the latest queued input", async () => {
+  let calls = 0;
+  const waits = [];
+  const queue = latestSourceParser(async () => { calls++; throw Object.assign(new Error("busy"), { code: "parse_busy", retryAfterMs: 120 }); }, () => {}, async ms => { waits.push(ms); });
+  await assert.rejects(queue.load("source"), /busy/);
+  assert.equal(calls, 3); assert.deepEqual(waits, [120, 120]);
+  let resume;
+  const inputs = [];
+  const latest = latestSourceParser(async input => {
+    inputs.push(input);
+    if (input === "old") throw Object.assign(new Error("busy"), { code: "parse_busy" });
+    return input;
+  }, () => {}, () => new Promise(resolve => { resume = resolve; }));
+  const old = latest.load("old"); await Promise.resolve(); await Promise.resolve();
+  const current = latest.load("current"); resume();
+  assert.equal(await old, null); assert.equal(await current, "current");
+  assert.deepEqual(inputs, ["old", "current"]);
+});
+
 test("unmount cancellation releases late handles and failures do not poison the next parse", async () => {
   let resolve;
   const released = [];

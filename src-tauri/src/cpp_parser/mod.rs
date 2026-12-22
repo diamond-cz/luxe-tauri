@@ -2,6 +2,7 @@ pub mod card_source;
 pub mod parser;
 pub mod path_query;
 pub mod search;
+pub mod snapshot_admission;
 pub mod types;
 
 use std::path::{Path, PathBuf};

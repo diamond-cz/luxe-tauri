@@ -13,8 +13,9 @@ use crate::cpp_parser::{
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
-static SOURCE_SNAPSHOT_TASKS: once_cell::sync::Lazy<tokio::sync::Semaphore> =
-    once_cell::sync::Lazy::new(|| tokio::sync::Semaphore::new(1));
+use crate::cpp_parser::snapshot_admission::{AdmissionFailure, SnapshotAdmission};
+static SOURCE_SNAPSHOT_ADMISSION: once_cell::sync::Lazy<Arc<SnapshotAdmission>> =
+    once_cell::sync::Lazy::new(|| Arc::new(SnapshotAdmission::default()));
 
 #[derive(serde::Serialize)]
 pub struct SourceSnapshotResult {
@@ -24,6 +25,14 @@ pub struct SourceSnapshotResult {
     pub handle: String,
 }
 
+#[derive(serde::Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum SourceSnapshotResponse {
+    Ok { value: SourceSnapshotResult },
+    Busy { retry_after_ms: u32 },
+    Error { code: String, message: String },
+}
+
 #[tauri::command]
 pub async fn parse_source_snapshot(
     state: State<'_, AppState>,
@@ -31,13 +40,26 @@ pub async fn parse_source_snapshot(
     session_id: u64,
     revision: u64,
     contents: String,
-) -> AppResult<SourceSnapshotResult> {
-    let _permit = SOURCE_SNAPSHOT_TASKS
-        .acquire()
-        .await
-        .map_err(|error| AppError::Other(error.to_string()))?;
+) -> SourceSnapshotResponse {
+    // Reject oversize or busy requests before an await or a retained String queue.
+    // The permit moves into the worker: dropping this IPC future cannot unlock it early.
+    let permit = match SOURCE_SNAPSHOT_ADMISSION.try_admit(contents.len()) {
+        Ok(permit) => permit,
+        Err(AdmissionFailure::TooLarge) => {
+            return SourceSnapshotResponse::Error {
+                code: "capacity".into(),
+                message: "source snapshot exceeds 16 MiB".into(),
+            }
+        }
+        Err(AdmissionFailure::Busy) => {
+            return SourceSnapshotResponse::Busy {
+                retry_after_ms: 120,
+            }
+        }
+    };
     let cache = Arc::clone(&state.cpp_parser);
-    tauri::async_runtime::spawn_blocking(move || {
+    match tauri::async_runtime::spawn_blocking(move || -> AppResult<SourceSnapshotResult> {
+        let _permit = permit;
         let handle = cache.parse_snapshot(&document_id, contents)?;
         Ok(SourceSnapshotResult {
             document_id,
@@ -47,7 +69,17 @@ pub async fn parse_source_snapshot(
         })
     })
     .await
-    .map_err(|error| AppError::Other(format!("snapshot parse task: {error}")))?
+    {
+        Ok(Ok(value)) => SourceSnapshotResponse::Ok { value },
+        Ok(Err(error)) => SourceSnapshotResponse::Error {
+            code: "parse".into(),
+            message: error.to_string(),
+        },
+        Err(error) => SourceSnapshotResponse::Error {
+            code: "task".into(),
+            message: error.to_string(),
+        },
+    }
 }
 
 #[tauri::command]

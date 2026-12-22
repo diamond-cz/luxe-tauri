@@ -1,4 +1,5 @@
 {
+  "document.error.parse_busy": "原始碼解析忙碌中，目前編輯已保留。請稍後再次編輯或重新進入此頁面重試。",
   "document.error.target_open": "另存目標已在應用程式中開啟，請切換至該文件編輯並儲存，或選擇新檔名。",
   "document.error.recovery_required": "檔案替換未完成（系統代碼 {{code}}）。請勿自動重試；保留目前草稿，並檢查復原副本：\n{{paths}}",
   "document.error.same_source": "請選擇其他檔名；目前原始碼請使用儲存。",

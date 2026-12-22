@@ -1,6 +1,10 @@
 /* TypeScript mirror of the Rust types. Keep field names in sync with
  * `src-tauri/src/config/state_schema.rs` and `src-tauri/src/window_geom.rs`. */
 
+export type SourceSnapshotResponse = { status: "ok"; value: SourceSnapshotResult }
+  | { status: "busy"; retry_after_ms: number }
+  | { status: "error"; code: string; message: string };
+
 export interface SourceSnapshotResult {
   document_id: string;
   session_id: number;

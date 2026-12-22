@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-22：F10——服务端写前有界解析接纳与有限重试
+**亮点**：完整String到达command后、任何await前先验证16MiB上限并try_admit，无全正文Semaphore等待队列；全局仅一个accepted任务，permit移动到blocking worker，IPC future取消不提前释放。响应明确ok/busy/error，busy携120ms建议；前端每owner仍一active一latest pending，busy最多两次有界延迟重试，过期任务不重试/不覆盖新结果。
+**痛点**：原缓存32项/估算32MiB只限制已解析驻留，per-view限流不能防反复挂卸跨owner排队；在await acquire之前已接收正文需独立接纳治理。不能声称Tauri反序列化前就没有瞬时分配，本实现保证服务端不保留无限待处理正文。
+**闭坑**：Rust单测超限先拒、128跨owner拥塞快速busy且bytes不增、worker持permit直到完成、drop后容量恢复；Node测结构化busy/capacity/身份DTO、最多两次重试与最新pending、取消释放。非实际MB压力测量；输入屏障WIP不混入固定修复提交。
+**验证**：显式Node22固定树完整回归/typecheck与Rust静态结果由阶段报告记录；Windows新SHA CI另报，未本地Cargo/Tauri构建。F9精确93d99b6 CI51049384640已success且pin测试ok，不重跑旧CI。
+
 ### 2026-12-22：F9——原子pin内存source/AST pair
 **亮点**：parser cache提供一次锁内pin，返回source与parsed的Arc不可变pair；card_source命令在同一个blocking任务内pin后resolve，owner release只撤销新lookup，不让正在定位的pair失效。
 **痛点**：先await get(parsed)、再await source(handle)之间可被view cleanup释放handle，导致同一请求读到一半过期。必须固定一对同snapshot对象，而不是延后释放或建立第二草稿权威。

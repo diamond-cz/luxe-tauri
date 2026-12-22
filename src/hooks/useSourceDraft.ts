@@ -87,7 +87,12 @@ export function useSourceDraft(filePath: string, importRevision: number) {
         setError(null);
         setTempDraft({ version: result.revision, path: result.handle, sourcePath: filePath });
       }).catch((reason) => {
-        if (!canceled) { setTempDraft(null); setError(reason instanceof Error ? reason.message : String(reason)); }
+        if (!canceled) {
+          setTempDraft(null);
+          setError(reason instanceof Error && "code" in reason && reason.code === "parse_busy"
+            ? new DocumentFileError("parse_busy", "").message
+            : reason instanceof Error ? reason.message : String(reason));
+        }
       }).finally(() => { if (!canceled) setTempPending(false); });
     }, 120);
     return () => {
