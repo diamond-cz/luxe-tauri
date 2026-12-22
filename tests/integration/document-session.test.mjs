@@ -117,6 +117,17 @@ test("real save hook preserves newer edits and leaves failed writes dirty", asyn
   app.unmount();
 });
 
+test("actual hook edits and saves leading FEFF source without shifting the numeric token", async () => {
+  const app = setup({ read: async () => "\uFEFFint x = 1;\r\n" }); app.render(); await tick();
+  let view = app.render(); view.onTextChange("\uFEFFint x = 2;\n"); view = app.render();
+  assert.equal(view.draft.text, "\uFEFFint x = 2;\n");
+  const saved = view.onSave(); await tick();
+  assert.equal(app.saves[0].contents, "\uFEFFint x = 2;\r\n");
+  app.finish(); await saved;
+  view = app.render(); assert.equal(view.dirty, false); assert.equal(view.draft.savedText, "\uFEFFint x = 2;\n");
+  app.unmount();
+});
+
 test("actual editor binding applies a UTF-8 field transaction and rejects stale projection", async () => {
   const app = setup(); app.render(); await tick(); let view = app.render();
   const original = view.draft.text;

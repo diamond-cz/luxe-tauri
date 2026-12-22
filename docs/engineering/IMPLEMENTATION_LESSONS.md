@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-22：F8——UTF-8范围转换保留FEFF字符语义
+**亮点**：事务patch的fatal UTF8解码使用ignoreBOM=true，保留源文本前导/中段FEFF，不让prefix/token/suffix解码各自把FEFF当传输BOM吞掉。完整文本adapter保证apply结果与调用者after逐字符相等，不仅给prefix长度补1。
+**痛点**：独立审查用真实hook复现前导FEFF后数字编辑位置偏移，错误内容仍可走保存ACK；这属于已确认编辑正确性P1，不是用绿CI即可抵消。BOM文件层编码与文档内FEFF字符必须分开。
+**闭坑**：新增前导/中段/恰含FEFF范围、中文emoji/CRLF、插入删除FEFF的纯模块回归，以及真实hook编辑/保存内容/ACK clean回归。固定提交独立于输入屏障WIP；不将修复称为完整A1/全Unicode证明。
+**验证**：显式Node22定向21/21通过，固定SHA完整回归及CI另报；不对客户参数试验，不本地Cargo/Tauri构建。
+
 ### 2026-12-22：A1——内存源码快照与来源版本事务patch
 **亮点**：实际useSourceDraft不再写明文临时解析文件，parse_source_snapshot复用parser::parse_source返回document/session/revision+不可变handle，所有既有cpp查询与card_source可读内存快照；前端120ms合并、每owner一active一latest pending，Rust单任务和32项/估算32MiB预算，取消/旧结果明确release。sourcePatches纯模块先验证整批UTF8 range/expectedText/来源session+revision后事务提交，通用输入/字段adapter与ParaCheckMode显式来源投影均接真实store，不新建第二草稿权威。
 **痛点**：仅将临时文件改成String仍会让card_source继续磁盘read，故将解析与source读取一致适配；只debounce不能阻止慢invoke积压，增加latest-only调度并回收迟到句柄。DOM UTF16差分不能切断代理对，patch必须校验UTF8字符边界且stale时整批拒绝。原cpp adapter受影响文件rustfmt仅格式化、不变算法。

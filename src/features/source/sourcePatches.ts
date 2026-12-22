@@ -16,7 +16,7 @@ export function applySourcePatches(text: string, transaction: SourcePatchTransac
   if (transaction.sessionId !== sessionId || transaction.revision !== revision) throw new Error("stale-source-projection");
   if (transaction.patches.length > 4096) throw new Error("source-patch-budget");
   const encoded = new TextEncoder().encode(text);
-  const decoder = new TextDecoder("utf-8", { fatal: true });
+  const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
   const patches = [...transaction.patches].sort((a, b) => a.startUtf8 - b.startUtf8);
   let end = 0;
   let lastInsertion = -1;
