@@ -235,21 +235,13 @@ pub async fn cpp_resolve_card_source(
     spec: CardSourceSpec,
 ) -> AppResult<CardSourceHit> {
     let cache = Arc::clone(&state.cpp_parser);
-    let p = resolve_path(&path);
-    let p2 = p.clone();
-    let parsed = tauri::async_runtime::spawn_blocking(move || cache.get(&p2))
-        .await
-        .map_err(|err| AppError::Other(format!("join error: {err}")))??;
-    let spec_owned = spec;
-    let p3 = p.clone();
-    let source_cache = Arc::clone(&state.cpp_parser);
-    let hit = tauri::async_runtime::spawn_blocking(move || {
-        let source = source_cache.source(&p3)?;
-        resolve_source(&source, &parsed, &spec_owned)
+    let path = resolve_path(&path);
+    tauri::async_runtime::spawn_blocking(move || {
+        let (source, parsed) = cache.pin(&path)?;
+        resolve_source(&source, &parsed, &spec)
     })
     .await
-    .map_err(|err| AppError::Other(format!("join error: {err}")))??;
-    Ok(hit)
+    .map_err(|err| AppError::Other(format!("join error: {err}")))?
 }
 
 fn resolve_isp6s_path(app: &AppHandle) -> AppResult<PathBuf> {

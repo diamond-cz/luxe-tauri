@@ -166,6 +166,18 @@ impl CppParserCache {
         self.snapshots.lock().remove(Path::new(handle));
     }
 
+    /// Pin an immutable source/AST pair in one lookup. Release revokes only future lookups.
+    pub fn pin(&self, path: &Path) -> AppResult<(Arc<str>, Arc<ParseResult>)> {
+        if path.to_string_lossy().starts_with(SNAPSHOT_PREFIX) {
+            let snapshots = self.snapshots.lock();
+            return snapshots
+                .get(path)
+                .map(|snapshot| (Arc::clone(&snapshot.source), Arc::clone(&snapshot.parsed)))
+                .ok_or_else(|| AppError::NotFound("expired in-memory source snapshot".into()));
+        }
+        Ok((self.source(path)?, self.get(path)?))
+    }
+
     pub fn source(&self, path: &Path) -> AppResult<Arc<str>> {
         if path.to_string_lossy().starts_with(SNAPSHOT_PREFIX) {
             return self
@@ -191,6 +203,28 @@ impl CppParserCache {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn pinned_memory_pair_survives_release_until_resolve_finishes() {
+        let cache = CppParserCache::new();
+        let handle = cache
+            .parse_snapshot(
+                "source.cpp",
+                "// selected keyword\nint values[] = { 1, 2 };".into(),
+            )
+            .unwrap();
+        let (source, parsed) = cache.pin(Path::new(&handle)).unwrap();
+        cache.release_snapshot(&handle);
+        assert!(cache.pin(Path::new(&handle)).is_err());
+        assert!(cache.get(Path::new(&handle)).is_err());
+        let spec = card_source::CardSourceSpec {
+            keywords: vec!["selected keyword".into()],
+            ..Default::default()
+        };
+        let hit = card_source::resolve_source(&source, &parsed, &spec).unwrap();
+        assert_eq!(hit.jump_line, 1);
+        assert!(source.contains("int values"));
+    }
+
     #[test]
     fn memory_snapshots_never_need_disk_and_release_is_exact() {
         let cache = CppParserCache::new();

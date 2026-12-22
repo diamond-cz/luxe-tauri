@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-22：F9——原子pin内存source/AST pair
+**亮点**：parser cache提供一次锁内pin，返回source与parsed的Arc不可变pair；card_source命令在同一个blocking任务内pin后resolve，owner release只撤销新lookup，不让正在定位的pair失效。
+**痛点**：先await get(parsed)、再await source(handle)之间可被view cleanup释放handle，导致同一请求读到一半过期。必须固定一对同snapshot对象，而不是延后释放或建立第二草稿权威。
+**闭坑**：Rust回归pin后release，确认新lookup失败但已pin pair仍可完成关键词定位；Node/静态不代替对应SHA Windows行为测试。输入屏障WIP独立不混入修复。
+**验证**：相关Rust静态及固定CI结果另报；未本地Cargo/Tauri构建、未做原生所有时序证明。
+
 ### 2026-12-22：F8——UTF-8范围转换保留FEFF字符语义
 **亮点**：事务patch的fatal UTF8解码使用ignoreBOM=true，保留源文本前导/中段FEFF，不让prefix/token/suffix解码各自把FEFF当传输BOM吞掉。完整文本adapter保证apply结果与调用者after逐字符相等，不仅给prefix长度补1。
 **痛点**：独立审查用真实hook复现前导FEFF后数字编辑位置偏移，错误内容仍可走保存ACK；这属于已确认编辑正确性P1，不是用绿CI即可抵消。BOM文件层编码与文档内FEFF字符必须分开。
