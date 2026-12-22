@@ -1,7 +1,7 @@
 //! File snapshots, not editable drafts. The WebView remains the sole document-session owner.
 //! Tokens identify exact retained disk bytes; no digest algorithm or timestamp-only comparison.
 use std::collections::HashMap;
-use std::fs::{self, OpenOptions};
+use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -295,10 +295,7 @@ impl DocumentFiles {
                     "source is not a writable regular file",
                 ));
             }
-            let mut file = OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&temporary)?;
+            let mut file = safe_replace::create_restricted(&temporary, &path)?;
             created = true;
             file.write_all(&bytes)?;
             file.sync_all()?;

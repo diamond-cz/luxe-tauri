@@ -1,7 +1,12 @@
 //! Preserve independently synced old bytes before a fallible native replacement.
 //! A failed ReplaceFileW may already have moved/deleted the destination (1176/1177).
 //! Never assume an error means the pre-call filesystem state is intact.
-use std::fs::{self, OpenOptions};
+use std::fs;
+#[path = "protected_file.rs"]
+mod protected_file;
+pub fn create_restricted(path: &Path, source: &Path) -> io::Result<std::fs::File> {
+    protected_file::create_new(path, source)
+}
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -20,6 +25,33 @@ pub fn commit(
     original: &[u8],
     replace: impl FnOnce(&Path, &Path) -> io::Result<()>,
 ) -> Result<(), ReplacementFailure> {
+    let recovery_budget = (|| -> io::Result<()> {
+        let parent = target
+            .parent()
+            .ok_or_else(|| io::Error::other("target has no recovery directory"))?;
+        let mut count = 0usize;
+        let mut bytes = 0u64;
+        for entry in fs::read_dir(parent)? {
+            let entry = entry?;
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            if name.starts_with(".luxe-recovery-") && name.ends_with(".bak") {
+                count += 1;
+                bytes = bytes.saturating_add(entry.metadata()?.len());
+                if count >= 16 || bytes.saturating_add(original.len() as u64) > 64 * 1024 * 1024 {
+                    return Err(io::Error::other("recovery budget exhausted; inspect and explicitly clean verified .luxe-recovery-*.bak files before another save"));
+                }
+            }
+        }
+        Ok(())
+    })();
+    if let Err(error) = recovery_budget {
+        return Err(ReplacementFailure {
+            error,
+            original_backup: None,
+            replacement: temporary.is_file().then(|| temporary.to_owned()),
+        });
+    }
     let backup = target.with_file_name(format!(
         ".luxe-recovery-{}-{}.bak",
         std::process::id(),
@@ -28,10 +60,7 @@ pub fn commit(
     // create_new: never clobber a recovery file, including after PID reuse.
     let mut created = false;
     let prepared = (|| -> io::Result<()> {
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&backup)?;
+        let mut file = create_restricted(&backup, target)?;
         created = true;
         file.write_all(original)?;
         file.sync_all()?;
@@ -173,7 +202,7 @@ mod tests {
     }
 
     #[test]
-    fn recovery_name_collision_never_overwrites_existing_file_or_invokes_replace() {
+    fn missing_recovery_parent_never_invokes_replace_or_changes_target() {
         let (root, target, replacement) = fixture();
         // A target with no parent directory makes preparation fail before replace.
         let missing = root.join("missing/source.cpp");
