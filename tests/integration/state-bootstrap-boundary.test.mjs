@@ -64,7 +64,24 @@ test("static actual host/lib startup creates and manages one original AppState/s
             let initial_shortcuts = store.snapshot().shortcuts.clone();
             app.manage(AppState::new(store));`;
   assert.ok(lib.includes(changed));
-  assert.equal(lib.replace("use crate::config::LocaleCatalog;", "use crate::config::{LocaleCatalog, StateStore};").replace(changed, previous), fixture[libPath]);
+  assert.equal(lib.replace(changed, previous), fixture[libPath], "only the bootstrap call changes; imports and the entire exit path stay in scope");
+});
+
+function assertExitFlushTypeBinding(source) {
+  const imports = source.match(/^use crate::config::\{([^}]+)\};$/m)?.[1]
+    .split(",").map(name => name.trim()) ?? [];
+  assert.ok(imports.includes("StateStore"), "unqualified exit Arc<StateStore> requires its StateStore import");
+  const exit = source.slice(source.indexOf("if let RunEvent::ExitRequested"));
+  assert.ok(exit.includes("let store: Arc<StateStore> = Arc::clone(&state.state_store);"));
+  const flush = exit.indexOf("rt.block_on(async move { store.flush_now().await })");
+  assert.ok(flush >= 0 && flush < exit.indexOf("exit.allow_exit("), "original flush remains before exit authorization");
+}
+
+test("static entire-lib binding includes the unchanged exit flush type, not only the bootstrap caller", () => {
+  assertExitFlushTypeBinding(lib);
+  const missingImport = lib.replace("use crate::config::{LocaleCatalog, StateStore};", "use crate::config::LocaleCatalog;");
+  assert.throws(() => assertExitFlushTypeBinding(missingImport), /requires its StateStore import/,
+    "the static guard must reject the exact import-removal regression (not a Rust compilation claim)");
 });
 
 test("static scope: runtime ownership and old state concurrency tests are explicitly retained, not declared host-free", () => {

@@ -19,7 +19,7 @@ use std::sync::Arc;
 
 use tauri::{Manager, RunEvent};
 
-use crate::config::LocaleCatalog;
+use crate::config::{LocaleCatalog, StateStore};
 use crate::shortcuts::{make_registry, Registry};
 use crate::state::AppState;
 

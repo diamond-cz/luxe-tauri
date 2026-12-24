@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-24：19aa bootstrap P1编译回归——退出flush类型仍需StateStore导入
+**根因**：实施方把启动改成AppState::load_store后误删lib的StateStore import，但完整lib的ExitRequested仍用 `Arc<StateStore>`。准确19aa Windows CI51557383077报E0425、lib/lib-test未编译，六项新Rust未执行；这是本批代码P1构建阻断，不是网络/fixture，也不以旧Node468或fmt抵消。
+**修复**：只恢复原 `use crate::config::{LocaleCatalog, StateStore};`，不删类型注解或退出flush、不改bootstrap/runtime/错误。原静态逆替换曾把import删除列为允许差异，导致即使退出源码原文不变也漏名字作用域；新检查只允许bootstrap call变化并要求完整lib等父，另锁ExitRequested注解/import/flush先于exit授权，删除import的变异必须被该静态检查拒绝。
+**验证**：先新增断言在19aa得到3过/2失败红证据，再恢复import做相关Node、tsc/version/diff定向收敛；具体新SHA/命令及准确新CI回执见报告。静态scope不是通用Rust解析/编译，修复后仍需准确新SHA真实编译及六bootstrap/旧workspace-state测试逐项确认；保19aa失败历史，不rerun旧run。
+**边界**：仅lib一行、必要静态回归及本账本；未本地Cargo/build/app/真实配置或系统操作，不动error叶子/runtime/A5余项、原PR6/main/M1/tool，无依赖/YAML/权限变化。
+
 ### 2026-12-24：A5 StateStore bootstrap三文件有限边界
 **亮点**：AppHandle只留既有AppState host wrapper，lib实际调用 `AppState::load_store`，再按原snapshot shortcuts→new/manage顺序初始化唯一store。路径服务已有load_development/load_paths不重做；具体build-mode/manifest/executable/fallback参数让debug/release可用TEMP同一实现验证，不引全局AppPaths或执行器。
 **痛点**：只搬函数若顺手把AppState构造提前到shortcuts snapshot前，会造成不必要启动顺序差异；本片最终保留原顺序。只测试纯路径字符串又覆盖不到真实fallback/migration，所以Rust用实际StateStore TEMP，但不谎称Node静态已运行Rust。baseline state_file/lib本身不满足整文件rustfmt，不能为一小切扩散历史格式化。
