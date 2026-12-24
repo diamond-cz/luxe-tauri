@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-24：A5 StateStore runtime六文件有限闭环
+**亮点**：先列真实caller：三command写/flush及lib退出，其他只读snapshot/path不动；AppState唯一StateRuntime与读者共享同Arc<StateStore>，服务只同步mutation/write与writer，host仅一个cancel槽、原200ms/abort/flush锁序照搬，没有通用executor或第二debouncer。实际快捷键/窗口命令其他顺序原文不变。
+**痛点**：只搬spawn到host但保服务另一个cancel槽会产生双owner；反过来全command重构会扩散风险。本片选择六必要文件，保持mutation发生在schedule等待之前、flush持cancel锁同步等writer，不能承诺已进入同步write可物理abort。并发测试用真实Mutex排队/同步门和有限timeout，不用JS模拟或时间猜测谁先排队。
+**闭坑**：原完整源码快照静态比较同步service core与搬出方法，三command/lib逆路由全文相同；原workspace/state断言仅调用API改接host，bootstrap6后缀原文不变。新Rust6项实际Tauri任务/Tokio Mutex/原writer/TEMP覆盖排程/取消/200ms/失败恢复与clone共享；Node静态不冒认Rust运行。退出具名类型与import一起回归，保原19aa失败历史教训。
+**验证**：改前相关Node36/36，最终集中/准确SHA/CI见交棒；state.rs可格式化检查，其他历史格式基线不扩散。无本地Cargo/build/app/客户系统/新依赖权限，完整canonical/hardlink/copy/M3余项保留，不称完整A5或A验收。
+
 ### 2026-12-24：A5 metadata_source叶子错误三文件有限边界
 **亮点**：先核全部直接caller与callee签名，JPEG reader仅std I/O、decoder仅String错误，所以leaf可真实移除平台AppError依赖而不改解码器。host在error.rs显式一对一映回原Io/Invalid/NotFound/Other；完整mod只重导出类型、EXIF caller完全不改，原问号和内部and_then链沿原位置转换。
 **痛点**：叶子不需要承担host错误Display/Serialize，若再实现一套格式就会变成重复权威；原native decode失败与JPEG文件I/O/UTF8 invalid前缀不同，不能统一成“metadata error”。首次静态snapshot经读取预览截断导致完整mod对照失败，随即改从精确父Git对象完整捕获并核字节，不把预览当完整oracle。

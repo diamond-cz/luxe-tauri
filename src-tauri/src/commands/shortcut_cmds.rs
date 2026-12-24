@@ -16,7 +16,7 @@ pub async fn update_shortcuts(
 
     // Persist into state.toml [shortcuts].
     let value = serde_json::to_value(&map)?;
-    state.state_store.patch_section("shortcuts", value).await?;
+    state.state_runtime.patch_section("shortcuts", value).await?;
     Ok(())
 }
 

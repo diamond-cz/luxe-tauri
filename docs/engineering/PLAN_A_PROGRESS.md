@@ -197,6 +197,14 @@ Orca后继区/分支 `m2-a5-metadata-error` / `diamond-cz/m2-a5-metadata-error`�
 
 本片仅leaf error出向依赖，不称所有metadata/leaf独立crate纯化、runtime已解或A5/M2/A完成。fullcase/hardlink/file-ID/atomic replacement保存语义、copy自身partial和M3等原清单保留；无新权限/crate/依赖/YAML、真实app/系统客户或本地build操作。
 
+## A5 后继有限候选：StateStore runtime host owner（2026-12-24）
+
+Orca后继区/branch `m2-a5-state-runtime` / `diamond-cz/m2-a5-state-runtime`，显式base `26f51a4356fa141beb1d529366355e678d52635a`；原PR8冻结。先核所有实际schedule/flush caller，确认六生产文件闭环并已回协调者：state_file同步mutation/write、state.rs唯一StateRuntime/cancel槽与原store Arc、三command只写/flush路由、lib退出flush；不全面迁移command或新建executor/trait。
+
+原锁下abort旧→200ms排程→存handle、flush同槽锁abort再write、service writer互斥及mutation成功才schedule不变；所有读者仍同state_store，路径/TOML/错误/退出授权顺序不动。原workspace与state两并发测试只换实际host异步API，所有原业务断言保留，bootstrap6原文不变；新增6Rust真实runtime/任务/锁/TEMP测试待准确CI，禁止本地Cargo。
+
+改前相关Node36/36；新4项原完整父源码/实际caller/原测试断言静态比较，不解释Rust为JS，收敛40/40。一次最终自动发现完整Node477/477（49文件、concurrency=1）、tsc/version、新state.rs rustfmt与staged diff-check通过；新6项Rust真实运行待精确CI，准确固定SHA/远端见交棒报告。原文件历史整file格式不扩散；无新依赖/权限/YAML/UI/schema/metadata缓存队列、fullcase/hardlink/copy等混改，不称A5/M2/A全完。A3明确授权为一张NS或HS卡，NS Probability已交；其他卡仍留大视图是事实，不据此自动扩大为必须全部重拆，范围差异交监督核准。
+
 ## 下一切片顺序
 
 1. 完成当前lease/SaveAs固定SHA的Windows CI，补齐安全支持范围与拒绝策略；扩大故障矩阵时只用TEMP，不借绿CI解除客户数据禁用。

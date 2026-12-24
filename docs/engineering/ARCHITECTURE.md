@@ -153,4 +153,16 @@ state文件名复用原单一constant（仅crate可见），debug不查询curren
 
 这不是整个leaf所有依赖可独立成crate或全metadata纯化：leaf仍复用原父JPEG reader、progress类型与现decoder，只把不必要的host错误类型出向依赖去掉。StateStore runtime/200ms、其他error/metadata必要边界、fullcase/hardlink/file-ID保存语义、copy故障和M3仍未完，无新框架/依赖/权限。
 
+## A5 StateStore runtime 所有权有限片
+
+StateStore保留原同步路径/读取/转换/写入与writer mutex，patch_section/save_image_table_mode只在原RwLock下更新成功后返回；不再持Tauri JoinHandle、sleep或debouncer。既有host `state.rs` 中具体 `StateRuntime` 持同一 `Arc<StateStore>` 与唯一 `Mutex<Option<JoinHandle<()>>>` cancel槽，AppState::new只构造一次并保留原state_store供所有读者；没有新trait、通用executor/global或第二store/debouncer。
+
+host wrapper在原同步mutation成功后才schedule，完整保原cancel锁下take/abort旧→200ms spawn→存handle。task捕获同store执行原write_now，后台失败仍原log；flush_now持同一cancel锁take/abort后调用store.write_now（内部另有原writer锁）。已开始的同步write不能被abort强制中止，锁序和原串行语义不被包装成新CAS/物理取消承诺。
+
+实际caller闭环只有state_cmds、shortcut_cmds、window_cmds三既有command的写/flush接收者切到state_runtime，读snapshot/path仍state_store；lib退出clone带正确import的Arc<StateRuntime>，原block_on flush→exit.allow_exit顺序不变。wire、错误、快捷键注册先于持久化、窗口取值先于patch均原文。六生产文件为真实必要闭环，不扩大全部command。
+
+Rust新增6项使用真实Tauri/Tokio任务/Mutex和StateStore TEMP：200ms后台写、并发schedule取消与flush后无迟到写、真实锁队列下mutation/schedule/flush顺序、服务writer锁下flush持cancel锁、写失败恢复、非法mutation不排程；一个cfg(test)方法仅安全持实际writer锁作同步门，无JS模拟。原workspace/state并发与6bootstrap测试保业务断言，仅真实异步写API改接host owner。新SHA CI必须运行这些，Node仅原文/接线静态，不能当Rust。
+
+本片仍不宣称完整A5/所有domain hostfree：平台错误adapter与其他必要边界按原清单，fullcase/hardlink/file-ID/atomic replacement、copy partial和M3保留，无新依赖/权限/路径/schema/UI/metadata队列或安全保存协议变化。
+
 不要为了表面目录整齐一次性完成剩余迁移。每一批都以类型检查、完整 Node 回归、适用的 CI/桌面验证和真实经验账本为交付边界。

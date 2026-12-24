@@ -3,31 +3,25 @@
 //!
 //! Strategy:
 //! - Boot: read the preferred file or migrate an existing state on first use.
-//! - Update: in-memory write under RwLock, debounced 200ms before flushing.
-//! - Exit:  flush_now() called from `RunEvent::ExitRequested`.
+//! - Update: in-memory mutation under RwLock; the host StateRuntime schedules writes.
+//! - Exit: host flush cancels its debounce before this service's synchronous write.
 
 use std::path::{Path, PathBuf};
 use std::io::Write;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Duration;
 
 use parking_lot::{Mutex as SyncMutex, RwLock};
-use tauri::async_runtime::JoinHandle;
-use tokio::sync::Mutex;
-use tokio::time::sleep;
 
 use super::state_schema::{migrate_locale_index, ImageTableColumns, ImageTableModeColumns, StateRoot};
 use crate::error::{AppError, AppResult};
 
 pub(crate) const STATE_FILE_NAME: &str = "state.toml";
-const DEBOUNCE_MS:     u64  = 200;
 static NEXT_WRITE_ID: AtomicU64 = AtomicU64::new(0);
 
 pub struct StateStore {
     pub root:      Arc<RwLock<StateRoot>>,
     pub path:      PathBuf,
-    debouncer:     Arc<Mutex<Option<JoinHandle<()>>>>,
     writer: SyncMutex<()>,
 }
 
@@ -78,7 +72,6 @@ impl StateStore {
         let store = Self {
             root:      Arc::new(RwLock::new(root)),
             path,
-            debouncer: Arc::new(Mutex::new(None)),
             writer: SyncMutex::new(()),
         };
 
@@ -92,8 +85,8 @@ impl StateStore {
         self.root.read().clone()
     }
 
-    /// Apply a JSON patch onto a section, then schedule a debounced write.
-    pub async fn patch_section(
+    /// Apply a JSON patch onto a section. The host schedules persistence after success.
+    pub fn patch_section(
         self: &Arc<Self>,
         section: &str,
         value: serde_json::Value,
@@ -110,11 +103,10 @@ impl StateStore {
             *current = next;
         }
 
-        self.schedule_flush().await;
         Ok(())
     }
 
-    pub async fn save_image_table_mode(
+    pub fn save_image_table_mode(
         self: &Arc<Self>,
         mode: &str,
         value: ImageTableModeColumns,
@@ -137,23 +129,13 @@ impl StateStore {
                 _ => unreachable!(),
             }
         }
-        self.schedule_flush().await;
         Ok(())
     }
 
-    pub async fn schedule_flush(self: &Arc<Self>) {
-        let mut guard = self.debouncer.lock().await;
-        if let Some(prev) = guard.take() {
-            prev.abort();
-        }
-        let me = Arc::clone(self);
-        let task = tauri::async_runtime::spawn(async move {
-            sleep(Duration::from_millis(DEBOUNCE_MS)).await;
-            if let Err(err) = me.write_now() {
-                tracing::error!(%err, "state.toml flush failed");
-            }
-        });
-        *guard = Some(task);
+    #[cfg(test)]
+    pub(crate) fn with_writer_lock_for_test(&self, action: impl FnOnce()) {
+        let _writer = self.writer.lock();
+        action();
     }
 
     pub fn write_now(&self) -> AppResult<()> {
@@ -189,19 +171,13 @@ impl StateStore {
         Ok(())
     }
 
-    pub async fn flush_now(self: &Arc<Self>) -> AppResult<()> {
-        // Cancel any pending debounce, then write synchronously.
-        let mut guard = self.debouncer.lock().await;
-        if let Some(prev) = guard.take() {
-            prev.abort();
-        }
-        self.write_now()
-    }
+
 }
 
 #[cfg(test)]
 mod image_table_mode_tests {
     use super::{ImageTableModeColumns, StateStore};
+    use crate::state::StateRuntime;
     use std::sync::Arc;
     use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -212,6 +188,7 @@ mod image_table_mode_tests {
         let preferred = dir.join("resources/state.toml");
         let fallback = dir.join("user/state.toml");
         let store = Arc::new(StateStore::load_paths(preferred.clone(), fallback.clone()).unwrap());
+        let runtime = Arc::new(StateRuntime::new(Arc::clone(&store)));
         let mut isp6s = ImageTableModeColumns::default();
         isp6s.face.hidden.push("ev".into());
         isp6s.face.widths.insert("cwr".into(), 184.0);
@@ -220,12 +197,12 @@ mod image_table_mode_tests {
         tone.all.widths.insert("name".into(), 360.0);
 
         let (first, second) = tokio::join!(
-            store.save_image_table_mode("isp6s", isp6s, ImageTableModeColumns::default()),
-            store.save_image_table_mode("tone", tone, ImageTableModeColumns::default()),
+            runtime.save_image_table_mode("isp6s", isp6s, ImageTableModeColumns::default()),
+            runtime.save_image_table_mode("tone", tone, ImageTableModeColumns::default()),
         );
         first.unwrap();
         second.unwrap();
-        store.flush_now().await.unwrap();
+        runtime.flush_now().await.unwrap();
 
         let restored = StateStore::load_paths(preferred, fallback).unwrap().snapshot();
         let columns = restored.image_table_columns.unwrap();
@@ -249,8 +226,9 @@ mod image_table_mode_tests {
         mtk["inner_splitter"] = serde_json::json!([32.2005007422, 67.7994992578]);
         mtk["debug_parser_path"] = serde_json::json!(r"D:\tools\DPParser.exe");
 
-        store.patch_section("mtk", mtk).await.unwrap();
-        store.flush_now().await.unwrap();
+        let runtime = Arc::new(StateRuntime::new(Arc::clone(&store)));
+        runtime.patch_section("mtk", mtk).await.unwrap();
+        runtime.flush_now().await.unwrap();
         let restored = StateStore::load_paths(preferred, fallback).unwrap().snapshot();
         assert_eq!(restored.mtk.outer_splitter, vec![40.25, 59.75]);
         assert_eq!(restored.mtk.inner_splitter, vec![32.2005007422, 67.7994992578]);

@@ -4,6 +4,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use luxe_tauri_lib::config::{StateRoot, StateStore};
 use luxe_tauri_lib::config::state_schema::ImageWorkspace;
+use luxe_tauri_lib::state::StateRuntime;
 
 struct TestDir(PathBuf);
 impl TestDir {
@@ -150,6 +151,7 @@ async fn concurrent_sections_and_repeated_flush_survive_development_reload() {
     let manifest = dir.0.join("src-tauri");
     let fallback = dir.0.join("user/state.toml");
     let store = std::sync::Arc::new(StateStore::load_development(&manifest, fallback.clone()).unwrap());
+    let runtime = std::sync::Arc::new(StateRuntime::new(std::sync::Arc::clone(&store)));
     let mut mtk = store.snapshot().mtk;
     mtk.debug_parser_path = Some(r"D:\tools\DebugParser.exe".into());
     mtk.cpp_paths.insert("ISP6S|0".into(), r"D:\params\AE.cpp".into());
@@ -158,14 +160,14 @@ async fn concurrent_sections_and_repeated_flush_survive_development_reload() {
         dir: r"D:\images".into(), selected_image: Some(r"D:\images\2.jpg".into()),
     });
     let (route, paths) = tokio::join!(
-        store.patch_section("last_route", serde_json::json!("/mtk")),
-        store.patch_section("mtk", serde_json::to_value(&mtk).unwrap()),
+        runtime.patch_section("last_route", serde_json::json!("/mtk")),
+        runtime.patch_section("mtk", serde_json::to_value(&mtk).unwrap()),
     );
     route.unwrap();
     paths.unwrap();
-    store.flush_now().await.unwrap();
-    store.patch_section("last_route", serde_json::json!("/settings")).await.unwrap();
-    store.flush_now().await.unwrap();
+    runtime.flush_now().await.unwrap();
+    runtime.patch_section("last_route", serde_json::json!("/settings")).await.unwrap();
+    runtime.flush_now().await.unwrap();
     let restored = StateStore::load_development(&manifest, fallback).unwrap().snapshot();
     assert_eq!(restored.last_route, "/settings");
     assert_eq!(serde_json::to_value(restored.mtk).unwrap(), serde_json::to_value(mtk).unwrap());

@@ -17,12 +17,12 @@ pub async fn save_state_section(
     section: String,
     value: Value,
 ) -> AppResult<()> {
-    state.state_store.patch_section(&section, value).await
+    state.state_runtime.patch_section(&section, value).await
 }
 
 #[tauri::command]
 pub async fn flush_state_now(state: State<'_, AppState>) -> AppResult<()> {
-    state.state_store.flush_now().await
+    state.state_runtime.flush_now().await
 }
 
 #[tauri::command]
@@ -32,5 +32,5 @@ pub async fn save_image_table_mode(
     value: ImageTableModeColumns,
     legacy_other: ImageTableModeColumns,
 ) -> AppResult<()> {
-    state.state_store.save_image_table_mode(&mode, value, legacy_other).await
+    state.state_runtime.save_image_table_mode(&mode, value, legacy_other).await
 }

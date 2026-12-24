@@ -19,9 +19,9 @@ use std::sync::Arc;
 
 use tauri::{Manager, RunEvent};
 
-use crate::config::{LocaleCatalog, StateStore};
+use crate::config::LocaleCatalog;
 use crate::shortcuts::{make_registry, Registry};
-use crate::state::AppState;
+use crate::state::{AppState, StateRuntime};
 
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
@@ -181,9 +181,9 @@ pub fn run() {
     app.run(move |app_handle, event| {
         if let RunEvent::ExitRequested { code, api, .. } = event {
             if let Some(state) = app_handle.try_state::<AppState>() {
-                let store: Arc<StateStore> = Arc::clone(&state.state_store);
+                let runtime: Arc<StateRuntime> = Arc::clone(&state.state_runtime);
                 let rt = tauri::async_runtime::handle();
-                let _ = rt.block_on(async move { store.flush_now().await });
+                let _ = rt.block_on(async move { runtime.flush_now().await });
             }
             if !exit.allow_exit(app_handle, code, false) {
                 api.prevent_exit();
