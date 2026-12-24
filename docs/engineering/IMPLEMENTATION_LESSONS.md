@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-24：Copy自身partial闭环与precommit清理诊断
+**亮点**：不是只沿原save/helper绿；私有具体operation seam让新/已有target真实穿copy编码/verify/token到原safe_replace，TEMP实际改变删/改/replace/hardlink/cleanup后置条件，原helper/wire/权限不重做。成功commit后的清理warning仍成功，失败finally释放不删恢复材料，主operation native_code和辅助cleanup码明确分开。
+**痛点**：原copy precommit失败后let_=remove忽略了清理失败，实际temp仍存但response.recovery空。目标recovery pin原本仅lease级，finally release后新prepare是新snapshot，不能修一点就宣称跨按钮永久禁用；另UI路径虽完整进Error.message，但truncate span无全文hover。
+**闭坑**：只对真正created+仍存file的清理失败转已有recovery_required/自有temp路径，同token拒重放；primary native没有就仍None、cleanup码仅辅助message。服务测试锁release后材料保留/旧token无效/fresh prepare重新冲突-no-clobber-budget、partial缺target不自动恢复source/旧target，实际typed模板→SaveAs catch→span/title不丢主码路径；title只鼠标全文，不冒复制或键盘/原生已验。无持久索引/新状态或权限改造。
+**验证**：原相关Node40/40；新增Rust13服务TEMP测试本地未编译运行，Node真实hook/UI和静态只补链，最终集中与准确新SHA CI另见报告；无本地Cargo/build/app/客户system操作。监督原A3单卡纠偏同本片必要账本更新，不另派全卡/新writer，copy/hardlink/集成/制品notice/M3真欠项不减。
+
 ### 2026-12-24：A5 StateStore runtime六文件有限闭环
 **亮点**：先列真实caller：三command写/flush及lib退出，其他只读snapshot/path不动；AppState唯一StateRuntime与读者共享同Arc<StateStore>，服务只同步mutation/write与writer，host仅一个cancel槽、原200ms/abort/flush锁序照搬，没有通用executor或第二debouncer。实际快捷键/窗口命令其他顺序原文不变。
 **痛点**：只搬spawn到host但保服务另一个cancel槽会产生双owner；反过来全command重构会扩散风险。本片选择六必要文件，保持mutation发生在schedule等待之前、flush持cancel锁同步等writer，不能承诺已进入同步write可物理abort。并发测试用真实Mutex排队/同步门和有限timeout，不用JS模拟或时间猜测谁先排队。

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
+import { tsModuleRuntime } from "../helpers/ts-module-runtime.mjs";
 import { sourceTransitionRuntime, loadSourceModule } from "../helpers/source-transition-runtime.mjs";
 const turn = () => new Promise(resolve => setImmediate(resolve));
 const gate = () => { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; };
@@ -31,7 +33,7 @@ function setup(runtime, options = {}) {
       resolveDocumentFile: async path => ({ canonical_path: path }),
       openDocumentFile: async path => ({ canonical_path: path, disk_token: "source", text: "initial", encoding: "Utf8", newline: "lf" }),
       prepareDocumentCopy: async path => { prepares.push(path); await options.prepare?.(); return { canonical_path: path, target_token: "target", exists: false }; },
-      saveDocumentCopy: async (source, target, text) => { copies.push({ source, target, text }); await options.copy?.(); },
+      saveDocumentCopy: async (source, target, text) => { copies.push({ source, target, text }); await options.copy?.(source, target, text); },
       releaseDocumentFile: async token => { releases.push(token); if (token === "target") await options.cleanup?.(); },
       saveDocumentFile: async (path, token, text) => { saves.push({ path, token, text }); await options.save?.(); return { disk_token: "saved" }; },
     },
@@ -210,4 +212,104 @@ test("operation drain includes a newly started prepare and nested path queues wi
   a.resolve(); await first; await turn(); assert.equal(done, false);
   b.resolve(); await second; await draining;
   assert.deepEqual(order, ["first", "second"]); assert.equal(r.writes.documentWriteFence().pending, 0);
+});
+
+test("confirmed copy success stays successful when final target release fails; source identity/history stay dirty", async () => {
+  const r = sourceTransitionRuntime();
+  const app = setup(r, { cleanup: async () => { throw Error("release unavailable"); } });
+  const warn = console.warn, warnings = []; console.warn = (...args) => warnings.push(args);
+  try {
+    app.render(); await turn(); let view = app.render(); view.onTextChange("copy snapshot"); view = app.render();
+    const before = r.documents.useDocumentStore.getState().sessions["TEMP/source.cpp"];
+    await view.onSaveAs("TEMP/copy.cpp");
+    assert.equal(app.copies.length, 1); assert.equal(app.copies[0].text, "copy snapshot");
+    assert.equal(app.releases.filter(token => token === "target").length, 1);
+    assert.equal(warnings.length, 1); assert.equal(warnings[0][0], "release Save As target");
+    assert.equal(r.documents.useDocumentStore.getState().sessions["TEMP/source.cpp"], before);
+    assert.equal(app.render().dirty, true); assert.equal(app.render().undoHistoryRef.current.length, 1);
+    assert.equal(app.render().draft.filePath, "TEMP/source.cpp"); assert.equal(r.writes.documentWriteFence().pending, 0);
+  } finally { console.warn = warn; app.unmount(); }
+});
+
+test("copy recovery error survives cleanup failure unchanged and never clears source dirty or baseline", async () => {
+  const r = sourceTransitionRuntime();
+  const failure = Object.assign(Error("copy recovery required"), { code: "recovery_required", nativeCode: 1176, recovery: ["TEMP/old.bak", "TEMP/new.tmp"] });
+  const app = setup(r, { copy: async () => { throw failure; }, cleanup: async () => { throw Error("release failed"); } });
+  const warn = console.warn; console.warn = () => {};
+  try {
+    app.render(); await turn(); let view = app.render(); view.onTextChange("pending copy"); view = app.render();
+    const before = r.documents.useDocumentStore.getState().sessions["TEMP/source.cpp"];
+    await assert.rejects(view.onSaveAs("TEMP/copy.cpp"), error => error === failure && error.nativeCode === 1176 && error.recovery.length === 2);
+    assert.equal(app.releases.filter(token => token === "target").length, 1);
+    assert.equal(r.documents.useDocumentStore.getState().sessions["TEMP/source.cpp"], before);
+    assert.equal(app.render().dirty, true); assert.equal(app.render().undoHistoryRef.current.length, 1);
+    assert.equal(r.writes.documentWriteFence().pending, 0);
+  } finally { console.warn = warn; app.unmount(); }
+});
+
+test("unused prepared target releases only itself after source load replacement, without copying stale content", async () => {
+  const r = sourceTransitionRuntime(), prepared = gate();
+  const app = setup(r, { prepare: () => prepared.promise });
+  let saving;
+  try {
+    app.render(); await turn();
+    saving = app.render().onSaveAs("TEMP/copy.cpp"); void saving.catch(() => {}); await turn();
+    assert.equal(app.prepares.length, 1);
+    const documents = r.documents.useDocumentStore.getState();
+    documents.open("TEMP/source.cpp", "new source load", 2, { canonical_path: "TEMP/source.cpp", disk_token: "new-source-token", encoding: "Utf8", newline: "lf" });
+    const winner = r.documents.useDocumentStore.getState().sessions["TEMP/source.cpp"];
+    prepared.resolve(); await assert.rejects(saving, error => error.code === "stale_projection");
+    assert.equal(app.copies.length, 0); assert.equal(app.releases.filter(token => token === "target").length, 1);
+    assert.ok(!app.releases.includes("new-source-token"));
+    assert.equal(r.documents.useDocumentStore.getState().sessions["TEMP/source.cpp"], winner);
+    assert.equal(r.documents.documentTextUsage().reservations, 0);
+  } finally { prepared.resolve(); await Promise.allSettled([saving]); app.unmount(); }
+});
+
+test("typed recovery response reaches the real SaveAs error span and full title without substituting cleanup's native code", async () => {
+  const bundles = JSON.parse(readFileSync(new URL("../../src-tauri/resources/translations/en_US.json", import.meta.url), "utf8"));
+  for (const nativeCode of [32, null]) {
+    const r = sourceTransitionRuntime(), nativeCalls = [];
+    const recovery = ["TEMP/public/.luxe-copy-owned.tmp"];
+    const detail = "primary operation failed; copy temporary cleanup failed (cleanup native code Some(5)): access denied";
+    const typed = tsModuleRuntime({ "./client": { call: async (command, args) => {
+      nativeCalls.push([command, args]);
+      return { status: "error", code: "recovery_required", message: detail, native_code: nativeCode, recovery };
+    } }, "@/locales/i18n": { i18n: { t: (key, values) => (bundles[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, field) => String(values[field])) } } })("src/ipc/text.ts");
+    const app = setup(r, { copy: (...args) => typed.saveDocumentCopy(...args) });
+    let index = 0, dialogCalls = 0; const slots = [];
+    const react = { useState(initial) { const at = index++; if (!(at in slots)) slots[at] = initial;
+      return [slots[at], next => { slots[at] = typeof next === "function" ? next(slots[at]) : next; }]; }, useEffect() {} };
+    const domain = r.domain;
+    const page = tsModuleRuntime({ react,
+      "@fluentui/react-components": { Button: "Button" }, "@fluentui/react-icons": new Proxy({}, { get: (_, key) => String(key) }),
+      "@tauri-apps/plugin-dialog": { save: async () => { dialogCalls++; return "TEMP/copy.cpp"; } },
+      "@/components/common/HoverTooltip": { HoverTooltip: "Tooltip" }, "@/ipc/cppParser": {},
+      "../SourceCodeView": { SourceCodeView: "Editor", sourceDraftDirty: domain.sourceDraftDirty, sourceDraftCanRestore: domain.sourceDraftCanRestore },
+    })("src/views/mtk/isp6s/ImagePane/ParamMapMode.tsx");
+    const nodes = (tree, match) => {
+      const found = []; const visit = node => { if (!node || typeof node !== "object") return;
+        if (match(node)) found.push(node); [node.props?.children].flat(Infinity).forEach(visit); }; visit(tree); return found;
+    };
+    try {
+      app.render(); await turn(); let view = app.render(); view.onTextChange("recoverable draft"); view = app.render();
+      const before = r.documents.useDocumentStore.getState().sessions["TEMP/source.cpp"];
+      const props = { filePath: "TEMP/source.cpp", resolveFilePath: "TEMP/source.cpp", schema: {}, draft: view.draft,
+        onDraftTextChange: view.onTextChange, onSaveDraft: view.onSave, onSaveDraftAs: view.onSaveAs,
+        onRestoreDraft: view.onRestore, onUndoDraft: view.onUndo, onRedoDraft: view.onRedo, canUndoDraft: true, canRedoDraft: false };
+      const render = () => { index = 0; return page.ParamMapMode(props); };
+      const button = nodes(render(), node => node.type === "Button" && node.props["aria-label"] === "另存为新参数文件")[0];
+      assert.ok(button); await button.props.onClick();
+      const expected = new typed.DocumentFileError("recovery_required", detail, nativeCode, recovery).message;
+      const message = nodes(render(), node => node.type === "span" && node.props.children === expected)[0];
+      assert.ok(message); assert.equal(message.props.title, expected);
+      assert.ok(expected.includes(recovery[0])); assert.ok(expected.includes("Do not retry automatically"));
+      assert.ok(expected.includes(nativeCode === null ? "unknown" : "32"));
+      assert.ok(!expected.includes("cleanup native code"), "unchanged template does not expose auxiliary detail; do not claim it does");
+      assert.equal(dialogCalls, 1); assert.equal(app.prepares.length, 1); assert.equal(nativeCalls.length, 1);
+      assert.equal(app.releases.filter(token => token === "target").length, 1);
+      assert.equal(r.documents.useDocumentStore.getState().sessions["TEMP/source.cpp"], before);
+      await turn(); assert.equal(nativeCalls.length, 1, "no automatic UI retry after failure/finally release");
+    } finally { app.unmount(); }
+  }
 });

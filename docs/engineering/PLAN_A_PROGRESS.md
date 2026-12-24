@@ -18,14 +18,16 @@
 
 **M1 canonical支持边界**：现有文件服务已返回canonical路径、disk token绑定与外部冲突/SaveAs目标拒绝，本轮不改该合同；前端仍按raw路径持有会话，不保证大小写、symlink/junction、hardlink/file-ID等所有别名共享session。canonical新实现明确在M2，不能把M1预算/退出门禁称为全别名统一或完整A完成；后继C1仅host可证同canonical路径共享的有限候选见下节，不改变本段M1历史支持范围。
 
+**A3本期范围纠偏（监督已核原授权）**：监督依据原始正式全A第3项“一个NS或HS卡片”（msg_c6085fe1d8ff）及原报告P1二选一核准，本期单卡合同由NS Probability已独审/CI成果满足；其他NS/HS/Face仍留大视图是架构残余/后续优化，不再列本期原A必做、不派全卡重写。最终单一集成/原生仍验证该已交NS卡，不豁免copy、完整canonical/hardlink、集成/主app制品notice与M3门禁。下列历史分片未验描述保留其当时上下文，当前范围以此核准为准。
+
 ## 完整阶段清单
 
 | 阶段 | 范围 | 当前状态 |
 | --- | --- | --- |
 | A0 | 最新基线、规则、统一测试发现、既有重构确认 | 已核对；Node 22 基线 297/297，类型/版本检查通过 |
-| A1 | 主 WebView 唯一 DocumentSession、跨页草稿、revision、dirty、事务 undo/redo、内存解析和版本化 patch | **部分实现**：真实编辑共享会话与版本化内存parse/patch；输入、保存、导航、退出屏障已接实际入口，R1/R2修复与入口切片待固定独审及原生验收；其余卡片来源、总预算/canonical仍待做 |
+| A1 | 主 WebView 唯一 DocumentSession、跨页草稿、revision、dirty、事务 undo/redo、内存解析和版本化 patch | **部分实现**：真实编辑共享会话与版本化内存parse/patch；输入、保存、导航、退出屏障已接实际入口，R1/R2修复与入口切片待固定独审及原生验收；总预算/canonical与原生按后续分片记录核证；其他卡耦合不自动成为本期A3必拆项 |
 | A2 | 磁盘 token、编码/BOM/换行、安全原子保存、外部冲突和保存期间编辑 | **部分实现**：原文件保存、独立 token lease、安全 SaveAs 副本、F4–F6恢复/权限/预算防线；保存前flush与受控退出已实现待独审，完整copy故障及原生矩阵仍待做，不能称完成 |
-| A3 | 一个 NS/HS 卡片拆 View/controller/patch/chart projection | NS Probability 首个有限纵切代码已实现；固定 SHA 待独审，Windows CI/原生未验，不代表全部 NS/HS 或完整 A 完成 |
+| A3 | 一个 NS/HS 卡片拆 View/controller/patch/chart projection | 监督按原授权核准本期一张卡，NS Probability已独审/准确CI阶段接受；最终集成/原生待验，其他卡不是本期必拆 |
 | A4 | 自定义列存储 adapter、受限 AST/求值，排序规则与调度分离 | storage/表达式首片代码CI阶段接受由协调者记录；后继纯规则/1024分块loader有限边界已实现待固定独审/新SHA CI，保原排序/限流合同，非完整M2/A验收 |
 | A5 | 现 Rust crate 内部隔离 domain error/paths/services 与 Tauri 适配 | HiViewer source容量/stale-sequence窄规则已提取候选，待固定独审/新SHA CI；error/paths/metadata必要余项未完，保缓存/取消/去重及安全ACK |
 | A6 | 各阶段回归、候选 SHA、CI/原生验收与独立审查冻结 | 仅当前切片本地回归；完整方案未冻结 |
@@ -99,7 +101,7 @@ F5在写任何替换/恢复字节前，通过源安全描述符+protected DACL�
 
 `sourcePatches.ts`事务带sessionId/revision及解码UTF-8起止范围、expectedText、replacement，全部验证边界/范围/不重叠/token后才倒序应用并形成一个undo事务。常规源输入与既有ChartMap/ToneChart字段回调先通过“渲染snapshot→精确变更区间”兼容adapter进入同一事务，不使用最新store revision给旧全文背书。`ParaCheckMode`已进一步显式携其parse投影session/revision与token UTF-8范围，旧投影提交拒绝而非按新全文重定位。
 
-实际入口审计：ImagePane给ChartMapMode/ToneChartMapMode的onSourceDraftTextChange、ParamMapMode的onDraftTextChange均接新hook；bcompare/Tone.cpp的SourceEditorBinding带onPatch供ParaCheckMode使用。其他卡片内部的字段映射/临时预览仍须在A3逐卡迁显式投影合同，不因公共adapter已接就称全部字段语义已独立验收。自由文本暂不引入rope/增量引擎，也不将完整session迁Rust。
+实际入口审计：ImagePane给ChartMapMode/ToneChartMapMode的onSourceDraftTextChange、ParamMapMode的onDraftTextChange均接新hook；bcompare/Tone.cpp的SourceEditorBinding带onPatch供ParaCheckMode使用。其他卡内部仍有字段映射/临时预览耦合是架构事实，但监督已核准本期A3只需一张NS/HS卡，不再把逐卡全迁列作本期欠账；公共adapter也不代表未测卡片的所有字段语义已独立验收。自由文本暂不引入rope/增量引擎，也不将完整session迁Rust。
 
 本地显式Node22类型/版本检查及336/336通过；真实hook模拟覆盖合并、旧解析release、传输失败后新版本恢复、真实字段事务/旧投影拒绝，纯模块覆盖批量全成全拒/中文emoji字节边界。新增Rust snapshot不依赖磁盘/精确release/预算测试等待本提交Windows CI；非实际React StrictMode、IME、桌面截图或完整大文档内存基准。
 
@@ -159,7 +161,7 @@ Orca 新后继隔离区/分支 `m2-a4-sort-boundary` / `diamond-cz/m2-a4-sort-bo
 
 改前原相关基线 `49/49`。先完整原模块实际生成 59 个 parser case、64 组筛选/乱序 source-index dataset 与非有限/负零/极值 scalar golden，再新增完整 loader 的可控 Promise 与真实 TablePane initializer/effect依赖/gate、pick/current/heatmap滚动身份 scoped 适配测试。收敛定向 `64/64`，同一次最终自动发现完整 Node `443/443`（44 文件、`--test-concurrency=1`）、`tsc --noEmit` / 版本 / staged diff-check 通过；自审确认原三函数 AST、TablePane 83 个非import顶层声明与原四测试本体不变。固定 SHA 与远端结果见交棒报告；测试不等同完整 React DOM/StrictMode/WebView2 或实际大目录性能/内存测量。
 
-本片不修改 Rust/fixture、manifest/lock/YAML、旧 A3/M1/tool/main 或 PR3，未运行本地 Cargo/frontend/Tauri build。排序规则/调度的有限职责边界已形成候选，但其新 SHA 独审/CI/原生未满足前不称通过，不能以这两个有限 A4 切片宣称整个 TablePane、M2 或完整 A 完成；canonical、A5、其他卡片/保存副本故障等原余项保留。
+本片不修改 Rust/fixture、manifest/lock/YAML、旧 A3/M1/tool/main 或 PR3，未运行本地 Cargo/frontend/Tauri build。排序规则/调度的有限职责边界已形成候选，但其新 SHA 独审/CI/原生未满足前不称通过，不能以这两个有限 A4 切片宣称整个 TablePane、M2 或完整 A 完成；canonical、A5必要边界、保存副本故障等原余项保留；其他卡耦合按监督核准不列本期必拆。
 
 ## C1 首有限候选：resolve → 有限共享 load → canonical session（2026-12-24）
 
@@ -169,7 +171,7 @@ Orca后继区 `m2-c1-canonical-session`、分支 `diamond-cz/m2-c1-canonical-ses
 
 改前相关真实模块基线110/110；新增完整hook/store/typed文件服务gates与实际ImagePane binding、Rust TEMP路径/保护fixtures。原reader测试从“两个消费者必有两次磁盘read”的旧假设改为同一load，并保留其存活reader、最后退出、不同previous session、失败恢复、lease与旧finally门禁；新增resolve异步阶段用确定性microtask推进，不靠sleep/skip。收敛定向124/124；同一次最终自动发现全Node457/457（45文件、concurrency=1），tsc/version、适用Rust文件rustfmt与staged diff-check通过。准确候选SHA见交棒报告，本地没有Cargo/原生测试；lib.rs仅增加命令注册，不扩散其历史整文件格式。
 
-**不是全canonical完成**：只合并OS可证相同canonical路径，Windows不全量lowercase；实际case-sensitive目录、symlink/junction可用性按CI/原生证据逐项记。hardlink/file-ID等价与atomic replace拆链接语义未实现，不能猜相同内容即同文件，也不承诺所有hardlink保存；不可证明时不合并，已知分裂dirty拒冲突保两份历史。不存在源保原session/诊断、两进程仍独立、磁盘TOCTOU非CAS等边界保留。完整case/hardlink-canonical、A5 host、copy自身故障、其余卡片与M3原生/集成仍在原A范围。
+**不是全canonical完成**：只合并OS可证相同canonical路径，Windows不全量lowercase；实际case-sensitive目录、symlink/junction可用性按CI/原生证据逐项记。hardlink/file-ID等价与atomic replace拆链接语义未实现，不能猜相同内容即同文件，也不承诺所有hardlink保存；不可证明时不合并，已知分裂dirty拒冲突保两份历史。不存在源保原session/诊断、两进程仍独立、磁盘TOCTOU非CAS等边界保留。完整case/hardlink-canonical、A5必要host边界、copy自身故障与M3原生/集成仍在原A范围；其余卡片耦合不再列本期必须重拆。
 
 ## A5 首有限候选：HiViewer source / sequence admission（2026-12-24）
 
@@ -203,13 +205,23 @@ Orca后继区/branch `m2-a5-state-runtime` / `diamond-cz/m2-a5-state-runtime`，
 
 原锁下abort旧→200ms排程→存handle、flush同槽锁abort再write、service writer互斥及mutation成功才schedule不变；所有读者仍同state_store，路径/TOML/错误/退出授权顺序不动。原workspace与state两并发测试只换实际host异步API，所有原业务断言保留，bootstrap6原文不变；新增6Rust真实runtime/任务/锁/TEMP测试待准确CI，禁止本地Cargo。
 
-改前相关Node36/36；新4项原完整父源码/实际caller/原测试断言静态比较，不解释Rust为JS，收敛40/40。一次最终自动发现完整Node477/477（49文件、concurrency=1）、tsc/version、新state.rs rustfmt与staged diff-check通过；新6项Rust真实运行待精确CI，准确固定SHA/远端见交棒报告。原文件历史整file格式不扩散；无新依赖/权限/YAML/UI/schema/metadata缓存队列、fullcase/hardlink/copy等混改，不称A5/M2/A全完。A3明确授权为一张NS或HS卡，NS Probability已交；其他卡仍留大视图是事实，不据此自动扩大为必须全部重拆，范围差异交监督核准。
+改前相关Node36/36；新4项原完整父源码/实际caller/原测试断言静态比较，不解释Rust为JS，收敛40/40。一次最终自动发现完整Node477/477（49文件、concurrency=1）、tsc/version、新state.rs rustfmt与staged diff-check通过；新6项Rust真实运行待精确CI，准确固定SHA/远端见交棒报告。原文件历史整file格式不扩散；无新依赖/权限/YAML/UI/schema/metadata缓存队列、fullcase/hardlink/copy等混改，不称A5/M2/A全完。A3明确授权为一张NS或HS卡，NS Probability已交；其他卡仍留大视图是事实，监督已按原授权核准不属本期必拆，不再等待或自行扩为全卡重写。
+
+## Copy服务自身partial候选（2026-12-24）
+
+Orca后继区/branch `m2-copy-partial` / `diamond-cz/m2-copy-partial`，显式base `2d7d6adc941a4ad39e3dbed1c327c938c0c63ea8`；旧PR9冻结。DocumentFiles copy原流程增加局部具体operation seam，复用原safe_replace::commit真实backup/replace闭包，生产默认仍原write+sync、no-clobber hard_link、cleanup，非全局fault/trait或第二copy实现。新Rust13项完整服务TEMP覆盖新/已有目标的post-write、备份完成/commit前、删除/改名的partial后置条件、实际replace后返回错误、成功commit但cleanup失败、no-clobber/外改、预算/lease释放与fresh prepare；本地禁Cargo，执行需准确新CI。
+
+必要最小修复：copy在commit前失败且删除自有temp也失败时，原let_=忽略清理会隐去仍存artifact；现仅该分支用既有recovery_required与真实仍存的自有temp路径返回并pin同target lease，primary native_code始终原operation（没有仍None），cleanup原生码仅明确标辅助message，不混字段。正常cleanup语义、成功commit cleanup-warning仍成功均不变，不假报target已坏/已提交。
+
+Pin严格同token，前端finally释放后旧token失效，磁盘材料不删；再次prepare是新快照授权，重新冲突/no-clobber/预算，不是持久跨按钮禁用。partial若目标消失，新prepare按new-target，**不自动恢复旧target**；旧target备份/新replacement和source原文件各明确保留供检查。现UI恢复文案保主码+路径/勿自动重试说明，span仅加完整title补鼠标全文，不改布局/翻译；辅助detail在response/Error.detail，现模板不展示，不冒称用户可复制/键盘或原生hover已验。
+
+原Node基线40/40；新增真实hook/operation+typed错误→原template→SaveAs catch→实际span/title与静态原文检查，收敛48/48、同一次完整自动发现Node485/485（50文件、concurrency=1），tsc/version、受影响Rust rustfmt及staged diff-check通过；新13项Rust本地未编译运行，单一SHA/准确CI见报告。无新持久恢复索引/权限/依赖，copy编码/BOM/混合换行/安全提交原策略与原tests保留，fullcase/hardlink/atomic replace、单一集成/主app制品notice/M3欠账不减。
 
 ## 下一切片顺序
 
 1. 完成当前lease/SaveAs固定SHA的Windows CI，补齐安全支持范围与拒绝策略；扩大故障矩阵时只用TEMP，不借绿CI解除客户数据禁用。
-2. 继续其他实际字段入口的显式投影与事务审计，补copy服务自身partial-failure注入、句柄丢失/并发查询生命周期测试；不把公共helper通过当完整链路通过。
+2. 核已交NS卡及共享输入/事务入口的最终证据，关闭copy自身partial-failure确定性服务链/lease恢复测试；不因其他卡仍耦合新增本期全卡重写，也不把公共helper通过当完整链路通过。
 3. 控件IME/数值暂态的保存前、离页、关闭和更新屏障；完整session身份/总草稿字节预算/canonical alias合同，保现文档唯一权威。
-4. 继续 A3–A5 单卡、公式/排序和宿主边界拆分，最后完整 A6 候选冻结与独立验收。
+4. 关闭已交NS单卡、A4公式/排序、必要A5边界的固定证据与真实遗留缺陷，形成单一完整A6候选并独立/原生验收；不为架构审美滚动增加全仓纯化。
 
 每个切片独立审查和提交；以上清单不得因为首切片完成而标记完整 A 已完成。

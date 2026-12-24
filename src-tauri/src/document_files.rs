@@ -315,6 +315,32 @@ impl DocumentFiles {
         target_token: &str,
         text: &str,
     ) -> Result<(), DocumentFailure> {
+        self.save_copy_with(
+            source_token,
+            target_token,
+            text,
+            |_, _| Ok(()),
+            |temporary, target, original| {
+                safe_replace::commit(temporary, target, original, replace)
+            },
+            |temporary, target| fs::hard_link(temporary, target),
+            |temporary| fs::remove_file(temporary),
+        )
+    }
+
+    // Concrete operation seams for deterministic TEMP postconditions. No global
+    // fault state or alternate copy implementation; production uses the original
+    // sync, native replacement, no-clobber publication and cleanup operations.
+    fn save_copy_with(
+        &mut self,
+        source_token: &str,
+        target_token: &str,
+        text: &str,
+        after_write: impl FnOnce(&Path, &Path) -> std::io::Result<()>,
+        commit: impl FnOnce(&Path, &Path, &[u8]) -> Result<(), safe_replace::ReplacementFailure>,
+        publish: impl FnOnce(&Path, &Path) -> std::io::Result<()>,
+        cleanup: impl Fn(&Path) -> std::io::Result<()>,
+    ) -> Result<(), DocumentFailure> {
         let source = self
             .baselines
             .get(source_token)
@@ -397,35 +423,48 @@ impl DocumentFiles {
         ));
         let mut created = false;
         let mut replacement_started = false;
-        let result = (|| -> Result<(), DocumentFailure> {
+        let mut result = (|| -> Result<(), DocumentFailure> {
             let mut file = safe_replace::create_restricted(&temporary, &source.path)?;
             created = true;
             file.write_all(&bytes)?;
             file.sync_all()?;
             drop(file);
+            after_write(&temporary, &target.path)?;
             verify()?;
             if let Some(original) = target.bytes.as_ref() {
                 replacement_started = true;
-                safe_replace::commit(&temporary, &target.path, original, replace)
-                    .map_err(DocumentFailure::from)?;
+                commit(&temporary, &target.path, original).map_err(DocumentFailure::from)?;
             } else {
                 // Same-directory hard-link publication is no-clobber even if a writer wins
                 // after verify. Unsupported filesystems fail closed; never fallback to overwrite.
-                fs::hard_link(&temporary, &target.path).map_err(|error| {
+                publish(&temporary, &target.path).map_err(|error| {
                     if error.kind() == std::io::ErrorKind::AlreadyExists {
                         DocumentFailure::new("conflict", error)
                     } else {
                         error.into()
                     }
                 })?;
-                if let Err(error) = fs::remove_file(&temporary) {
+                if let Err(error) = cleanup(&temporary) {
                     tracing::warn!(path = %temporary.display(), %error, "copy committed; extra temporary hard link retained after cleanup failure");
                 }
             }
             Ok(())
         })();
         if result.is_err() && created && !replacement_started {
-            let _ = fs::remove_file(&temporary);
+            if let Err(cleanup_error) = cleanup(&temporary) {
+                if temporary.is_file() {
+                    let failure = result.as_mut().expect_err("copy failed before cleanup");
+                    // Do not silently strand an owned partial/full replacement or
+                    // permit blind retries while its cleanup is unresolved.
+                    failure.message = format!("{}; copy temporary cleanup failed (cleanup native code {:?}): {cleanup_error}", failure.message, cleanup_error.raw_os_error());
+                    failure.code = "recovery_required";
+                    // native_code continues to describe the primary operation;
+                    // cleanup diagnostics never silently replace its provenance.
+                    failure
+                        .recovery
+                        .push(temporary.to_string_lossy().into_owned());
+                }
+            }
         }
         if let Err(failure) = result.as_ref() {
             if failure.code == "recovery_required" {
@@ -958,3 +997,7 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/support/document_copy_faults.rs"]
+mod copy_fault_tests;

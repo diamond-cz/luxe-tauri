@@ -165,4 +165,14 @@ Rust新增6项使用真实Tauri/Tokio任务/Mutex和StateStore TEMP：200ms后�
 
 本片仍不宣称完整A5/所有domain hostfree：平台错误adapter与其他必要边界按原清单，fullcase/hardlink/file-ID/atomic replacement、copy partial和M3保留，无新依赖/权限/路径/schema/UI/metadata队列或安全保存协议变化。
 
+## Copy确定性partial服务链与恢复诊断
+
+`DocumentFiles::save_copy_with`是原copy流程的私有具体operation seam：同步temp完成后门、原safe_replace commit、原hard-link publication、cleanup四个函数参数，production默认还是原具体操作；不新建trait/fault框架/cache或平行copy实现。safe_replace原backup/verify/replace/recovery逻辑完整不变，新unit TEMP测试直接穿过copy编码/verify/budget/token与实际helper，指定码1176/1177只在实际删/改本fixture目标后返回，不诱发危险native错误。
+
+commit前失败且自有temp清理失败的已证诊断缺口，现仅在created且temp实际仍为file时转原recovery_required/精确temp路径。同token pin与原recovery生命周期一致；primary message保原操作为首、native_code仍原操作，cleanup码只辅助detail。成功commit清理失败仍成功/退休target，无误清source；release只释放lease不删材料。
+
+重新prepare是新target快照并重新检查外改/no-clobber/预算，不是永久pin或自动恢复。partial删掉目标时，source仍原文件，旧target在独立backup，新副本在replacement；新prepare按new-target语义，不偷偷恢复/覆盖材料。前端useSourceDraft操作/finally原文不变，typed DocumentFileError与现template保主码/恢复路径，真实SaveAs catch展示；仅给现truncate span加完整title以补鼠标全文，辅助cleanup detail并未被现template展示，不宣称复制/键盘/原生hover验收。
+
+监督已按正式原A“一张NS或HS卡”核准本期NS Probability满足，其他卡仍耦合只架构残余/优化，不自动变本期必须全拆；最终集成/原生仍验已交卡，copy/canonical/hardlink/产物notice/M3真欠项保留。
+
 不要为了表面目录整齐一次性完成剩余迁移。每一批都以类型检查、完整 Node 回归、适用的 CI/桌面验证和真实经验账本为交付边界。
