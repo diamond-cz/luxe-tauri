@@ -14,14 +14,13 @@ use std::time::Duration;
 
 use parking_lot::{Mutex as SyncMutex, RwLock};
 use tauri::async_runtime::JoinHandle;
-use tauri::{AppHandle, Manager};
 use tokio::sync::Mutex;
 use tokio::time::sleep;
 
 use super::state_schema::{migrate_locale_index, ImageTableColumns, ImageTableModeColumns, StateRoot};
 use crate::error::{AppError, AppResult};
 
-const STATE_FILE_NAME: &str = "state.toml";
+pub(crate) const STATE_FILE_NAME: &str = "state.toml";
 const DEBOUNCE_MS:     u64  = 200;
 static NEXT_WRITE_ID: AtomicU64 = AtomicU64::new(0);
 
@@ -33,18 +32,6 @@ pub struct StateStore {
 }
 
 impl StateStore {
-    pub fn load(app: &AppHandle) -> AppResult<Self> {
-        let fallback = app.path().app_config_dir()
-            .map_err(|err| AppError::Path(err.to_string()))?.join(STATE_FILE_NAME);
-        if cfg!(debug_assertions) {
-            return Self::load_development(Path::new(env!("CARGO_MANIFEST_DIR")), fallback);
-        }
-        let preferred = std::env::current_exe().ok()
-            .and_then(|path| path.parent().map(|dir| dir.join("resources").join(STATE_FILE_NAME)))
-            .unwrap_or_else(|| fallback.clone());
-        Self::load_paths(preferred, fallback)
-    }
-
     /// Shared by development startup and integration checks, independent of cwd.
     pub fn load_development(manifest_dir: &Path, fallback: PathBuf) -> AppResult<Self> {
         let preferred = manifest_dir.join("resources").join(STATE_FILE_NAME);

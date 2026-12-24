@@ -179,6 +179,14 @@ Orca后继区/分支 `m2-a5-sync-admission` / `diamond-cz/m2-a5-sync-admission`�
 
 A5本刀不扩展wire/IPC/权限/TOML/缓存/限流/取消，也不代表error/paths/metadata全部完成；完整canonical case/hardlink/file-ID/atomic replacement保存语义、copy自身partial及M3原范围保持。旧C1/P2独审和准确CI接受由协调者通知，本worker未查询旧run，不拿旧绿背书本新Rust候选。
 
+## A5 后继有限候选：StateStore host bootstrap（2026-12-24）
+
+Orca后继区/分支 `m2-a5-state-bootstrap` / `diamond-cz/m2-a5-state-bootstrap`，显式base `ea9ef72378eeab48ef4813e268bdd420afcff0c0`；旧PR6/5冻结。只三生产文件：state_file移除AppHandle bootstrap，state.rs既有AppState host wrapper承接路径装配及私有具体参数入口，lib实际调用新入口且snapshot shortcuts→new/manage顺序不变。原load_development/load_paths/migration与200ms runtime、writer/flush原文不改；不造全局AppPaths/权限/错误框架。
+
+提取前相关Node31/31；原完整state_file/state/lib静态snapshot用于后续原文比较，无本地Rust基线冒认。新Node4项只验证完整服务不变、debug/release参数分派同原、真实lib启动/原构造及保留runtime边界，Rust新增6项TEMP host参数/实际StateStore回归待精确CI；现workspace_persistence（含并发flush、blocked-parent fallback、legacy及坏TOML）与state_file原两测试保留，opt-in本地配置迁移ignore不擅启用。收敛35/35、同一次最终自动发现完整Node468/468（47文件、concurrency=1）、tsc/version、state.rs rustfmt及staged diff-check通过；原state_file/lib整文件format基线差异保留，固定SHA/远端另记。
+
+本片只移bootstrap，不迁runtime/error/metadata，不扩fullcase/hardlink/file-ID/copy，未本地Cargo/frontend/Tauri build或操作app/真实用户配置。state_file/lib历史整文件rustfmt差异开工已存在，不为格式扩散；state.rs新增/修改代码格式静态通过与原文检查分开记录。无完整A5/M2/A通过声明。
+
 ## 下一切片顺序
 
 1. 完成当前lease/SaveAs固定SHA的Windows CI，补齐安全支持范围与拒绝策略；扩大故障矩阵时只用TEMP，不借绿CI解除客户数据禁用。

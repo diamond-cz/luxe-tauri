@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-24：A5 StateStore bootstrap三文件有限边界
+**亮点**：AppHandle只留既有AppState host wrapper，lib实际调用 `AppState::load_store`，再按原snapshot shortcuts→new/manage顺序初始化唯一store。路径服务已有load_development/load_paths不重做；具体build-mode/manifest/executable/fallback参数让debug/release可用TEMP同一实现验证，不引全局AppPaths或执行器。
+**痛点**：只搬函数若顺手把AppState构造提前到shortcuts snapshot前，会造成不必要启动顺序差异；本片最终保留原顺序。只测试纯路径字符串又覆盖不到真实fallback/migration，所以Rust用实际StateStore TEMP，但不谎称Node静态已运行Rust。baseline state_file/lib本身不满足整文件rustfmt，不能为一小切扩散历史格式化。
+**闭坑**：完整原state_file恢复仅三处允许差异后逐字相同（含debounce/flush/writer/原测试），原路径装配分派只参数化与rustfmt闭包括号差异，lib其余内容不变。新6项Rust覆盖debug/release、preferred/legacy/user、阻塞parent、坏TOML失败/保文件、defaults与共享store；原workspace并发/flush fixtures不改、无cwd/ACL/真用户配置操作。
+**验证**：原相关Node31/31、收敛35/35（新增4项静态不是Rust），集中最终/固定SHA/CI见交棒；新state.rs rustfmt通过，state_file/lib baseline和改后均有原整文件格式差异且不扩散。无本地Cargo/build/app，JoinHandle/200ms runtime及error/metadata等余界明确未完，不称A5全hostfree。
+
 ### 2026-12-24：A5首有限片——HiViewer只读source/sequence接纳规则
 **亮点**：只提真正混合的两分支到同目录 `admission.rs`，原connection保Map、原hub保pending，规则只借 `&HashMap`、无平台依赖或新权威。protocol校验已无Tauri、command已薄，不为迁移再拆一层；纯规则通过不伪装业务accepted ACK。
 **痛点**：原sequence是在reserve/emit之前推进；busy/发送失败/timeout以后同sequence仍旧，这是原可观察重试语义，提取时不能“修好”成失败回滚。只测纯返回值也不能证明host真实调用或原owner/timing未变。

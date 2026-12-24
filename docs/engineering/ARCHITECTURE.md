@@ -135,4 +135,12 @@ mod原入口实际调用纯规则，其余整段生产host（framing、过滤lux
 
 这只是A5的一个必要窄边界，不是domain error/AppPaths/metadata服务全部完成；已存在的DocumentFiles域服务、纯protocol校验/薄command不重复造权威，其他必要host边界、canonical完整case/hardlink/file-ID保存语义、copy故障与M3仍待后续。
 
+## A5 StateStore bootstrap 有限片
+
+`config/state_file.rs` 不再接 `AppHandle`：原load中的app_config_dir/current_exe/debug manifest装配移到既有host wrapper `state.rs::AppState::load_store`，`lib.rs`实际启动改调该入口，仍按原顺序snapshot shortcuts再 `AppState::new(store)` / manage唯一store。host中私有 `load_bootstrap_store` 仅接具体build-mode/manifest/executable/fallback值，调用原 `StateStore::load_development` / `load_paths`，供TEMP fixture同时覆盖debug/release分支；不是新AppPaths权威/trait/executor或第二状态。
+
+state文件名复用原单一constant（仅crate可见），debug不查询current_exe、release失败用fallback，portable/resources/user/legacy迁移与坏TOML行为均沿原服务。除移除bootstrap及其AppHandle/Manager import、constant可见性外，完整state_file正文（含load_candidates、200ms debounce、writer lock、write_now/flush_now及原并发测试）逐字不变。原AppError::Path及启动expect错误不改，无错误/DocumentResponse/schema/权限变化。
+
+新增Rust host参数/TEMP用例待准确CI，不本地Cargo；Node只做原文/接线比较，不能冒充Rust路径行为。StateStore仍保Tauri JoinHandle/runtime调度，**不是完全host-free或整个A5完成**；必要runtime/error/metadata、完整case/hardlink/file-ID、copy故障与M3保留。历史state_file/lib整文件rustfmt差异不扩散，本片新state.rs静态格式与完整原文对照分开记。
+
 不要为了表面目录整齐一次性完成剩余迁移。每一批都以类型检查、完整 Node 回归、适用的 CI/桌面验证和真实经验账本为交付边界。

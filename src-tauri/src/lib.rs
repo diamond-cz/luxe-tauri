@@ -19,7 +19,7 @@ use std::sync::Arc;
 
 use tauri::{Manager, RunEvent};
 
-use crate::config::{LocaleCatalog, StateStore};
+use crate::config::LocaleCatalog;
 use crate::shortcuts::{make_registry, Registry};
 use crate::state::AppState;
 
@@ -58,7 +58,7 @@ pub fn run() {
             }
 
             // Persistent state.
-            let store = StateStore::load(handle).expect("state.toml load failed");
+            let store = AppState::load_store(handle).expect("state.toml load failed");
             let initial_shortcuts = store.snapshot().shortcuts.clone();
             app.manage(AppState::new(store));
 
