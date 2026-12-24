@@ -96,6 +96,17 @@ scripts/                                     开发/发布工具和历史测试
 
 保留历史不对称：recognition 对 abs/log2 严格一参，但旧持久化公式渲染仍求全部参数后取首参；无效算术依赖仍用词法 token 收集；raw key 不强套公式预算。编译会先拒绝语法非法的公式而不调用部分 lookup（显示仍 `-`）；合法公式求值顺序/缺失短路不变。golden 来自 base 完整原模块，不复制公式 oracle。列配置窗口为完整模块事件/原 stateIo 队列测试；TablePane renderer 使用原声明及其依赖，另有真实 import 边界约束，仍不等于整页 React DOM 或桌面验收。
 
-排序规则/调度提取属于 A4 后续。当前排序器与其 missing-last、原索引平手、单数值数组、1024 行分块及取消/代次合同未改；本次不称 A4/M2/完整 A 关闭。
+首子片之后的排序规则/loader 有限边界见下节；它保留原 missing-last、原索引平手、单数值数组、1024 行分块及取消/代次合同。本次不称 A4/M2/完整 A 关闭。
+
+## A4 排序有限片：纯规则与有界 loader
+
+实际 `TablePane.tsx` 直接消费同一 feature 的两个窄模块，旧 `TablePane/imageTableSort.ts` 仅兼容重导出：
+
+- `sortRules.ts`：无 import 或平台状态，仅原样 `parseImageSortNumber` / `sortImageRows` 与 direction 类型。解析顺序仍为 trim → 去逗号/下划线/空白后 Number → 原 regex 首数值 fallback；非有限为 missing。升降序都 missing-last，相等（含 ±0）/双 missing 始终按原 source index `i`，不是筛选后下标、路径、label 或 UUID。
+- `sortLoader.ts`：runtime 只依赖上述纯 parser；保留原注入 readBatch，不直接发 IPC。`ImageSortContext` 仅把原 entries 引用 + metadata revision 结构显式命名，snapshot 的 `key` 仍是原字段 source/formula；不增加 dataset/column 全局 store 或身份权威。每表一个 active invoke + 一个 latest pending，1024 行分块，生成后立即把字段 map 转为每行一个 Float64 标量；无完成结果 cache。
+
+TablePane 仍拥有 React sortState/方向/loading、源索引行、`entries/revision/key` 原展示 gate 与 effect cleanup。真实调用链是原 `loadImageTomlFieldsBatchShared` 注入 feature loader → 原表达式/text reader → 纯数值 parser → snapshot → 原三项 gate → 纯比较器。换数组/同路径新 revision/新 source key 会拒绝旧结果；方向和筛选不重读。取消只能阻止后续分块/旧结果，不能物理 abort 已开始的 invoke；单列完成结果由原 React state 持有，方向反转复用 8N 数组。
+
+测试先由完整原 `imageTableSort.ts` 捕获 59 个 parser 与 64 组筛选/乱序行 golden（另含非有限/负零/极值标量），不复制比较器 oracle。完整 feature loader 以可控 Promise 覆盖边界分块/active+latest/取消/失败恢复/身份变化；TablePane 测试解析真实 import、执行原 initializer、effect 本体及其实际依赖数组、sortedRows callback/gate，平台调度为窄适配而非复制业务代码。后者不是完整页面/React DOM/StrictMode/WebView2，仍需精确 SHA 独审、CI 与适用原生验收；图片缓存、公式、UI、Rust、DocumentSession/canonical/A5 均未改。
 
 不要为了表面目录整齐一次性完成剩余迁移。每一批都以类型检查、完整 Node 回归、适用的 CI/桌面验证和真实经验账本为交付边界。

@@ -26,7 +26,7 @@
 | A1 | 主 WebView 唯一 DocumentSession、跨页草稿、revision、dirty、事务 undo/redo、内存解析和版本化 patch | **部分实现**：真实编辑共享会话与版本化内存parse/patch；输入、保存、导航、退出屏障已接实际入口，R1/R2修复与入口切片待固定独审及原生验收；其余卡片来源、总预算/canonical仍待做 |
 | A2 | 磁盘 token、编码/BOM/换行、安全原子保存、外部冲突和保存期间编辑 | **部分实现**：原文件保存、独立 token lease、安全 SaveAs 副本、F4–F6恢复/权限/预算防线；保存前flush与受控退出已实现待独审，完整copy故障及原生矩阵仍待做，不能称完成 |
 | A3 | 一个 NS/HS 卡片拆 View/controller/patch/chart projection | NS Probability 首个有限纵切代码已实现；固定 SHA 待独审，Windows CI/原生未验，不代表全部 NS/HS 或完整 A 完成 |
-| A4 | 自定义列存储 adapter、受限 AST/求值，排序规则与调度分离 | 首子切片已实现待固定独审/CI：legacy adapter、纯有界 AST/编译/求值/依赖键；排序规则与调度仍待后续，保原排序/限流合同 |
+| A4 | 自定义列存储 adapter、受限 AST/求值，排序规则与调度分离 | storage/表达式首片代码CI阶段接受由协调者记录；后继纯规则/1024分块loader有限边界已实现待固定独审/新SHA CI，保原排序/限流合同，非完整M2/A验收 |
 | A5 | 现 Rust crate 内部隔离 domain error/paths/services 与 Tauri 适配 | 待做，保缓存/取消/去重和 HiViewer 安全 ACK |
 | A6 | 各阶段回归、候选 SHA、CI/原生验收与独立审查冻结 | 仅当前切片本地回归；完整方案未冻结 |
 
@@ -150,6 +150,16 @@ F5在写任何替换/恢复字节前，通过源安全描述符+protected DACL�
 改动前相关真实模块/配置/排序/架构基线 `40/40`。golden 由 base 完整原模块实际加载捕获，不以复制公式当 oracle；新增覆盖纯 compile/evaluate/keys、旧数据合法/损坏/无存储/getter 与 getItem 抛错、失败恢复、长度/token/嵌套边界、真实列配置窗口编辑→recognition→原 stateIo 保存/flush 的完整模块链与现 TablePane renderer/alias。另对 base 完整模块做固定 seed 的 12,000 输入差分（recognition/keys/text），不是代用实现。收敛定向 `49/49`；同一次最终自动发现完整 Node `428/428`（41 个文件，`--test-concurrency=1`），`tsc --noEmit` / 版本检查 / diff-check 通过。AST 自审确认两个页面 95 个非 import 顶层声明及 20 个移出的 storage/settings 声明均未改变；准确冻结 SHA 与远端结果在交接报告记录。
 
 **未交付**：排序比较规则与调度仍留原 `imageTableSort.ts` / TablePane，未改 missing-last、平手原序、1024 分块/单 active+latest pending、图片限流/缓存；canonical、A5、其他卡片与输入/DocumentSession/保存退出合同未动。真实 React DOM/StrictMode/WebView2、桌面视觉/安装/退出均未验，不能称 A4 全部、M2 或完整 A 通过；本地无 Cargo/frontend/Tauri build、新依赖或客户文件。
+
+## A4 后继有限片：排序规则 / loader 边界（2026-12-24）
+
+Orca 新后继隔离区/分支 `m2-a4-sort-boundary` / `diamond-cz/m2-a4-sort-boundary`，显式 base `42d6a6983f3acbd1ed421258f433f2c3ae4ec06b`（parent `8efefaec42ef80921036989c85770fa841b34fae`）；原 PR3 分支冻结未切换/重写。前片 8ef 业务独审与 42d6 fixture/准确 CI 接受由协调者通知，本 worker 不复查旧 run，也不拿旧绿验证本新候选。
+
+仅把完整原模块的 `parseImageSortNumber` / `sortImageRows` 与 `createImageTableSortLoader` 分别原样迁到 feature `sortRules.ts` / `sortLoader.ts`，TablePane 实际直接消费、旧模块为 facade。原 `i` / entries 引用 + metadata revision / source key 三层身份、展示 gate、missing-last/平手原 i、1024 分块、单 active + latest、单列 8N/方向复用不重读、取消不能 abort 已开始 invoke 均不改；未新建缓存/全局任务/权威或重写公式/UI。
+
+改前原相关基线 `49/49`。先完整原模块实际生成 59 个 parser case、64 组筛选/乱序 source-index dataset 与非有限/负零/极值 scalar golden，再新增完整 loader 的可控 Promise 与真实 TablePane initializer/effect依赖/gate、pick/current/heatmap滚动身份 scoped 适配测试。收敛定向 `64/64`，同一次最终自动发现完整 Node `443/443`（44 文件、`--test-concurrency=1`）、`tsc --noEmit` / 版本 / staged diff-check 通过；自审确认原三函数 AST、TablePane 83 个非import顶层声明与原四测试本体不变。固定 SHA 与远端结果见交棒报告；测试不等同完整 React DOM/StrictMode/WebView2 或实际大目录性能/内存测量。
+
+本片不修改 Rust/fixture、manifest/lock/YAML、旧 A3/M1/tool/main 或 PR3，未运行本地 Cargo/frontend/Tauri build。排序规则/调度的有限职责边界已形成候选，但其新 SHA 独审/CI/原生未满足前不称通过，不能以这两个有限 A4 切片宣称整个 TablePane、M2 或完整 A 完成；canonical、A5、其他卡片/保存副本故障等原余项保留。
 
 ## 下一切片顺序
 

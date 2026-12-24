@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-24：A4 后继有限片——保 source index 的排序规则 / loader 边界
+**亮点**：实际 TablePane 直接导入 feature `sortRules.ts` / `sortLoader.ts`，旧 `imageTableSort.ts` 仅 facade；纯 parser/comparator 无 import，loader 只注入现 readBatch、runtime 只依赖 parser。没有全局任务/cache/第二状态权威，原 loader 状态机和页面展示 gate 均原样。
+**痛点**：稳定排序的身份是当前 dataset 原 `i`，不是筛选后位置或路径；同路径新 entries/revision 和同显示列新公式不能借旧 snapshot 背书。方向属于显示，不是字段载入版本；把整个 sortState 放进读取 effect 会重新全表 IPC。仅测迁出函数不能证明页面仍注入同模块或保留门禁。
+**闭坑**：先加载完整原模块捕获 parser/排序 golden；可控 Promise 测完整 loader 的 1024 边界、active+latest、旧结果/旧错误、dataset/revision/source 更替、方向复用及8N预算。页面 scoped 测试由真实 import 解析绑定，执行原 initializer、effect及依赖数组、sortedRows callback/gate；不抄一份“正确版”effect，也不把 scoped 测试声称为整页 DOM/StrictMode 覆盖。编译前后 AST 自审只允许 import/type文档边界变化。
+**验证**：现成绝对路径 Node22、隔离区锁定 npm ci ignore-scripts，改前相关49/49；集中最终结果及固定SHA/远端CI见交棒报告。未本地 Cargo/frontend/Tauri build、未测原生性能/内存下降，未改公式/排序语义/Rust或复查旧42d6 run；新候选不能借旧绿，完整M2/A余项仍在。
+
 ### 2026-12-24：A4 首子切片——有界 AST 与旧列设置 adapter
 **亮点**：实际 TablePane / 独立列配置窗口直接接 `features/mtk/isp6s/imageTable/`；tokenizer、编译的 AST、依赖键和 lookup 求值分离，没有页面/store/IPC/localStorage runtime import 或第二缓存/持久化权威。legacy storage 只读 adapter 保留旧 key/schema/异常容错；真正保存继续走原 stateIo queue/host 迁移。旧模块仅薄重导出。
 **痛点**：旧 recognition/显示不是完全同一文法合同：abs/log2 的多参数 recognition 拒绝但历史渲染取首参；算术 dependency 在语法非法时仍词法收集，AEGain 特判与 raw key 又不受公式预算限制。不能为了统一 parser 顺手收紧旧数据。原长度为 trim/去等号后 256 UTF-16 单元、64 token，并非字节或新深度限额。

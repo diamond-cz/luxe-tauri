@@ -48,7 +48,8 @@ import { COLUMN_SETTINGS_CANCEL_EVENT, COLUMN_SETTINGS_PREVIEW_EVENT, COLUMN_SET
 import { readLegacyColumnMode } from "@/features/mtk/isp6s/imageTable/columnStorage";
 import { prepareColumnSettingsBootstrap } from "./columnSettingsBootstrap";
 import { columnSettingsPlacement } from "./columnSettingsPlacement";
-import { createImageTableSortLoader, sortImageRows, type ImageSortDirection, type ImageSortSnapshot } from "./imageTableSort";
+import { sortImageRows, type ImageSortDirection } from "@/features/mtk/isp6s/imageTable/sortRules";
+import { createImageTableSortLoader, type ImageSortSnapshot } from "@/features/mtk/isp6s/imageTable/sortLoader";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useIsp6sVisualStore } from "@/stores/isp6sVisualStore";
 import type { ScrollPosition } from "../workspaceSession";
