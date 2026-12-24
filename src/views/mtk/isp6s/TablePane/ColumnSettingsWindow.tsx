@@ -11,10 +11,11 @@ import { getIsp6sSchema } from "@/ipc/cppParser";
 import { flushStateNow, loadState, saveImageTableMode } from "@/ipc/stateIo";
 import type { ImageTableColorThresholds, ImageTableModeColumns, ImageTableScopeColumns } from "@/types/ipc";
 import type { ColumnSettingsSchema } from "./columnSettingsBootstrap";
-import { COLUMN_SETTINGS_CANCEL_EVENT, COLUMN_SETTINGS_PREVIEW_EVENT, COLUMN_SETTINGS_SAVED_EVENT, COLUMN_SETTINGS_SCOPE_EVENT, normalizeColumnMode, orderedSettingsRows, readLegacyColumnMode, stepThresholdDraft, type ColumnMode, type ColumnScope } from "./imageTableColumnSettings";
+import { COLUMN_SETTINGS_CANCEL_EVENT, COLUMN_SETTINGS_PREVIEW_EVENT, COLUMN_SETTINGS_SAVED_EVENT, COLUMN_SETTINGS_SCOPE_EVENT, normalizeColumnMode, orderedSettingsRows, stepThresholdDraft, type ColumnMode, type ColumnScope } from "@/features/mtk/isp6s/imageTable/columnSettings";
+import { readLegacyColumnMode } from "@/features/mtk/isp6s/imageTable/columnStorage";
 import { ColumnEditHistoryInput } from "./ColumnEditHistoryInput";
 import { rememberColumnEdit } from "./columnEditHistory";
-import { AE_GAIN_PAIR_SOURCE, recognizeImageColumnSource } from "./imageTableCustomColumns";
+import { AE_GAIN_PAIR_SOURCE, recognizeImageColumnSource } from "@/features/mtk/isp6s/imageTable/columnExpressions";
 import "./columnSettings.css";
 
 type EditableField = "label" | "source";

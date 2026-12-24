@@ -1,0 +1,2550 @@
+{
+  "base": "0947f22d586b7715dbea1a2fcda55cdb6fc819f2",
+  "provenance": "Captured by loading the complete original production modules before A4 changes, not a copied formula oracle.",
+  "values": {
+    "A": "8",
+    "B": "2",
+    "Zero": "0",
+    "Negative": "-2",
+    "Empty": "",
+    "Space": " ",
+    "Hex": "0x10",
+    "Exp": "1e2",
+    "Nan": "NaN",
+    "Inf": "Infinity",
+    "Text": "hello",
+    "Normal_old": "1024",
+    "Normal_new": "2048",
+    "BackTar_new": "512",
+    "FLinkTar_new": "4096",
+    "AE.TAG": "12.5"
+  },
+  "cases": [
+    {
+      "source": "",
+      "recognition": {
+        "recognized": false,
+        "reason": "请输入关键字或公式"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "请输入关键字或公式"
+      },
+      "keys": [],
+      "text": "-",
+      "calls": []
+    },
+    {
+      "source": " ",
+      "recognition": {
+        "recognized": false,
+        "reason": "请输入关键字或公式"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "请输入关键字或公式"
+      },
+      "keys": [],
+      "text": "-",
+      "calls": []
+    },
+    {
+      "source": "A",
+      "recognition": {
+        "recognized": true,
+        "source": "A",
+        "kind": "keyword",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "A",
+        "kind": "keyword",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "A"
+      ],
+      "text": "8",
+      "calls": [
+        "A"
+      ]
+    },
+    {
+      "source": " A ",
+      "recognition": {
+        "recognized": true,
+        "source": "A",
+        "kind": "keyword",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "A",
+        "kind": "keyword",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "A"
+      ],
+      "text": "8",
+      "calls": [
+        "A"
+      ]
+    },
+    {
+      "source": "Missing",
+      "recognition": {
+        "recognized": true,
+        "source": "Missing",
+        "kind": "keyword",
+        "unverifiedKeys": [
+          "Missing"
+        ]
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "Missing",
+        "kind": "keyword",
+        "unverifiedKeys": [
+          "Missing"
+        ]
+      },
+      "keys": [
+        "Missing"
+      ],
+      "text": "-",
+      "calls": [
+        "Missing"
+      ]
+    },
+    {
+      "source": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "recognition": {
+        "recognized": true,
+        "source": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "kind": "keyword",
+        "unverifiedKeys": [
+          "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        ]
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "kind": "keyword",
+        "unverifiedKeys": [
+          "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        ]
+      },
+      "keys": [
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      ],
+      "text": "-",
+      "calls": [
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      ]
+    },
+    {
+      "source": "8",
+      "recognition": {
+        "recognized": false,
+        "reason": "关键字只能包含字母、数字、下划线和点，且不能以数字开头"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "关键字只能包含字母、数字、下划线和点，且不能以数字开头"
+      },
+      "keys": [
+        "8"
+      ],
+      "text": "-",
+      "calls": [
+        "8"
+      ]
+    },
+    {
+      "source": "=8",
+      "recognition": {
+        "recognized": true,
+        "source": "=8",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=8",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [],
+      "text": "8",
+      "calls": []
+    },
+    {
+      "source": "=.5",
+      "recognition": {
+        "recognized": true,
+        "source": "=.5",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=.5",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [],
+      "text": "0.5",
+      "calls": []
+    },
+    {
+      "source": "=1.",
+      "recognition": {
+        "recognized": true,
+        "source": "=1.",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=1.",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [],
+      "text": "1",
+      "calls": []
+    },
+    {
+      "source": "=1e-3",
+      "recognition": {
+        "recognized": true,
+        "source": "=1e-3",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=1e-3",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [],
+      "text": "0.001",
+      "calls": []
+    },
+    {
+      "source": "=A+B*2",
+      "recognition": {
+        "recognized": true,
+        "source": "=A+B*2",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=A+B*2",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "A",
+        "B"
+      ],
+      "text": "12",
+      "calls": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "source": "=(A+B)/2",
+      "recognition": {
+        "recognized": true,
+        "source": "=(A+B)/2",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=(A+B)/2",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "A",
+        "B"
+      ],
+      "text": "5",
+      "calls": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "source": "=A-B-A",
+      "recognition": {
+        "recognized": true,
+        "source": "=A-B-A",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=A-B-A",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "A",
+        "B"
+      ],
+      "text": "-2",
+      "calls": [
+        "A",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "source": "=A/B/B",
+      "recognition": {
+        "recognized": true,
+        "source": "=A/B/B",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=A/B/B",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "A",
+        "B"
+      ],
+      "text": "2",
+      "calls": [
+        "A",
+        "B",
+        "B"
+      ]
+    },
+    {
+      "source": "=--A+-B",
+      "recognition": {
+        "recognized": true,
+        "source": "=--A+-B",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=--A+-B",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "A",
+        "B"
+      ],
+      "text": "6",
+      "calls": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "source": "=abs(Negative)",
+      "recognition": {
+        "recognized": true,
+        "source": "=abs(Negative)",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Negative"
+        ]
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=abs(Negative)",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Negative"
+        ]
+      },
+      "keys": [
+        "Negative"
+      ],
+      "text": "2",
+      "calls": [
+        "Negative"
+      ]
+    },
+    {
+      "source": "=ABS(Negative)",
+      "recognition": {
+        "recognized": true,
+        "source": "=ABS(Negative)",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Negative"
+        ]
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=ABS(Negative)",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Negative"
+        ]
+      },
+      "keys": [
+        "Negative"
+      ],
+      "text": "2",
+      "calls": [
+        "Negative"
+      ]
+    },
+    {
+      "source": "=log2(A/B)",
+      "recognition": {
+        "recognized": true,
+        "source": "=log2(A/B)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=log2(A/B)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "A",
+        "B"
+      ],
+      "text": "2",
+      "calls": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "source": "=min(B,A,Negative)",
+      "recognition": {
+        "recognized": true,
+        "source": "=min(B,A,Negative)",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Negative"
+        ]
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=min(B,A,Negative)",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Negative"
+        ]
+      },
+      "keys": [
+        "B",
+        "A",
+        "Negative"
+      ],
+      "text": "-2",
+      "calls": [
+        "B",
+        "A",
+        "Negative"
+      ]
+    },
+    {
+      "source": "=max(B,A,Negative)",
+      "recognition": {
+        "recognized": true,
+        "source": "=max(B,A,Negative)",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Negative"
+        ]
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=max(B,A,Negative)",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Negative"
+        ]
+      },
+      "keys": [
+        "B",
+        "A",
+        "Negative"
+      ],
+      "text": "8",
+      "calls": [
+        "B",
+        "A",
+        "Negative"
+      ]
+    },
+    {
+      "source": "=abs(A,B)",
+      "recognition": {
+        "recognized": false,
+        "reason": "abs 只接受一个参数"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "abs 只接受一个参数"
+      },
+      "keys": [
+        "A",
+        "B"
+      ],
+      "text": "8",
+      "calls": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "source": "=log2(A,B)",
+      "recognition": {
+        "recognized": false,
+        "reason": "log2 只接受一个参数"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "log2 只接受一个参数"
+      },
+      "keys": [
+        "A",
+        "B"
+      ],
+      "text": "3",
+      "calls": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "source": "=abs()",
+      "recognition": {
+        "recognized": false,
+        "reason": "无效的公式符号 )"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "无效的公式符号 )"
+      },
+      "keys": [],
+      "text": "-",
+      "calls": []
+    },
+    {
+      "source": "=min()",
+      "recognition": {
+        "recognized": false,
+        "reason": "无效的公式符号 )"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "无效的公式符号 )"
+      },
+      "keys": [],
+      "text": "-",
+      "calls": []
+    },
+    {
+      "source": "=min(A)",
+      "recognition": {
+        "recognized": true,
+        "source": "=min(A)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=min(A)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "A"
+      ],
+      "text": "8",
+      "calls": [
+        "A"
+      ]
+    },
+    {
+      "source": "=min(A,)",
+      "recognition": {
+        "recognized": false,
+        "reason": "无效的公式符号 )"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "无效的公式符号 )"
+      },
+      "keys": [
+        "A"
+      ],
+      "text": "-",
+      "calls": [
+        "A"
+      ]
+    },
+    {
+      "source": "=sqrt(A)",
+      "recognition": {
+        "recognized": false,
+        "reason": "不支持函数 sqrt"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "不支持函数 sqrt"
+      },
+      "keys": [
+        "A"
+      ],
+      "text": "-",
+      "calls": [
+        "A"
+      ]
+    },
+    {
+      "source": "=constructor(A)",
+      "recognition": {
+        "recognized": true,
+        "source": "=constructor(A)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=constructor(A)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "A"
+      ],
+      "text": "-",
+      "calls": [
+        "A"
+      ]
+    },
+    {
+      "source": "=toString(A)",
+      "recognition": {
+        "recognized": false,
+        "reason": "不支持函数 toString"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "不支持函数 toString"
+      },
+      "keys": [
+        "A"
+      ],
+      "text": "-",
+      "calls": [
+        "A"
+      ]
+    },
+    {
+      "source": "=__proto__(A)",
+      "recognition": {
+        "recognized": true,
+        "source": "=__proto__(A)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=__proto__(A)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "A"
+      ],
+      "text": "-",
+      "calls": [
+        "A"
+      ]
+    },
+    {
+      "source": "=A/Zero",
+      "recognition": {
+        "recognized": true,
+        "source": "=A/Zero",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Zero"
+        ]
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=A/Zero",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Zero"
+        ]
+      },
+      "keys": [
+        "A",
+        "Zero"
+      ],
+      "text": "-",
+      "calls": [
+        "A",
+        "Zero"
+      ]
+    },
+    {
+      "source": "=Zero/Zero",
+      "recognition": {
+        "recognized": true,
+        "source": "=Zero/Zero",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Zero"
+        ]
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=Zero/Zero",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Zero"
+        ]
+      },
+      "keys": [
+        "Zero"
+      ],
+      "text": "-",
+      "calls": [
+        "Zero",
+        "Zero"
+      ]
+    },
+    {
+      "source": "=-Zero",
+      "recognition": {
+        "recognized": true,
+        "source": "=-Zero",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Zero"
+        ]
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=-Zero",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Zero"
+        ]
+      },
+      "keys": [
+        "Zero"
+      ],
+      "text": "0",
+      "calls": [
+        "Zero"
+      ]
+    },
+    {
+      "source": "=-0.0000001",
+      "recognition": {
+        "recognized": true,
+        "source": "=-0.0000001",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=-0.0000001",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [],
+      "text": "0",
+      "calls": []
+    },
+    {
+      "source": "=0.0000005",
+      "recognition": {
+        "recognized": true,
+        "source": "=0.0000005",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=0.0000005",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [],
+      "text": "0",
+      "calls": []
+    },
+    {
+      "source": "=-0.0000005",
+      "recognition": {
+        "recognized": true,
+        "source": "=-0.0000005",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=-0.0000005",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [],
+      "text": "0",
+      "calls": []
+    },
+    {
+      "source": "=1.2345675",
+      "recognition": {
+        "recognized": true,
+        "source": "=1.2345675",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=1.2345675",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [],
+      "text": "1.234568",
+      "calls": []
+    },
+    {
+      "source": "=1.2345685",
+      "recognition": {
+        "recognized": true,
+        "source": "=1.2345685",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=1.2345685",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [],
+      "text": "1.234568",
+      "calls": []
+    },
+    {
+      "source": "=1e21",
+      "recognition": {
+        "recognized": true,
+        "source": "=1e21",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=1e21",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [],
+      "text": "1e+21",
+      "calls": []
+    },
+    {
+      "source": "=1e308*10",
+      "recognition": {
+        "recognized": true,
+        "source": "=1e308*10",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=1e308*10",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [],
+      "text": "-",
+      "calls": []
+    },
+    {
+      "source": "=1e309",
+      "recognition": {
+        "recognized": true,
+        "source": "=1e309",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=1e309",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [],
+      "text": "-",
+      "calls": []
+    },
+    {
+      "source": "=1e309/1e309",
+      "recognition": {
+        "recognized": true,
+        "source": "=1e309/1e309",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=1e309/1e309",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [],
+      "text": "-",
+      "calls": []
+    },
+    {
+      "source": "=min(1e309,A)",
+      "recognition": {
+        "recognized": true,
+        "source": "=min(1e309,A)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=min(1e309,A)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "A"
+      ],
+      "text": "8",
+      "calls": [
+        "A"
+      ]
+    },
+    {
+      "source": "=max(-1e309,A)",
+      "recognition": {
+        "recognized": true,
+        "source": "=max(-1e309,A)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=max(-1e309,A)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "A"
+      ],
+      "text": "8",
+      "calls": [
+        "A"
+      ]
+    },
+    {
+      "source": "=log2(-1)",
+      "recognition": {
+        "recognized": true,
+        "source": "=log2(-1)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=log2(-1)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [],
+      "text": "-",
+      "calls": []
+    },
+    {
+      "source": "=log2(Zero)",
+      "recognition": {
+        "recognized": true,
+        "source": "=log2(Zero)",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Zero"
+        ]
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=log2(Zero)",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Zero"
+        ]
+      },
+      "keys": [
+        "Zero"
+      ],
+      "text": "-",
+      "calls": [
+        "Zero"
+      ]
+    },
+    {
+      "source": "=Nan",
+      "recognition": {
+        "recognized": true,
+        "source": "=Nan",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Nan"
+        ]
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=Nan",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Nan"
+        ]
+      },
+      "keys": [
+        "Nan"
+      ],
+      "text": "-",
+      "calls": [
+        "Nan"
+      ]
+    },
+    {
+      "source": "=Inf",
+      "recognition": {
+        "recognized": true,
+        "source": "=Inf",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Inf"
+        ]
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=Inf",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Inf"
+        ]
+      },
+      "keys": [
+        "Inf"
+      ],
+      "text": "-",
+      "calls": [
+        "Inf"
+      ]
+    },
+    {
+      "source": "=Empty+Space",
+      "recognition": {
+        "recognized": true,
+        "source": "=Empty+Space",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Empty",
+          "Space"
+        ]
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=Empty+Space",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Empty",
+          "Space"
+        ]
+      },
+      "keys": [
+        "Empty",
+        "Space"
+      ],
+      "text": "0",
+      "calls": [
+        "Empty",
+        "Space"
+      ]
+    },
+    {
+      "source": "=Hex+Exp",
+      "recognition": {
+        "recognized": true,
+        "source": "=Hex+Exp",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Hex",
+          "Exp"
+        ]
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=Hex+Exp",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Hex",
+          "Exp"
+        ]
+      },
+      "keys": [
+        "Hex",
+        "Exp"
+      ],
+      "text": "116",
+      "calls": [
+        "Hex",
+        "Exp"
+      ]
+    },
+    {
+      "source": "=Text",
+      "recognition": {
+        "recognized": true,
+        "source": "=Text",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Text"
+        ]
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=Text",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Text"
+        ]
+      },
+      "keys": [
+        "Text"
+      ],
+      "text": "-",
+      "calls": [
+        "Text"
+      ]
+    },
+    {
+      "source": "=Missing+A",
+      "recognition": {
+        "recognized": true,
+        "source": "=Missing+A",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Missing"
+        ]
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=Missing+A",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Missing"
+        ]
+      },
+      "keys": [
+        "Missing",
+        "A"
+      ],
+      "text": "-",
+      "calls": [
+        "Missing"
+      ]
+    },
+    {
+      "source": "=AE.TAG+A",
+      "recognition": {
+        "recognized": true,
+        "source": "=AE.TAG+A",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "AE.TAG"
+        ]
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=AE.TAG+A",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "AE.TAG"
+        ]
+      },
+      "keys": [
+        "AE.TAG",
+        "A"
+      ],
+      "text": "20.5",
+      "calls": [
+        "AE.TAG",
+        "A"
+      ]
+    },
+    {
+      "source": "=A+",
+      "recognition": {
+        "recognized": false,
+        "reason": "公式缺少操作数"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "公式缺少操作数"
+      },
+      "keys": [
+        "A"
+      ],
+      "text": "-",
+      "calls": [
+        "A"
+      ]
+    },
+    {
+      "source": "=A B",
+      "recognition": {
+        "recognized": false,
+        "reason": "公式末尾存在无效内容 B"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "公式末尾存在无效内容 B"
+      },
+      "keys": [
+        "A",
+        "B"
+      ],
+      "text": "-",
+      "calls": [
+        "A"
+      ]
+    },
+    {
+      "source": "=A;alert(1)",
+      "recognition": {
+        "recognized": false,
+        "reason": "invalid formula"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "invalid formula"
+      },
+      "keys": [],
+      "text": "-",
+      "calls": []
+    },
+    {
+      "source": "=A**B",
+      "recognition": {
+        "recognized": false,
+        "reason": "无效的公式符号 *"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "无效的公式符号 *"
+      },
+      "keys": [
+        "A",
+        "B"
+      ],
+      "text": "-",
+      "calls": [
+        "A"
+      ]
+    },
+    {
+      "source": "=A%",
+      "recognition": {
+        "recognized": false,
+        "reason": "invalid formula"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "invalid formula"
+      },
+      "keys": [],
+      "text": "-",
+      "calls": []
+    },
+    {
+      "source": "=(A",
+      "recognition": {
+        "recognized": false,
+        "reason": "括号未闭合"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "括号未闭合"
+      },
+      "keys": [
+        "A"
+      ],
+      "text": "-",
+      "calls": [
+        "A"
+      ]
+    },
+    {
+      "source": "=A)",
+      "recognition": {
+        "recognized": false,
+        "reason": "公式末尾存在无效内容 )"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "公式末尾存在无效内容 )"
+      },
+      "keys": [
+        "A"
+      ],
+      "text": "-",
+      "calls": [
+        "A"
+      ]
+    },
+    {
+      "source": "=A,B",
+      "recognition": {
+        "recognized": false,
+        "reason": "公式末尾存在无效内容 ,"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "公式末尾存在无效内容 ,"
+      },
+      "keys": [
+        "A",
+        "B"
+      ],
+      "text": "-",
+      "calls": [
+        "A"
+      ]
+    },
+    {
+      "source": "=A(2)",
+      "recognition": {
+        "recognized": false,
+        "reason": "不支持函数 A"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "不支持函数 A"
+      },
+      "keys": [],
+      "text": "-",
+      "calls": []
+    },
+    {
+      "source": "=join(A,B,A)",
+      "recognition": {
+        "recognized": true,
+        "source": "=join(A,B,A)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=join(A,B,A)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "A",
+        "B"
+      ],
+      "text": "8, 2, 8",
+      "calls": [
+        "A",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "source": "=JOIN(A,B)",
+      "recognition": {
+        "recognized": true,
+        "source": "=JOIN(A,B)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=JOIN(A,B)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "A",
+        "B"
+      ],
+      "text": "8, 2",
+      "calls": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "source": "=list(A,Missing,B)",
+      "recognition": {
+        "recognized": true,
+        "source": "=list(A,Missing,B)",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Missing"
+        ]
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=list(A,Missing,B)",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Missing"
+        ]
+      },
+      "keys": [
+        "A",
+        "Missing",
+        "B"
+      ],
+      "text": "[8, -, 2]",
+      "calls": [
+        "A",
+        "Missing",
+        "B"
+      ]
+    },
+    {
+      "source": "=join(A,\"|\",B)",
+      "recognition": {
+        "recognized": true,
+        "source": "=join(A,\"|\",B)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=join(A,\"|\",B)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "A",
+        "B"
+      ],
+      "text": "8|2",
+      "calls": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "source": "=join(A,“|”,B)",
+      "recognition": {
+        "recognized": true,
+        "source": "=join(A,“|”,B)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=join(A,“|”,B)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "A",
+        "B"
+      ],
+      "text": "8|2",
+      "calls": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "source": "=join(A,\"\\n\",B)",
+      "recognition": {
+        "recognized": true,
+        "source": "=join(A,\"\\n\",B)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=join(A,\"\\n\",B)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "A",
+        "B"
+      ],
+      "text": "8\n2",
+      "calls": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "source": "=join(A,\"\\u4e2d\",Text)",
+      "recognition": {
+        "recognized": true,
+        "source": "=join(A,\"\\u4e2d\",Text)",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Text"
+        ]
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=join(A,\"\\u4e2d\",Text)",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Text"
+        ]
+      },
+      "keys": [
+        "A",
+        "Text"
+      ],
+      "text": "8中hello",
+      "calls": [
+        "A",
+        "Text"
+      ]
+    },
+    {
+      "source": "=join(A,\"\\q\",B)",
+      "recognition": {
+        "recognized": false,
+        "reason": "Bad escaped character in JSON at position 2 (line 1 column 3)"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "Bad escaped character in JSON at position 2 (line 1 column 3)"
+      },
+      "keys": [],
+      "text": "-",
+      "calls": []
+    },
+    {
+      "source": "=join(A,\"\")",
+      "recognition": {
+        "recognized": true,
+        "source": "=join(A,\"\")",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=join(A,\"\")",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "A"
+      ],
+      "text": "8",
+      "calls": [
+        "A"
+      ]
+    },
+    {
+      "source": "=join(\"text\",A)",
+      "recognition": {
+        "recognized": true,
+        "source": "=join(\"text\",A)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=join(\"text\",A)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "A"
+      ],
+      "text": "text8",
+      "calls": [
+        "A"
+      ]
+    },
+    {
+      "source": "=join(\"text\")",
+      "recognition": {
+        "recognized": false,
+        "reason": "join requires one or more TOML fields"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "join requires one or more TOML fields"
+      },
+      "keys": [],
+      "text": "-",
+      "calls": []
+    },
+    {
+      "source": "=list(A,\"text\")",
+      "recognition": {
+        "recognized": false,
+        "reason": "list accepts TOML fields, and nested join/list functions"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "list accepts TOML fields, and nested join/list functions"
+      },
+      "keys": [],
+      "text": "-",
+      "calls": []
+    },
+    {
+      "source": "=join(A,)",
+      "recognition": {
+        "recognized": false,
+        "reason": "join does not allow a trailing comma"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "join does not allow a trailing comma"
+      },
+      "keys": [],
+      "text": "-",
+      "calls": []
+    },
+    {
+      "source": "=join(A,,B)",
+      "recognition": {
+        "recognized": false,
+        "reason": "join accepts TOML fields, quoted text, and nested join/list functions"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "join accepts TOML fields, quoted text, and nested join/list functions"
+      },
+      "keys": [],
+      "text": "-",
+      "calls": []
+    },
+    {
+      "source": "=list()",
+      "recognition": {
+        "recognized": false,
+        "reason": "list requires one or more TOML fields"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "list requires one or more TOML fields"
+      },
+      "keys": [],
+      "text": "-",
+      "calls": []
+    },
+    {
+      "source": "=list(join(A,\"|\",B),A,list(B,A))",
+      "recognition": {
+        "recognized": true,
+        "source": "=list(join(A,\"|\",B),A,list(B,A))",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=list(join(A,\"|\",B),A,list(B,A))",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "A",
+        "B"
+      ],
+      "text": "[8|2, 8, [2, 8]]",
+      "calls": [
+        "A",
+        "B",
+        "A",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "source": "=join(A,\"-\",list(B,A))",
+      "recognition": {
+        "recognized": true,
+        "source": "=join(A,\"-\",list(B,A))",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=join(A,\"-\",list(B,A))",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "A",
+        "B"
+      ],
+      "text": "8-[2, 8]",
+      "calls": [
+        "A",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "source": "=list(join(Normal_old,\"|\",Normal_new),BackTar_new,FLinkTar_new)",
+      "recognition": {
+        "recognized": true,
+        "source": "=list(join(Normal_old,\"|\",Normal_new),BackTar_new,FLinkTar_new)",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Normal_old",
+          "Normal_new",
+          "BackTar_new",
+          "FLinkTar_new"
+        ]
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=list(join(Normal_old,\"|\",Normal_new),BackTar_new,FLinkTar_new)",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Normal_old",
+          "Normal_new",
+          "BackTar_new",
+          "FLinkTar_new"
+        ]
+      },
+      "keys": [
+        "Normal_old",
+        "Normal_new",
+        "BackTar_new",
+        "FLinkTar_new"
+      ],
+      "text": "[1024|2048, 512, 4096]",
+      "calls": [
+        "Normal_old",
+        "Normal_new",
+        "BackTar_new",
+        "FLinkTar_new"
+      ]
+    },
+    {
+      "source": "=list(A+B)",
+      "recognition": {
+        "recognized": false,
+        "reason": "list arguments must be comma-separated"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "list arguments must be comma-separated"
+      },
+      "keys": [],
+      "text": "-",
+      "calls": []
+    },
+    {
+      "source": "=join(A) + B",
+      "recognition": {
+        "recognized": false,
+        "reason": "unexpected content after function"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "unexpected content after function"
+      },
+      "keys": [],
+      "text": "-",
+      "calls": []
+    },
+    {
+      "source": "=join(A,abs(B))",
+      "recognition": {
+        "recognized": false,
+        "reason": "expected join or list function"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "expected join or list function"
+      },
+      "keys": [],
+      "text": "-",
+      "calls": []
+    },
+    {
+      "source": "join(A, \"|\", B)",
+      "recognition": {
+        "recognized": true,
+        "source": "=join(A, \"|\", B)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=join(A, \"|\", B)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "join(A, \"|\", B)"
+      ],
+      "text": "-",
+      "calls": [
+        "join(A, \"|\", B)"
+      ]
+    },
+    {
+      "source": "log2(A / B)",
+      "recognition": {
+        "recognized": true,
+        "source": "=log2(A / B)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=log2(A / B)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "log2(A / B)"
+      ],
+      "text": "-",
+      "calls": [
+        "log2(A / B)"
+      ]
+    },
+    {
+      "source": "BAD KEY",
+      "recognition": {
+        "recognized": false,
+        "reason": "公式末尾存在无效内容 KEY"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "公式末尾存在无效内容 KEY"
+      },
+      "keys": [
+        "BAD KEY"
+      ],
+      "text": "-",
+      "calls": [
+        "BAD KEY"
+      ]
+    },
+    {
+      "source": "FLinkTar_old / BackTar_old(FLinkTar_new / BackTar_new)",
+      "recognition": {
+        "recognized": false,
+        "reason": "不支持函数 BackTar_old"
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=FLinkTar_old / BackTar_old(FLinkTar_new / BackTar_new)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "FLinkTar_old",
+        "BackTar_old",
+        "FLinkTar_new",
+        "BackTar_new"
+      ],
+      "text": "-",
+      "calls": [
+        "FLinkTar_old / BackTar_old(FLinkTar_new / BackTar_new)"
+      ]
+    },
+    {
+      "source": "=FLinkTar_old / BackTar_old(FLinkTar_new / BackTar_new)",
+      "recognition": {
+        "recognized": false,
+        "reason": "不支持函数 BackTar_old"
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=FLinkTar_old / BackTar_old(FLinkTar_new / BackTar_new)",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "FLinkTar_old",
+        "BackTar_old",
+        "FLinkTar_new",
+        "BackTar_new"
+      ],
+      "text": "-",
+      "calls": [
+        "FLinkTar_old"
+      ]
+    },
+    {
+      "source": "=A+Missing+A+B+Missing",
+      "recognition": {
+        "recognized": true,
+        "source": "=A+Missing+A+B+Missing",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Missing"
+        ]
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=A+Missing+A+B+Missing",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Missing"
+        ]
+      },
+      "keys": [
+        "A",
+        "Missing",
+        "B"
+      ],
+      "text": "-",
+      "calls": [
+        "A",
+        "Missing"
+      ]
+    },
+    {
+      "source": "=join(Missing,A,Missing,B)",
+      "recognition": {
+        "recognized": true,
+        "source": "=join(Missing,A,Missing,B)",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Missing"
+        ]
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=join(Missing,A,Missing,B)",
+        "kind": "formula",
+        "unverifiedKeys": [
+          "Missing"
+        ]
+      },
+      "keys": [
+        "Missing",
+        "A",
+        "B"
+      ],
+      "text": "-, 8, -, 2",
+      "calls": [
+        "Missing",
+        "A",
+        "Missing",
+        "B"
+      ]
+    },
+    {
+      "source": "=A                                                                                                                                                                                                                                                               ",
+      "recognition": {
+        "recognized": true,
+        "source": "=A",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=A",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "A"
+      ],
+      "text": "8",
+      "calls": [
+        "A"
+      ]
+    },
+    {
+      "source": "=A                                                                                                                                                                                                                                                                ",
+      "recognition": {
+        "recognized": true,
+        "source": "=A",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=A",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "A"
+      ],
+      "text": "8",
+      "calls": [
+        "A"
+      ]
+    },
+    {
+      "source": "=(((((((((((((((((((((((((((((((A)))))))))))))))))))))))))))))))",
+      "recognition": {
+        "recognized": true,
+        "source": "=(((((((((((((((((((((((((((((((A)))))))))))))))))))))))))))))))",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=(((((((((((((((((((((((((((((((A)))))))))))))))))))))))))))))))",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "A"
+      ],
+      "text": "8",
+      "calls": [
+        "A"
+      ]
+    },
+    {
+      "source": "=((((((((((((((((((((((((((((((((A))))))))))))))))))))))))))))))))",
+      "recognition": {
+        "recognized": false,
+        "reason": "invalid formula"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "invalid formula"
+      },
+      "keys": [],
+      "text": "-",
+      "calls": []
+    },
+    {
+      "source": "=---------------------------------------------------------------A",
+      "recognition": {
+        "recognized": true,
+        "source": "=---------------------------------------------------------------A",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "aeGainRecognition": {
+        "recognized": true,
+        "source": "=---------------------------------------------------------------A",
+        "kind": "formula",
+        "unverifiedKeys": []
+      },
+      "keys": [
+        "A"
+      ],
+      "text": "-8",
+      "calls": [
+        "A"
+      ]
+    },
+    {
+      "source": "=----------------------------------------------------------------A",
+      "recognition": {
+        "recognized": false,
+        "reason": "invalid formula"
+      },
+      "aeGainRecognition": {
+        "recognized": false,
+        "reason": "invalid formula"
+      },
+      "keys": [],
+      "text": "-",
+      "calls": []
+    }
+  ],
+  "storage": [
+    {
+      "raw": null,
+      "overrides": {},
+      "custom": [],
+      "legacy": {
+        "all": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {},
+          "widths": {},
+          "custom": []
+        },
+        "face": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {},
+          "widths": {},
+          "custom": []
+        },
+        "normal": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {},
+          "widths": {},
+          "custom": []
+        },
+        "color_thresholds": {
+          "ae_gain": 0.05,
+          "ev": 0.005,
+          "delta": 5
+        }
+      }
+    },
+    {
+      "raw": "{",
+      "overrides": {},
+      "custom": [],
+      "legacy": {
+        "all": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {},
+          "widths": {},
+          "custom": []
+        },
+        "face": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {},
+          "widths": {},
+          "custom": []
+        },
+        "normal": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {},
+          "widths": {},
+          "custom": []
+        },
+        "color_thresholds": {
+          "ae_gain": 0.05,
+          "ev": 0.005,
+          "delta": 5
+        }
+      }
+    },
+    {
+      "raw": "null",
+      "overrides": {},
+      "custom": [],
+      "legacy": {
+        "all": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {},
+          "widths": {},
+          "custom": []
+        },
+        "face": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {},
+          "widths": {},
+          "custom": []
+        },
+        "normal": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {},
+          "widths": {},
+          "custom": []
+        },
+        "color_thresholds": {
+          "ae_gain": 0.05,
+          "ev": 0.005,
+          "delta": 5
+        }
+      }
+    },
+    {
+      "raw": "false",
+      "overrides": {},
+      "custom": [],
+      "legacy": {
+        "all": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {},
+          "widths": {},
+          "custom": []
+        },
+        "face": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {},
+          "widths": {},
+          "custom": []
+        },
+        "normal": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {},
+          "widths": {},
+          "custom": []
+        },
+        "color_thresholds": {
+          "ae_gain": 0.05,
+          "ev": 0.005,
+          "delta": 5
+        }
+      }
+    },
+    {
+      "raw": "4",
+      "overrides": {},
+      "custom": [],
+      "legacy": {
+        "all": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {},
+          "widths": {},
+          "custom": []
+        },
+        "face": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {},
+          "widths": {},
+          "custom": []
+        },
+        "normal": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {},
+          "widths": {},
+          "custom": []
+        },
+        "color_thresholds": {
+          "ae_gain": 0.05,
+          "ev": 0.005,
+          "delta": 5
+        }
+      }
+    },
+    {
+      "raw": "\"text\"",
+      "overrides": {},
+      "custom": [],
+      "legacy": {
+        "all": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {},
+          "widths": {},
+          "custom": []
+        },
+        "face": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {},
+          "widths": {},
+          "custom": []
+        },
+        "normal": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {},
+          "widths": {},
+          "custom": []
+        },
+        "color_thresholds": {
+          "ae_gain": 0.05,
+          "ev": 0.005,
+          "delta": 5
+        }
+      }
+    },
+    {
+      "raw": "[]",
+      "overrides": {},
+      "custom": [],
+      "legacy": {
+        "all": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {},
+          "widths": {},
+          "custom": []
+        },
+        "face": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {},
+          "widths": {},
+          "custom": []
+        },
+        "normal": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {},
+          "widths": {},
+          "custom": []
+        },
+        "color_thresholds": {
+          "ae_gain": 0.05,
+          "ev": 0.005,
+          "delta": 5
+        }
+      }
+    },
+    {
+      "raw": "{}",
+      "overrides": {},
+      "custom": [],
+      "legacy": {
+        "all": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {},
+          "widths": {},
+          "custom": []
+        },
+        "face": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {},
+          "widths": {},
+          "custom": []
+        },
+        "normal": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {},
+          "widths": {},
+          "custom": []
+        },
+        "color_thresholds": {
+          "ae_gain": 0.05,
+          "ev": 0.005,
+          "delta": 5
+        }
+      }
+    },
+    {
+      "raw": "[null,3,{},{\"id\":\"a\",\"label\":\"All\",\"source\":\"=A+B\",\"scope\":\"all\",\"extra\":1},{\"id\":\"f\",\"label\":\"Face\",\"source\":\"A\",\"scope\":\"face\"},{\"id\":\"n\",\"label\":\"Normal\",\"source\":\"B\",\"scope\":\"normal\"},{\"id\":\"bad\",\"label\":\"Bad\",\"source\":4,\"scope\":\"all\"}]",
+      "overrides": {},
+      "custom": [
+        {
+          "id": "a",
+          "label": "All",
+          "source": "=A+B",
+          "scope": "all",
+          "extra": 1
+        },
+        {
+          "id": "f",
+          "label": "Face",
+          "source": "A",
+          "scope": "face"
+        },
+        {
+          "id": "n",
+          "label": "Normal",
+          "source": "B",
+          "scope": "normal"
+        }
+      ],
+      "legacy": {
+        "all": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {},
+          "widths": {},
+          "custom": [
+            {
+              "id": "a",
+              "label": "All",
+              "source": "=A+B",
+              "scope": "all",
+              "extra": 1
+            }
+          ]
+        },
+        "face": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {},
+          "widths": {},
+          "custom": [
+            {
+              "id": "f",
+              "label": "Face",
+              "source": "A",
+              "scope": "face"
+            }
+          ]
+        },
+        "normal": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {},
+          "widths": {},
+          "custom": [
+            {
+              "id": "n",
+              "label": "Normal",
+              "source": "B",
+              "scope": "normal"
+            }
+          ]
+        },
+        "color_thresholds": {
+          "ae_gain": 0.05,
+          "ev": 0.005,
+          "delta": 5
+        }
+      }
+    },
+    {
+      "raw": "{\"a\":{\"label\":\"A\",\"source\":\"=A+B\",\"extra\":\"x\"},\"bad\":{\"source\":3},\"empty\":{},\"array\":[],\"nil\":null,\"extra\":{\"other\":4}}",
+      "overrides": {
+        "a": {
+          "label": "A",
+          "source": "=A+B",
+          "extra": "x"
+        },
+        "empty": {},
+        "array": [],
+        "extra": {
+          "other": 4
+        }
+      },
+      "custom": [],
+      "legacy": {
+        "all": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {
+            "a": {
+              "label": "A",
+              "source": "=A+B",
+              "extra": "x"
+            },
+            "empty": {}
+          },
+          "widths": {},
+          "custom": []
+        },
+        "face": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {
+            "a": {
+              "label": "A",
+              "source": "=A+B",
+              "extra": "x"
+            },
+            "empty": {}
+          },
+          "widths": {},
+          "custom": []
+        },
+        "normal": {
+          "order": [],
+          "pinned": [],
+          "hidden": [],
+          "deleted": [],
+          "edits": {
+            "a": {
+              "label": "A",
+              "source": "=A+B",
+              "extra": "x"
+            },
+            "empty": {}
+          },
+          "widths": {},
+          "custom": []
+        },
+        "color_thresholds": {
+          "ae_gain": 0.05,
+          "ev": 0.005,
+          "delta": 5
+        }
+      }
+    }
+  ]
+}

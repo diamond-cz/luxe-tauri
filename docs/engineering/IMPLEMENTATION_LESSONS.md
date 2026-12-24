@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-24：A4 首子切片——有界 AST 与旧列设置 adapter
+**亮点**：实际 TablePane / 独立列配置窗口直接接 `features/mtk/isp6s/imageTable/`；tokenizer、编译的 AST、依赖键和 lookup 求值分离，没有页面/store/IPC/localStorage runtime import 或第二缓存/持久化权威。legacy storage 只读 adapter 保留旧 key/schema/异常容错；真正保存继续走原 stateIo queue/host 迁移。旧模块仅薄重导出。
+**痛点**：旧 recognition/显示不是完全同一文法合同：abs/log2 的多参数 recognition 拒绝但历史渲染取首参；算术 dependency 在语法非法时仍词法收集，AEGain 特判与 raw key 又不受公式预算限制。不能为了统一 parser 顺手收紧旧数据。原长度为 trim/去等号后 256 UTF-16 单元、64 token，并非字节或新深度限额。
+**闭坑**：改前实际加载完整模块捕获 golden，覆盖舍入/负零/非有限中间值、缺失、join/list/alias/首次去重及 legacy 异常/失败恢复；固定 seed 的 12,000 输入完整 base 模块差分，未复制公式当 oracle。AST 编译语法失败不调用原无意义的部分 lookup，显示仍 `-`；合法 AST 的 lookup 顺序/重复/缺失短路保持。完整列配置窗口真实 edit/recognition → 原 stateIo save/flush、TablePane 原 renderer 与 import 边界均有测试；不把所选 renderer 声称为整页 DOM 覆盖。
+**验证**：显式现成 Node v22.24.0，隔离区按锁 npm ci --ignore-scripts --no-audit --no-fund；原定向 40/40。集中全量/类型/版本与准确 SHA/CI 见交接报告；无本地 Cargo/frontend/Tauri build、新依赖/锁变更、客户文件或系统操作。排序规则/调度、canonical/A5 与原生桌面仍未交付，不称 A4 全完。
+
 ### 2026-12-24：A3 NS Probability 单卡纵切（代码候选，未独审/原生）
 **亮点**：生产 `ChartMapMode` 的 `nsProb` 已调用独立 `NsProbabilityCard.tsx` / `useNsProbabilityController.ts`；`nsProbabilityProjection.ts` 复用既有 AE 纯计算，输出数值概率/轴，不把 SVG/命中/视口塞入领域数据。共享数值格与样式只移出一份继续复用，未建第二 store/trait/依赖框架。
 **痛点**：旧卡以 `sourceDraftTextRef.current` 和局部 ordinal 替换全文，字段投影本身缺少 session/revision 来源；重复 token、旧异步结果与新 render 之间必须显式区分。原数值算法的 `100 * .14` 实为 `14.000000000000002`，一位显示可为 `-0.0`；等价提取不能按“更好看”改 golden 或舍入。

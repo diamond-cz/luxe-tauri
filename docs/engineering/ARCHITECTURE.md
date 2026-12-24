@@ -84,4 +84,18 @@ scripts/                                     开发/发布工具和历史测试
 
 测试新增完整模块加载的 projection golden，以及真实 View → controller → 输入 buffer → patch → store 事件链；平台 IPC、React 调度与帮助弹层展示为测试适配，不复制接受状态机。它们不等于真实 React DOM/StrictMode/WebView2 IME 或桌面视觉验收。
 
+## A4 首子切片：自定义列存储与表达式
+
+`TablePane.tsx` / `ColumnSettingsWindow.tsx` 直接消费 `features/mtk/isp6s/imageTable/`：
+
+- `columnExpressions.ts` 无任何 import、React/store/IPC/localStorage/页面依赖。tokenizer → 数字或 join/list AST → compile 与 evaluate、compiled dependency keys 分离；外层兼容函数保留原 recognition 文案与旧词法 dependency 行为。没有 JS 执行、文件/网络权限、全局 AST/result cache 或新语法。原 256 正文 code units / 64 tokens 预算不变，AST 深度由 token 自然约束，不额外收紧合法输入。
+- `columnStorage.ts` 只负责旧 localStorage key 读取、原 schema 筛选和按 all/face/normal 独立迁移 snapshot；两种模式 key、损坏/无存储/访问异常容错原样保留。旧 custom/override readers 也归此 adapter，但不是新的持久化权威。新设置保存仍从原 `src/ipc/stateIo.ts` 的 `saveImageTableMode → save_image_table_mode` 队列进入 host，继续传另一模式 legacy snapshot；不重写、删除旧 key。
+- `columnSettings.ts` 保留原纯 normalize/显示 scope、阈值/列顺序与事件合同，避免 storage adapter 反向依赖页面。旧 `imageTableCustomColumns.ts` / `imageTableColumnSettings.ts` 只是兼容重导出，不留第二实现。
+
+数据流：旧 storage 或 loadState → normalize/modeSettings → 列配置 recognition → 原 stateIo 保存/flush；TablePane 收集 source keys → 既有有界 metadata loader → 原 alias/TOML lookup → 纯 AST 求值/显示。AEGain、CWR/Normal/BackTar/FLinkTar alias 与内建 EV/delta 特判仍归原 TablePane，未把这些业务语义偷偷重写到表达式引擎。
+
+保留历史不对称：recognition 对 abs/log2 严格一参，但旧持久化公式渲染仍求全部参数后取首参；无效算术依赖仍用词法 token 收集；raw key 不强套公式预算。编译会先拒绝语法非法的公式而不调用部分 lookup（显示仍 `-`）；合法公式求值顺序/缺失短路不变。golden 来自 base 完整原模块，不复制公式 oracle。列配置窗口为完整模块事件/原 stateIo 队列测试；TablePane renderer 使用原声明及其依赖，另有真实 import 边界约束，仍不等于整页 React DOM 或桌面验收。
+
+排序规则/调度提取属于 A4 后续。当前排序器与其 missing-last、原索引平手、单数值数组、1024 行分块及取消/代次合同未改；本次不称 A4/M2/完整 A 关闭。
+
 不要为了表面目录整齐一次性完成剩余迁移。每一批都以类型检查、完整 Node 回归、适用的 CI/桌面验证和真实经验账本为交付边界。
