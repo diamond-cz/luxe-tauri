@@ -41,26 +41,39 @@ HiViewer 图片联动插件的功能边界、GitHub Actions 构建产物和手�
 
 Rust 测试在 GitHub Actions 中先运行前端构建生成 `dist/`，再执行 Cargo 测试。解析器外部 AE.cpp 样例通过 `LUXE_AE_CPP_FIXTURE` 指定；缺少外部样例时会跳过对应断言。
 
-### 手动清理临时编译文件
+### 统一清理构建产物与临时材料
 
-在项目根目录执行以下 PowerShell 命令，可清理 Rust/Tauri 编译产物、前端构建产物和 Rust 测试临时目录：
+在项目根目录执行统一脚本（只需 Node.js 和 Git，无需编译或安装额外清理工具）：
 
 ```powershell
-# 推荐方式：清理 src-tauri/target
-cargo clean --manifest-path .\src-tauri\Cargo.toml
+# 建议先预览，不删除任何文件
+npm run clean -- --dry-run
 
-# 或直接删除 Rust 编译目录
-Remove-Item -LiteralPath .\src-tauri\target -Recurse -Force -ErrorAction SilentlyContinue
+# 清理明确列出的构建目录
+npm run clean
 
-# 清理前端构建产物
-Remove-Item -LiteralPath .\dist -Recurse -Force -ErrorAction SilentlyContinue
-
-# 清理 Rust 测试生成的临时目录
-Get-ChildItem $env:TEMP -Directory -Filter "luxe-rust-test-*" -ErrorAction SilentlyContinue |
-  Remove-Item -Recurse -Force
+# 连同根目录 .tmp-* 历史验证材料一起清理：先预览，再执行
+npm run clean -- --all --dry-run
+npm run clean -- --all
 ```
 
-清理前请先停止 `tauri:dev`、`cargo`、`rustc` 等正在运行的进程。`node_modules` 是依赖目录，通常应保留；如果删除，需重新运行 `npm ci`。
+默认清理范围由 `scripts/clean.mjs` 的 `BUILD_DIRS` 集中维护：
+
+- `dist/`
+- `src-tauri/target/`
+- `target-codex/`、`src-tauri/target-codex/`
+- `plugins/luxe-image-sync/native/target/`
+- `plugins/luxe-image-sync/bin/`
+
+`--all` 额外包含**项目根目录**中名称为 `.tmp-*` 的目录；这些材料可能包含无法从 Git 恢复的截图、验证脚本、诊断记录及旧安装包，执行前请按需归档。普通 `.tmp-*` 文件及其他层级的同名目录不在额外扫描范围内。
+
+**安全边界：**
+
+- 清理根目录由脚本自身位置确定，不取当前工作目录、环境变量或用户传入路径；必须是名为 `luxe-tauri` 的项目及 Git 工作区根目录，Git 不可用或检查失败时停止。
+- 不依据 `.gitignore` 批量删除，不接受自定义清理路径，也不执行 `git clean`、Cargo 或构建命令；不会自动清理项目外的 `CARGO_TARGET_DIR`、系统 `%TEMP%` 或其他工作区。
+- 保留源码、锁文件、`node_modules/`、本地状态与配置、签名密钥、智能体配置，以及未列入白名单的目录（包括 `src-tauri/gen/`）。白名单及 `.tmp-*` 是可丢弃区，不要将唯一的图片、参数源码或个人文件放入其中。
+- 删除前检查**全部候选目录**；任一候选内含 Git 跟踪文件、受保护名称（如 `state.toml` 及备份、`.env*`、`.tauri-updater.*`、清单/锁文件、`.git` 或 `node_modules`），或目标、父级路径、内部子项存在符号链接/目录联接时，整个预检查失败，不开始删除。不会为了完成清理而绕过保护；请先将这些内容移出可丢弃区后重试。预览也执行相同检查，安全检查不通过时不是可直接执行的删除清单。
+- 清理前必须停止构建、测试、临时预览和使用产物的进程；脚本不自动终止进程。每个目录删除前再次检查，但文件系统检查与删除不是原子事务，不能抵御其他进程并发替换路径。文件占用、权限或中途变化会报错并返回非零退出码；先前已删除的产物不会回滚。
 
 ### 代码导航
 
