@@ -40,46 +40,50 @@ pub async fn parse_source_snapshot(
     session_id: u64,
     revision: u64,
     contents: String,
-) -> SourceSnapshotResponse {
+) -> AppResult<SourceSnapshotResponse> {
     // Reject oversize or busy requests before an await or a retained String queue.
     // The permit moves into the worker: dropping this IPC future cannot unlock it early.
     let permit = match SOURCE_SNAPSHOT_ADMISSION.try_admit(contents.len()) {
         Ok(permit) => permit,
         Err(AdmissionFailure::TooLarge) => {
-            return SourceSnapshotResponse::Error {
+            return Ok(SourceSnapshotResponse::Error {
                 code: "capacity".into(),
                 message: "source snapshot exceeds 16 MiB".into(),
-            }
+            })
         }
         Err(AdmissionFailure::Busy) => {
-            return SourceSnapshotResponse::Busy {
+            return Ok(SourceSnapshotResponse::Busy {
                 retry_after_ms: 120,
-            }
+            })
         }
     };
     let cache = Arc::clone(&state.cpp_parser);
-    match tauri::async_runtime::spawn_blocking(move || -> AppResult<SourceSnapshotResult> {
-        let _permit = permit;
-        let handle = cache.parse_snapshot(&document_id, contents)?;
-        Ok(SourceSnapshotResult {
-            document_id,
-            session_id,
-            revision,
-            handle,
+    let response =
+        match tauri::async_runtime::spawn_blocking(move || -> AppResult<SourceSnapshotResult> {
+            let _permit = permit;
+            let handle = cache.parse_snapshot(&document_id, contents)?;
+            Ok(SourceSnapshotResult {
+                document_id,
+                session_id,
+                revision,
+                handle,
+            })
         })
-    })
-    .await
-    {
-        Ok(Ok(value)) => SourceSnapshotResponse::Ok { value },
-        Ok(Err(error)) => SourceSnapshotResponse::Error {
-            code: "parse".into(),
-            message: error.to_string(),
-        },
-        Err(error) => SourceSnapshotResponse::Error {
-            code: "task".into(),
-            message: error.to_string(),
-        },
-    }
+        .await
+        {
+            Ok(Ok(value)) => SourceSnapshotResponse::Ok { value },
+            Ok(Err(error)) => SourceSnapshotResponse::Error {
+                code: "parse".into(),
+                message: error.to_string(),
+            },
+            Err(error) => SourceSnapshotResponse::Error {
+                code: "task".into(),
+                message: error.to_string(),
+            },
+        };
+    // Tauri requires Result for async commands borrowing State. Keep admission and
+    // worker failures inside the resolved DTO, not the transport rejection channel.
+    Ok(response)
 }
 
 #[tauri::command]
@@ -335,4 +339,45 @@ fn resolve_face_table_path(app: &AppHandle) -> AppResult<PathBuf> {
         return Ok(dev);
     }
     Err(AppError::NotFound("face_table.toml".into()))
+}
+
+#[cfg(test)]
+mod snapshot_response_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn snapshot_result_keeps_resolved_dto_shape() {
+        // Tauri serializes the value inside Ok, not Rust's Result envelope.
+        let responses = [
+            (
+                SourceSnapshotResponse::Busy {
+                    retry_after_ms: 120,
+                },
+                json!({"status":"busy", "retry_after_ms":120}),
+            ),
+            (
+                SourceSnapshotResponse::Error {
+                    code: "capacity".into(),
+                    message: "too large".into(),
+                },
+                json!({"status":"error", "code":"capacity", "message":"too large"}),
+            ),
+            (
+                SourceSnapshotResponse::Ok {
+                    value: SourceSnapshotResult {
+                        document_id: "doc".into(),
+                        session_id: 1,
+                        revision: 2,
+                        handle: "snapshot".into(),
+                    },
+                },
+                json!({"status":"ok", "value":{"document_id":"doc", "session_id":1, "revision":2, "handle":"snapshot"}}),
+            ),
+        ];
+        for (response, expected) in responses {
+            let result: AppResult<SourceSnapshotResponse> = Ok(response);
+            assert_eq!(serde_json::to_value(result.unwrap()).unwrap(), expected);
+        }
+    }
 }

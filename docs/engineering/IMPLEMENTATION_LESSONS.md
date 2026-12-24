@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-22：F10 CI闭坑——异步State命令的Result与结构化DTO分层
+**亮点**：`parse_source_snapshot`返回`AppResult<SourceSnapshotResponse>`满足Tauri异步State借用合同；busy/capacity/parse/task仍放在`Ok`内解析后的DTO，前端既有status解包和有限重试保持不变。
+**痛点**：876f369的Windows Validate 51051144956真实失败为E0277/E0597，Node340/340与build成功不能证明Rust命令宏可编译；不是环境故障，不直接rerun旧提交。
+**闭坑**：新增Rust resolved DTO序列化回归覆盖busy/capacity/ok身份，保留前端真实IPC适配测试；修复独立提交，不混入输入屏障WIP。准确新SHA的Rust编译及快照行为测试仍须CI。
+**验证**：显式现成Node22.24.0定向4/4、typecheck/version、受影响Rust rustfmt与diff-check通过；保留输入屏障WIP的完整工作树338/340，失败两项均为旧AST提取控件测试未注入WIP新增的useSourceInputBuffer，不能声称完整工作树全绿。独立修复SHA由CI验证，无本地Cargo、前端打包、原生桌面或客户参数验证。
+
 ### 2026-12-22：F10——服务端写前有界解析接纳与有限重试
 **亮点**：完整String到达command后、任何await前先验证16MiB上限并try_admit，无全正文Semaphore等待队列；全局仅一个accepted任务，permit移动到blocking worker，IPC future取消不提前释放。响应明确ok/busy/error，busy携120ms建议；前端每owner仍一active一latest pending，busy最多两次有界延迟重试，过期任务不重试/不覆盖新结果。
 **痛点**：原缓存32项/估算32MiB只限制已解析驻留，per-view限流不能防反复挂卸跨owner排队；在await acquire之前已接收正文需独立接纳治理。不能声称Tauri反序列化前就没有瞬时分配，本实现保证服务端不保留无限待处理正文。
