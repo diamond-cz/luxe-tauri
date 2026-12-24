@@ -27,7 +27,7 @@
 | A2 | 磁盘 token、编码/BOM/换行、安全原子保存、外部冲突和保存期间编辑 | **部分实现**：原文件保存、独立 token lease、安全 SaveAs 副本、F4–F6恢复/权限/预算防线；保存前flush与受控退出已实现待独审，完整copy故障及原生矩阵仍待做，不能称完成 |
 | A3 | 一个 NS/HS 卡片拆 View/controller/patch/chart projection | NS Probability 首个有限纵切代码已实现；固定 SHA 待独审，Windows CI/原生未验，不代表全部 NS/HS 或完整 A 完成 |
 | A4 | 自定义列存储 adapter、受限 AST/求值，排序规则与调度分离 | storage/表达式首片代码CI阶段接受由协调者记录；后继纯规则/1024分块loader有限边界已实现待固定独审/新SHA CI，保原排序/限流合同，非完整M2/A验收 |
-| A5 | 现 Rust crate 内部隔离 domain error/paths/services 与 Tauri 适配 | 待做，保缓存/取消/去重和 HiViewer 安全 ACK |
+| A5 | 现 Rust crate 内部隔离 domain error/paths/services 与 Tauri 适配 | HiViewer source容量/stale-sequence窄规则已提取候选，待固定独审/新SHA CI；error/paths/metadata必要余项未完，保缓存/取消/去重及安全ACK |
 | A6 | 各阶段回归、候选 SHA、CI/原生验收与独立审查冻结 | 仅当前切片本地回归；完整方案未冻结 |
 
 ## A1 首切片：唯一草稿归属
@@ -170,6 +170,14 @@ Orca后继区 `m2-c1-canonical-session`、分支 `diamond-cz/m2-c1-canonical-ses
 改前相关真实模块基线110/110；新增完整hook/store/typed文件服务gates与实际ImagePane binding、Rust TEMP路径/保护fixtures。原reader测试从“两个消费者必有两次磁盘read”的旧假设改为同一load，并保留其存活reader、最后退出、不同previous session、失败恢复、lease与旧finally门禁；新增resolve异步阶段用确定性microtask推进，不靠sleep/skip。收敛定向124/124；同一次最终自动发现全Node457/457（45文件、concurrency=1），tsc/version、适用Rust文件rustfmt与staged diff-check通过。准确候选SHA见交棒报告，本地没有Cargo/原生测试；lib.rs仅增加命令注册，不扩散其历史整文件格式。
 
 **不是全canonical完成**：只合并OS可证相同canonical路径，Windows不全量lowercase；实际case-sensitive目录、symlink/junction可用性按CI/原生证据逐项记。hardlink/file-ID等价与atomic replace拆链接语义未实现，不能猜相同内容即同文件，也不承诺所有hardlink保存；不可证明时不合并，已知分裂dirty拒冲突保两份历史。不存在源保原session/诊断、两进程仍独立、磁盘TOCTOU非CAS等边界保留。完整case/hardlink-canonical、A5 host、copy自身故障、其余卡片与M3原生/集成仍在原A范围。
+
+## A5 首有限候选：HiViewer source / sequence admission（2026-12-24）
+
+Orca后继区/分支 `m2-a5-sync-admission` / `diamond-cz/m2-a5-sync-admission`，显式base `9d8fc5075f9954f1c49a6851246e27ab888b95be`（parent392574...）；原PR5冻结。仅把原 `image_sync/mod.rs` 中source容量/stale-sequence决定原样提到同目录 `admission.rs`，纯层只读借用原connection Map，无Tauri/State/Channel/Tokio。Map与sequence推进、hub pending、emit/timeout/writer全留原owner；sequence仍先推进后reserve/emit，不改变busy/失败重试、accepted ACK或32源合同。protocol已有校验与command薄层不重拆。
+
+提取前相关Node基线37/37（前端/入口/架构），完整原host/协议与原hub fixture已保存用于静态对照；Rust原行为golden本地不能执行，未伪报Rust基线。新Node只做3项源边界核对，不是Rust解释器；Rust新增7项纯规则/协议golden和真实hub/oneshot生命周期回归，保原2项hub断言。收敛Node40/40；同一次最终自动发现完整Node464/464（46文件，concurrency=1）、tsc/version、适用rustfmt与staged diff-check通过；固定SHA及准确新CI另见交棒报告，无本地Cargo/前端Tauri构建或原生应用。
+
+A5本刀不扩展wire/IPC/权限/TOML/缓存/限流/取消，也不代表error/paths/metadata全部完成；完整canonical case/hardlink/file-ID/atomic replacement保存语义、copy自身partial及M3原范围保持。旧C1/P2独审和准确CI接受由协调者通知，本worker未查询旧run，不拿旧绿背书本新Rust候选。
 
 ## 下一切片顺序
 

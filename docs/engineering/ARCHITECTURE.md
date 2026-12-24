@@ -123,4 +123,16 @@ adopt前验证实际open返回canonical与resolve预期完全一致，再沿原c
 
 测试实际加载完整hook/store/typed IPC，以native-response gates驱动resolve/read/cancel/alias/预算/lease/parse/save链，并执行真实ImagePane binding effect；平台/React调度为适配，非完整DOM/StrictMode。Rust TEMP fixtures验证路径/metadata-only/原保存保护/删除replacement并尝试现权限symlink与当前目录case-policy，不改权限或cwd；不支持的symlink/相对跨卷/case-sensitive分支必须记未验，不能拿绿色test总数当该原生矩阵全覆盖。本地不Cargo，准确新SHA CI与独审结果另记。
 
+## A5 首有限片：HiViewer source / sequence 接纳规则
+
+`image_sync/protocol.rs` 原消息校验已无Tauri依赖（同文件仍有Tokio有界JSONL framing），`commands/image_sync_cmds.rs` 已是路径/主窗口/参数验证后的薄hub调用，二者不为目录整齐重拆。真正混合点在 `image_sync/mod.rs` 的connection-local source容量/stale sequence决定。
+
+新同目录私有 `admission.rs::selection_rejection` 仅借用现connection的 `&HashMap<String,u64>`，返回原 `too-many-sources` / `stale-sequence` / None；只依赖std，无Tauri/Channel/State/Tokio/全局状态或新协议校验。Map仍由原pipe connection唯一持有，32源上限仍由原host常量注入。有效接纳后的sequence插入也仍留host，且先推进再reserve/emit，receiver-busy/发送失败/timeout不会因此允许同sequence重试。
+
+mod原入口实际调用纯规则，其余整段生产host（framing、过滤luxe自身/非selection、pending/guard、emit、3秒等待、业务结果ACK、writer timeout）原文不变；ImageSyncHub仍是pending completion唯一owner。接纳通过不是accepted=true，只有实际应用completion决定accepted；late completion与guard取消合同不变，没有新状态机/effect/trait/executor/crate。
+
+原完整host生产源码与两个真实hub测试在提取前留静态snapshot，Node仅核实际接线/只读依赖及原文不变，不能当作Rust执行。新增Rust定值golden覆盖正常/重复旧乱序/32源第33拒绝/不额外校验，真实原hub/oneshot测试覆盖busy与取消、应用正负结果、timeout后旧完成不伤新delivery，原两hub测试保留；它们必须由准确新SHA CI编译运行，本地不Cargo，也没有宣称真实Tauri emit/HiViewer桌面已验。
+
+这只是A5的一个必要窄边界，不是domain error/AppPaths/metadata服务全部完成；已存在的DocumentFiles域服务、纯protocol校验/薄command不重复造权威，其他必要host边界、canonical完整case/hardlink/file-ID保存语义、copy故障与M3仍待后续。
+
 不要为了表面目录整齐一次性完成剩余迁移。每一批都以类型检查、完整 Node 回归、适用的 CI/桌面验证和真实经验账本为交付边界。

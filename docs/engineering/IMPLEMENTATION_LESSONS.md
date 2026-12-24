@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-24：A5首有限片——HiViewer只读source/sequence接纳规则
+**亮点**：只提真正混合的两分支到同目录 `admission.rs`，原connection保Map、原hub保pending，规则只借 `&HashMap`、无平台依赖或新权威。protocol校验已无Tauri、command已薄，不为迁移再拆一层；纯规则通过不伪装业务accepted ACK。
+**痛点**：原sequence是在reserve/emit之前推进；busy/发送失败/timeout以后同sequence仍旧，这是原可观察重试语义，提取时不能“修好”成失败回滚。只测纯返回值也不能证明host真实调用或原owner/timing未变。
+**闭坑**：提取前保存完整原host/协议和原hub tests；源边界回归把新call/import逆替换后与整段原生产host逐字比较，规则仅参数名/格式变化、只读依赖与原两hub断言不变也锁定。Rust新增定值golden及实际hub/oneshot的容量/取消/应用正负ACK/timeout late-completion，不抄第二状态机；post-admission snapshot测试不冒充真实Tauri emit。
+**验证**：原相关Node37/37，收敛Node40/40；它们含前端与静态边界而非Rust运行。最终集中检查/准确SHA和新CI见交棒报告，本地仅rustfmt，不Cargo/build/app/客户文件；Rust7项新回归待精确CI。A5 error/paths/metadata、完整canonical/hardlink、copy及M3余项不删、不称全A完成。
+
 ### 2026-12-24：C1-P2 fresh remount误判旧canonical记录（有限修复候选）
 **根因**：原guard把 `key === requested` 一律视为legacy raw split；当显示字符串本来恰等旧可信canonical A、fresh resolve已变B时，保留的A dirty会阻止B加载，而显示为A/./的同过程可通过。这是P2活性/声明路径不对称，不是已发生dirty丢失或误写的P1。
 **修复**：只在旧baseline仍精确绑定其自身key时，把它识别为保留的旧canonical文档而非新target的split证据；baseline指向当前target的任何异key记录照旧拒绝，requested同key但baseline缺失/不匹配自身key仍保守拒绝。mounted reimport拒retarget、open绑定比较、generation/previous与所有历史/lease/预算逻辑均不改，不引入新identity抽象或历史自动合并。
