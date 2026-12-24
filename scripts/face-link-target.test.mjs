@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import ts from 'typescript';
 import { loadSourceInputRuntime } from '../tests/helpers/source-input-runtime.mjs';
+import { sourceTransitionRuntime } from '../tests/helpers/source-transition-runtime.mjs';
 import { loadPureTsModule } from '../tests/helpers/load-pure-ts.mjs';
 
 const aeCalculations = await loadPureTsModule(new URL('../src/features/mtk/isp6s/ae/targetCalculations.ts', import.meta.url));
@@ -589,7 +590,7 @@ test('monospaced tooltip styling is opt-in and leaves ordinary tooltips unchange
   assert.match(ordinary.props.className, /text-\[11px\] leading-4/);
 });
 
-test('both parameter hyperlinks switch to parameter mapping with the exact path and draft token', () => {
+test('both parameter hyperlinks switch to parameter mapping with the exact path and draft token', async () => {
   const panePath = '../src/views/mtk/isp6s/ImagePane/ImagePane.tsx';
   const parsed = ts.createSourceFile(panePath, readFileSync(new URL(panePath, import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let handler;
@@ -598,7 +599,8 @@ test('both parameter hyperlinks switch to parameter mapping with the exact path 
     ts.forEachChild(node, visit);
   };
   visit(parsed); assert.ok(handler);
-  const events = [], globals = { activeFilePath: 'C:/tuning/AE.cpp', useCallback: callback => callback,
+  const events = [], globals = { runSourceNavigation: sourceTransitionRuntime().transitions.runSourceNavigation,
+    activeFilePath: 'C:/tuning/AE.cpp', useCallback: callback => callback,
     setSourceOverride: value => events.push(['selection', value]), onMode: value => events.push(['mode', value]) };
   const module = { exports: {} };
   const { outputText } = ts.transpileModule(`const ${handler.getText(parsed)}; module.exports = handleSourceJump;`, {
@@ -614,6 +616,7 @@ test('both parameter hyperlinks switch to parameter mapping with the exact path 
   assert.ok(links.every(link => link.props.as === 'button' && !link.props.disabled));
   assert.deepEqual(links.map(link => visibleText(link)), ['95', '8800'], 'the displayed coefficient itself is the jump control');
   links[0].props.onClick(); links[1].props.onClick();
+  for (let i = 0; i < 8; i++) await Promise.resolve();
   assert.deepEqual(events.filter(([kind]) => kind === 'mode'), [['mode', 'param_map'], ['mode', 'param_map']]);
   const selections = events.filter(([kind]) => kind === 'selection').map(([, value]) => value);
   assert.deepEqual(selections.map(value => value.spec), [

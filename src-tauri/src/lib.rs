@@ -125,6 +125,7 @@ pub fn run() {
             commands::close_cmds::hide_main_window,
             commands::close_cmds::show_main_window,
             commands::close_cmds::quit_app,
+            commands::close_cmds::restart_app,
             commands::fs_cmds::get_config_dir,
             commands::fs_cmds::open_path,
             commands::fs_cmds::open_url,

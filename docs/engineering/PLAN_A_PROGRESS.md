@@ -13,8 +13,8 @@
 | 阶段 | 范围 | 当前状态 |
 | --- | --- | --- |
 | A0 | 最新基线、规则、统一测试发现、既有重构确认 | 已核对；Node 22 基线 297/297，类型/版本检查通过 |
-| A1 | 主 WebView 唯一 DocumentSession、跨页草稿、revision、dirty、事务 undo/redo、内存解析和版本化 patch | **部分实现**：真实编辑共享会话；脏源码内存parse快照、事务UTF-8 patch与ParaCheckMode显式来源revision接入；其余卡片字段来源审计及输入/关闭屏障待做 |
-| A2 | 磁盘 token、编码/BOM/换行、安全原子保存、外部冲突和保存期间编辑 | **部分实现**：原文件保存、独立 token lease、安全 SaveAs 副本、F4–F6恢复/权限/预算防线；输入屏障、完整故障及原生矩阵待做，不能称完成 |
+| A1 | 主 WebView 唯一 DocumentSession、跨页草稿、revision、dirty、事务 undo/redo、内存解析和版本化 patch | **部分实现**：真实编辑共享会话与版本化内存parse/patch；输入、保存、导航、退出屏障已接实际入口，R1/R2修复与入口切片待固定独审及原生验收；其余卡片来源、总预算/canonical仍待做 |
+| A2 | 磁盘 token、编码/BOM/换行、安全原子保存、外部冲突和保存期间编辑 | **部分实现**：原文件保存、独立 token lease、安全 SaveAs 副本、F4–F6恢复/权限/预算防线；保存前flush与受控退出已实现待独审，完整copy故障及原生矩阵仍待做，不能称完成 |
 | A3 | 一个 NS/HS 卡片拆 View/controller/patch/chart projection | 待做，不改变数值结果和布局 |
 | A4 | 自定义列存储 adapter、受限 AST/求值，排序规则与调度分离 | 待做，保原排序/限流合同 |
 | A5 | 现 Rust crate 内部隔离 domain error/paths/services 与 Tauri 适配 | 待做，保缓存/取消/去重和 HiViewer 安全 ACK |
@@ -92,6 +92,23 @@ F5在写任何替换/恢复字节前，通过源安全描述符+protected DACL�
 实际入口审计：ImagePane给ChartMapMode/ToneChartMapMode的onSourceDraftTextChange、ParamMapMode的onDraftTextChange均接新hook；bcompare/Tone.cpp的SourceEditorBinding带onPatch供ParaCheckMode使用。其他卡片内部的字段映射/临时预览仍须在A3逐卡迁显式投影合同，不因公共adapter已接就称全部字段语义已独立验收。自由文本暂不引入rope/增量引擎，也不将完整session迁Rust。
 
 本地显式Node22类型/版本检查及336/336通过；真实hook模拟覆盖合并、旧解析release、传输失败后新版本恢复、真实字段事务/旧投影拒绝，纯模块覆盖批量全成全拒/中文emoji字节边界。新增Rust snapshot不依赖磁盘/精确release/预算测试等待本提交Windows CI；非实际React StrictMode、IME、桌面截图或完整大文档内存基准。
+
+## 当前输入生命周期切片（实现不等于已独立验收）
+
+基础98479d2不是完整屏障；2e37160首次控件接线原360通过，但独立审查另发现R1右键来源旁路与R2返回后capture微任务窗口，不能用原绿测试掩盖。R1固定`ba20edcfb6923bc9a744ecfbd7b30b23d29115ed`、R2固定`400adb1e11c7bdb3c94cf79da10464b83e2df7b4`分别修复，独审状态由审查者确认；本页不自批关闭。
+
+- Mtwv、通用数值、ParaCheck、Tone独立数值格和自由源码输入均登记瞬态buffer，不新建DocumentSession权威。首个未接受编辑固定其来源callback，Enter/blur/右键/保存共享严格boolean ACK；stale/非法/void拒绝保留input，Escape显式取消。Mtwv previous-value guard修正；Source compositionEnd只在真接受后清本地文本。
+- Save/SaveAs先全局IME预检再顺序flush，await返回后的真正snapshot/服务启动前同步核epoch+settled。新注册/新IME即使恢复settled也拒绝旧凭据。**多控件flush不是全批原子事务**：前一个接受、后一个非法会留下前一个accepted dirty/history，但不会写磁盘；没有全体数值预验证/回滚承诺。
+- undo/redo/restore只操作已接受事务；未提交/IME先拒绝并提示Enter/Escape。restore成功提示依赖实际boolean。Para Save不再先走pendingCommitRef直接commit，避免跳过hook错误本地化。
+- 实际MemoryRouter入口（Shell/Home/TitleBar/SideNav）及MTK ISP/tab/file、源mode/source jump、AE/Tone card tab走guard；不换router、不套useBlocker。未接受输入若不能安全flush则不导航。全局click capture防非法输入被卡片折叠卸载；标识的Save按钮仍交hook处理，不以capture挡掉真实flush。
+- external sync同步ACK先核输入settled，拒绝时在任何路由/selection变更前返回既有`local-selection`负ACK，不回声、不假报accepted。
+- close/shortcut/tray quit/restart与updater install均经受控前端入口。Rust tray只restore主窗口并emit请求，不再直接exit/restart；若前端不在线则failclosed。更新可先下载，但install前再次核文档屏障，不更换签名/代理或更新机制。
+- 退出drain所有观察到的文档写，失败也等待其他队列settle并保原恢复诊断；之后检查pending/input epoch、draft身份/revision、write epoch，再在异步放弃dirty确认和settings flush之后重复核验。任何期间新输入、新save或新draft都拒绝；SaveAs副本不清原dirty。确认是显式放弃退出，不是自动保存所有文档。
+- 最终host动作开始后main root临时inert防原生销毁间隙继续输入；IPC失败恢复交互，成功保持到退出。仅在正常主WebView中执行，不改变多实例、草稿权威或系统策略；强杀/断电仍非可阻止或持久恢复证明。
+
+本切片新增实际控件与入口事件/状态机测试，以及真实hook/store/patch/save链、微任务/写等待/确认/更新矩阵。测试mock仅原生IPC/对话框、React调度和展示，不复制接受状态机。固定候选SHA及准确CI见阶段报告，**原生React StrictMode、真实IME/焦点、tray/close/更新安装均未验收**；客户参数、合并/发布仍禁止，PR维持Draft。
+
+后续仍包含完整A预算/canonical、A3单卡、A4公式/排序、A5现crate内部host隔离、copy服务自身partial故障与A6完整冻结，不因本切片暗减。
 
 ## 下一切片顺序
 

@@ -129,6 +129,7 @@ export function ParaCheckMode({ filePath, schema, tomlData, sourceEditor, toneMo
           <Button
             appearance="subtle"
             size="small"
+            data-source-input-barrier
             aria-label={saving ? `正在保存 ${sourceName}` : `保存 ${sourceName} 修改`}
             title={saving ? `正在保存 ${sourceName}` : `保存 ${sourceName} 修改`}
             disabled={!dirty || !sourceEditor || saving}

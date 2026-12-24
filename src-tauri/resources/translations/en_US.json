@@ -1,4 +1,5 @@
 {
+  "document.confirm.discard_exit": "There are unsaved source changes. Quit or restart without saving them? Cancel to keep editing, or save the original documents first. Save As only saves a copy.",
   "document.error.input_pending": "Finish the current input and press Enter, or press Escape to cancel it, before continuing. Your input has been retained.",
   "document.error.parse_busy": "Source parsing is busy. Your draft is retained. Edit again or reopen this view after a moment to retry.",
   "document.error.target_open": "The Save As target is already open. Edit and save through that document, or choose a new filename.",

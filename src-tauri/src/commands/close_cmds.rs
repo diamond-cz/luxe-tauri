@@ -42,6 +42,12 @@ pub fn show_main_window(window: WebviewWindow) -> AppResult<()> {
 }
 
 #[tauri::command]
+pub fn restart_app(window: WebviewWindow) -> AppResult<()> {
+    crate::webview_lifecycle::request_restart(window.app_handle());
+    Ok(())
+}
+
+#[tauri::command]
 pub fn quit_app(window: WebviewWindow) -> AppResult<()> {
     window.app_handle().exit(0);
     Ok(())

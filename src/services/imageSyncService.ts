@@ -7,6 +7,7 @@ import type { IspId } from "@/features/mtk/model/isp";
 import type { ImageSyncMessage, ImageSyncResult } from "@/types/imageSync";
 import { findIndexedImage } from "./imageSyncMatching";
 import { createImageSyncReceiver } from "./imageSyncReceiver";
+import { sourceTransitionReady } from "./sourceTransitions";
 
 const localSelectionObservers = new Set<() => void>();
 
@@ -33,6 +34,9 @@ function applyRemoteSelection(message: ImageSyncMessage): ImageSyncResult {
   if (ambiguous) return { accepted: false, reason: "ambiguous-workspace" };
   if (!match) return { accepted: false, reason: "image-not-indexed" };
   const { imageDirKey, index } = match;
+  // Receiver ACK is synchronous: never mutate route/selection during unaccepted
+  // local input and then report accepted. Preserve the existing negative ACK kind.
+  if (!sourceTransitionReady()) return { accepted: false, reason: "local-selection" };
   const workspaceKey = routeToWorkspace(imageDirKey);
   if (!workspaceKey) return { accepted: false, reason: "image-not-indexed" };
   const image = useMtkStore.getState().imageDir[imageDirKey];

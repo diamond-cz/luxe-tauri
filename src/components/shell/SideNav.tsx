@@ -1,4 +1,5 @@
 import { NavLink } from "react-router-dom";
+import { useSourceNavigate } from "@/hooks/useSourceNavigate";
 import { FluentIcon, type LuxeIconName } from "@/components/icons/FluentIcon";
 import { HoverTooltip } from "@/components/common/HoverTooltip";
 import { useSettingsStore } from "@/stores/settingsStore";
@@ -55,10 +56,12 @@ export function SideNav() {
 }
 
 function NavButton({ to, icon, hint, badge = false }: NavButtonProps) {
+  const navigate = useSourceNavigate();
   return (
     <HoverTooltip content={hint} positioning="right-center" inline>
       <NavLink
         to={to}
+        onClick={(event) => { event.preventDefault(); navigate(to); }}
         aria-label={hint}
         className="relative flex h-10 w-10 items-center justify-center rounded-md transition-colors"
         style={({ isActive }) => ({

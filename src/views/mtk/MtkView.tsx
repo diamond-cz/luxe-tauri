@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { runSourceNavigation } from "@/services/sourceTransitions";
 
 import { parseCppFile } from "@/ipc/cppParser";
 import { isFile } from "@/ipc/shell";
@@ -81,10 +82,13 @@ export function MtkView() {
 
   const importCppPath = useCallback(async (path: string, targetIsp: IspId, targetTab: number | "CA-LTM") => {
     const importKey = `${targetIsp}|${targetTab}`;
-    const requestId = cppRequestIds.current[importKey] = (cppRequestIds.current[importKey] ?? 0) + 1;
-    restoredCppPaths.current[importKey] = path;
-    setCppPath(path, targetIsp, targetTab);
-    setImport(targetIsp, targetTab, { filePath: path, parsed: null, status: "parsing", message: null });
+    let requestId = 0;
+    if (!await runSourceNavigation(() => {
+      requestId = cppRequestIds.current[importKey] = (cppRequestIds.current[importKey] ?? 0) + 1;
+      restoredCppPaths.current[importKey] = path;
+      setCppPath(path, targetIsp, targetTab);
+      setImport(targetIsp, targetTab, { filePath: path, parsed: null, status: "parsing", message: null });
+    })) return;
     try {
       if (!(await isFile(path))) {
         if (requestId === cppRequestIds.current[importKey]) {
@@ -254,8 +258,8 @@ export function MtkView() {
         caLtmPath={caLtmImport?.filePath ?? null}
         pickerRatios={mtk.inner_splitter}
         onRegisterWorkspaceDividerAlign={registerWorkspaceDividerAlign}
-        onIspChange={(id) => setCurrentIsp(ISP_LIST.findIndex((i) => i.id === id))}
-        onTabChange={setCurrentTab}
+        onIspChange={(id) => { void runSourceNavigation(() => setCurrentIsp(ISP_LIST.findIndex((i) => i.id === id))); }}
+        onTabChange={(index) => { void runSourceNavigation(() => setCurrentTab(index)); }}
         onCppPathChange={onCppPathChange}
         onDebugParserPathChange={onDebugParserPathChange}
         onCaLtmPathChange={onCaLtmPathChange}

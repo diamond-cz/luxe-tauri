@@ -1,4 +1,5 @@
 {
+  "document.confirm.discard_exit": "存在未保存的源码修改。仍要放弃修改并退出或重启吗？取消可继续编辑，也可先保存原文档。另存为仅保存副本。",
   "document.error.input_pending": "请先完成当前输入并按 Enter 提交，或按 Escape 取消，再继续操作。当前输入已保留。",
   "document.error.parse_busy": "源码解析正忙，已保留当前编辑。请稍后再次编辑或重新进入该页面重试。",
   "document.error.target_open": "另存目标已在应用中打开，请切换到该文档编辑并保存，或选择新文件名。",

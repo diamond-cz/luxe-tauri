@@ -38,7 +38,7 @@ interface Props {
   onDraftTextChange: (text: string) => boolean;
   onSaveDraft: () => Promise<void>;
   onSaveDraftAs: (path: string) => Promise<void>;
-  onRestoreDraft: () => void;
+  onRestoreDraft: () => boolean;
   onUndoDraft: () => void;
   onRedoDraft: () => void;
   canUndoDraft: boolean;
@@ -214,7 +214,7 @@ export function ParamMapMode({
 
   const handleRestore = () => {
     if (!canRestore) return;
-    onRestoreDraft();
+    if (!onRestoreDraft()) return;
     setActionMessage("\u5df2\u6062\u590d\u5230\u7b2c\u4e00\u6b21\u5bfc\u5165\u72b6\u6001");
   };
 
@@ -286,6 +286,7 @@ export function ParamMapMode({
               appearance="subtle"
               icon={<Save24Regular />}
               disabled={!dirty || saving}
+              data-source-input-barrier
               onClick={handleSave}
               aria-label={"\u4fdd\u5b58\u5230\u539f\u59cb\u53c2\u6570\u6587\u4ef6"}
             />
@@ -306,6 +307,7 @@ export function ParamMapMode({
               appearance="subtle"
               icon={<ArrowDownload24Regular />}
               disabled={!draft || saving}
+              data-source-input-barrier
               onClick={handleSaveAs}
               aria-label={"\u53e6\u5b58\u4e3a\u65b0\u53c2\u6570\u6587\u4ef6"}
             />

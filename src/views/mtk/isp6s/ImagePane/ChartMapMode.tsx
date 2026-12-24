@@ -1,4 +1,5 @@
 import { useSourceInputBuffer } from "@/hooks/useSourceInputBuffer";
+import { runSourceNavigation } from "@/services/sourceTransitions";
 import {
   type HsTargetTermId,
   type NsTargetTermId,
@@ -872,8 +873,10 @@ export function ChartMapMode({
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
   );
   const setTab = useCallback((next: ChartTabId) => {
-    setTabState(next);
-    patchVis({ chart_map_tab: next });
+    void runSourceNavigation(() => {
+      setTabState(next);
+      patchVis({ chart_map_tab: next });
+    });
   }, [patchVis]);
 
   useEffect(() => {
@@ -13638,6 +13641,7 @@ function FaceTableSaveButton({
       style={{ ...groupSourceButtonStyle(Boolean(dirty && onSave)), opacity: dirty ? 1 : 0.45, position: "relative" }}
       disabled={!dirty || !onSave || saving}
       title={error ?? (dirty ? "保存表格修改" : "表格未修改")}
+      data-source-input-barrier
       aria-label={dirty ? "保存表格修改" : "表格未修改"}
       onClick={() => {
         if (!onSave) return;

@@ -1,4 +1,5 @@
 import { useSourceInputBuffer } from "@/hooks/useSourceInputBuffer";
+import { runSourceNavigation } from "@/services/sourceTransitions";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Code24Regular, DataHistogram24Regular, Save24Regular } from "@fluentui/react-icons";
 import { useTranslation } from "react-i18next";
@@ -357,7 +358,7 @@ export function ToneChartMapMode({
   const tab: ToneTab = TONE_TABS.find((item) => item === savedTab) ?? "LTM";
   const savedHeatmapModes = useIsp6sVisualStore((state) => state.visual.chart_face_heatmap_modes);
   const patchVisual = useIsp6sVisualStore((state) => state.patch);
-  const setTab = (next: ToneTab) => patchVisual({ tone_chart_map_tab: next });
+  const setTab = (next: ToneTab) => { void runSourceNavigation(() => patchVisual({ tone_chart_map_tab: next })); };
   const heatmapModes = Object.fromEntries(
     (["ratio", "target", "prob", "darkStrength", "brightStrength", "face"] as const).map((id) => {
       const saved = savedHeatmapModes?.[`ToneMap_${id}`];
@@ -633,6 +634,7 @@ function ToneLceTableHeader({ tableId, title, result, rows, controls }: {
     </div>
     <div className="flex shrink-0 items-center gap-1">
       <button type="button" className="relative flex h-7 w-7 items-center justify-center" disabled={!dirty || saving} title={saveError ?? (dirty ? "保存表格修改" : "表格未修改")}
+        data-source-input-barrier
         aria-label="保存表格修改" style={{ opacity: dirty ? 1 : 0.45, color: "var(--colorBrandForeground1)" }}
         onClick={() => { setSaving(true); setSaveError(null); void controls.onSaveSourceDraft().catch((reason) => setSaveError(String(reason))).finally(() => setSaving(false)); }}>
         <Save24Regular className="h-4 w-4" />{dirty && <span className="absolute -right-0.5 -top-1 text-sm" style={{ color: "var(--colorPaletteRedForeground1)" }}>*</span>}

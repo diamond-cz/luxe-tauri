@@ -1,4 +1,5 @@
 {
+  "document.confirm.discard_exit": "Kaynakta kaydedilmemiş değişiklikler var. Kaydetmeden çıkmak veya yeniden başlatmak istiyor musunuz? Düzenlemeye devam etmek için iptal edin veya önce özgün belgeleri kaydedin. Farklı Kaydet yalnızca bir kopyayı kaydeder.",
   "document.error.input_pending": "Devam etmeden önce girişi tamamlayıp Enter ile onaylayın veya Escape ile iptal edin. Girdiniz korunmuştur.",
   "document.error.parse_busy": "Kaynak ayrıştırma meşgul. Taslağınız korundu. Biraz sonra yeniden düzenleyin veya bu görünümü yeniden açın.",
   "document.error.target_open": "Farklı Kaydet hedefi zaten açık. O belgeyi düzenleyip kaydedin veya yeni bir dosya adı seçin.",

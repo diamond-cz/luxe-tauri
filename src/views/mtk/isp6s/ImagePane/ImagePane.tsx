@@ -8,6 +8,7 @@ import { type CardSourceSpec, type Isp6sSchemaRoot } from "@/ipc/cppParser";
 import { HoverTooltip } from "@/components/common/HoverTooltip";
 import { useIsp6sVisualStore } from "@/stores/isp6sVisualStore";
 import { useSourceDraft } from "@/hooks/useSourceDraft";
+import { runSourceNavigation } from "@/services/sourceTransitions";
 import { WorkspaceHideButton } from "@/views/mtk/isp6s/WorkspaceColumns";
 import { ChartMapMode, type ChartSourceJumpDetails } from "./ChartMapMode";
 import { ToneChartMapMode } from "./ToneChartMapMode";
@@ -166,33 +167,34 @@ export function ImagePane({
   void entry;
 
   const handleMode = (nextMode: PreviewMode) => {
-    if (nextMode === "param_map") {
-      setSourceOverride(undefined);
-    }
-    if (nextMode === "chart_map") {
-      setChartFocus(null);
-    }
-    onMode(nextMode);
+    void runSourceNavigation(() => {
+      if (nextMode === "param_map") setSourceOverride(undefined);
+      if (nextMode === "chart_map") setChartFocus(null);
+      onMode(nextMode);
+    });
   };
 
   const handleSourceJump = useCallback((label: string, spec: CardSourceSpec, details?: ChartSourceJumpDetails) => {
-    setSourceOverride({ label, spec, details, filePath: activeFilePath });
-    onMode("param_map");
+    void runSourceNavigation(() => {
+      setSourceOverride({ label, spec, details, filePath: activeFilePath });
+      onMode("param_map");
+    });
   }, [activeFilePath, onMode]);
 
   const handleToneSourceJump = useCallback((label: string, spec: CardSourceSpec, details?: ChartSourceJumpDetails) => {
-    setSourceOverride({ label, spec, details, filePath });
-    onMode("param_map");
+    void runSourceNavigation(() => {
+      setSourceOverride({ label, spec, details, filePath });
+      onMode("param_map");
+    });
   }, [filePath, onMode]);
 
   const handleBackToChart = useCallback((target?: ChartPreviewTarget) => {
-    if (target?.label) {
-      setChartFocus((current) => ({
-        label: target.label,
-        key: (current?.key ?? 0) + 1,
-      }));
-    }
-    onMode("chart_map");
+    void runSourceNavigation(() => {
+      if (target?.label) {
+        setChartFocus((current) => ({ label: target.label, key: (current?.key ?? 0) + 1 }));
+      }
+      onMode("chart_map");
+    });
   }, [onMode]);
 
   useEffect(() => {

@@ -1,4 +1,5 @@
 {
+  "document.confirm.discard_exit": "存在未儲存的原始碼修改。仍要放棄修改並結束或重新啟動嗎？取消可繼續編輯，也可先儲存原文件。另存新檔僅儲存副本。",
   "document.error.input_pending": "請先完成目前輸入並按 Enter 提交，或按 Escape 取消，再繼續操作。目前輸入已保留。",
   "document.error.parse_busy": "原始碼解析忙碌中，目前編輯已保留。請稍後再次編輯或重新進入此頁面重試。",
   "document.error.target_open": "另存目標已在應用程式中開啟，請切換至該文件編輯並儲存，或選擇新檔名。",

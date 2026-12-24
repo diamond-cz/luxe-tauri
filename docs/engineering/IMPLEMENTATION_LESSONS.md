@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-24：真实导航与受控退出入口屏障（待独审/原生验收）
+**亮点**：沿现MemoryRouter实际useNavigate调用方及SideNav链接守卫，不引入不支持的useBlocker或更换router；MTK ISP/tab/file、AE/Tone tab、source模式/跳转走同一输入屏障。external sync同步ACK入口在任何路由/选择mutation前拒绝未接受输入。Shell click capture保护非法输入不被折叠卸载，明确标识的实际Save按钮仍交各自hook flush，不能把按钮屏障变成无法保存。
+**痛点**：只在quit helper加检查覆盖不了Rust tray直接exit/restart；现tray只restore+emit，主WebView确认后才调用受控quit_app/restart_app。关闭、快捷键、tray、更新install接实际入口；下载完成不代表仍可安装，install前重新核屏障。
+**闭坑**：退出先flush、drain所有观察到的文档写，再核input epoch/pending、不可变draft身份和write epoch；异步dirty放弃确认/settings flush后再核，任何新输入（即使恢复clean）、新save或revision变更均拒绝。SaveAs副本不清原dirty。最终host动作开始令主root inert，成功后保持到退出，IPC失败恢复交互；不自动保存/丢历史或删除恢复副本。写drain失败先等待其他队列settle，再保留原恢复诊断拒绝退出。
+**验证**：新增真实入口矩阵覆盖MemoryRouter调用/SideNav、ISP/tab/file、mode/source/card tab、external sync、close/shortcut/tray quit/restart、真实updater、异步确认/settings/写等待窗口及最终host失败恢复；Rust tray无直接exit/restart静态断言、close_cmds rustfmt通过。固定SHA WindowsCI、原生窗口/IME/updater与独立审查另报，不能从Node绿推断完整A完成。
+
 ### 2026-12-24：独立审查 R2——flush 凭据在 snapshot/IPC 前同步复验
 **亮点**：保存flush记录input epoch；await返回后立即同步检查epoch与全体settled，再捕获snapshot。原文件/副本实际IPC开始前再次检查；SaveAs准备目标期间新输入阻止copy且finally释放目标lease。
 **痛点**：2e37160只在flush函数内部检查，返回到hook snapshot之间可由queueMicrotask注册新IME，已接受正文仍可送入save/prepare。多加await不能消除TOCTOU，必须在真正使用凭据处同步核验。

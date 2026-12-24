@@ -2,6 +2,37 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import ts from "typescript";
 
+export function loadUiEvent(relative, eventName, globals) {
+  const url = new URL(relative, import.meta.url);
+  const source = ts.createSourceFile(url.pathname, readFileSync(url, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let event;
+  const visit = node => {
+    if (ts.isJsxAttribute(node) && node.name.getText(source) === eventName) event ??= node.initializer.expression;
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  if (!event) throw Error(`Missing real UI event ${eventName}`);
+  const code = ts.transpileModule(`return (${event.getText(source)});`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+  return new Function(...Object.keys(globals), code)(...Object.values(globals));
+}
+
+export function loadUiCallback(relative, name, globals, ownerName) {
+  const url = new URL(relative, import.meta.url);
+  const source = ts.createSourceFile(url.pathname, readFileSync(url, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const owner = ownerName ? source.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === ownerName) : source;
+  let callback;
+  const visit = node => {
+    if (ts.isVariableDeclaration(node) && node.name.getText(source) === name) callback ??= node.initializer;
+    ts.forEachChild(node, visit);
+  };
+  visit(owner);
+  if (!callback) throw Error(`Missing real UI callback ${name}`);
+  const code = ts.transpileModule(`return (${callback.getText(source)});`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  return new Function(...Object.keys(globals), code)(...Object.values(globals));
+}
+
 /** Execute selected real UI declarations/dependencies, omitting unrelated native imports. */
 export function loadUiDeclarations(relative, names, globals) {
   const url = new URL(relative, import.meta.url);

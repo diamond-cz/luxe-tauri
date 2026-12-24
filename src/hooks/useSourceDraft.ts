@@ -199,9 +199,9 @@ export function useSourceDraft(filePath: string, importRevision: number) {
     catch { setError(new DocumentFileError("input_pending", "").message); return false; }
   };
   const onRestore = useCallback(() => {
-    if (!historyReady()) return;
+    if (!historyReady()) return false;
     const snapshot = current();
-    if (snapshot) onTextChange(snapshot.initialText);
+    return snapshot ? onTextChange(snapshot.initialText) : false;
   }, [current, onTextChange]);
   const onUndo = useCallback(() => { if (historyReady()) useDocumentStore.getState().travel(filePath, "undo"); }, [filePath]);
   const onRedo = useCallback(() => { if (historyReady()) useDocumentStore.getState().travel(filePath, "redo"); }, [filePath]);

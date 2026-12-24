@@ -1,4 +1,5 @@
-import { MemoryRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { MemoryRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { useSourceNavigate } from "@/hooks/useSourceNavigate";
 import { FluentProvider } from "@fluentui/react-components";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 
@@ -12,6 +13,7 @@ import { GlobalTitleTooltip } from "@/components/common/HoverTooltip";
 import { useShellBootstrap } from "@/hooks/useShellBootstrap";
 import { useIdleMemoryTrim } from "@/hooks/useIdleMemoryTrim";
 import { useSettingsStore } from "@/stores/settingsStore";
+import { protectSourceClick } from "@/services/sourceTransitions";
 import { saveStateSection } from "@/ipc/stateIo";
 
 const HomeView = lazy(() => import("@/views/HomeView").then(({ HomeView }) => ({ default: HomeView })));
@@ -43,7 +45,7 @@ export default function App() {
 }
 
 function ShellRoot() {
-  const navigate = useNavigate();
+  const navigate = useSourceNavigate();
   const location = useLocation();
   const [askClose, setAskClose] = useState(false);
   const [sideNavVisible, setSideNavVisible] = useState(true);
@@ -77,7 +79,7 @@ function ShellRoot() {
   }, [scale]);
 
   return (
-    <div className="flex h-full w-full flex-col">
+    <div className="flex h-full w-full flex-col" onClickCapture={protectSourceClick}>
       <TitleBar sideNavVisible={sideNavVisible} onToggleSideNav={toggleSideNav} />
       <div className="flex min-h-0 flex-1">
         {sideNavVisible && <SideNav />}
