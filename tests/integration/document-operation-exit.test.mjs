@@ -268,7 +268,7 @@ test("unused prepared target releases only itself after source load replacement,
 
 test("typed recovery response reaches the real SaveAs error span and full title without substituting cleanup's native code", async () => {
   const bundles = JSON.parse(readFileSync(new URL("../../src-tauri/resources/translations/en_US.json", import.meta.url), "utf8"));
-  for (const nativeCode of [32, null]) {
+  for (const nativeCode of [32, null]) for (const priorLookupError of [false, true]) {
     const r = sourceTransitionRuntime(), nativeCalls = [];
     const recovery = ["TEMP/public/.luxe-copy-owned.tmp"];
     const detail = "primary operation failed; copy temporary cleanup failed (cleanup native code Some(5)): access denied";
@@ -277,14 +277,15 @@ test("typed recovery response reaches the real SaveAs error span and full title 
       return { status: "error", code: "recovery_required", message: detail, native_code: nativeCode, recovery };
     } }, "@/locales/i18n": { i18n: { t: (key, values) => (bundles[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, field) => String(values[field])) } } })("src/ipc/text.ts");
     const app = setup(r, { copy: (...args) => typed.saveDocumentCopy(...args) });
-    let index = 0, dialogCalls = 0; const slots = [];
+    let index = 0, dialogCalls = 0, effectStarted = false; const slots = [];
     const react = { useState(initial) { const at = index++; if (!(at in slots)) slots[at] = initial;
-      return [slots[at], next => { slots[at] = typeof next === "function" ? next(slots[at]) : next; }]; }, useEffect() {} };
+      return [slots[at], next => { slots[at] = typeof next === "function" ? next(slots[at]) : next; }]; },
+      useEffect(run) { if (!effectStarted) { effectStarted = true; run(); } } };
     const domain = r.domain;
     const page = tsModuleRuntime({ react,
       "@fluentui/react-components": { Button: "Button" }, "@fluentui/react-icons": new Proxy({}, { get: (_, key) => String(key) }),
       "@tauri-apps/plugin-dialog": { save: async () => { dialogCalls++; return "TEMP/copy.cpp"; } },
-      "@/components/common/HoverTooltip": { HoverTooltip: "Tooltip" }, "@/ipc/cppParser": {},
+      "@/components/common/HoverTooltip": { HoverTooltip: "Tooltip" }, "@/ipc/cppParser": { cppResolveCardSource: async () => { throw Error("prior card lookup unavailable"); } },
       "../SourceCodeView": { SourceCodeView: "Editor", sourceDraftDirty: domain.sourceDraftDirty, sourceDraftCanRestore: domain.sourceDraftCanRestore },
     })("src/views/mtk/isp6s/ImagePane/ParamMapMode.tsx");
     const nodes = (tree, match) => {
@@ -294,15 +295,16 @@ test("typed recovery response reaches the real SaveAs error span and full title 
     try {
       app.render(); await turn(); let view = app.render(); view.onTextChange("recoverable draft"); view = app.render();
       const before = r.documents.useDocumentStore.getState().sessions["TEMP/source.cpp"];
-      const props = { filePath: "TEMP/source.cpp", resolveFilePath: "TEMP/source.cpp", schema: {}, draft: view.draft,
+      const props = { filePath: "TEMP/source.cpp", resolveFilePath: "TEMP/source.cpp", schema: { card_source: { public: {} } }, activeCard: priorLookupError ? "public" : undefined, draft: view.draft,
         onDraftTextChange: view.onTextChange, onSaveDraft: view.onSave, onSaveDraftAs: view.onSaveAs,
         onRestoreDraft: view.onRestore, onUndoDraft: view.onUndo, onRedoDraft: view.onRedo, canUndoDraft: true, canRedoDraft: false };
       const render = () => { index = 0; return page.ParamMapMode(props); };
       const button = nodes(render(), node => node.type === "Button" && node.props["aria-label"] === "另存为新参数文件")[0];
-      assert.ok(button); await button.props.onClick();
+      assert.ok(button); await turn(); await button.props.onClick();
       const expected = new typed.DocumentFileError("recovery_required", detail, nativeCode, recovery).message;
-      const message = nodes(render(), node => node.type === "span" && node.props.children === expected)[0];
-      assert.ok(message); assert.equal(message.props.title, expected);
+      const visible = priorLookupError ? "prior card lookup unavailable" : expected;
+      const message = nodes(render(), node => node.type === "span" && node.props.children === visible)[0];
+      assert.ok(message); assert.equal(message.props.title, priorLookupError ? `${visible}\n${expected}` : expected);
       assert.ok(expected.includes(recovery[0])); assert.ok(expected.includes("Do not retry automatically"));
       assert.ok(expected.includes(nativeCode === null ? "unknown" : "32"));
       assert.ok(!expected.includes("cleanup native code"), "unchanged template does not expose auxiliary detail; do not claim it does");

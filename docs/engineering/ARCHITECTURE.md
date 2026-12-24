@@ -171,7 +171,7 @@ Rust新增6项使用真实Tauri/Tokio任务/Mutex和StateStore TEMP：200ms后�
 
 commit前失败且自有temp清理失败的已证诊断缺口，现仅在created且temp实际仍为file时转原recovery_required/精确temp路径。同token pin与原recovery生命周期一致；primary message保原操作为首、native_code仍原操作，cleanup码只辅助detail。成功commit清理失败仍成功/退休target，无误清source；release只释放lease不删材料。
 
-重新prepare是新target快照并重新检查外改/no-clobber/预算，不是永久pin或自动恢复。partial删掉目标时，source仍原文件，旧target在独立backup，新副本在replacement；新prepare按new-target语义，不偷偷恢复/覆盖材料。前端useSourceDraft操作/finally原文不变，typed DocumentFileError与现template保主码/恢复路径，真实SaveAs catch展示；仅给现truncate span加完整title以补鼠标全文，辅助cleanup detail并未被现template展示，不宣称复制/键盘/原生hover验收。
+重新prepare是新target快照并重新检查外改/no-clobber/预算，不是永久pin或自动恢复。partial删掉目标时，source仍原文件，旧target在独立backup，新副本在replacement；新prepare按new-target语义，不偷偷恢复/覆盖材料。前端useSourceDraft操作/finally原文不变，typed DocumentFileError与现template保主码/恢复路径，真实SaveAs catch展示；仅给现truncate span加合并err与actionMessage的完整title，保可视优先级并补鼠标全文，避免prior lookup error遮掉后发恢复路径，辅助cleanup detail并未被现template展示，不宣称复制/键盘/原生hover验收。
 
 监督已按正式原A“一张NS或HS卡”核准本期NS Probability满足，其他卡仍耦合只架构残余/优化，不自动变本期必须全拆；最终集成/原生仍验已交卡，copy/canonical/hardlink/产物notice/M3真欠项保留。
 

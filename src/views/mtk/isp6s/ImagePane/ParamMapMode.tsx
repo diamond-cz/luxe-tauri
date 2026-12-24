@@ -266,7 +266,7 @@ export function ParamMapMode({
         {(err || actionMessage) && (
           <span
             className="min-w-0 max-w-[42%] truncate text-right"
-            title={err ?? actionMessage ?? undefined}
+            title={[err, actionMessage].filter(Boolean).join("\n") || undefined}
             style={{ color: err ? "var(--colorPaletteRedForeground1)" : "var(--colorNeutralForeground3)" }}
           >
             {err ?? actionMessage}

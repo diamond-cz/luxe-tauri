@@ -213,9 +213,9 @@ Orca后继区/branch `m2-copy-partial` / `diamond-cz/m2-copy-partial`，显式ba
 
 必要最小修复：copy在commit前失败且删除自有temp也失败时，原let_=忽略清理会隐去仍存artifact；现仅该分支用既有recovery_required与真实仍存的自有temp路径返回并pin同target lease，primary native_code始终原operation（没有仍None），cleanup原生码仅明确标辅助message，不混字段。正常cleanup语义、成功commit cleanup-warning仍成功均不变，不假报target已坏/已提交。
 
-Pin严格同token，前端finally释放后旧token失效，磁盘材料不删；再次prepare是新快照授权，重新冲突/no-clobber/预算，不是持久跨按钮禁用。partial若目标消失，新prepare按new-target，**不自动恢复旧target**；旧target备份/新replacement和source原文件各明确保留供检查。现UI恢复文案保主码+路径/勿自动重试说明，span仅加完整title补鼠标全文，不改布局/翻译；辅助detail在response/Error.detail，现模板不展示，不冒称用户可复制/键盘或原生hover已验。
+Pin严格同token，前端finally释放后旧token失效，磁盘材料不删；再次prepare是新快照授权，重新冲突/no-clobber/预算，不是持久跨按钮禁用。partial若目标消失，新prepare按new-target，**不自动恢复旧target**；旧target备份/新replacement和source原文件各明确保留供检查。现UI恢复文案保主码+路径/勿自动重试说明，span仅以title合并两个已有非空诊断全文，保原可视优先级/布局/翻译；真实lookup拒绝后SaveAs恢复错误也不再遮掉hover中的路径；辅助detail在response/Error.detail，现模板不展示，不冒称用户可复制/键盘或原生hover已验。
 
-原Node基线40/40；新增真实hook/operation+typed错误→原template→SaveAs catch→实际span/title与静态原文检查，收敛48/48、同一次完整自动发现Node485/485（50文件、concurrency=1），tsc/version、受影响Rust rustfmt及staged diff-check通过；新13项Rust本地未编译运行，单一SHA/准确CI见报告。无新持久恢复索引/权限/依赖，copy编码/BOM/混合换行/安全提交原策略与原tests保留，fullcase/hardlink/atomic replace、单一集成/主app制品notice/M3欠账不减。
+原Node基线40/40；新增真实hook/operation+typed错误→原template→SaveAs catch→实际span/title与静态原文检查，中间7bd174候选收敛48/48、一次完整自动发现Node485/485（50文件、concurrency=1），tsc/version、受影响Rust rustfmt及staged diff-check通过；集中自审另补prior lookup error遮蔽hover的真实组件红绿，以同PR普通追加只修title组合，最终再相关48/48及tsc/version/diff，不重复无关全集；新13项Rust本地未编译运行，单一SHA/准确CI见报告。无新持久恢复索引/权限/依赖，copy编码/BOM/混合换行/安全提交原策略与原tests保留，fullcase/hardlink/atomic replace、单一集成/主app制品notice/M3欠账不减。
 
 ## 下一切片顺序
 

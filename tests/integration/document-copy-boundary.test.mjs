@@ -48,7 +48,7 @@ test("static regression: original suppressed cleanup failure lacks recovery, fix
 test("static original recovery helper and whole frontend hook/typed commands stay unchanged", () => {
   for (const path of ["src-tauri/src/safe_replace.rs", "src/hooks/useSourceDraft.ts", "src-tauri/src/commands/text_cmds.rs", "src/ipc/text.ts"]) assert.equal(read(path), fixture[path]);
   const page = "src/views/mtk/isp6s/ImagePane/ParamMapMode.tsx";
-  assert.equal(read(page).replace("            title={err ?? actionMessage ?? undefined}\n", ""), fixture[page], "only full-message hover is added; no UI layout/text or retry state changes");
+  assert.equal(read(page).replace("            title={[err, actionMessage].filter(Boolean).join(\"\\n\") || undefined}\n", ""), fixture[page], "only full-message hover is added; no UI layout/text or retry state changes");
   assert.ok(body.indexOf("verify()?;") < body.indexOf("commit(&temporary"));
   assert.ok(body.includes("if error.kind() == std::io::ErrorKind::AlreadyExists"));
   assert.ok(body.includes('"copy committed; extra temporary hard link retained after cleanup failure"'));
