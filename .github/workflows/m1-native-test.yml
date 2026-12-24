@@ -1,0 +1,310 @@
+name: M1 TEST-ONLY native ZIP
+
+# Tool commit W builds the immutable application source S below. No manual/ref input,
+# tags, pull_request trigger, release job, signing credentials or application launch.
+on:
+  push:
+    branches: [ci/m1-native-eab528]
+    paths: [.github/workflows/m1-native-test.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: m1-native-test-eab528
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  build-test-zip:
+    if: >-
+      github.repository == 'diamond-cz/luxe-tauri' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/ci/m1-native-eab528' &&
+      github.run_attempt == 1
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      SOURCE_SHA: eab52895ff91bac863208669ed530621c13f9dac
+      EXPECTED_VERSION: 0.2.19
+      CARGO_BUILD_JOBS: 2
+      CMAKE_BUILD_PARALLEL_LEVEL: 2
+      RAYON_NUM_THREADS: 2
+      CARGO_TARGET_DIR: ${{ runner.temp }}/m1-native-target
+    steps:
+      - name: Preserve exact source line endings on this disposable CI runner
+        run: git config --global core.autocrlf false
+
+      - name: Checkout workflow tool W separately
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: workflow-tool
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Checkout application S, never a branch or user-supplied ref
+        uses: actions/checkout@v4
+        with:
+          ref: eab52895ff91bac863208669ed530621c13f9dac
+          path: source
+          persist-credentials: false
+
+      - name: Verify W versus S and snapshot every tracked source file
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_SHA -notmatch '^[0-9a-f]{40}$') { throw 'Invalid tool commit W' }
+          $tool = (git -C workflow-tool rev-parse HEAD).Trim()
+          $parent = (git -C workflow-tool rev-parse HEAD^).Trim()
+          if ($LASTEXITCODE -ne 0 -or $tool -cne $env:GITHUB_SHA -or $parent -cne $env:SOURCE_SHA) { throw 'W must be a direct child of S' }
+          $changes = @(git -C workflow-tool diff --name-status $env:SOURCE_SHA $tool)
+          if ($LASTEXITCODE -ne 0 -or $changes.Count -ne 1 -or $changes[0] -cne "A`t.github/workflows/m1-native-test.yml") { throw 'W may only add this workflow' }
+          if ((git -C source rev-parse HEAD).Trim() -cne $env:SOURCE_SHA) { throw 'Application checkout is not S' }
+          if (@(git -C source status --porcelain).Count) { throw 'Source must start clean' }
+          foreach ($name in @('TAURI_SIGNING_PRIVATE_KEY', 'TAURI_SIGNING_PRIVATE_KEY_PASSWORD', 'WINDOWS_CERTIFICATE', 'WINDOWS_CERTIFICATE_PASSWORD')) {
+            if (Test-Path "Env:$name") { throw "Signing environment is forbidden: $name" }
+          }
+          $config = Get-Content source/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          if ($config.version -cne $env:EXPECTED_VERSION) { throw 'Expected immutable application version 0.2.19' }
+          if (Test-Path $env:CARGO_TARGET_DIR) { throw 'Build must use a fresh target directory, not an old executable' }
+          $hashes = @{}
+          foreach ($file in @(git -C source -c core.quotepath=false ls-files)) {
+            $hashes[$file] = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path source $file)).Hash.ToLowerInvariant()
+          }
+          $hashes | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $env:RUNNER_TEMP 'm1-source-before.json') -Encoding utf8NoBOM
+          Write-Host "Immutable application S=$env:SOURCE_SHA; separate workflow W=$tool; version=$($config.version)"
+
+      - name: Node 22 from the existing CI toolchain
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+
+      - name: Rust 1.95.0 x64 MSVC
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.95.0
+          targets: x86_64-pc-windows-msvc
+
+      - name: NASM for the existing turbojpeg dependency
+        uses: ilammy/setup-nasm@v1
+
+      - name: Install only the existing npm lock and verify version
+        working-directory: source
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw 'npm ci failed' }
+          npm run version:check
+          if ($LASTEXITCODE -ne 0) { throw 'Immutable S version/lock check failed' }
+          if ((node --version) -notmatch '^v22\.') { throw 'Node 22 required' }
+          $rust = rustc -vV
+          if ($LASTEXITCODE -ne 0 -or $rust -notcontains 'release: 1.95.0' -or $rust -notcontains 'host: x86_64-pc-windows-msvc') { throw 'Rust 1.95.0 x64 MSVC required' }
+
+      - name: Build main application release executable, no bundles and no execution
+        working-directory: source
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npm run tauri -- build --no-bundle --ci -- --locked
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed; do not substitute another executable or modify S' }
+
+      - name: Recheck exact S, discover main executable and assemble TEST-ONLY payload
+        id: package
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ((git -C source rev-parse HEAD).Trim() -cne $env:SOURCE_SHA -or @(git -C source status --porcelain --untracked-files=no).Count) { throw 'Build changed tracked source; stop instead of claiming S' }
+          $before = Get-Content (Join-Path $env:RUNNER_TEMP 'm1-source-before.json') -Raw | ConvertFrom-Json -AsHashtable
+          foreach ($file in $before.Keys) {
+            if ((Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path source $file)).Hash.ToLowerInvariant() -cne $before[$file]) { throw "Tracked source bytes changed: $file" }
+          }
+          Push-Location source
+          try {
+            $metadataText = cargo metadata --locked --format-version 1
+            if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect exact locked Cargo metadata' }
+            $metadata = $metadataText | ConvertFrom-Json
+          } finally { Pop-Location }
+          $root = @($metadata.packages | Where-Object { $_.id -ceq $metadata.resolve.root })
+          if ($root.Count -ne 1 -or $root[0].name -cne 'luxe-tauri' -or $root[0].version -cne $env:EXPECTED_VERSION) { throw 'Wrong application manifest/package' }
+          $bins = @($root[0].targets | Where-Object { $_.kind -contains 'bin' })
+          if ($bins.Count -ne 1) { throw 'Expected one real application binary target' }
+          $exeName = "$($bins[0].name).exe"
+          $release = Join-Path $metadata.target_directory 'release'
+          $exe = Join-Path $release $exeName
+          if (-not (Test-Path $exe -PathType Leaf)) { throw "Missing actual release binary from Cargo manifest: $exe" }
+          $binaryVersion = (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion
+          if ($binaryVersion -notmatch '^0\.2\.19(?:\.|$)') { throw "Unexpected executable product version: $binaryVersion" }
+          if ((Test-Path (Join-Path $release 'bundle')) -or @(Get-ChildItem $release -Recurse -File | Where-Object { $_.Extension -in @('.msi', '.nsis', '.sig') -or $_.Name -eq 'latest.json' }).Count) { throw 'Unexpected bundle, installer, signature or update manifest' }
+          $output = Join-Path $env:RUNNER_TEMP 'm1-test-upload'
+          $payload = Join-Path $env:RUNNER_TEMP 'm1-test-payload'
+          New-Item -ItemType Directory -Path $output, $payload | Out-Null
+          Copy-Item -LiteralPath $exe -Destination (Join-Path $payload $exeName)
+          # Windows resource_dir is executable-adjacent. These production resolvers
+          # first try resources/<file>; MTK headers and frontendDist are embedded.
+          $resources = @('Isp6s.toml', 'normal_table.toml', 'face_table.toml')
+          $locales = @('zh_CN', 'zh_TW', 'en_US', 'ja_JP', 'tr_TR')
+          foreach ($locale in $locales) { $resources += "translations/$locale.json" }
+          $provenance = @(@{ path = $exeName; source = "Cargo target $($bins[0].name), release build from S" })
+          foreach ($relative in $resources) {
+            $from = Join-Path 'source/src-tauri/resources' $relative
+            if (-not (Test-Path $from -PathType Leaf)) { throw "Required same-source resource missing: $relative" }
+            $to = Join-Path $payload "resources/$relative"
+            New-Item -ItemType Directory -Force -Path (Split-Path $to) | Out-Null
+            Copy-Item -LiteralPath $from -Destination $to
+            $provenance += @{ path = "resources/$relative"; source = "S:src-tauri/resources/$relative" }
+          }
+          # Inspect PE dependencies without starting the application. Carry any
+          # app-local generated runtime DLL actually imported, not every target file.
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if ($LASTEXITCODE -ne 0 -or -not $vs) { throw 'Cannot locate installed MSVC dependency inspector' }
+          $msvc = Get-ChildItem (Join-Path $vs 'VC/Tools/MSVC') -Directory | Sort-Object Name -Descending | Select-Object -First 1
+          $dumpbin = Join-Path $msvc.FullName 'bin/Hostx64/x64/dumpbin.exe'
+          $headers = & $dumpbin /nologo /headers $exe
+          if ($LASTEXITCODE -ne 0 -or -not ($headers -match '8664 machine \(x64\)')) { throw 'Expected an x64 PE executable' }
+          $queue = [Collections.Generic.Queue[string]]::new()
+          $queue.Enqueue($exeName)
+          $seen = @{}
+          $external = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+          while ($queue.Count) {
+            $file = $queue.Dequeue()
+            if ($seen.ContainsKey($file)) { continue }
+            $seen[$file] = $true
+            $imports = & $dumpbin /nologo /dependents (Join-Path $payload $file)
+            if ($LASTEXITCODE -ne 0) { throw "PE inspection failed: $file" }
+            foreach ($line in $imports) {
+              if ($line -notmatch '^\s+([A-Za-z0-9_.-]+\.dll)\s*$') { continue }
+              $dll = $Matches[1]
+              $local = Join-Path $release $dll
+              if (Test-Path $local -PathType Leaf) {
+                if (-not (Test-Path (Join-Path $payload $dll))) {
+                  Copy-Item -LiteralPath $local -Destination (Join-Path $payload $dll)
+                  $provenance += @{ path = $dll; source = 'same fresh release build, PE-imported app-local runtime' }
+                }
+                $queue.Enqueue($dll)
+              } elseif ($dll -match '^(api-ms-|ext-ms-)' -or (Test-Path (Join-Path $env:WINDIR "System32/$dll") -PathType Leaf)) {
+                [void]$external.Add($dll)
+              } else { throw "Unresolved runtime dependency: $file -> $dll; do not ship a claimed usable ZIP" }
+            }
+          }
+          # Do not copy system DLLs or install WebView2/VC runtimes. Prerequisites
+          # are explicit; no runtime availability or launch claim is made.
+          $licenses = Join-Path $payload 'licenses'
+          New-Item -ItemType Directory -Path $licenses | Out-Null
+          $notices = @()
+          function Copy-Notices([string]$directory, [string]$id, [bool]$recursive) {
+            $files = if ($recursive) { @(Get-ChildItem -LiteralPath $directory -File -Recurse) } else { @(Get-ChildItem -LiteralPath $directory -File) }
+            foreach ($item in $files | Where-Object { $_.Name -match '^(LICENSE|LICENCE|COPYING|COPYRIGHT|NOTICE)([._-].*)?$' }) {
+              if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'No linked license payloads' }
+              $relative = [IO.Path]::GetRelativePath($directory, $item.FullName).Replace('\', '/')
+              $to = Join-Path $licenses "$id/$relative"
+              New-Item -ItemType Directory -Force -Path (Split-Path $to) | Out-Null
+              Copy-Item -LiteralPath $item.FullName -Destination $to
+            }
+          }
+          foreach ($package in $metadata.packages) {
+            $id = "cargo/$($package.name)-$($package.version)"
+            $directory = Split-Path $package.manifest_path
+            # Never recurse through the application checkout/node_modules for root.
+            $isApp = $package.id -ceq $metadata.resolve.root
+            Copy-Notices $directory $id (-not $isApp)
+            $notices += @{ ecosystem = 'cargo'; package = $package.name; version = $package.version; license = $package.license; license_file = $package.license_file; notice_directory = "licenses/$id" }
+          }
+          $lock = Get-Content source/package-lock.json -Raw | ConvertFrom-Json -AsHashtable
+          foreach ($key in $lock.packages.Keys | Sort-Object) {
+            if ($key -eq '') { continue }
+            $directory = Join-Path source $key
+            if (-not (Test-Path (Join-Path $directory 'package.json') -PathType Leaf)) { continue }
+            $package = Get-Content (Join-Path $directory 'package.json') -Raw | ConvertFrom-Json
+            $id = "npm/$($package.name.Replace('@', '').Replace('/', '__'))-$($package.version)"
+            Copy-Notices $directory $id $false
+            if (Test-Path (Join-Path $directory 'LICENSES') -PathType Container) { Copy-Notices (Join-Path $directory 'LICENSES') "$id/extra" $true }
+            $notices += @{ ecosystem = 'npm'; package = $package.name; version = $package.version; license = $package.license; notice_directory = "licenses/$id" }
+          }
+          $notices | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $licenses 'DEPENDENCY-NOTICES.json') -Encoding utf8NoBOM
+          @(
+            'TEST-ONLY internal evaluation payload, not a release or license grant.'
+            'Application source S has no root LICENSE file; no broader application license is invented here.'
+            'Dependency declarations and available source license/notice texts accompany this build.'
+            'Windows system/VC runtime and Microsoft WebView2 remain external prerequisites; none is installed by this job.'
+          ) | Set-Content (Join-Path $licenses 'APPLICATION-NOTICE.txt') -Encoding utf8NoBOM
+          @(
+            'TEST-ONLY - NOT RUN - NOT A RELEASE - version 0.2.19'
+            "Application source S: $env:SOURCE_SHA"
+            "Workflow tool W: $env:GITHUB_SHA"
+            'Build only; no app launch, install, update, bundle or production signing. Native usability is UNVERIFIED.'
+            'Do not use customer parameters/images, personal configuration or a production Windows account.'
+            'Requires Windows x64, compatible Microsoft VC runtime and WebView2; no installers are included.'
+            'resources/ is copied from S for the production resource_dir resolvers; frontend and MTK headers are embedded.'
+            'NO state.toml is included. Release prefers exe-adjacent resources/state.toml; when missing it may migrate user configuration, and read-only locations may fall back there.'
+            'Debug uses compile-time CARGO_MANIFEST_DIR/resources/state.toml; placing an exe in TEMP alone does NOT isolate settings.'
+            'Future native work needs separate authorization, a clean disposable VM/user, same-version clean state, and verification of the actual state path before importing fixtures.'
+            'Do not run this package until that environment is prepared. This job did NOT run the app or install/update anything.'
+            'SHA256SUMS covers payload and BUILD-MANIFEST.json, excluding itself. The ZIP sidecar covers the ZIP. Checksums are integrity checks, NOT release identity authentication.'
+          ) | Set-Content (Join-Path $payload 'TEST-ONLY.txt') -Encoding utf8NoBOM
+          $payloadFiles = @(Get-ChildItem $payload -Recurse -File | Sort-Object FullName | ForEach-Object {
+            @{ path = [IO.Path]::GetRelativePath($payload, $_.FullName).Replace('\', '/'); bytes = $_.Length; sha256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
+          })
+          $yamlBlob = (git -C workflow-tool rev-parse 'HEAD:.github/workflows/m1-native-test.yml').Trim()
+          $manifest = [ordered]@{
+            purpose = 'TEST-ONLY build/upload; NOT RUN; no native acceptance'; version = $env:EXPECTED_VERSION
+            application_source_S = $env:SOURCE_SHA; workflow_tool_W = $env:GITHUB_SHA; workflow_yaml_blob = $yamlBlob
+            workflow_ref = $env:GITHUB_WORKFLOW_REF; source_ref = $env:SOURCE_SHA; triggering_ref = $env:GITHUB_REF
+            repository = $env:GITHUB_REPOSITORY; run_id = $env:GITHUB_RUN_ID; run_attempt = $env:GITHUB_RUN_ATTEMPT
+            job = $env:GITHUB_JOB; run_url = "https://github.com/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+            build_command = 'npm run tauri -- build --no-bundle --ci -- --locked'; application_executed = $false
+            production_signing = $false; installers_bundles_update_manifests = $false; tracked_source_unchanged = $true
+            node = (node --version); npm = (npm --version); rust = @(rustc -vV); cargo = (cargo --version); nasm = (& nasm -v)
+            executable = $exeName; executable_product_version = $binaryVersion; resource_provenance = $provenance; external_runtime_imports = @($external | Sort-Object)
+            runtime_prerequisites = @('Windows x64', 'Compatible Microsoft VC runtime', 'Microsoft WebView2; not installed or run by this job')
+            integrity_not_authentication = $true; retention_days = 7; payload_files = $payloadFiles
+          }
+          $manifest | ConvertTo-Json -Depth 12 | Set-Content (Join-Path $payload 'BUILD-MANIFEST.json') -Encoding utf8NoBOM
+          $checksums = @(Get-ChildItem $payload -Recurse -File | Sort-Object FullName | ForEach-Object {
+            $relative = [IO.Path]::GetRelativePath($payload, $_.FullName).Replace('\', '/')
+            if ($relative -match '[\r\n]') { throw 'Invalid checksum path' }
+            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $relative"
+          })
+          $checksums | Set-Content (Join-Path $payload 'SHA256SUMS') -Encoding utf8NoBOM
+          # Allowlisted app files plus license/notices and test metadata only.
+          $allowed = @($exeName, 'TEST-ONLY.txt', 'BUILD-MANIFEST.json', 'SHA256SUMS') + @($provenance.path)
+          foreach ($file in Get-ChildItem $payload -Recurse -File) {
+            $relative = [IO.Path]::GetRelativePath($payload, $file.FullName).Replace('\', '/')
+            if ($relative -notin $allowed -and -not $relative.StartsWith('licenses/', [StringComparison]::Ordinal)) { throw "Unexpected payload: $relative" }
+            if ($file.Name -match '(?i)(state\.toml|\.key$|\.pem$|\.pfx$|\.sig$|\.msi$|\.nsis$|latest\.json|DebugParser.*\.exe)') { throw "Forbidden test payload: $relative" }
+          }
+          $zipName = "LUXE-0.2.19-S-eab52895-W-$($env:GITHUB_SHA.Substring(0,8))-TEST-ONLY.zip"
+          $zip = Join-Path $output $zipName
+          Compress-Archive -Path (Join-Path $payload '*') -DestinationPath $zip -CompressionLevel Optimal
+          # Expand and verify without executing any payload. No self-referential sums.
+          $probe = Join-Path $env:RUNNER_TEMP 'm1-zip-verification'
+          Expand-Archive -LiteralPath $zip -DestinationPath $probe
+          foreach ($line in $checksums) {
+            if ($line -notmatch '^([0-9a-f]{64})  (.+)$') { throw 'Bad checksum record' }
+            if ((Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $probe $Matches[2])).Hash.ToLowerInvariant() -cne $Matches[1]) { throw 'ZIP content checksum mismatch' }
+          }
+          if (@(Get-ChildItem $probe -Recurse -File).Count -ne $checksums.Count + 1) { throw 'ZIP file inventory mismatch' }
+          # Recheck S after metadata/notice packaging as well as after compilation.
+          if ((git -C source rev-parse HEAD).Trim() -cne $env:SOURCE_SHA -or @(git -C source status --porcelain --untracked-files=no).Count) { throw 'Source changed during packaging' }
+          foreach ($file in $before.Keys) {
+            if ((Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path source $file)).Hash.ToLowerInvariant() -cne $before[$file]) { throw "Tracked source bytes changed: $file" }
+          }
+          if ((git -C workflow-tool rev-parse HEAD).Trim() -cne $env:GITHUB_SHA -or @(git -C workflow-tool status --porcelain).Count) { throw 'Workflow provenance tree changed' }
+          $zipHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
+          "$zipHash  $zipName" | Set-Content "$zip.sha256" -Encoding ascii
+          Write-Host "ZIP SHA256: $zipHash  $zipName"
+          Write-Host "Manifest: S=$env:SOURCE_SHA W=$env:GITHUB_SHA YAML=$yamlBlob; payload records=$($payloadFiles.Count); NOT RUN"
+          "directory=$output" >> $env:GITHUB_OUTPUT
+          "## TEST-ONLY build; application was NOT run`nS: $env:SOURCE_SHA`nW: $env:GITHUB_SHA`nYAML blob: $yamlBlob`nZIP SHA256: $zipHash`nRetention: 7 days; integrity checks are not release authentication." >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload only the TEST-ONLY ZIP and ZIP checksum, seven-day retention
+        uses: actions/upload-artifact@v4
+        with:
+          name: LUXE-0.2.19-eab52895-TEST-ONLY-${{ github.run_id }}
+          path: ${{ steps.package.outputs.directory }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
