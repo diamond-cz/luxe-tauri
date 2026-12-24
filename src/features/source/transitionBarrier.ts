@@ -1,5 +1,5 @@
 import { assertSourceInputsSettled, flushSourceInputs, sourceInputEpoch, SourceInputBlocked } from "./inputBuffers";
-import { documentWriteFence, waitDocumentWrites } from "./documentWrites";
+import { documentWriteFence, waitDocumentWrites, sealDocumentWrites } from "./documentWrites";
 
 export interface SourceExitPorts {
   /** Immutable draft identities, not copied source strings or another document store. */
@@ -44,5 +44,9 @@ export async function sourceExitBarrier(ports: SourceExitPorts, prepare: () => P
   assertUnchanged();
   await prepare();
   assertUnchanged();
-  await commit();
+  let reopen: () => void;
+  try { reopen = sealDocumentWrites(writes.epoch); }
+  catch { throw new SourceInputBlocked("changed_during_flush"); }
+  try { await commit(); }
+  catch (error) { reopen(); throw error; }
 }

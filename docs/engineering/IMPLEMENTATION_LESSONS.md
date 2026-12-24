@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-24：独立审查 R4——SaveAs 完整 operation 纳入退出所有权
+**亮点**：Save/SaveAs在第一个await前同步登记operation，覆盖flush/capture、prepare、内部队列、ACK/cache及目标lease收尾，32项/估算载荷64MiB有界；drain等待operation和底层queue，operation内部只等自己的工作、不调用drain等自身。最终fence后原子封存operation及queue接纳，host失败才恢复，已发起prepare不可能在授权后新启动copy。
+**痛点**：c14原383通过与Windows编译绿不覆盖prepare之前没有queue计数的窗口；小白同registry完整hook与quit/restart/install的clean/dirty六组合证实host可先获准，root.inert/epoch单点并非后台Promise取消。
+**闭坑**：真实三入口六组合等待prepare、copy、finally lease收尾；新增普通Save等待post-ACK清理、prepare/copy失败与重试、取消/host失败恢复、新operation在settings期间完成或仍pending均撤销旧fence、嵌套path队列无自等、接纳容量/最终封存拒新。R2 capture前复验及在途R+1不变；SaveAs文件选择dialog尚未调用hook时不算磁盘operation，但迟到返回调用hook也会在封存接纳处拒绝，不能启动prepare。
+**验证**：同一registry/store/queue生产模块定向及固定SHA CI由阶段报告记录，预算WIP不混入本修复；无原生退出/安装或客户文件损坏复现，不自行关闭R4。
+
 ### 2026-12-24：独立审查 R3——ACK 与迟到 UI 动作的权限分离
 **亮点**：input buffer增加动作凭据，捕获输入generation与渲染source/field/callback投影；四类右键在真正jump/preview前复验，卸载、Escape/新输入、props或callback换代均撤销，即使flush是clean/no-op已resolved true。Tone在preview后、jump前再验，不给旧submitted换最新callback背书。
 **痛点**：原R1/R2已由小白固定独审关闭，但ba20引入的异步then未覆盖clean快路径；仅提交ACK的generation检查不能撤销已resolved true后的迟到jump，不能用400绿CI抵消该新P2。

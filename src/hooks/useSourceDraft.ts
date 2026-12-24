@@ -7,8 +7,17 @@ import type { SourcePatchTransaction } from "@/features/source/sourcePatches";
 import { latestSourceParser } from "@/features/source/latestSourceParser";
 import type { SourceCodeDraft } from "@/features/source/documentSession";
 import { sourceTextTransaction } from "@/features/source/sourcePatches";
-import { queueDocumentWrite } from "@/features/source/documentWrites";
+import { queueDocumentWrite, runDocumentOperation, type DocumentOperation } from "@/features/source/documentWrites";
 import { cppClearCache, parseSourceSnapshot, releaseSourceSnapshot } from "@/ipc/cppParser";
+
+function sourceOperation(run: (operation: DocumentOperation) => Promise<void>): Promise<void> {
+  return runDocumentOperation(run).catch(reason => {
+    if (reason instanceof DocumentFileError) throw reason;
+    if (reason instanceof Error && "code" in reason && (reason.code === "capacity" || reason.code === "operation_blocked"))
+      throw new DocumentFileError(reason.code === "capacity" ? "capacity" : "input_pending", reason.message);
+    throw reason;
+  });
+}
 
 export function useSourceDraft(filePath: string, importRevision: number) {
   const session = useDocumentStore((state) => state.sessions[filePath]);
@@ -137,13 +146,14 @@ export function useSourceDraft(filePath: string, importRevision: number) {
       if (sourceInputEpoch() !== epoch) throw new Error("input-changed-before-save");
     } catch { throw new DocumentFileError("input_pending", ""); }
   };
-  const onSave = useCallback(async () => {
+  const onSave = useCallback(() => sourceOperation(async (operation) => {
     const inputEpoch = await flushBeforeSave();
     // Awaiting the flush is not a ticket to capture forever: a new input may
     // register in the microtask gap. Check synchronously at capture and IPC start.
     assertSaveInput(inputEpoch);
     const snapshot = current();
     if (!snapshot) return;
+    operation.reserve(snapshot.text.length * 2);
     const identity = useDocumentStore.getState().sessions[filePath]?.baseline?.canonical_path ?? filePath;
     await queueDocumentWrite(identity, async () => {
       const latest = useDocumentStore.getState().sessions[filePath];
@@ -151,6 +161,7 @@ export function useSourceDraft(filePath: string, importRevision: number) {
         throw new DocumentFileError("stale_projection", "session replaced before queued write");
       if (!latest.baseline) throw new DocumentFileError("missing_baseline", "");
       assertSaveInput(inputEpoch);
+      operation.check();
       const saved = await saveDocumentFile(latest.baseline.canonical_path, latest.baseline.disk_token, serializeSourceText(snapshot));
       // Saving R must not mark an edit accepted during the write (R+1) as saved.
       useDocumentStore.getState().saved(filePath, snapshot, saved.disk_token);
@@ -164,13 +175,14 @@ export function useSourceDraft(filePath: string, importRevision: number) {
     });
     await cppClearCache();
     if (current()?.text === snapshot.text) setTempDraft(null);
-  }, [current, filePath]);
+  }), [current, filePath]);
 
-  const onSaveAs = useCallback(async (path: string) => {
+  const onSaveAs = useCallback((path: string) => sourceOperation(async (operation) => {
     const inputEpoch = await flushBeforeSave();
     assertSaveInput(inputEpoch);
     const snapshot = current();
     if (!snapshot) return;
+    operation.reserve(snapshot.text.length * 2);
     // Existing UI says “save as a new parameter file”: this creates a copy, not a
     // session rename. Original path, undo history and dirty baseline remain unchanged.
     const target = await prepareDocumentCopy(path);
@@ -181,6 +193,7 @@ export function useSourceDraft(filePath: string, importRevision: number) {
           throw new DocumentFileError("stale_projection", "source session replaced during Save As");
         if (!latest.baseline) throw new DocumentFileError("missing_baseline", "");
         assertSaveInput(inputEpoch);
+        operation.check();
         await saveDocumentCopy(latest.baseline.disk_token, target.target_token, serializeSourceText(snapshot));
       }, snapshot.text.length * 2);
     } catch (reason) {
@@ -190,7 +203,7 @@ export function useSourceDraft(filePath: string, importRevision: number) {
     } finally {
       await releaseDocumentFile(target.target_token).catch((error) => console.warn("release Save As target", error));
     }
-  }, [current, filePath]);
+  }), [current, filePath]);
 
   // History acts only on accepted transactions. Pending/IME input must first be
   // submitted (Enter/blur) or explicitly cancelled (Escape), never silently lost.
