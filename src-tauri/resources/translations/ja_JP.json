@@ -1,4 +1,5 @@
 {
+  "document.error.input_pending": "入力を完了して Enter で確定するか、Escape で取り消してから続行してください。入力内容は保持されています。",
   "document.error.parse_busy": "ソース解析が混雑しています。下書きは保持されています。少し待って編集するか、この画面を開き直してください。",
   "document.error.target_open": "保存先はすでに開かれています。その文書で編集して保存するか、別のファイル名を選んでください。",
   "document.error.recovery_required": "ファイル置換が完了しませんでした（システムコード {{code}}）。自動再試行せず、現在の下書きを保持して復旧コピーを確認してください：\n{{paths}}",

@@ -3,6 +3,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import ts from "typescript";
+import { loadSourceInputRuntime } from "../helpers/source-input-runtime.mjs";
 import { loadPureTsModule } from "../helpers/load-pure-ts.mjs";
 const require = createRequire(import.meta.url);
 const writeQueue = await loadPureTsModule(new URL("../../src/features/source/documentWrites.ts", import.meta.url));
@@ -35,6 +36,7 @@ function setup(options = {}) {
       }
     },
   };
+  const { input } = loadSourceInputRuntime(react);
   let finishSave, rejectSave;
   const saves = [];
   const released = [], copies = [], parses = [], snapshotReleases = [];
@@ -43,6 +45,7 @@ function setup(options = {}) {
   const hook = load("../../src/hooks/useSourceDraft.ts", {
     react,
     "@/features/source/documentWrites": writeQueue,
+    "@/features/source/inputBuffers": input,
     "@/features/source/latestSourceParser": parserQueue,
     "@/features/source/sourcePatches": patches,
     "@/features/source/documentSession": domain,
@@ -74,7 +77,7 @@ function setup(options = {}) {
     },
   }).useSourceDraft;
   return {
-    stores, saves, released, copies, parses, snapshotReleases,
+    stores, saves, released, copies, parses, snapshotReleases, input,
     runTimers() { const queued = [...timers.values()]; timers.clear(); queued.forEach(fn => fn()); },
     render(path = "AE.cpp", revision = 1) { cursor = ref = effect = 0; const result = hook(path, revision);
       for (const e of effects) if (e.pending) { const fn = e.pending; delete e.pending; e.cleanup = fn(); }
@@ -110,7 +113,7 @@ test("real source hook and field editor share one session across route/file/remo
 test("real save hook preserves newer edits and leaves failed writes dirty", async () => {
   const app = setup(); app.render(); await tick();
   let view = app.render(); view.onTextChange("R"); view = app.render();
-  const pending = view.onSave(); view.onTextChange("R+1"); await tick(); app.finish(); await pending;
+  const pending = view.onSave(); await tick(); view.onTextChange("R+1"); await tick(); app.finish(); await pending;
   view = app.render(); assert.equal(view.draft.text, "R+1"); assert.equal(view.draft.savedText, "R"); assert.equal(view.dirty, true);
   const failed = view.onSave(); await tick(); app.fail(); await assert.rejects(failed, /disk-full/);
   assert.equal(app.render().dirty, true);
@@ -293,6 +296,44 @@ test("a read cannot replace a session advanced through edit and undo even when i
   assert.equal(app.stores.useDocumentStore.getState().sessions["A.cpp"], before);
   assert.equal(before.future.length, 1);
   app.unmount(); reader.unmount();
+});
+
+test("save and Save As flush real registered input before capturing their text snapshot", async () => {
+  const app = setup(); app.render(); await tick();
+  let view = app.render(), local = "int x = 22;\n";
+  const buffer = app.input.createSourceInputBuffer(() => ({
+    value: () => local, pending: () => local !== app.render().draft.text,
+    commit: () => view.onTextChange(local),
+  }));
+  try {
+    buffer.changed(); const saving = view.onSave(); await tick();
+    assert.equal(app.saves[0].contents, "int x = 22;\r\n"); app.finish(); await saving;
+    view = app.render(); assert.equal(view.dirty, false);
+    local = "int x = 333;\n"; buffer.changed(); await view.onSaveAs("TEMP/copy.cpp");
+    assert.equal(app.copies[0].contents, "int x = 333;\r\n");
+    assert.equal(app.render().dirty, true); assert.equal(app.render().undoHistoryRef.current.length, 2);
+  } finally { buffer.dispose(); app.unmount(); }
+});
+
+test("history and writes refuse unaccepted composition; stale source failure retains local input", async () => {
+  const app = setup(); app.render(); await tick();
+  let view = app.render(); const original = view.draft.text;
+  let local = "int x = 2;\n";
+  const staleView = view;
+  const buffer = app.input.createSourceInputBuffer(() => ({ value: () => local,
+    pending: () => local !== app.render().draft.text, commit: () => staleView.onTextChange(local) }));
+  try {
+    buffer.compositionStart(); buffer.changed();
+    view.onUndo(); view.onRedo(); view.onRestore();
+    assert.equal(app.render().draft.text, original);
+    await assert.rejects(view.onSave(), /input_pending/);
+    await assert.rejects(view.onSaveAs("TEMP/copy.cpp"), /input_pending/);
+    assert.equal(app.saves.length, 0); assert.equal(app.copies.length, 0);
+    buffer.compositionEnd(); view.onTextChange("peer edit"); view = app.render();
+    await assert.rejects(view.onSave(), /input_pending/);
+    assert.equal(local, "int x = 2;\n"); assert.equal(app.render().draft.text, "peer edit");
+    assert.equal(app.render().dirty, true); assert.equal(app.render().undoHistoryRef.current.length, 1);
+  } finally { buffer.dispose(); app.unmount(); }
 });
 
 test("late disk reads cannot populate a view after changing files", async () => {

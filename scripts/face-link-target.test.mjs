@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import ts from 'typescript';
+import { loadSourceInputRuntime } from '../tests/helpers/source-input-runtime.mjs';
 import { loadPureTsModule } from '../tests/helpers/load-pure-ts.mjs';
 
 const aeCalculations = await loadPureTsModule(new URL('../src/features/mtk/isp6s/ae/targetCalculations.ts', import.meta.url));
@@ -1493,7 +1494,7 @@ test('NS EVD Darkest reads/edits/jumps to scalar .33 and Brightest to .32, prese
   const jumps = [];
   const render = nsDtHarness('NsNorTAreaCard');
   const props = { source, bvValue: '5', nsEvdValue: '5', nsNormalFinalThdValue: '120', sourceDraftText: draft,
-    onSourceDraftTextChange: value => { draft = value; }, onSourceJump: (...args) => jumps.push(args) };
+    onSourceDraftTextChange: value => { draft = value; return true; }, onSourceJump: (...args) => jumps.push(args) };
   const cells = () => nodesOfType(api.NsNorTEvdDefineTable(nodesOfType(render(props), 'EvdDefine')[0].props), 'Cell');
   for (const cell of cells()) {
     assert.equal(cell.props.frameStyle({focused:false}).background,'transparent');
@@ -1977,7 +1978,8 @@ function nsDtHarness(componentName = 'NsDtAreaCard') {
       }
     },
   };
-  const component = loadSelected(chartPath, [componentName], { ...hooks,
+  const { useSourceInputBuffer } = loadSourceInputRuntime(hooks);
+  const component = loadSelected(chartPath, [componentName], { ...hooks, useSourceInputBuffer,
     useMemo: fn => fn(),
     useTranslation: () => ({ t }), FormulaHelpPopover: 'FormulaHelpPopover', NsAreaFormulaDetails: 'NsAreaFormulaDetails',
     NsProbabilityFormulaDetails: 'NsProbabilityFormulaDetails',
@@ -2003,7 +2005,7 @@ test('Escape restores numeric preview without blur committing the cancelled valu
   const render = nsDtHarness('EditableNumberTableCell');
   const previews = [], commits = [];
   const props = { value: '160', editable: true, ariaLabel: 'Dark THD', frameStyle: () => ({}), inputStyle: () => ({}),
-    onPreview: value => previews.push(value), onCommit: value => commits.push(value), commitPreviewedValue: true };
+    onPreview: value => previews.push(value), onCommit: value => { commits.push(value); return true; }, commitPreviewedValue: true };
   const input = () => nodesOfType(render(props), 'input')[0].props;
   input().onChange({ target: { value: '16' } });
   const editing = input();
@@ -2026,7 +2028,7 @@ test('DT callbacks propagate focused preview, commit, cancel and parser refresh 
   const render = nsDtHarness();
   let bounds, draft = fixture.draft;
   const props = { source, sourceDraftText: draft, imageThdValue: '160', imageLimitValue: '280',
-    onBoundsChange: value => { bounds = value; }, onSourceDraftTextChange: value => { draft = value; } };
+    onBoundsChange: value => { bounds = value; }, onSourceDraftTextChange: value => { draft = value; return true; } };
   const cell = (props, label) => nodesOfType(render(props), 'Param').find(node => node.props.label === label).props;
   cell(props, 'Dark THD').onPreview('16');
   render(props);

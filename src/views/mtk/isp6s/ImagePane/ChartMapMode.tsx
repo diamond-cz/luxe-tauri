@@ -1,3 +1,4 @@
+import { useSourceInputBuffer } from "@/hooks/useSourceInputBuffer";
 import {
   type HsTargetTermId,
   type NsTargetTermId,
@@ -169,7 +170,7 @@ interface Props {
   sourceDraftText?: string | null;
   sourceInitialText?: string | null;
   sourceSavedText?: string | null;
-  onSourceDraftTextChange?: (text: string) => void;
+  onSourceDraftTextChange?: (text: string) => boolean;
   onSaveSourceDraft?: () => Promise<void>;
   onSourceJump?: (label: string, spec: CardSourceSpec, details?: ChartSourceJumpDetails) => void;
 }
@@ -4031,7 +4032,7 @@ function MainTargetThresholdCard({
   focusTarget?: ChartFocusTarget | null;
   sourceDraftText?: string | null;
   sourceSavedText?: string | null;
-  onSourceDraftTextChange?: (text: string) => void;
+  onSourceDraftTextChange?: (text: string) => boolean;
   onSaveSourceDraft?: () => Promise<void>;
   onSourceJump?: (label: string, spec: CardSourceSpec, details?: ChartSourceJumpDetails) => void;
   bvHeatmapPoints: BvHeatmapPoint[];
@@ -4212,8 +4213,8 @@ function MainTargetThresholdCard({
     if (!isSourceNumberText(trimmed)) return false;
     const nextText = replaceThresholdCellInSourceText(sourceDraftTextRef.current, currentRow, cellIndex, trimmed);
     if (nextText === null) return false;
+    if (onSourceDraftTextChange?.(nextText) !== true) return false;
     sourceDraftTextRef.current = nextText;
-    onSourceDraftTextChange?.(nextText);
     setEditableRows((current) => updateThresholdRowsCell(current, rowLabel, cellIndex, trimmed));
     return true;
   };
@@ -4657,7 +4658,7 @@ function MtwvCard({
   sourceSpec: CardSourceSpec;
   focusTarget?: ChartFocusTarget | null;
   sourceDraftText?: string | null;
-  onSourceDraftTextChange?: (text: string) => void;
+  onSourceDraftTextChange?: (text: string) => boolean;
   onSourceJump?: (label: string, spec: CardSourceSpec, details?: ChartSourceJumpDetails) => void;
   initialExpanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
@@ -4732,19 +4733,20 @@ function MtwvCard({
     void applyBindings([{ id: "weightTable", label: "Weight table", path: MTWV_WEIGHT_TABLE_PATH, values: [] }]);
   };
 
-  const updateWeightCell = (rowId: string, cellIndex: number, nextValue: string) => {
+  const updateWeightCell = (rowId: string, cellIndex: number, nextValue: string): boolean => {
     const currentRow = editableSource.rows.find((row) => row.id === rowId);
-    if (!currentRow) return;
+    if (!currentRow) return false;
     const trimmed = nextValue.trim();
-    if (!isSourceNumberText(trimmed)) return;
+    if (!isSourceNumberText(trimmed)) return false;
     const nextText = replaceMtwvCellInSourceText(sourceDraftTextRef.current, currentRow, cellIndex, trimmed);
-    if (nextText === null) return;
+    if (nextText === null) return false;
+    if (onSourceDraftTextChange?.(nextText) !== true) return false;
     sourceDraftTextRef.current = nextText;
-    onSourceDraftTextChange?.(nextText);
     setEditableSource((current) => ({
       ...current,
       rows: updateMtwvRowsCell(current.rows, rowId, cellIndex, trimmed),
     }));
+    return true;
   };
 
   return (
@@ -4925,24 +4927,36 @@ function MtwvHeatmapCell({
   editable: boolean;
   ariaLabel: string;
   onSourceJump?: (value: string) => void;
-  onCommit: (value: string) => void;
+  onCommit: (value: string) => boolean;
 }) {
   const [focused, setFocused] = useState(false);
   const [draftValue, setDraftValue] = useState(value);
+  const inputRef = useRef(value);
+  const previousValueRef = useRef(value);
+  const committedRef = useRef<string | null>(null);
+  const buffer = useSourceInputBuffer({ value: () => inputRef.current,
+    pending: () => editable && inputRef.current.trim() !== value.trim(), commit: () => commitDraft() });
 
   useEffect(() => {
-    setDraftValue(value);
+    if (!buffer.composing() && (inputRef.current === previousValueRef.current || inputRef.current.trim() === committedRef.current)) {
+      inputRef.current = value; setDraftValue(value); committedRef.current = null;
+    }
+    previousValueRef.current = value;
   }, [value]);
 
   const resetDraft = () => {
+    inputRef.current = value; buffer.reset();
     setDraftValue(value);
   };
 
   const commitDraft = () => {
-    if (!editable) return;
-    const nextValue = draftValue.trim();
-    if (nextValue === value.trim()) return;
-    onCommit(nextValue);
+    if (buffer.composing()) return false;
+    if (!editable) return true;
+    const nextValue = inputRef.current.trim();
+    if (nextValue === value.trim() || committedRef.current === nextValue) return true;
+    if (!isSourceNumberText(nextValue)) return false;
+    if (onCommit(nextValue) !== true) return false;
+    committedRef.current = nextValue; return true;
   };
 
   return (
@@ -4951,26 +4965,26 @@ function MtwvHeatmapCell({
       onContextMenu={(event) => {
         if (!onSourceJump) return;
         event.preventDefault();
-        const nextValue = draftValue.trim();
-        const changed = nextValue !== value.trim() && isSourceNumberText(nextValue);
-        if (changed) onCommit(nextValue);
-        onSourceJump(changed ? nextValue : value);
+        const committed = commitDraft();
+        if (committed) onSourceJump(inputRef.current.trim());
       }}
     >
       <input
         aria-label={ariaLabel}
         value={draftValue}
         readOnly={!editable}
-        onFocus={() => setFocused(true)}
+        onFocus={() => { buffer.activate(); setFocused(true); }}
+        onCompositionStart={() => buffer.compositionStart()}
+        onCompositionEnd={() => buffer.compositionEnd()}
         onBlur={() => {
           setFocused(false);
-          resetDraft();
+          void buffer.flush();
         }}
-        onChange={(event) => setDraftValue(event.target.value)}
+        onChange={(event) => { inputRef.current = event.target.value; committedRef.current = null; buffer.changed(); setDraftValue(event.target.value); }}
         onKeyDown={(event) => {
-          if (event.key === "Enter") {
+          if (event.key === "Enter" && !event.nativeEvent?.isComposing && !buffer.composing()) {
             event.preventDefault();
-            commitDraft();
+            void buffer.flush();
           }
           if (event.key === "Escape") {
             event.preventDefault();
@@ -5261,7 +5275,7 @@ function NsProbabilityCard({
   source: NsProbabilityCurveSource | null;
   sourceDraftText?: string | null;
   sourceSavedText?: string | null;
-  onSourceDraftTextChange?: (text: string) => void;
+  onSourceDraftTextChange?: (text: string) => boolean;
   onSaveSourceDraft?: () => Promise<void>;
   onSourceJump?: (label: string, spec: CardSourceSpec, details?: ChartSourceJumpDetails) => void;
   onComputedChange?: (value: number) => void;
@@ -5320,8 +5334,8 @@ function NsProbabilityCard({
     const nextText = replaceNsProbabilityCellInSourceText(sourceDraftTextRef.current, editableSource, field, trimmed);
     if (nextText === null) return false;
     cellPreviewRef.current = null;
+    if (onSourceDraftTextChange?.(nextText) !== true) return false;
     sourceDraftTextRef.current = nextText;
-    onSourceDraftTextChange?.(nextText);
     setEditableSource((current) => current ? updateNsProbabilitySourceField(current, field, trimmed) : current);
     return true;
   };
@@ -5800,37 +5814,45 @@ function EditableNumberTableCell({
   const [focused, setFocused] = useState(false);
   const committedDraftRef = useRef<string | null>(null);
   const discardOnBlurRef = useRef(false);
+  const inputRef = useRef(value);
+  const previousValueRef = useRef(value);
+  const buffer = useSourceInputBuffer({ value: () => inputRef.current,
+    pending: () => editable && inputRef.current.trim() !== value.trim(), commit: () => commitDraft() });
   const state = { editable, active, focused, draftValue };
 
   useEffect(() => {
-    setDraftValue(value);
+    if (!buffer.composing() && (inputRef.current === previousValueRef.current || committedDraftRef.current === inputRef.current.trim())) {
+      inputRef.current = value; setDraftValue(value); committedDraftRef.current = null;
+    }
+    previousValueRef.current = value;
   }, [value]);
 
   const resetDraft = () => {
+    inputRef.current = value; buffer.reset();
     setDraftValue(value);
     onPreview?.(value);
   };
 
   const commitDraft = (): boolean => {
-    if (!editable) return false;
-    const nextValue = draftValue.trim();
+    if (buffer.composing()) return false;
+    if (!editable) return true;
+    const nextValue = inputRef.current.trim();
     if (nextValue === value.trim() && !commitPreviewedValue) return true;
-    if (commitBeforeSourceJump && committedDraftRef.current === nextValue) return true;
+    if (committedDraftRef.current === nextValue) return true;
     if (!validateValue(nextValue)) {
-      resetDraft();
       return false;
     }
     const committed = onCommit?.(nextValue);
-    if (committed === false) {
-      resetDraft();
+    if (committed !== true) {
       return false;
     }
-    if (commitBeforeSourceJump) committedDraftRef.current = nextValue;
+    committedDraftRef.current = nextValue;
     return true;
   };
 
   const updateDraft = (nextValue: string) => {
     committedDraftRef.current = null;
+    inputRef.current = nextValue; buffer.changed();
     setDraftValue(nextValue);
     onPreview?.(validateValue(nextValue.trim()) ? nextValue : value);
   };
@@ -5842,23 +5864,25 @@ function EditableNumberTableCell({
         value={draftValue}
         readOnly={!editable}
         tabIndex={editable ? 0 : -1}
-        onFocus={() => setFocused(true)}
+        onFocus={() => { buffer.activate(); setFocused(true); }}
+        onCompositionStart={() => buffer.compositionStart()}
+        onCompositionEnd={() => buffer.compositionEnd()}
         onBlur={() => {
           setFocused(false);
           if (discardOnBlurRef.current) discardOnBlurRef.current = false;
-          else commitDraft();
+          else void buffer.flush();
         }}
         onChange={(event) => updateDraft(event.target.value)}
         onContextMenu={(event) => {
           if (!onSourceJump) return;
           event.preventDefault();
           const committed = commitBeforeSourceJump && commitDraft();
-          onSourceJump(committed ? draftValue.trim() : value);
+          if (committed || !commitBeforeSourceJump) onSourceJump(committed ? inputRef.current.trim() : value);
         }}
         onKeyDown={(event) => {
-          if (event.key === "Enter") {
+          if (event.key === "Enter" && !event.nativeEvent?.isComposing && !buffer.composing()) {
             event.preventDefault();
-            commitDraft();
+            void buffer.flush();
           }
           if (event.key === "Escape") {
             event.preventDefault();
@@ -5929,7 +5953,7 @@ function NsNorTAreaCard({
   nsNormalFinalThdValue: string | null;
   sourceDraftText?: string | null;
   sourceSavedText?: string | null;
-  onSourceDraftTextChange?: (text: string) => void;
+  onSourceDraftTextChange?: (text: string) => boolean;
   onSaveSourceDraft?: () => Promise<void>;
   onSourceJump?: (label: string, spec: CardSourceSpec, details?: ChartSourceJumpDetails) => void;
   onSourcePreviewChange?: (preview: NsAreaCellPreview | null) => void;
@@ -6066,8 +6090,8 @@ function NsNorTAreaCard({
     const nextText = replaceNsNorTCellInSourceText(sourceDraftTextRef.current, editableSource, field, trimmed);
     if (nextText === null) return false;
     cellPreviewRef.current = null;
+    if (onSourceDraftTextChange?.(nextText) !== true) return false;
     sourceDraftTextRef.current = nextText;
-    onSourceDraftTextChange?.(nextText);
     onSourcePreviewChange?.(null);
     setEditableSource((current) => current ? updateNsNorTSourceTarget(current, target, field, trimmed) : current);
     return true;
@@ -6078,9 +6102,9 @@ function NsNorTAreaCard({
     if (!editableSource || !field) return false;
     const result = replaceNsSkySuppressionValue(sourceDraftTextRef.current, field, nextValue);
     if (!result) return false;
+    if (onSourceDraftTextChange?.(result.text) !== true) return false;
     sourceDraftTextRef.current = result.text;
     setSkySuppressionPreview(null);
-    onSourceDraftTextChange?.(result.text);
     setEditableSource((current) => current ? { ...current, skySuppressionField: result.field } : current);
     return true;
   };
@@ -6407,7 +6431,7 @@ function NsDtAreaCard({
   imageYValue: string | null;
   onBoundsChange?: (bounds: NsLowBndBounds | null) => void;
   sourceDraftText?: string | null;
-  onSourceDraftTextChange?: (text: string) => void;
+  onSourceDraftTextChange?: (text: string) => boolean;
   onSourceJump?: (label: string, spec: CardSourceSpec, details?: ChartSourceJumpDetails) => void;
   initialExpanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
@@ -6485,8 +6509,8 @@ function NsDtAreaCard({
     const nextText = replaceSourceFieldInSourceText(sourceDraftTextRef.current, editableSource.fields, field, nextValue.trim());
     if (nextText === null) return false;
     cellPreviewRef.current = null;
+    if (onSourceDraftTextChange?.(nextText) !== true) return false;
     sourceDraftTextRef.current = nextText;
-    onSourceDraftTextChange?.(nextText);
     setEditableSource((current) => current ? updateLocalSource(current, id, value, field) : current);
     return true;
   };
@@ -6948,7 +6972,7 @@ function FaceTabContent({
   sourceDraftText?: string | null;
   sourceInitialText?: string | null;
   sourceSavedText?: string | null;
-  onSourceDraftTextChange?: (text: string) => void;
+  onSourceDraftTextChange?: (text: string) => boolean;
   onSaveSourceDraft?: () => Promise<void>;
   collapsedIds: string[];
   onCollapsedIdsChange: (next: string[]) => void;
@@ -7108,8 +7132,8 @@ function FaceTabContent({
       nextText = syncedText;
       nextSource = updateFaceFbtSourceField(nextSource, partner, partnerField, trimmed);
     }
+    if (onSourceDraftTextChange?.(nextText) !== true) return false;
     sourceDraftTextRef.current = nextText;
-    onSourceDraftTextChange?.(nextText);
     setEditableSource(nextSource);
     return true;
   };
@@ -7132,8 +7156,8 @@ function FaceTabContent({
     const sourceField = sourceFieldValue === null ? field : { ...field, value: sourceFieldValue };
     const nextText = replaceSourceFieldInSourceText(sourceDraftTextRef.current, editableSource.fields, sourceField, trimmed);
     if (nextText === null) return false;
+    if (onSourceDraftTextChange?.(nextText) !== true) return false;
     sourceDraftTextRef.current = nextText;
-    onSourceDraftTextChange?.(nextText);
     setEditableSource((current) => current ? updateFaceFbtFaceProbSourceField(current, sourceKey, field, trimmed) : current);
     return true;
   };
@@ -7155,8 +7179,8 @@ function FaceTabContent({
     const sourceField = sourceFieldValue === null ? field : { ...field, value: sourceFieldValue };
     const nextText = replaceSourceFieldInSourceText(sourceDraftTextRef.current, editableSource.fields, sourceField, trimmed);
     if (nextText === null) return false;
+    if (onSourceDraftTextChange?.(nextText) !== true) return false;
     sourceDraftTextRef.current = nextText;
-    onSourceDraftTextChange?.(nextText);
     setEditableSource((current) => current ? updateFaceFbtProbabilityAxisField(current, axisKey, field, trimmed) : current);
     return true;
   };
@@ -9839,7 +9863,7 @@ function HsYCard({ tomlData, source, bvValue, sourceDraftText, sourceSavedText,
   bvValue: string | null;
   sourceDraftText?: string | null;
   sourceSavedText?: string | null;
-  onSourceDraftTextChange?: (text: string) => void;
+  onSourceDraftTextChange?: (text: string) => boolean;
   onSaveSourceDraft?: () => Promise<void>;
   onSourceJump?: (label: string, spec: CardSourceSpec, details?: ChartSourceJumpDetails) => void;
   histogramExpanded: boolean;
@@ -9877,8 +9901,8 @@ function HsYCard({ tomlData, source, bvValue, sourceDraftText, sourceSavedText,
       if (token === null) return false;
       const nextText = replaceSourceFieldInSourceText(sourceDraftTextRef.current, source.fields, { ...field, value: token }, trimmed);
       if (nextText === null) return false;
+      if (onSourceDraftTextChange(nextText) !== true) return false;
       sourceDraftTextRef.current = nextText;
-      onSourceDraftTextChange(nextText);
       setPreview(null);
       return true;
     },
@@ -10543,7 +10567,7 @@ function HsWeightCard({
   wetValues: Record<HsWeightToneId, string | null>;
   sourceDraftText?: string | null;
   sourceSavedText?: string | null;
-  onSourceDraftTextChange?: (text: string) => void;
+  onSourceDraftTextChange?: (text: string) => boolean;
   onSaveSourceDraft?: () => Promise<void>;
   onSourceJump?: (label: string, spec: CardSourceSpec, details?: ChartSourceJumpDetails) => void;
   onInterpolatedChange?: (values: Partial<Record<HsWeightToneId, number>>) => void;
@@ -10605,8 +10629,8 @@ function HsWeightCard({
     if (!field) return false;
     const nextText = replaceHsWeightCellInSourceText(sourceDraftTextRef.current, editableSource, field, trimmed);
     if (nextText === null) return false;
+    if (onSourceDraftTextChange?.(nextText) !== true) return false;
     sourceDraftTextRef.current = nextText;
-    onSourceDraftTextChange?.(nextText);
     setEditableSource((current) => current ? updateHsWeightSourceField(current, field, trimmed) : current);
     return true;
   };
@@ -10965,7 +10989,7 @@ function HsAreaCard({
   sourcePaths: string[];
   sourceDraftText?: string | null;
   sourceSavedText?: string | null;
-  onSourceDraftTextChange?: (text: string) => void;
+  onSourceDraftTextChange?: (text: string) => boolean;
   onSaveSourceDraft?: () => Promise<void>;
   onSourceJump?: (label: string, spec: CardSourceSpec, details?: ChartSourceJumpDetails) => void;
   heatmapPoints: HsAreaHeatmapPoint[];
@@ -11033,8 +11057,8 @@ function HsAreaCard({
     if (!field) return false;
     const nextText = replaceHsAreaCellInSourceText(sourceDraftTextRef.current, editableSource, field, trimmed);
     if (nextText === null) return false;
+    if (onSourceDraftTextChange?.(nextText) !== true) return false;
     sourceDraftTextRef.current = nextText;
-    onSourceDraftTextChange?.(nextText);
     setEditableSource((current) => current ? updateHsAreaSourceField(current, field, trimmed) : current);
     return true;
   };

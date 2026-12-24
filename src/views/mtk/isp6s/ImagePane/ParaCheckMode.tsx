@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { Button } from "@fluentui/react-components";
 import { Save24Regular } from "@fluentui/react-icons";
 
+import { useSourceInputBuffer } from "@/hooks/useSourceInputBuffer";
 import { parseCppFile, type Isp6sSchemaRoot } from "@/ipc/cppParser";
 import type { FieldEntry } from "@/types/cpp_parser";
 import type { SourceEditorBinding } from "./ImagePane";
@@ -202,13 +203,25 @@ function ParameterCell({ value, label, imageValue, sourceName, editable, onCommi
   const [inputValue, setInputValue] = useState(value);
   const [focused, setFocused] = useState(false);
   const inputRef = useRef(value);
-  useEffect(() => { inputRef.current = value; setInputValue(value); }, [value]);
-  const reset = () => { inputRef.current = value; setInputValue(value); onPendingEdit(null); };
+  const committedRef = useRef<string | null>(null);
+  const buffer = useSourceInputBuffer({ value: () => inputRef.current,
+    pending: () => editable && inputRef.current.trim() !== value.trim(), commit: () => commit() });
+  const previousValueRef = useRef(value);
+  useEffect(() => {
+    if (!buffer.composing() && (inputRef.current === previousValueRef.current || committedRef.current === inputRef.current.trim())) {
+      inputRef.current = value; setInputValue(value); committedRef.current = null;
+    }
+    previousValueRef.current = value;
+  }, [value]);
+  const reset = () => { inputRef.current = value; setInputValue(value); committedRef.current = null; buffer.reset(); onPendingEdit(null); };
   const commit = () => {
+    if (buffer.composing()) return false;
     const next = inputRef.current.trim();
+    if (committedRef.current === next) return true;
+    if (!editable || next === value) { onPendingEdit(null); return true; }
+    if (!isParaCheckNumber(next) || onCommit(next) !== true) return false;
+    committedRef.current = next;
     onPendingEdit(null);
-    if (!editable || next === value) return true;
-    if (!isParaCheckNumber(next) || !onCommit(next)) { reset(); return false; }
     return true;
   };
   return (
@@ -217,16 +230,20 @@ function ParameterCell({ value, label, imageValue, sourceName, editable, onCommi
       value={inputValue}
       readOnly={!editable}
       tabIndex={editable ? 0 : -1}
-      onFocus={() => setFocused(true)}
-      onBlur={() => { setFocused(false); commit(); }}
+      onFocus={() => { buffer.activate(); setFocused(true); }}
+      onBlur={() => { setFocused(false); void buffer.flush(); }}
+      onCompositionStart={() => buffer.compositionStart()}
+      onCompositionEnd={() => buffer.compositionEnd()}
       onChange={(event) => {
+        committedRef.current = null;
+        buffer.changed();
         inputRef.current = event.target.value;
         setInputValue(event.target.value);
         onPendingEdit(event.target.value.trim() !== value ? commit : null);
       }}
-      onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); commit(); onSourceJump(); }}
+      onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); if (commit()) onSourceJump(); }}
       onKeyDown={(event) => {
-        if (event.key === "Enter") { event.preventDefault(); commit(); }
+        if (event.key === "Enter" && !event.nativeEvent.isComposing && !buffer.composing()) { event.preventDefault(); void buffer.flush(); }
         if (event.key === "Escape") { event.preventDefault(); reset(); event.currentTarget.blur(); }
       }}
       inputMode="decimal"

@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-24：真实控件 ACK 与保存快照前输入屏障
+**亮点**：Mtwv、通用数值、ParaCheck、Tone独立数值格和SourceCodeView接入真实输入hook；onCommit/onTextChange必须返回实际boolean接受，void不再视为ACK。首个未接受输入固定其来源commit回调，新投影不能给旧输入重新背书；拒绝保留input，Escape显式取消，Enter/blur共享ACK。Source compositionEnd只有实际接受后才清本地文本。
+**痛点**：原Mtwv未编辑值不能跟随props，Tone旧effect会覆盖焦点中输入；旧Chart/Tone父回调在失败时仍更新局部投影并返回成功。现previous-value guard与接受后才更新局部投影同时修正，不能只换一个底层helper。
+**闭坑**：保存/另存先flush再取snapshot，undo/redo/restore对未接受输入或IME安全拒绝并提示Enter/Escape；保存失败历史/dirty合同保持。旧AST测试注入真实hook/状态机，新增五类控件实际事件、stale rejection、IME与清理测试及真实useSourceDraft保存/历史回归，不用空mock或archive绿覆盖生产树失败。
+**验证**：Node22定向结果与完整生产树结果由阶段报告记录；导航/退出/更新入口仍另一个切片，原生React/IME/桌面未验，不称完整A已完成。
+
 ### 2026-12-24：Windows TEMP fixture 同时钟刻度碰撞
 **亮点**：`image_prepared_reads.rs` 使用进程内原子序号加时间命名，并以 `create_dir` 实际保留命名；只有 AlreadyExists 有界换名，不删除已有目录或重试业务测试。
 **痛点**：98479d2 精确 Validate 51481640664 在 fixture 创建行出现 Os183；并行测试同 PID，仅使用 SystemTime 纳秒显示值并不保证 Windows 时钟分辨率或唯一性，尚未开始图片业务就发生碰撞。

@@ -31,7 +31,7 @@ export interface SourceEditorBinding {
   text: string;
   savedText: string;
   getText: () => string;
-  onTextChange: (text: string) => void;
+  onTextChange: (text: string) => boolean;
   onSave: () => Promise<void>;
   onSourceJump: (label: string, spec: CardSourceSpec, details?: ChartSourceJumpDetails) => void;
 }

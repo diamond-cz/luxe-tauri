@@ -100,6 +100,15 @@ test("a new registration during an awaited ACK invalidates the barrier", async (
   } finally { a.buffer.dispose(); b.buffer.dispose(); }
 });
 
+test("a void callback is not an acceptance receipt", async () => {
+  const c = control(() => undefined);
+  try {
+    c.change("unaccepted");
+    await assert.rejects(input.flushSourceInputs(), error => error.code === "invalid_input");
+    assert.equal(c.state.value, "unaccepted"); assert.equal(c.state.accepted, "old");
+  } finally { c.buffer.dispose(); }
+});
+
 test("flush invokes commit before another input event and supports explicit edits after undo", async () => {
   const c = control();
   try {

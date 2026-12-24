@@ -1,3 +1,4 @@
+import { useSourceInputBuffer } from "@/hooks/useSourceInputBuffer";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Code24Regular, DataHistogram24Regular, Save24Regular } from "@fluentui/react-icons";
 import { useTranslation } from "react-i18next";
@@ -39,7 +40,7 @@ interface Props {
   sourceDraftText: string | null;
   sourceInitialText: string | null;
   sourceSavedText: string | null;
-  onSourceDraftTextChange: (text: string) => void;
+  onSourceDraftTextChange: (text: string) => boolean;
   onSaveSourceDraft: () => Promise<void>;
   onSelectHeatmapImages?: (paths: string[]) => void;
   onSourceJump: (label: string, spec: CardSourceSpec, details?: ChartSourceJumpDetails) => void;
@@ -471,8 +472,8 @@ export function ToneChartMapMode({
     const next = replaceFieldToken(current, field, lineFields, trimmed);
     if (next === null) return false;
     if (next !== current) {
+      if (onSourceDraftTextChange(next) !== true) return false;
       sourceDraftRef.current = next;
-      onSourceDraftTextChange(next);
     }
     return true;
   };
@@ -680,17 +681,28 @@ function ToneNumberCell({ field, fallback, active, heat, hitCount, showCount, on
 }) {
   const value = field?.value ?? fallback ?? "-";
   const [draft, setDraft] = useState(value);
-  const [focused, setFocused] = useState(false);
+  const [, setFocused] = useState(false);
   const lastCommitted = useRef<string | null>(null);
   const discardOnBlur = useRef(false);
-  // Preview does not alter field/value. A replaced source field must reset even
-  // a focused input so its stale text cannot later be committed to the new source.
-  useEffect(() => { setDraft(value); }, [focused, value, field]);
+  const inputRef = useRef(value);
+  const previousValueRef = useRef(value);
+  const buffer = useSourceInputBuffer({ value: () => inputRef.current,
+    pending: () => Boolean(field) && inputRef.current.trim() !== value,
+    commit: () => commit() });
+  // A new source projection may refresh untouched/accepted text, never rejected input.
+  useEffect(() => {
+    if (!buffer.composing() && (inputRef.current === previousValueRef.current || lastCommitted.current === inputRef.current.trim())) {
+      inputRef.current = value; setDraft(value); lastCommitted.current = null;
+    }
+    previousValueRef.current = value;
+  }, [value, field]);
   const commit = () => {
-    if (!field || draft.trim() === value) return true;
-    if (lastCommitted.current === draft.trim()) return true;
-    if (!controls.onCommit(field, draft)) { setDraft(value); return false; }
-    lastCommitted.current = draft.trim();
+    if (buffer.composing()) return false;
+    const next = inputRef.current.trim();
+    if (!field || next === value) return true;
+    if (lastCommitted.current === next) return true;
+    if (controls.onCommit(field, next) !== true) return false;
+    lastCommitted.current = next;
     return true;
   };
   const color = field ? fieldChangeColor(field, value, controls.sourceInitialText, controls.lineFields) : undefined;
@@ -720,20 +732,32 @@ function ToneNumberCell({ field, fallback, active, heat, hitCount, showCount, on
     <input value={draft} readOnly={!field || !controls.sourceDraftText} aria-label={`${tableId} ${field?.path ?? fallback ?? ""}`}
       inputMode="decimal" className="h-full w-full min-w-0 bg-transparent px-1 text-center font-mono text-[10px] outline-none"
       style={{ color: "inherit", cursor: field ? "text" : "default" }}
-      onFocus={(event) => { setFocused(true); event.currentTarget.select(); }}
+      onFocus={(event) => { buffer.activate(); setFocused(true); event.currentTarget.select(); }}
+      onCompositionStart={() => buffer.compositionStart()}
+      onCompositionEnd={() => buffer.compositionEnd()}
       onBlur={() => {
         setFocused(false);
         if (discardOnBlur.current) discardOnBlur.current = false;
-        else commit();
+        else void buffer.flush();
         if (field) controls.onPreview?.(field, null);
       }}
       onChange={(event) => {
         lastCommitted.current = null;
+        inputRef.current = event.target.value;
+        buffer.changed();
         setDraft(event.target.value);
-        if (field && controls.sourceDraftText) controls.onPreview?.(field, event.target.value);
+        if (!buffer.composing() && field && controls.sourceDraftText) controls.onPreview?.(field, event.target.value);
       }}
-      onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); commit(); event.currentTarget.blur(); } else if (event.key === "Escape") { event.preventDefault(); discardOnBlur.current = true; setDraft(value); if (field) controls.onPreview?.(field, null); event.currentTarget.blur(); } }}
-      onContextMenu={(event) => { if (!field) return; event.preventDefault(); const ok = commit(); controls.onPreview?.(field, null); controls.onCellJump(tableId, field, ok ? draft.trim() : value); }} />
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && !event.nativeEvent.isComposing && !buffer.composing()) {
+          event.preventDefault(); void buffer.flush();
+        } else if (event.key === "Escape") {
+          event.preventDefault(); discardOnBlur.current = true; inputRef.current = value;
+          lastCommitted.current = null; buffer.reset(); setDraft(value);
+          if (field) controls.onPreview?.(field, null); event.currentTarget.blur();
+        }
+      }}
+      onContextMenu={(event) => { if (!field) return; event.preventDefault(); const ok = commit(); if (ok) { controls.onPreview?.(field, null); controls.onCellJump(tableId, field, inputRef.current.trim()); } }} />
   </div>;
 }
 

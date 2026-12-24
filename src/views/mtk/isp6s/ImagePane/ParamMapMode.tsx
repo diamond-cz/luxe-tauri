@@ -35,7 +35,7 @@ interface Props {
   sourceOverride?: SourceOverride;
   draft: SourceCodeDraft | null;
   draftLoadError?: string | null;
-  onDraftTextChange: (text: string) => void;
+  onDraftTextChange: (text: string) => boolean;
   onSaveDraft: () => Promise<void>;
   onSaveDraftAs: (path: string) => Promise<void>;
   onRestoreDraft: () => void;

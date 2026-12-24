@@ -7,6 +7,7 @@ import { loadPureTsModule } from "../helpers/load-pure-ts.mjs";
 const require = createRequire(import.meta.url);
 const parserQueue = await loadPureTsModule(new URL("../../src/features/source/latestSourceParser.ts", import.meta.url));
 const patches = await loadPureTsModule(new URL("../../src/features/source/sourcePatches.ts", import.meta.url));
+const inputs = await loadPureTsModule(new URL("../../src/features/source/inputBuffers.ts", import.meta.url));
 const domain = await loadPureTsModule(new URL("../../src/features/source/documentSession.ts", import.meta.url));
 function load(path, overrides) {
   const code = ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), {
@@ -38,6 +39,7 @@ function scenario() {
     const read = () => new Promise((resolve, reject) => { resolve.reject = reject; pending.push(resolve); });
     const hook = load("../../src/hooks/useSourceDraft.ts", {
       react,
+      "@/features/source/inputBuffers": inputs,
       "@/features/source/latestSourceParser": parserQueue,
     "@/features/source/sourcePatches": patches,
     "@/features/source/documentSession": domain,

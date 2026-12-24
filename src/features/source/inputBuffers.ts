@@ -32,10 +32,16 @@ export async function flushSourceInputs(): Promise<void> {
   if ([...buffers.values()].some(buffer => buffer.composing() || buffer.pending())) throw new SourceInputBlocked("invalid_input");
 }
 
+export function sourceInputEpoch(): number { return inputEpoch; }
+export function assertSourceInputsSettled(): void {
+  if ([...buffers.values()].some(buffer => buffer.composing())) throw new SourceInputBlocked("composition");
+  if ([...buffers.values()].some(buffer => buffer.pending())) throw new SourceInputBlocked("invalid_input");
+}
+
 export interface SourceInputOptions {
   value: () => string;
   pending: () => boolean;
-  commit: () => boolean | void | Promise<boolean | void>;
+  commit: () => boolean | Promise<boolean>;
 }
 
 /** Single-control ACK/dedup state; shared by React controls and behavior tests. */
@@ -45,6 +51,7 @@ export function createSourceInputBuffer(options: () => SourceInputOptions) {
   let unregister: (() => void) | undefined;
   let inFlight: Promise<boolean> | undefined;
   let generation = 0;
+  let editCommit: SourceInputOptions["commit"] | undefined;
   const pending = () => composing || options().pending() && acknowledged !== options().value();
   const flush = (): Promise<boolean> => {
     if (composing) return Promise.resolve(false);
@@ -57,27 +64,27 @@ export function createSourceInputBuffer(options: () => SourceInputOptions) {
     let resolve!: (accepted: boolean) => void;
     const result = new Promise<boolean>(done => { resolve = done; });
     inFlight = result;
-    const settle = (accepted: boolean | void) => {
+    const settle = (accepted: boolean) => {
       const unchanged = generation === submittedGeneration && options().value() === submitted;
-      if (accepted !== false && unchanged) acknowledged = submitted;
+      if (accepted === true && unchanged) { acknowledged = submitted; editCommit = undefined; }
       inFlight = undefined;
-      resolve(accepted !== false && unchanged);
+      resolve(accepted === true && unchanged);
     };
-    try { Promise.resolve(options().commit()).then(settle, () => settle(false)); }
+    try { Promise.resolve((editCommit ?? options().commit)()).then(settle, () => settle(false)); }
     catch { settle(false); }
     return result;
   };
   const activate = () => {
     unregister ??= registerSourceInput({ pending: () => Boolean(inFlight) || pending(), composing: () => composing, flush });
   };
-  const changed = () => { activate(); generation++; acknowledged = undefined; sourceInputChanged(); };
+  const changed = () => { activate(); editCommit ??= options().commit; generation++; acknowledged = undefined; sourceInputChanged(); };
   return {
     activate, flush,
     changed,
     compositionStart() { changed(); composing = true; },
     compositionEnd() { composing = false; generation++; sourceInputChanged(); },
     composing: () => composing,
-    reset() { generation++; acknowledged = options().value(); composing = false; sourceInputChanged(); },
+    reset() { generation++; editCommit = undefined; acknowledged = options().value(); composing = false; sourceInputChanged(); },
     dispose() { generation++; unregister?.(); unregister = undefined; },
   };
 }

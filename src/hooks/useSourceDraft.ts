@@ -1,3 +1,4 @@
+import { assertSourceInputsSettled, flushSourceInputs } from "@/features/source/inputBuffers";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { retainDocument, useDocumentStore } from "@/stores/documentStore";
 import { serializeSourceText, sourceDraftDirty } from "@/features/source/documentSession";
@@ -114,18 +115,23 @@ export function useSourceDraft(filePath: string, importRevision: number) {
     }
   }, [filePath]);
 
-  const onTextChange = useCallback((text: string) => {
+  const onTextChange = useCallback((text: string): boolean => {
     const snapshot = current();
-    if (!snapshot || !draft) return;
+    if (!snapshot || !draft) return false;
     if (snapshot.sessionId !== draft.sessionId || snapshot.version !== draft.version) {
       setError(new DocumentFileError("stale_projection", "").message);
-      return;
+      return false;
     }
-    useDocumentStore.getState().patch(filePath, sourceTextTransaction(draft.text, text, draft.sessionId, draft.version));
-    setError(null);
-  }, [current, filePath, draft]);
+    if (snapshot.text === text) return true;
+    return onPatch(sourceTextTransaction(draft.text, text, draft.sessionId, draft.version));
+  }, [current, draft, onPatch]);
 
+  const flushBeforeSave = async () => {
+    try { await flushSourceInputs(); }
+    catch { throw new DocumentFileError("input_pending", ""); }
+  };
   const onSave = useCallback(async () => {
+    await flushBeforeSave();
     const snapshot = current();
     if (!snapshot) return;
     const identity = useDocumentStore.getState().sessions[filePath]?.baseline?.canonical_path ?? filePath;
@@ -150,6 +156,7 @@ export function useSourceDraft(filePath: string, importRevision: number) {
   }, [current, filePath]);
 
   const onSaveAs = useCallback(async (path: string) => {
+    await flushBeforeSave();
     const snapshot = current();
     if (!snapshot) return;
     // Existing UI says “save as a new parameter file”: this creates a copy, not a
@@ -172,12 +179,19 @@ export function useSourceDraft(filePath: string, importRevision: number) {
     }
   }, [current, filePath]);
 
+  // History acts only on accepted transactions. Pending/IME input must first be
+  // submitted (Enter/blur) or explicitly cancelled (Escape), never silently lost.
+  const historyReady = () => {
+    try { assertSourceInputsSettled(); return true; }
+    catch { setError(new DocumentFileError("input_pending", "").message); return false; }
+  };
   const onRestore = useCallback(() => {
+    if (!historyReady()) return;
     const snapshot = current();
     if (snapshot) onTextChange(snapshot.initialText);
   }, [current, onTextChange]);
-  const onUndo = useCallback(() => useDocumentStore.getState().travel(filePath, "undo"), [filePath]);
-  const onRedo = useCallback(() => useDocumentStore.getState().travel(filePath, "redo"), [filePath]);
+  const onUndo = useCallback(() => { if (historyReady()) useDocumentStore.getState().travel(filePath, "undo"); }, [filePath]);
+  const onRedo = useCallback(() => { if (historyReady()) useDocumentStore.getState().travel(filePath, "redo"); }, [filePath]);
   const getText = useCallback(() => current()?.text ?? "", [current]);
   // Compatibility for existing keyboard/toolbars; these are read-only projections, not owners.
   const undoHistoryRef = useRef<string[]>([]);
