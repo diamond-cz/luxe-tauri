@@ -29,6 +29,8 @@ export function createDocumentStore(limits: { textBytes?: number; singleTextByte
   const readers = new Map<string, number>();
   const loads = new Map<string, LoadTicket & { pending: number }>();
   const loadReservations = new Map<number, { pending: number; release: () => void }>();
+  // Only in-flight IO, owned by this same store/load ticket; no completed text cache.
+  const sharedReads = new Map<string, { generation: number; promise: Promise<void> }>();
   const reservations = new Map<symbol, { path: string; texts: readonly string[] }>();
   let loadSequence = 0;
   let releaseBaseline: (token: string) => void = () => {};
@@ -120,8 +122,43 @@ export function createDocumentStore(limits: { textBytes?: number; singleTextByte
     const retired = new Set(Object.values(previous.sessions).map(session => session.baseline?.disk_token));
     for (const token of retired) if (token && !retained.has(token)) releaseBaseline(token);
   });
+  const assertCanonicalDocument = (path: string, requested: string) => {
+    const split = Object.entries(useDocumentStore.getState().sessions).some(([key, session]) =>
+      key !== path && (key === requested || session.baseline?.canonical_path === path));
+    if (split) throw Object.assign(new Error("existing-document-alias-conflict"), { code: "conflict" });
+  };
   return {
     useDocumentStore,
+    assertCanonicalDocument,
+    // Resolution has no text, but its real in-flight lifetime still uses the
+    // existing bounded reservation admission (including after reader cancellation).
+    retainDocumentResolution(path: string) { return reserve(path, []); },
+    loadCanonicalDocument(path: string, requested: string, importRevision: number,
+      read: () => Promise<DocumentFileBaseline & { text: string }>, releaseFile: (token: string) => Promise<unknown>): Promise<void> {
+      assertCanonicalDocument(path, requested);
+      const existing = useDocumentStore.getState().sessions[path];
+      if (existing && (sourceDraftDirty(existing.draft) || existing.importRevision === importRevision)) return Promise.resolve();
+      const shared = sharedReads.get(path);
+      if (shared && loads.get(path)?.generation === shared.generation && loads.get(path)?.previous === existing) return shared.promise;
+      const ticket = useDocumentStore.getState().beginLoad(path);
+      const entry = { generation: ticket.generation, promise: Promise.resolve() };
+      entry.promise = Promise.resolve().then(read).then(async file => {
+        try {
+          if (file.canonical_path !== path)
+            throw Object.assign(new Error("document-canonical-binding-changed"), { code: "conflict" });
+          assertCanonicalDocument(path, requested);
+          useDocumentStore.getState().completeLoad(path, file.text, importRevision, ticket, file);
+        } finally {
+          const adopted = Object.values(useDocumentStore.getState().sessions).some(session => session.baseline?.disk_token === file.disk_token);
+          if (!adopted) await releaseFile(file.disk_token);
+        }
+      }).finally(() => {
+        useDocumentStore.getState().settleLoad(path, ticket.generation);
+        if (sharedReads.get(path) === entry) sharedReads.delete(path);
+      });
+      sharedReads.set(path, entry);
+      return entry.promise;
+    },
     configureDocumentReleases(release: (token: string) => void) { releaseBaseline = release; },
     retainDocumentSnapshot(draft: SourceCodeDraft) { return reserve(draft.filePath, [draft.text, draft.savedText, draft.initialText]); },
     documentTextUsage() { return { bytes: bytes(useDocumentStore.getState().sessions), limit: textLimit, reservations: reservations.size }; },
@@ -140,4 +177,5 @@ export function createDocumentStore(limits: { textBytes?: number; singleTextByte
 }
 
 export const { useDocumentStore, configureDocumentReleases, retainDocument, retainDocumentSnapshot,
+  retainDocumentResolution, assertCanonicalDocument, loadCanonicalDocument,
   documentTextUsage, documentSessionResourceCounts } = createDocumentStore();

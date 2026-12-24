@@ -19,7 +19,7 @@ function load(path, overrides) {
     overrides.setTimeout ?? setTimeout, overrides.clearTimeout ?? clearTimeout);
   return module.exports;
 }
-const tick = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
+const tick = async () => { for (let i = 0; i < 24; i++) await Promise.resolve(); };
 
 function setup(options = {}) {
   const stores = options.stores ?? load("../../src/stores/documentStore.ts", { "@/features/source/documentSession": domain, "@/features/source/sourcePatches": patches });
@@ -68,6 +68,7 @@ function setup(options = {}) {
         copies.push({ sourceToken, targetToken, contents });
         if (options.copyFailure) throw Object.assign(new Error(options.copyFailure), { code: options.copyFailure });
       },
+      resolveDocumentFile: async path => ({ canonical_path: path }),
       openDocumentFile: async (path) => { const index = ++reads; return { canonical_path: path, disk_token: index === 1 ? "opened" : `opened-${index}`, encoding: "Utf8", newline: "crlf",
         text: options.read ? await options.read() : "int x = 1;\r\n" }; },
       writeTempTextFile: async () => "TEMP/draft.cpp",
@@ -273,7 +274,7 @@ test("real source hook and field editor share one session across route/file/remo
   app.unmount();
   app.render("Tone.cpp"); await tick();
   app.unmount();
-  view = app.render();
+  app.render(); await tick(); view = app.render();
   assert.equal(view.draft.text, edited);
   assert.equal(view.undoHistoryRef.current.length, 1);
   view.onUndo(); view = app.render(); assert.equal(view.dirty, false);
@@ -366,12 +367,12 @@ test("Save As conflict releases target lease without retargeting or cleaning the
 test("canceled opens release their own lease and successful reload releases only the previous baseline", async () => {
   let resolve;
   const app = setup({ read: () => new Promise(done => { resolve = done; }) });
-  app.render(); app.unmount(); resolve("canceled"); await tick();
+  app.render(); await tick(); app.unmount(); resolve("canceled"); await tick();
   assert.deepEqual(app.released, ["opened"]);
-  app.render(); resolve("accepted"); await tick();
+  app.render(); await tick(); resolve("accepted"); await tick();
   assert.equal(app.render().draft.text, "accepted");
   assert.equal(app.released.includes("opened-2"), false);
-  app.render("AE.cpp", 2); resolve("fresh"); await tick();
+  app.render("AE.cpp", 2); await tick(); resolve("fresh"); await tick();
   assert.ok(app.released.includes("opened-2"));
   assert.equal(app.released.includes("opened-3"), false);
   app.unmount();
@@ -442,6 +443,7 @@ test("two real hook consumers reject an older disk read after the newer reader e
   const older = setup({ read: () => new Promise(resolve => { completeOld = resolve; }) });
   const newer = setup({ stores: older.stores, read: async () => "int x = 2;\n" });
   older.render("shared.cpp", 900); // Consumer-local revisions are deliberately incomparable.
+  await tick(); older.unmount(); // Last-reader departure revokes the old shared ticket, not its in-flight lease.
   newer.render("shared.cpp", 1); await tick();
   let view = newer.render("shared.cpp", 1);
   view.onTextChange("int x = 3;\n"); view = newer.render("shared.cpp", 1);
@@ -459,7 +461,7 @@ test("a read cannot replace a session advanced through edit and undo even when i
   const app = setup(); app.render("A.cpp"); await tick();
   let complete;
   const reader = setup({ stores: app.stores, read: () => new Promise(resolve => { complete = resolve; }) });
-  reader.render("A.cpp", 500);
+  reader.render("A.cpp", 500); await tick();
   let view = app.render("A.cpp"); view.onTextChange("changed");
   view = app.render("A.cpp"); view.onUndo();
   const before = app.stores.useDocumentStore.getState().sessions["A.cpp"];

@@ -159,8 +159,7 @@ export function ImagePane({
   const activeSourceTree = caLtmActive
     ? caImportedPathsMatchDraft ? caLtmParsed?.tree : undefined
     : toneImportedPathsMatchDraft ? toneParsed?.tree : undefined;
-  const calculatorSourcePath = toneSource.dirty
-    ? toneSource.tempReady ? toneSource.resolvePath : null : filePath;
+  const calculatorSourcePath = toneSource.chartPath;
   useEffect(() => {
     onCalculatorSourcePathChange?.(calculatorSourcePath);
   }, [calculatorSourcePath, onCalculatorSourcePathChange]);
@@ -218,10 +217,10 @@ export function ImagePane({
     activeSource.undoHistoryRef, activeSource.redoHistoryRef]);
 
   useEffect(() => {
-    onSourceEditorBindingChange?.(toneSource.draft?.filePath === filePath ? {
+    onSourceEditorBindingChange?.(toneSource.draft && toneSource.displayPath === filePath ? {
       filePath,
       importRevision,
-      resolveFilePath: toneSource.dirty ? (toneSource.tempReady ? toneSource.resolvePath : null) : filePath,
+      resolveFilePath: toneSource.dirty ? (toneSource.tempReady ? toneSource.resolvePath : null) : toneSource.resolvePath,
       sessionId: toneSource.draft.sessionId,
       revision: toneSource.draft.version,
       onPatch: toneSource.onPatch,

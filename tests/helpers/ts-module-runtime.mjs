@@ -5,7 +5,7 @@ import ts from "typescript";
 
 /** Load whole production TS/TSX modules, following real local imports.
  * Explicit mocks are only for platform/UI scheduling, never business declarations. */
-export function tsModuleRuntime(imports = {}) {
+export function tsModuleRuntime(imports = {}, globals = {}) {
   const root = new URL("../../", import.meta.url), cache = new Map();
   const load = url => {
     const key = url.href;
@@ -25,7 +25,7 @@ export function tsModuleRuntime(imports = {}) {
     const code = ts.transpileModule(readFileSync(url, "utf8"), { fileName: fileURLToPath(url), compilerOptions: {
       target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX,
     } }).outputText;
-    new Function("require", "module", "exports", code)(require, module, module.exports);
+    new Function("require", "module", "exports", ...Object.keys(globals), code)(require, module, module.exports, ...Object.values(globals));
     return module.exports;
   };
   return relative => load(new URL(relative, root));

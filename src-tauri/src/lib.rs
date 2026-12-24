@@ -163,6 +163,7 @@ pub fn run() {
             commands::image_cmds::load_image_hover_preview,
             commands::image_sync_cmds::publish_image_selection,
             commands::image_sync_cmds::complete_image_sync_selection,
+            commands::text_cmds::resolve_document_file,
             commands::text_cmds::open_document_file,
             commands::text_cmds::save_document_file,
             commands::text_cmds::release_document_file,

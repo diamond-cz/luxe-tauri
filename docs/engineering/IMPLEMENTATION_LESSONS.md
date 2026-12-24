@@ -4,6 +4,13 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-24：C1 host可证同canonical路径共享首有限片
+**亮点**：现文件服务窄resolve不读正文/占baseline，typed IPC返回真实OS路径；原documentStore在同generation和captured previous session下共享一个在途read，正文/历史/dirty/reader/reservation仍同权威。每reader只持display/canonical轻量绑定，ImagePane真实binding也分离展示与disk/parse身份；同alias保存R时peer接受R+1不误清dirty。
+**痛点**：只在open返回后再rekey不能保证并发alias一次load；仅按path/generation复用Promise又会把peer已替换session后的新请求错误join到旧previous，定向旧finally测试实际发现后补previous identity守卫。旧测试“两个reader必有两次read”已不是新合同，必须改平台门控/异步推进而不能删存活、取消、budget和lease断言。解析虽无正文也须有限接纳，取消不等于native invoke终止。
+**闭坑**：resolve→retain canonical reader→原共享load ticket，open返回canonical不符拒adopt并只释放自己lease；最后reader离开撤票、旧finally不能删除新ticket，原dirty与history不丢。已知raw/canonical分裂记录拒冲突不选winner。旧read/ACK/parse handle、R/R+1、alias reimport/重定向/删源、容量/64 resolution限额与实际ImagePane binding以完整hook/store/typed服务链覆盖；源path写入目标仍由baseline确认，不跟随最后展示alias。
+**验证**：改前Node22相关110/110；最终定向/全量/tsc/version/rustfmt/diff与固定SHA见交棒。新增Rust TEMP只待精确CI，现权限symlink/跨卷relative/case-sensitive分支不可用时明确未验，不修改系统权限或cwd；无本地Cargo/build/app/客户文件。
+**边界**：精确OS canonical路径共享不等于Windows全大小写或hardlink/file-ID统一；不lowercase、不按内容猜、不因atomic replace换file-ID重置逻辑session、不做全链接原位保存。完整别名/host/copy/M3原范围保留，无第二Rust草稿/store/cache框架或新依赖。
+
 ### 2026-12-24：A4 后继有限片——保 source index 的排序规则 / loader 边界
 **亮点**：实际 TablePane 直接导入 feature `sortRules.ts` / `sortLoader.ts`，旧 `imageTableSort.ts` 仅 facade；纯 parser/comparator 无 import，loader 只注入现 readBatch、runtime 只依赖 parser。没有全局任务/cache/第二状态权威，原 loader 状态机和页面展示 gate 均原样。
 **痛点**：稳定排序的身份是当前 dataset 原 `i`，不是筛选后位置或路径；同路径新 entries/revision 和同显示列新公式不能借旧 snapshot 背书。方向属于显示，不是字段载入版本；把整个 sortState 放进读取 effect 会重新全表 IPC。仅测迁出函数不能证明页面仍注入同模块或保留门禁。

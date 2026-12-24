@@ -109,4 +109,18 @@ TablePane 仍拥有 React sortState/方向/loading、源索引行、`entries/rev
 
 测试先由完整原 `imageTableSort.ts` 捕获 59 个 parser 与 64 组筛选/乱序行 golden（另含非有限/负零/极值标量），不复制比较器 oracle。完整 feature loader 以可控 Promise 覆盖边界分块/active+latest/取消/失败恢复/身份变化；TablePane 测试解析真实 import、执行原 initializer、effect 本体及其实际依赖数组、sortedRows callback/gate，平台调度为窄适配而非复制业务代码。后者不是完整页面/React DOM/StrictMode/WebView2，仍需精确 SHA 独审、CI 与适用原生验收；图片缓存、公式、UI、Rust、DocumentSession/canonical/A5 均未改。
 
+## C1 首有限片：host 可证相同 canonical 路径的共享 session
+
+主 WebView 仍只有既有 `documentStore.ts` 一份正文/dirty/history/undo 权威。`text_cmds.rs → document_files::resolve_document_path` 增加无正文、无baseline lease的现存regular-file身份解析，经 `src/ipc/text.ts` 的 typed `resolveDocumentFile` 返回OS实际 canonical 字符串；没有新crate、权限声明、Rust草稿或metadata/cache框架。绝对/相对/点段及可解析链接只在OS确实返回同一规范结果时共享，不做 blanket lowercase 或内容/size/mtime 猜测。
+
+`useSourceDraft(displayPath, importRevision)` 每次挂载、显示路径/重导入变化重新resolve；每reader仅保一对轻量display/canonical路由。正文read之前，在同一store的原load ticket/reservation下 `loadCanonicalDocument` 按canonical key、generation和captured previous session共享在途Promise（无完成结果cache）；当前有效generation的并发alias只读一次、adopt一个baseline，reader取消不撤销其他reader的所有权。最后reader离开会撤销原ticket，已开始invoke仍须settle并释放自己未采用lease；其后remount可开启新generation，不假称物理abort旧IO。
+
+adopt前验证实际open返回canonical与resolve预期完全一致，再沿原completeLoad的generation/previous守卫发布。原raw-key分裂记录若已知指向该canonical或匹配本次requested alias，拒绝冲突，不迁移/覆盖两份dirty历史或选winner。解析请求也用原64个reservation接纳预算（不含正文），取消后到真实settle才释放；全文/历史、reader保护、会话/逻辑文本预算及基线lease回收仍归原store。
+
+源索引变化不涉及此片。DocumentSession的 `draft.filePath` / parse document_id现在是可信canonical disk identity，ImagePane展示/路由保留displayPath，干净字段查询也用resolved path；patch仍验证sessionId/revision，保存仍用baseline canonical/token，切显示alias不能retarget写入。mounted alias重导入发现重定向/不存在时保原session并报错，重新挂载则重新解析；dirty重导入不覆盖，R保存ACK只推进R，另一个alias的R+1仍dirty。SaveAs现有same_source/target_open/no-clobber/副本不重命名合同不改。
+
+**明确未完**：不保证Windows所有大小写别名统一（目录可区分大小写，实际结果不同就不合并），不统一hardlink/file-ID；canonicalize不等于物理同文件，原子replace可能更换file-ID/分离链接，不能承诺所有链接保存或降级危险原位写。未知等价保守不合并，路径逻辑文档与磁盘版本冲突分开；无全盘watcher、跨进程草稿共享或OS compare-and-swap保证。hardlink/完整case-policy、A5/copy故障及M3仍在原A清单。
+
+测试实际加载完整hook/store/typed IPC，以native-response gates驱动resolve/read/cancel/alias/预算/lease/parse/save链，并执行真实ImagePane binding effect；平台/React调度为适配，非完整DOM/StrictMode。Rust TEMP fixtures验证路径/metadata-only/原保存保护/删除replacement并尝试现权限symlink与当前目录case-policy，不改权限或cwd；不支持的symlink/相对跨卷/case-sensitive分支必须记未验，不能拿绿色test总数当该原生矩阵全覆盖。本地不Cargo，准确新SHA CI与独审结果另记。
+
 不要为了表面目录整齐一次性完成剩余迁移。每一批都以类型检查、完整 Node 回归、适用的 CI/桌面验证和真实经验账本为交付边界。

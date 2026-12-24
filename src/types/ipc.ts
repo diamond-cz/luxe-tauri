@@ -14,6 +14,7 @@ export interface SourceSnapshotResult {
 
 export type DocumentFileResponse<T> = { status: "ok"; value: T }
   | { status: "error"; code: string; message: string; native_code?: number | null; recovery?: string[] };
+export interface DocumentFileIdentity { canonical_path: string }
 export interface DocumentFileSnapshot {
   canonical_path: string;
   text: string;

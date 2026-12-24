@@ -1,8 +1,8 @@
 import { assertSourceInputsSettled, flushSourceInputs, sourceInputEpoch } from "@/features/source/inputBuffers";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { retainDocument, retainDocumentSnapshot, configureDocumentReleases, useDocumentStore } from "@/stores/documentStore";
+import { retainDocument, retainDocumentSnapshot, retainDocumentResolution, assertCanonicalDocument, loadCanonicalDocument, configureDocumentReleases, useDocumentStore } from "@/stores/documentStore";
 import { assertDocumentTextSize, serializeSourceText, sourceDraftDirty } from "@/features/source/documentSession";
-import { DocumentFileError, openDocumentFile, releaseDocumentFile, saveDocumentFile, prepareDocumentCopy, saveDocumentCopy } from "@/ipc/text";
+import { DocumentFileError, resolveDocumentFile, openDocumentFile, releaseDocumentFile, saveDocumentFile, prepareDocumentCopy, saveDocumentCopy } from "@/ipc/text";
 import type { SourcePatchTransaction } from "@/features/source/sourcePatches";
 import { latestSourceParser } from "@/features/source/latestSourceParser";
 import type { SourceCodeDraft } from "@/features/source/documentSession";
@@ -21,7 +21,11 @@ function sourceOperation(run: (operation: DocumentOperation) => Promise<void>): 
   });
 }
 
-export function useSourceDraft(filePath: string, importRevision: number) {
+export function useSourceDraft(displayPath: string, importRevision: number) {
+  // Per-reader display routing only; all text/history/baselines live under the
+  // host-proven canonical key in the existing sole main-WebView store.
+  const [binding, setBinding] = useState<{ requested: string; canonical: string } | null>(null);
+  const filePath = binding?.requested === displayPath ? binding.canonical : "";
   const session = useDocumentStore((state) => state.sessions[filePath]);
   const draft = session?.draft ?? null;
   const currentDraft = draft;
@@ -46,40 +50,39 @@ export function useSourceDraft(filePath: string, importRevision: number) {
   }, [draft?.sessionId, draft?.loadVersion]);
 
   useEffect(() => {
-    if (!filePath) return;
-    const release = retainDocument(filePath);
+    if (!displayPath) return;
     let cancelled = false;
-    let settleLoad = () => {};
+    // A reimport keeps its mounted reader protected while re-resolving an alias,
+    // including a missing/deleted source. A different display path gets no old draft.
+    let release = filePath ? retainDocument(filePath) : () => {};
+    let releaseResolution: () => void;
     setError(null);
     setTempDraft(null);
     setTempPending(false);
-    const existing = useDocumentStore.getState().sessions[filePath];
-    if (!existing || (!sourceDraftDirty(existing.draft) && existing.importRevision !== importRevision)) {
-      let ticket;
-      try { ticket = useDocumentStore.getState().beginLoad(filePath); }
-      catch (reason) {
-        setError(new DocumentFileError("capacity", String(reason)).message);
-        return () => { cancelled = true; release(); };
-      }
-      settleLoad = () => useDocumentStore.getState().settleLoad(filePath, ticket.generation);
-      openDocumentFile(filePath).then((file) => {
-        try {
-          if (!cancelled) {
-            useDocumentStore.getState().completeLoad(filePath, file.text, importRevision, ticket, file);
-          }
-        } finally {
-          // Every open gets its own file lease, including canceled, rejected and losing readers.
-          const adopted = Object.values(useDocumentStore.getState().sessions).some((session) => session.baseline?.disk_token === file.disk_token);
-          if (!adopted) void releaseDocumentFile(file.disk_token).catch((error) => console.warn("release unused document baseline", error));
-        }
-      }).catch((reason) => {
-        if (!cancelled) setError(reason instanceof Error && ("code" in reason && reason.code === "capacity" || reason.message.startsWith("document-session-limit"))
-          ? new DocumentFileError("capacity", reason.message).message
-          : reason instanceof Error ? reason.message : String(reason));
-      }).finally(settleLoad);
+    try { releaseResolution = retainDocumentResolution(filePath || displayPath); }
+    catch (reason) {
+      setError(new DocumentFileError("capacity", String(reason)).message);
+      return () => { cancelled = true; release(); };
     }
+    resolveDocumentFile(displayPath).then(identity => {
+      releaseResolution();
+      if (cancelled) return;
+      if (filePath && filePath !== identity.canonical_path)
+        throw new DocumentFileError("conflict", "source alias changed its canonical target");
+      assertCanonicalDocument(identity.canonical_path, displayPath);
+      if (!filePath) release = retainDocument(identity.canonical_path);
+      setBinding({ requested: displayPath, canonical: identity.canonical_path });
+      return loadCanonicalDocument(identity.canonical_path, displayPath, importRevision,
+        () => openDocumentFile(displayPath),
+        token => releaseDocumentFile(token).catch(error => console.warn("release unused document baseline", error)));
+    }).catch(reason => {
+      if (!cancelled) setError(reason instanceof Error && "code" in reason
+        ? new DocumentFileError(String(reason.code), reason.message).message
+        : reason instanceof Error ? reason.message : String(reason));
+    }).finally(releaseResolution);
     return () => { cancelled = true; release(); };
-  }, [filePath, importRevision]);
+    // binding changes are published by this operation, not a second load trigger.
+  }, [displayPath, importRevision]);
 
   useEffect(() => {
     if (!draft || !dirty) { setTempDraft(null); setTempPending(false); return; }
@@ -245,7 +248,7 @@ export function useSourceDraft(filePath: string, importRevision: number) {
   const redoHistoryRef = useRef<string[]>([]);
   undoHistoryRef.current = session?.past ?? [];
   redoHistoryRef.current = session?.future ?? [];
-  return { draft: currentDraft, error, dirty, tempReady, tempPending,
+  return { displayPath, draft: currentDraft, error, dirty, tempReady, tempPending,
     resolvePath, chartPath, chartRevision, getText, onTextChange, onSave, onSaveAs, onRestore,
     onUndo, onRedo, onPatch, undoHistoryRef, redoHistoryRef };
 }

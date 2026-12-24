@@ -28,6 +28,7 @@ function setup(runtime, options = {}) {
       parseSourceSnapshot: async (document_id, session_id, revision) => ({ document_id, session_id, revision, handle: "fixture-parse" }) },
     "@/ipc/text": {
       DocumentFileError: class extends Error { constructor(code) { super(code); this.code = code; } },
+      resolveDocumentFile: async path => ({ canonical_path: path }),
       openDocumentFile: async path => ({ canonical_path: path, disk_token: "source", text: "initial", encoding: "Utf8", newline: "lf" }),
       prepareDocumentCopy: async path => { prepares.push(path); await options.prepare?.(); return { canonical_path: path, target_token: "target", exists: false }; },
       saveDocumentCopy: async (source, target, text) => { copies.push({ source, target, text }); await options.copy?.(); },

@@ -16,7 +16,7 @@
 | M2 原A剩余实现 | canonical session alias/身份边界、A3单NS/HS卡片、A4公式adapter/受限AST及排序规则调度、A5现crate必要host隔离、copy自身partial故障及原清单其他未完 | M1验收后继续，无需另索普通授权；新依赖/破坏行为仍先报；不移B、不删范围 |
 | M3 完整A最终验收 | 单一完整候选全量回归、准确CI、原生IME/窗口/tray/退出/更新及所有遗留决策 | 只有全部满足才完整A验收/讨论ready；当前无merge/release或客户参数授权 |
 
-**M1 canonical支持边界**：现有文件服务已返回canonical路径、disk token绑定与外部冲突/SaveAs目标拒绝，本轮不改该合同；前端仍按raw路径持有会话，不保证大小写、symlink/junction、hardlink/file-ID等所有别名共享session。canonical新实现明确在M2，不能把M1预算/退出门禁称为全别名统一或完整A完成。
+**M1 canonical支持边界**：现有文件服务已返回canonical路径、disk token绑定与外部冲突/SaveAs目标拒绝，本轮不改该合同；前端仍按raw路径持有会话，不保证大小写、symlink/junction、hardlink/file-ID等所有别名共享session。canonical新实现明确在M2，不能把M1预算/退出门禁称为全别名统一或完整A完成；后继C1仅host可证同canonical路径共享的有限候选见下节，不改变本段M1历史支持范围。
 
 ## 完整阶段清单
 
@@ -160,6 +160,16 @@ Orca 新后继隔离区/分支 `m2-a4-sort-boundary` / `diamond-cz/m2-a4-sort-bo
 改前原相关基线 `49/49`。先完整原模块实际生成 59 个 parser case、64 组筛选/乱序 source-index dataset 与非有限/负零/极值 scalar golden，再新增完整 loader 的可控 Promise 与真实 TablePane initializer/effect依赖/gate、pick/current/heatmap滚动身份 scoped 适配测试。收敛定向 `64/64`，同一次最终自动发现完整 Node `443/443`（44 文件、`--test-concurrency=1`）、`tsc --noEmit` / 版本 / staged diff-check 通过；自审确认原三函数 AST、TablePane 83 个非import顶层声明与原四测试本体不变。固定 SHA 与远端结果见交棒报告；测试不等同完整 React DOM/StrictMode/WebView2 或实际大目录性能/内存测量。
 
 本片不修改 Rust/fixture、manifest/lock/YAML、旧 A3/M1/tool/main 或 PR3，未运行本地 Cargo/frontend/Tauri build。排序规则/调度的有限职责边界已形成候选，但其新 SHA 独审/CI/原生未满足前不称通过，不能以这两个有限 A4 切片宣称整个 TablePane、M2 或完整 A 完成；canonical、A5、其他卡片/保存副本故障等原余项保留。
+
+## C1 首有限候选：resolve → 有限共享 load → canonical session（2026-12-24）
+
+Orca后继区 `m2-c1-canonical-session`、分支 `diamond-cz/m2-c1-canonical-session`，显式base `762a25039dfb9b018137a45b476845c782f612b0`；原排序PR4冻结。新增现crate/typed IPC窄 `resolve_document_file`，只解析现存regular文件、不读正文或分配baseline。hook按OS确实相同的canonical结果加入原store的同generation/previous-session在途load，同一活跃接纳只一次正文read；alias仅每reader本地轻量路由，不另建草稿store或完成缓存。
+
+实际open返回绑定不符则拒adopt并释放自己的lease；取消/最后reader退出/新generation、peer更新、旧read/parse/ACK继续受原票据与版本保护。原64MiB总逻辑文本/32MiB单文本、16会话、历史与64在途reservation不提高，resolve也接原有限接纳；dirty/reader保护与无投机淘汰不变。ImagePane展示alias和disk/parse身份分开，保存只用原baseline canonical/token；SaveAs仍副本、既有target/source保护不改。
+
+改前相关真实模块基线110/110；新增完整hook/store/typed文件服务gates与实际ImagePane binding、Rust TEMP路径/保护fixtures。原reader测试从“两个消费者必有两次磁盘read”的旧假设改为同一load，并保留其存活reader、最后退出、不同previous session、失败恢复、lease与旧finally门禁；新增resolve异步阶段用确定性microtask推进，不靠sleep/skip。收敛定向124/124；同一次最终自动发现全Node457/457（45文件、concurrency=1），tsc/version、适用Rust文件rustfmt与staged diff-check通过。准确候选SHA见交棒报告，本地没有Cargo/原生测试；lib.rs仅增加命令注册，不扩散其历史整文件格式。
+
+**不是全canonical完成**：只合并OS可证相同canonical路径，Windows不全量lowercase；实际case-sensitive目录、symlink/junction可用性按CI/原生证据逐项记。hardlink/file-ID等价与atomic replace拆链接语义未实现，不能猜相同内容即同文件，也不承诺所有hardlink保存；不可证明时不合并，已知分裂dirty拒冲突保两份历史。不存在源保原session/诊断、两进程仍独立、磁盘TOCTOU非CAS等边界保留。完整case/hardlink-canonical、A5 host、copy自身故障、其余卡片与M3原生/集成仍在原A范围。
 
 ## 下一切片顺序
 

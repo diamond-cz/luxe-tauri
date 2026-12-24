@@ -24,6 +24,22 @@ test("document IPC keeps disk tokens and structured conflict codes without strin
   assert.deepEqual(calls[1], ["save_document_file", { path: "C:/AE.cpp", expectedDiskToken: "t0", contents: "new" }]);
 });
 
+test("identity IPC resolves without opening or leasing a baseline and preserves structured failures", async () => {
+  const calls = [];
+  const api = ipc(async (command, args) => {
+    calls.push([command, args]);
+    return args.path === "missing" ? { status: "error", code: "io", message: "missing source", native_code: 2 }
+      : { status: "ok", value: { canonical_path: "C:/source.cpp" } };
+  });
+  assert.deepEqual(await api.resolveDocumentFile("./source.cpp"), { canonical_path: "C:/source.cpp" });
+  await assert.rejects(api.resolveDocumentFile("missing"), error => error.code === "io" && error.nativeCode === 2);
+  assert.deepEqual(calls, [["resolve_document_file", { path: "./source.cpp" }], ["resolve_document_file", { path: "missing" }]]);
+  const commands = readFileSync(new URL("../../src-tauri/src/commands/text_cmds.rs", import.meta.url), "utf8");
+  const host = readFileSync(new URL("../../src-tauri/src/lib.rs", import.meta.url), "utf8");
+  assert.ok(commands.includes("pub async fn resolve_document_file(path: String) -> DocumentResponse<DocumentIdentity>"));
+  assert.ok(host.includes("commands::text_cmds::resolve_document_file,"));
+});
+
 test("write queue rejects excess retained source bytes before starting work", async () => {
   const { queueDocumentWrite } = await loadPureTsModule(new URL("../../src/features/source/documentWrites.ts", import.meta.url));
   let called = false;

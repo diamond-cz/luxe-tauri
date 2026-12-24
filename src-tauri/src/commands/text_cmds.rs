@@ -1,5 +1,6 @@
 use crate::document_files::{
-    DocumentFiles, DocumentResponse, OpenDocument, SaveAsTarget, SavedDocument,
+    resolve_document_path, DocumentFiles, DocumentIdentity, DocumentResponse, OpenDocument,
+    SaveAsTarget, SavedDocument,
 };
 use crate::error::AppResult;
 use once_cell::sync::Lazy;
@@ -8,6 +9,21 @@ use parking_lot::Mutex;
 // Exact on-disk baselines only. No draft, undo history or frontend session authority lives here.
 static DOCUMENT_FILES: Lazy<Mutex<DocumentFiles>> =
     Lazy::new(|| Mutex::new(DocumentFiles::default()));
+
+#[tauri::command]
+pub async fn resolve_document_file(path: String) -> DocumentResponse<DocumentIdentity> {
+    match tauri::async_runtime::spawn_blocking(move || resolve_document_path(Path::new(&path)))
+        .await
+    {
+        Ok(result) => result.into(),
+        Err(error) => DocumentResponse::Error {
+            code: "task".into(),
+            message: error.to_string(),
+            native_code: None,
+            recovery: Vec::new(),
+        },
+    }
+}
 
 #[tauri::command]
 pub async fn open_document_file(path: String) -> DocumentResponse<OpenDocument> {

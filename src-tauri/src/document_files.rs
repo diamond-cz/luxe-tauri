@@ -83,6 +83,25 @@ impl From<std::io::Error> for DocumentFailure {
     }
 }
 
+#[derive(Debug, Serialize)]
+pub struct DocumentIdentity {
+    pub canonical_path: String,
+}
+
+/// Resolve an existing regular source without reading its text or leasing a baseline.
+/// Exact OS canonical paths only: no blanket case folding or hard-link/file-ID claim.
+pub fn resolve_document_path(path: &Path) -> Result<DocumentIdentity, DocumentFailure> {
+    let canonical = fs::canonicalize(path)?;
+    if !canonical.metadata()?.is_file() {
+        return Err(DocumentFailure::new("io", "source is not a regular file"));
+    }
+    let canonical_path = canonical
+        .to_str()
+        .ok_or_else(|| DocumentFailure::new("io", "source path is not valid Unicode"))?
+        .to_owned();
+    Ok(DocumentIdentity { canonical_path })
+}
+
 #[derive(Serialize)]
 pub struct OpenDocument {
     pub canonical_path: String,

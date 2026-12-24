@@ -17,7 +17,7 @@ function load(path, overrides) {
   new Function("require", "module", "exports", code)(id => overrides[id] ?? require(id), module, module.exports);
   return module.exports;
 }
-const tick = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
+const tick = async () => { for (let i = 0; i < 24; i++) await Promise.resolve(); };
 function scenario() {
   const stores = load("../../src/stores/documentStore.ts", { "@/features/source/documentSession": domain, "@/features/source/sourcePatches": patches });
   const pending = [], released = [];
@@ -49,7 +49,8 @@ function scenario() {
       "@/ipc/text": {
         readTextFile: read,
         releaseDocumentFile: async token => { released.push(token); },
-        openDocumentFile: async () => { const disk_token = `lease-${++lease}`; return { text: await read(), canonical_path: "shared.cpp", disk_token, encoding: "Utf8", newline: "lf" }; },
+        resolveDocumentFile: async path => ({ canonical_path: path }),
+        openDocumentFile: async path => { const disk_token = `lease-${++lease}`; return { text: await read(), canonical_path: path, disk_token, encoding: "Utf8", newline: "lf" }; },
         writeTempTextFile: async () => "TEMP/draft.cpp", writeTextFile: async () => {},
       },
     }).useSourceDraft;
@@ -66,41 +67,42 @@ function scenario() {
 
 test("surviving real hook reader still publishes when its newer peer unmounts", async () => {
   const s = scenario(), a = s.reader(), b = s.reader();
-  a.render(); b.render(); b.unmount();
-  s.pending[0]("survivor"); await tick(); s.pending[1]("departed"); await tick();
+  a.render(); b.render(); await tick(); b.unmount();
+  assert.equal(s.pending.length, 1, "same identity joins one actual read");
+  s.pending[0]("survivor"); await tick();
   for (let i = 0; i < 5; i++) assert.equal(a.render().draft?.text, "survivor");
   assert.equal(a.render().error, null);
   a.unmount();
 });
 
 test("three short-lived readers cannot starve a stable reader and remount can read afresh", async () => {
-  const s = scenario(), stable = s.reader(); stable.render();
+  const s = scenario(), stable = s.reader(); stable.render(); await tick();
   for (let i = 0; i < 3; i++) { const short = s.reader(); short.render(); short.unmount(); }
   s.pending[0]("stable"); await tick();
-  for (let i = 1; i < 4; i++) s.pending[i]("obsolete");
-  await tick(); assert.equal(stable.render().draft?.text, "stable"); stable.unmount();
-  const remount = s.reader(); remount.render(2); s.pending[4]("fresh"); await tick();
+  assert.equal(s.pending.length, 1);
+  assert.equal(stable.render().draft?.text, "stable"); stable.unmount();
+  const remount = s.reader(); remount.render(2); await tick(); s.pending[1]("fresh"); await tick();
   assert.equal(remount.render(2).draft?.text, "fresh"); remount.unmount();
 });
 
 test("last reader without a request releases the departed reader's current lease", async () => {
   const s = scenario(); s.store.getState().open("shared.cpp", "clean", 1);
-  const a = s.reader(), b = s.reader(); a.render(1); b.render(2);
+  const a = s.reader(), b = s.reader(); a.render(1); b.render(2); await tick();
   assert.equal(s.pending.length, 1); b.unmount();
   s.pending[0]("unused reply"); await tick();
   assert.equal(s.counts().loads, 0); // Completed requests do not retain the captured session.
   a.unmount(); assert.deepEqual(s.counts(), { readers: 0, loads: 0 });
-  const c = s.reader(); c.render(2); s.pending[1]("fresh"); await tick();
-  assert.equal(c.render(2).draft.text, "fresh"); c.unmount();
+  const c = s.reader(); c.render(3); await tick(); s.pending[1]("fresh"); await tick();
+  assert.equal(c.render(3).draft.text, "fresh"); c.unmount();
 });
 
 test("last reader releases a different-baseline lease and old finally cannot delete a fresh request", async () => {
   const s = scenario(); s.store.getState().open("shared.cpp", "base1", 1);
-  const a = s.reader(); a.render(2);
+  const a = s.reader(); a.render(2); await tick();
   s.store.getState().open("shared.cpp", "base2", 3);
-  const b = s.reader(); b.render(4); b.unmount(); a.unmount();
+  const b = s.reader(); b.render(4); await tick(); b.unmount(); a.unmount();
   assert.deepEqual(s.counts(), { readers: 0, loads: 0 });
-  const c = s.reader(); c.render(5);
+  const c = s.reader(); c.render(5); await tick();
   s.pending[0]("old1"); s.pending[1]("old2"); await tick();
   assert.equal(s.counts().loads, 1);
   s.pending[2]("fresh"); await tick(); assert.equal(c.render(5).draft.text, "fresh");
@@ -112,29 +114,30 @@ test("64 released paths leave no reader or load references after clean-session e
   for (let i = 0; i < 64; i++) {
     const path = `source-${i}.cpp`;
     s.store.getState().open(path, `text-${i}`, 1);
-    const a = s.reader(), b = s.reader(); a.render(1, path); b.render(2, path);
+    const a = s.reader(), b = s.reader(); a.render(1, path); b.render(2, path); await tick();
     b.unmount(); s.pending[i]("unused"); await tick(); a.unmount();
     assert.deepEqual(s.counts(), { readers: 0, loads: 0 });
   }
   assert.equal(Object.keys(s.store.getState().sessions).length, 16);
 });
 
-test("losing and canceled reader file leases are released without touching the adopted token", async () => {
+test("shared readers adopt one file lease and a canceled generation cannot release that token", async () => {
   const s = scenario(), a = s.reader(), b = s.reader();
-  a.render(); b.render();
-  s.pending[1]("winner"); await tick(); s.pending[0]("loser"); await tick();
-  assert.equal(s.store.getState().sessions["shared.cpp"].baseline.disk_token, "lease-2");
-  assert.deepEqual(s.released, ["lease-1"]);
+  a.render(); b.render(); await tick();
+  assert.equal(s.pending.length, 1);
+  s.pending[0]("winner"); await tick();
+  assert.equal(s.store.getState().sessions["shared.cpp"].baseline.disk_token, "lease-1");
+  assert.deepEqual(s.released, []);
   a.unmount(); b.unmount();
-  const c = s.reader(); c.render(2); c.unmount(); s.pending[2]("canceled"); await tick();
-  assert.deepEqual(s.released, ["lease-1", "lease-3"]);
+  const c = s.reader(); c.render(2); await tick(); c.unmount(); s.pending[1]("canceled"); await tick();
+  assert.deepEqual(s.released, ["lease-2"]);
 });
 
 test("request failure settles its lease and retry owns a fresh generation", async () => {
-  const s = scenario(), a = s.reader(); a.render();
+  const s = scenario(), a = s.reader(); a.render(); await tick();
   s.pending[0].reject(new Error("read failed")); await tick();
   assert.equal(s.counts().loads, 0); assert.match(a.render().error, /read failed/);
-  a.render(2); s.pending[1]("recovered"); await tick();
+  a.render(2); await tick(); s.pending[1]("recovered"); await tick();
   assert.equal(a.render(2).draft.text, "recovered");
   a.unmount(); assert.deepEqual(s.counts(), { readers: 0, loads: 0 });
 });
