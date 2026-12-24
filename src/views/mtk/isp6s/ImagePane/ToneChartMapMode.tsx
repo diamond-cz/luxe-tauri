@@ -689,6 +689,7 @@ function ToneNumberCell({ field, fallback, active, heat, hitCount, showCount, on
   const inputRef = useRef(value);
   const previousValueRef = useRef(value);
   const buffer = useSourceInputBuffer({ value: () => inputRef.current,
+    projection: [value, field, tableId, controls.onCommit, controls.onCellJump, controls.onPreview, controls.sourceDraftText],
     pending: () => Boolean(field) && inputRef.current.trim() !== value,
     commit: () => commit() });
   // A new source projection may refresh untouched/accepted text, never rejected input.
@@ -761,9 +762,13 @@ function ToneNumberCell({ field, fallback, active, heat, hitCount, showCount, on
       }}
       onContextMenu={(event) => {
         if (!field) return; event.preventDefault();
+        const currentAction = buffer.actionReceipt();
         const submitted = inputRef.current.trim();
         void buffer.flush().then((accepted) => {
-          if (accepted) { controls.onPreview?.(field, null); controls.onCellJump(tableId, field, submitted); }
+          if (accepted && currentAction()) {
+            controls.onPreview?.(field, null);
+            if (currentAction()) controls.onCellJump(tableId, field, submitted);
+          }
         });
       }} />
   </div>;

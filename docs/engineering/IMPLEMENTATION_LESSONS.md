@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-24：独立审查 R3——ACK 与迟到 UI 动作的权限分离
+**亮点**：input buffer增加动作凭据，捕获输入generation与渲染source/field/callback投影；四类右键在真正jump/preview前复验，卸载、Escape/新输入、props或callback换代均撤销，即使flush是clean/no-op已resolved true。Tone在preview后、jump前再验，不给旧submitted换最新callback背书。
+**痛点**：原R1/R2已由小白固定独审关闭，但ba20引入的异步then未覆盖clean快路径；仅提交ACK的generation检查不能撤销已resolved true后的迟到jump，不能用400绿CI抵消该新P2。
+**闭坑**：四类各测clean右键后立即unmount/value换代/callback换代，旧jump与Tone preview均0；有效双右键正常各jump且无虚构commit。新增纯动作票据回归，保原R1/R2、IME/Escape/void与真实hook/patch/save回归；本修复独立于预算WIP。
+**验证**：定向实际控件/旧Tone harness36/36；完整生产树、类型/版本及固定SHA CI另报，原生DOM/IME未验证。
+
 ### 2026-12-24：真实导航与受控退出入口屏障（待独审/原生验收）
 **亮点**：沿现MemoryRouter实际useNavigate调用方及SideNav链接守卫，不引入不支持的useBlocker或更换router；MTK ISP/tab/file、AE/Tone tab、source模式/跳转走同一输入屏障。external sync同步ACK入口在任何路由/选择mutation前拒绝未接受输入。Shell click capture保护非法输入不被折叠卸载，明确标识的实际Save按钮仍交各自hook flush，不能把按钮屏障变成无法保存。
 **痛点**：只在quit helper加检查覆盖不了Rust tray直接exit/restart；现tray只restore+emit，主WebView确认后才调用受控quit_app/restart_app。关闭、快捷键、tray、更新install接实际入口；下载完成不代表仍可安装，install前重新核屏障。

@@ -4938,6 +4938,7 @@ function MtwvHeatmapCell({
   const previousValueRef = useRef(value);
   const committedRef = useRef<string | null>(null);
   const buffer = useSourceInputBuffer({ value: () => inputRef.current,
+    projection: [value, editable, onCommit, onSourceJump],
     pending: () => editable && inputRef.current.trim() !== value.trim(), commit: () => commitDraft() });
 
   useEffect(() => {
@@ -4968,8 +4969,9 @@ function MtwvHeatmapCell({
       onContextMenu={(event) => {
         if (!onSourceJump) return;
         event.preventDefault();
+        const currentAction = buffer.actionReceipt();
         const submitted = inputRef.current.trim();
-        void buffer.flush().then((accepted) => { if (accepted) onSourceJump(submitted); });
+        void buffer.flush().then((accepted) => { if (accepted && currentAction()) onSourceJump(submitted); });
       }}
     >
       <input
@@ -5820,6 +5822,7 @@ function EditableNumberTableCell({
   const inputRef = useRef(value);
   const previousValueRef = useRef(value);
   const buffer = useSourceInputBuffer({ value: () => inputRef.current,
+    projection: [value, editable, onCommit, onSourceJump, onPreview, validateValue, commitBeforeSourceJump],
     pending: () => editable && inputRef.current.trim() !== value.trim(), commit: () => commitDraft() });
   const state = { editable, active, focused, draftValue };
 
@@ -5879,8 +5882,9 @@ function EditableNumberTableCell({
         onContextMenu={(event) => {
           if (!onSourceJump) return;
           event.preventDefault();
+          const currentAction = buffer.actionReceipt();
           const submitted = commitBeforeSourceJump || editable ? inputRef.current.trim() : value;
-          void buffer.flush().then((accepted) => { if (accepted) onSourceJump(submitted); });
+          void buffer.flush().then((accepted) => { if (accepted && currentAction()) onSourceJump(submitted); });
         }}
         onKeyDown={(event) => {
           if (event.key === "Enter" && !event.nativeEvent?.isComposing && !buffer.composing()) {

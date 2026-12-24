@@ -100,6 +100,19 @@ test("a new registration during an awaited ACK invalidates the barrier", async (
   } finally { a.buffer.dispose(); b.buffer.dispose(); }
 });
 
+test("UI action receipts fence no-op/resolved ACKs after dispose, reset, input, or source projection replacement", async () => {
+  let callback = () => {}, projection = ["1", callback];
+  const buffer = input.createSourceInputBuffer(() => ({ value: () => "1", pending: () => false, commit: () => true, projection }));
+  for (const invalidate of [() => buffer.dispose(), () => buffer.reset(), () => buffer.changed(),
+    () => { projection = ["4", callback]; }, () => { callback = () => {}; projection = ["4", callback]; }]) {
+    const currentAction = buffer.actionReceipt(); const ack = buffer.flush(); invalidate();
+    assert.equal(await ack, true); assert.equal(currentAction(), false);
+  }
+  const a = buffer.actionReceipt(), b = buffer.actionReceipt();
+  assert.equal(a(), true); assert.equal(b(), true);
+  buffer.dispose(); assert.equal(a(), false); assert.equal(b(), false);
+});
+
 test("a void callback is not an acceptance receipt", async () => {
   const c = control(() => undefined);
   try {

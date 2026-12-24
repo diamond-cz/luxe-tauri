@@ -42,6 +42,8 @@ export interface SourceInputOptions {
   value: () => string;
   pending: () => boolean;
   commit: () => boolean | Promise<boolean>;
+  /** Identity of the rendered source/field and side-effect callbacks. */
+  projection?: readonly unknown[];
 }
 
 /** Single-control ACK/dedup state; shared by React controls and behavior tests. */
@@ -80,6 +82,17 @@ export function createSourceInputBuffer(options: () => SourceInputOptions) {
   const changed = () => { activate(); editCommit ??= options().commit; generation++; acknowledged = undefined; sourceInputChanged(); };
   return {
     activate, flush,
+    // ACK acceptance and permission to perform a later UI action are different
+    // receipts. This also fences already-resolved/no-op flushes after dispose.
+    actionReceipt() {
+      const at = generation;
+      const projection = [...(options().projection ?? [])];
+      return () => {
+        const current = options().projection ?? [];
+        return generation === at && projection.length === current.length
+          && projection.every((value, index) => Object.is(value, current[index]));
+      };
+    },
     changed,
     compositionStart() { changed(); composing = true; },
     compositionEnd() { composing = false; generation++; sourceInputChanged(); },

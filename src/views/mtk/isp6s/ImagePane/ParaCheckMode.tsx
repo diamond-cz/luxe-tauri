@@ -203,6 +203,7 @@ function ParameterCell({ value, label, imageValue, sourceName, editable, onCommi
   const inputRef = useRef(value);
   const committedRef = useRef<string | null>(null);
   const buffer = useSourceInputBuffer({ value: () => inputRef.current,
+    projection: [value, editable, onCommit, onSourceJump, label, sourceName],
     pending: () => editable && inputRef.current.trim() !== value.trim(), commit: () => commit() });
   const previousValueRef = useRef(value);
   useEffect(() => {
@@ -241,7 +242,8 @@ function ParameterCell({ value, label, imageValue, sourceName, editable, onCommi
       }}
       onContextMenu={(event) => {
         event.preventDefault(); event.stopPropagation();
-        void buffer.flush().then((accepted) => { if (accepted) onSourceJump(); });
+        const currentAction = buffer.actionReceipt();
+        void buffer.flush().then((accepted) => { if (accepted && currentAction()) onSourceJump(); });
       }}
       onKeyDown={(event) => {
         if (event.key === "Enter" && !event.nativeEvent.isComposing && !buffer.composing()) { event.preventDefault(); void buffer.flush(); }

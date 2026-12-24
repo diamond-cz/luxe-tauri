@@ -146,6 +146,34 @@ for (const [name, file] of cases) {
       ui.context()({ preventDefault() {}, stopPropagation() {} }); await tick(); assert.equal(jumps, 1);
     } finally { ui.unmount(); }
   });
+  test(`${name}: clean right-click action is cancelled by unmount or projection/callback replacement`, async () => {
+    for (const invalidation of ["unmount", "value", "callback"]) {
+      const ui = mounted(name, file); let oldJumps = 0, newJumps = 0, previews = 0, commits = 0;
+      const commit = () => { commits++; return true; };
+      const makeProps = (value, jump) => {
+        const p = { ...propsFor(name, commit, value), onSourceJump: jump, commitBeforeSourceJump: true };
+        if (p.controls) { p.controls.onCellJump = jump; p.controls.onPreview = () => { previews++; }; }
+        return p;
+      };
+      const old = makeProps("1", () => { oldJumps++; });
+      try {
+        ui.render(old); ui.context()({ preventDefault() {}, stopPropagation() {} });
+        assert.equal(oldJumps, 0);
+        if (invalidation === "unmount") ui.unmount();
+        else ui.render(makeProps(invalidation === "value" ? "4" : "1", () => { newJumps++; }));
+        await tick();
+        assert.equal(oldJumps, 0); assert.equal(newJumps, 0); assert.equal(previews, 0); assert.equal(commits, 0);
+      } finally { ui.unmount(); }
+    }
+    const ui = mounted(name, file); let jumps = 0, commits = 0;
+    const props = { ...propsFor(name, () => { commits++; return true; }), onSourceJump: () => { jumps++; } };
+    if (props.controls) props.controls.onCellJump = () => { jumps++; };
+    try {
+      ui.render(props); ui.context()({ preventDefault() {}, stopPropagation() {} });
+      ui.context()({ preventDefault() {}, stopPropagation() {} }); await tick();
+      assert.equal(jumps, 2); assert.equal(commits, 0, "two clean actions do not invent an edit ACK");
+    } finally { ui.unmount(); }
+  });
   test(`${name}: composition blocks a barrier and Enter; explicit acceptance follows composition end`, async () => {
     const ui = mounted(name, file); let accepted = "1", calls = 0;
     const props = propsFor(name, value => { calls++; accepted = value; return true; });
