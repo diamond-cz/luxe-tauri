@@ -25,7 +25,7 @@
 | A0 | 最新基线、规则、统一测试发现、既有重构确认 | 已核对；Node 22 基线 297/297，类型/版本检查通过 |
 | A1 | 主 WebView 唯一 DocumentSession、跨页草稿、revision、dirty、事务 undo/redo、内存解析和版本化 patch | **部分实现**：真实编辑共享会话与版本化内存parse/patch；输入、保存、导航、退出屏障已接实际入口，R1/R2修复与入口切片待固定独审及原生验收；其余卡片来源、总预算/canonical仍待做 |
 | A2 | 磁盘 token、编码/BOM/换行、安全原子保存、外部冲突和保存期间编辑 | **部分实现**：原文件保存、独立 token lease、安全 SaveAs 副本、F4–F6恢复/权限/预算防线；保存前flush与受控退出已实现待独审，完整copy故障及原生矩阵仍待做，不能称完成 |
-| A3 | 一个 NS/HS 卡片拆 View/controller/patch/chart projection | 待做，不改变数值结果和布局 |
+| A3 | 一个 NS/HS 卡片拆 View/controller/patch/chart projection | NS Probability 首个有限纵切代码已实现；固定 SHA 待独审，Windows CI/原生未验，不代表全部 NS/HS 或完整 A 完成 |
 | A4 | 自定义列存储 adapter、受限 AST/求值，排序规则与调度分离 | 待做，保原排序/限流合同 |
 | A5 | 现 Rust crate 内部隔离 domain error/paths/services 与 Tauri 适配 | 待做，保缓存/取消/去重和 HiViewer 安全 ACK |
 | A6 | 各阶段回归、候选 SHA、CI/原生验收与独立审查冻结 | 仅当前切片本地回归；完整方案未冻结 |
@@ -131,6 +131,15 @@ F5在写任何替换/恢复字节前，通过源安全描述符+protected DACL�
 **不宣称硬heap上限**：primitive相等无法证明底层物理共享，JS rope/substring、React旧render闭包、编码IPC副本、尚未接受的DOM/控件大输入不由该数字硬限；Rust原磁盘baseline、内存parse cache仍使用各自原预算。本切片未测实际MB下降或原生renderer内存，也未把“逻辑去重”当实际分配去重。
 
 按D老板批准的三里程碑，本批只闭当前R3/预算与编辑-解析-保存-退出，形成M1候选交独审；**canonical session alias未开始，raw路径/大小写/链接/file-ID边界未改善**，不能用本批budget宣称同文件多路径已统一。M2保留canonical、A3–A5及copy故障等原A全部剩余范围，M3集中完整候选原生与遗留决策；当前仍Draft，不称完整A验收。
+
+## A3 NS Probability 首个有限候选（2026-12-24）
+
+精确 base 为 `eab52895ff91bac863208669ed530621c13f9dac`，Orca 新隔离分支 `diamond-cz/m2-a3-ns-probability`；M1 出包/原生不再串行阻塞本业务切片。仅接 `nsProb` 真实入口，View/controller/source patch/纯 projection 与剩余耦合见 [架构说明](ARCHITECTURE.md#a3-首个有限纵切ns-probability)。不修改 Rust、YAML、manifest/lock、其他 NS/HS 的业务控制器或 canonical/A4/A5。
+
+- 相关既有测试先记录为 Node 22 `150/150`；收敛定向（加新 golden/完整模块事件链/架构约束）`164/164`。
+- 同一次最终自动发现的完整 Node 回归 `419/419`，以 `--test-concurrency=1` 串行低并发执行；`tsc --noEmit`、`sync-version.mjs --check`、`git diff --check` 通过。固定提交完整 SHA、实际命令和冻结 clean 状态由 UTF-8 交接报告另记，不在提交中伪造自身 SHA。
+- `gh auth status` 首次请求因 `lookup api.github.com: no such host` 失败；同时显示 token invalid，但该 DNS 失败下 token 真伪未定。按协调者指令不重复 auth/push/dispatch、不迁 token/改网络/登录/YAML，由其既有授权服务核精确 SHA 安排 CI；**本候选 Windows CI 尚未执行，无对应运行链接**。
+- 实际 React DOM/StrictMode/WebView2 IME、视觉、窗口/退出/安装原生全部未执行；无客户参数、系统改动、merge/release 或 ready 承诺。单卡仍待固定 SHA 独审，不能视为 M2 或完整 A 关闭。
 
 ## 下一切片顺序
 

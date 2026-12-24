@@ -7,10 +7,22 @@ import { loadSourceInputRuntime } from '../tests/helpers/source-input-runtime.mj
 import { sourceTransitionRuntime } from '../tests/helpers/source-transition-runtime.mjs';
 import { loadPureTsModule } from '../tests/helpers/load-pure-ts.mjs';
 
+const sourcePatches = await loadPureTsModule(new URL('../src/features/source/sourcePatches.ts', import.meta.url));
 const aeCalculations = await loadPureTsModule(new URL('../src/features/mtk/isp6s/ae/targetCalculations.ts', import.meta.url));
 
 const chartPath = '../src/views/mtk/isp6s/ImagePane/ChartMapMode.tsx';
 const tablePath = '../src/views/mtk/isp6s/TablePane/FaceTable.tsx';
+// Legacy declaration tests now follow the real extracted UI/source modules.
+// New A3 tests load complete modules and exercise the actual View/controller chain.
+const chartModules = [
+  '../src/views/mtk/isp6s/ImagePane/NsProbabilityCard.tsx',
+  '../src/views/mtk/isp6s/ImagePane/useNsProbabilityController.ts',
+  '../src/views/mtk/isp6s/ImagePane/nsProbabilitySource.ts',
+  '../src/views/mtk/isp6s/ImagePane/chartSourceFields.ts',
+  '../src/views/mtk/isp6s/ImagePane/chartNumberCell.tsx',
+  '../src/features/mtk/isp6s/ae/nsProbabilityProjection.ts', chartPath,
+];
+const chartDeclarations = () => chartModules.map(path => readFileSync(new URL(path, import.meta.url), 'utf8')).join('\n');
 
 test('HS and NS live calculations belong to the committed EXIF snapshot, not just the parameter file', () => {
   const text = readFileSync(new URL(chartPath, import.meta.url), 'utf8');
@@ -64,7 +76,7 @@ function loadSelected(relative, names, globals = {}) {
   // as a complete real module, not re-extracted or duplicated in this harness.
   if (relative === chartPath) globals = { ...aeCalculations, ...globals };
   const url = new URL(relative, import.meta.url);
-  const source = ts.createSourceFile(relative, readFileSync(url, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const source = ts.createSourceFile(relative, relative === chartPath ? chartDeclarations() : readFileSync(url, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const declarations = new Map();
   for (const statement of source.statements) {
     if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name) {
@@ -1273,8 +1285,8 @@ test('HS Weight save tracks all axes/channels, focused previews, committed edits
 });
 
 function nsFixture() {
-  const text = readFileSync(new URL(chartPath, import.meta.url), 'utf8');
-  const names = [...text.matchAll(/^const (NS_\w+_PATH) =/gm)].map(match => match[1]);
+  const text = chartDeclarations();
+  const names = [...text.matchAll(/^(?:export )?const (NS_\w+_PATH) =/gm)].map(match => match[1]);
   const paths = loadSelected(chartPath, names);
   const groups = new Map(), fields = [], lines = [];
   for (const name of names) {
@@ -1290,8 +1302,8 @@ function nsFixture() {
     const entries = values.map((value, index) => ({
       path: values.length > 1 ? `${path}.${index}` : path,
       value: String(value), line, index: fields.length + index,
-      column_start: values.slice(0, index).join(', ').length + (index ? 3 : 1),
-      column_end: values.slice(0, index).join(', ').length + (index ? 3 : 1) + String(value).length,
+      column_start: values.slice(0, index).join(', ').length + (index ? 2 : 0),
+      column_end: values.slice(0, index).join(', ').length + (index ? 2 : 0) + String(value).length,
     }));
     groups.set(path, entries); fields.push(...entries); lines.push(values.join(', ') + ',');
   }
@@ -1982,6 +1994,8 @@ function nsDtHarness(componentName = 'NsDtAreaCard') {
     },
   };
   const { useSourceInputBuffer } = loadSourceInputRuntime(hooks);
+  const hasUnsavedChanges = componentName === 'NsProbabilityCard'
+    ? loadSelected(chartPath, ['nsTableHasUnsavedChanges']).nsTableHasUnsavedChanges : undefined;
   const component = loadSelected(chartPath, [componentName], { ...hooks, useSourceInputBuffer,
     useMemo: fn => fn(),
     useTranslation: () => ({ t }), FormulaHelpPopover: 'FormulaHelpPopover', NsAreaFormulaDetails: 'NsAreaFormulaDetails',
@@ -1996,7 +2010,8 @@ function nsDtHarness(componentName = 'NsDtAreaCard') {
   return props => {
     let tree;
     for (let turns = 0; turns < 10; turns++) {
-      index = 0; dirty = false; effects = []; tree = component(props);
+      index = 0; dirty = false; effects = []; tree = component(componentName === 'NsProbabilityCard'
+        ? { ...props, hasUnsavedChanges } : props);
       effects.forEach(effect => effect());
       if (!dirty) return tree;
     }
@@ -2068,10 +2083,10 @@ test('NS save covers probability curves and both area tables, including focused 
     'loadNsProbabilityCurveSource', 'loadNsNorTSource', 'loadNsBTSource', 'nsTableHasUnsavedChanges',
     'previewNsProbabilitySourceTarget', 'previewNsNorTSourceTarget',
     'getNsProbabilityTargetField', 'getNsNorTTargetField',
-    'replaceNsProbabilityCellInSourceText', 'replaceNsNorTCellInSourceText',
+    'nsProbabilityPatch', 'replaceNsNorTCellInSourceText',
     'updateNsProbabilitySourceField', 'updateNsNorTSourceTarget',
   ], { cppGetFieldsAtPath: async (_, path) => fixture.groups.get(path) ?? [] });
-  const probability = await api.loadNsProbabilityCurveSource('AE.cpp');
+  const probability = await api.loadNsProbabilityCurveSource('AE.cpp', { sessionId: 1, revision: 0, text: fixture.draft });
   const normalArea = await api.loadNsNorTSource('AE.cpp');
   const btArea = await api.loadNsBTSource('AE.cpp');
   const saved = fixture.draft;
@@ -2084,7 +2099,11 @@ test('NS save covers probability curves and both area tables, including focused 
     ...(source.skyProb ? ['x0', 'x1', 'y0', 'y1'].map(fieldId => ({ kind: 'skyProb', fieldId })) : []),
   ];
   for (const [source, targets, preview, getField, replace, update] of [
-    [probability, curveTargets, api.previewNsProbabilitySourceTarget, api.getNsProbabilityTargetField, api.replaceNsProbabilityCellInSourceText,
+    [probability, curveTargets, api.previewNsProbabilitySourceTarget, api.getNsProbabilityTargetField, (text, source, field, value) => {
+      const target = curveTargets.find(target => api.getNsProbabilityTargetField(source, target) === field);
+      const transaction = api.nsProbabilityPatch(source, [{ target, value }]);
+      return transaction ? sourcePatches.applySourcePatches(text, transaction, transaction.sessionId, transaction.revision) : null;
+    },
       (src, target, field, value) => api.updateNsProbabilitySourceField(src, field, value)],
     ...[normalArea, btArea].map(source => [source, areaTargets(source), api.previewNsNorTSourceTarget,
       api.getNsNorTTargetField, api.replaceNsNorTCellInSourceText, api.updateNsNorTSourceTarget]),
@@ -2123,7 +2142,7 @@ test('NS background parse updates preserve the current input preview and clear i
   const api = loadSelected(chartPath, [
     'loadNsProbabilityCurveSource', 'loadNsNorTSource', 'previewNsProbabilitySourceTarget', 'previewNsNorTSourceTarget',
   ], { cppGetFieldsAtPath: async (_, path) => fixture.groups.get(path) ?? [] });
-  const parsed = ts.createSourceFile(chartPath, readFileSync(new URL(chartPath, import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const parsed = ts.createSourceFile(chartPath, chartDeclarations(), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const syncSource = (name, globals) => {
     const declaration = parsed.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === name);
     let callback;
@@ -2138,7 +2157,7 @@ test('NS background parse updates preserve the current input preview and clear i
     return new Function(...Object.keys(globals), code)(...Object.values(globals));
   };
   for (const [name, source, target, readValue] of [
-    ['NsProbabilityCard', await api.loadNsProbabilityCurveSource('AE.cpp'), { curveId: 'cdf', fieldId: 'y1' }, source => source.cdf.y1],
+    ['useNsProbabilityController', await api.loadNsProbabilityCurveSource('AE.cpp'), { curveId: 'cdf', fieldId: 'y1' }, source => source.cdf.y1],
     ['NsNorTAreaCard', await api.loadNsNorTSource('AE.cpp'), { kind: 'flatSetting', id: 'nsPcnt' }, source => source.flatSettings.nsPcnt.value],
   ]) {
     let current;

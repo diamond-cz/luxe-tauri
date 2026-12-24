@@ -305,6 +305,11 @@ export function ImagePane({
               onSelectHeatmapImages={onSelectHeatmapImages}
               onSourceJump={handleSourceJump}
             /> : <ChartMapMode
+              sourceEditor={toneSource.draft ? {
+                sessionId: toneSource.draft.sessionId, revision: toneSource.draft.version,
+                text: toneSource.draft.text, onPatch: toneSource.onPatch,
+                resolveFilePath: toneSource.chartPath,
+              } : null}
               filePath={toneSource.chartPath!}
               sourceBasePath={filePath}
               schema={schema}

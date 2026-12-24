@@ -63,9 +63,25 @@ scripts/                                     开发/发布工具和历史测试
 
 尚未完成，不能计为本轮已交付：
 
-- `ChartMapMode.tsx` 仍很大。下一批先按 NS 或 HS 单卡片的 props/回调边界拆 UI，再提取加载/源码映射和控制 Hook；不同时改变数值算法及生命周期。
+- `ChartMapMode.tsx` 仍很大。NS Probability 的首个 A3 有限纵切见下节；其余 NS/HS 卡片、整页加载/布局/热力图协调仍未拆分，不能将单卡提取视为全 Chart 迁移。
 - `TablePane.tsx` 的渲染、选择、排序和元数据协调需分别建立边界；图片工作区与图片同步的内聚应继续复用原 store、共享任务与缓存清理。
 - Rust `image_scan/mod.rs` 后续再按扫描、预览/缩略图、准备后读取、缓存拆分；公共重导出和清理代次保持稳定，编译/行为测试由 CI 验证。本轮未改 Rust。
 - `native/gen/schemas/` 跟踪策略尚未改变；应用/插件安装与桌面交互需要 CI 产物实测。
+
+## A3 首个有限纵切：NS Probability
+
+生产入口仍是 `ImagePane.tsx → ChartMapMode.tsx` 的 `nsProb` 卡，不增加路由或第二份文档状态：
+
+- `NsProbabilityCard.tsx`：原卡 DOM、表格、SVG、Fluent 样式与屏幕坐标/标签避让；其无业务副作用的既有曲线 renderer、单元格及样式继续供旧卡复用。`ResizeObserver` 仍只随图表挂载并在卸载断开。
+- `useNsProbabilityController.ts`：展开、局部数值预览、计算回传与提交协调；编辑合同是既有 `SourceEditorBinding` 的窄 `Pick`，不是平行 store。预览不写文档，严格 `onPatch(...) === true` 后才清本地待提交标记。
+- `features/mtk/isp6s/ae/nsProbabilityProjection.ts`：复用 `targetCalculations.ts` 的 BV/CDF 插值与端点；输出概率及数值轴边界，不持有 DOM、视口、源码字段、命中区域或缓存。保留降轴、等轴无效、NaN、原浮点 padding 与未舍入的 `BV_Prob × CDF_Prob / 1024`；数值不新增 0–1024 clamp，只有旧 View 继续做屏幕裁剪。
+- `nsProbabilitySource.ts`：原八字段路径加载、数值预览映射及精确 patch。异步查询前捕获 `{sessionId, revision, text}`，只有查询路径/版本与 editor 一致才附来源；缺来源只读。提交验证该来源正文中的解码 UTF-8 `column_start/column_end`、完整 token 与 `expectedText`，不以重复数字搜索或最新 revision 重定位。事务进入既有 `onPatch → documentStore.patch`，拒旧、全批拒绝与一次 undo 仍由同一 DocumentSession 合同执行。
+- `chartNumberCell.tsx` / `chartSourceFields.ts`：只原样移出双方必需的既有数值输入、严格 ACK/IME/Enter-blur/Escape/action receipt、字段排序/跳转与显示格式化；不增加通用 controller 框架。
+
+数据仍来自当前图片 TOML 的 `AE_TAG_NS_PROB`、`AE_TAG_NS_STS_BVPROB`、`AE_TAG_NS_STS_CDFPROB`、`AE_TAG_NS_STS_CDF` 及既有 BV 字段；参数为 BV `.38/.39/.40/.41`、CDF `[12].0/.1` 与 `[13].0/.1`（均在 `[0][3][1]` 下）。`ChartMapMode` 继续拥有批量加载的取消/identity 隔离、图片来源 identity、布局/排序和 live probability 回传。snapshot handle/pin/release、解析排队及逻辑文本预算仍由 M1 原 owner 管理，本卡不新建 lease/cache 或改变 Save/SaveAs/退出 operation/fence。
+
+**剩余耦合**：卡 dirty 星标继续调用父页注入的既有 `nsTableHasUnsavedChanges`；共享 renderer/样式及通用 path reader 仅等价移出，其他卡仍依赖它们。NorT/BT/DT、Face 与批量公式读取器没有获得新的 controller/patch 来源合同；canonical、A4/A5 及完整 A/M3 原生验收不在本切片内。
+
+测试新增完整模块加载的 projection golden，以及真实 View → controller → 输入 buffer → patch → store 事件链；平台 IPC、React 调度与帮助弹层展示为测试适配，不复制接受状态机。它们不等于真实 React DOM/StrictMode/WebView2 IME 或桌面视觉验收。
 
 不要为了表面目录整齐一次性完成剩余迁移。每一批都以类型检查、完整 Node 回归、适用的 CI/桌面验证和真实经验账本为交付边界。

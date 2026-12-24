@@ -1,3 +1,73 @@
+import {
+  NsProbabilityCard,
+  NsProbabilityCurveChart,
+  type NsProbabilityTableEditProps,
+  nsProbabilityTableActiveIndexes,
+  NsProbabilityTableValueCell,
+  FaceTableSaveButton,
+  thresholdCardStyle,
+  nsSectionHeaderStyle,
+  thresholdHeaderStyle,
+  nsCardPalette,
+  thresholdTitleStyle,
+  thresholdGroupActionsStyle,
+  groupSourceButtonStyle,
+  sourceButtonStyle,
+  nsNorTSummaryStyle,
+  thresholdFormulaStyle,
+  hsWeightSelectedPointStyle,
+  nsNorTOeReadoutStyle,
+  hsWeightWetValueStyle,
+  hsWeightInterpolatedValueStyle,
+  nsNestedPanelHeaderStyle,
+  nsNorTPanelHeaderStyle,
+  nsNestedResultStyle,
+  nsNorTGroupedTitleStyle,
+  nsNorTParamTitleStyle,
+  nsNorTParamTableBorder,
+  nsNorTGroupedTableBorder,
+  nsNorTEvdDefineHeaderCellStyle,
+  chartSvgStyle,
+  chartTitleTextStyle,
+  b2dAxisLineStyle,
+  b2dArrowStyle,
+  nsProbabilityCurveStyle,
+  nsProbabilityEndpointPointStyle,
+  nsProbabilityCurrentGuideLineStyle,
+  nsProbabilityCurrentPointStyle,
+  nsProbabilityCurrentValueTextStyle,
+  chartAxisTextStyle,
+  b2dXAxisLabelStyle,
+  nsNorTGroupedValueCellFrameStyle,
+  nsNorTParamValueCellFrameStyle,
+  nsNorTParamValueCellInputStyle,
+} from "./NsProbabilityCard";
+import {
+  EditableNumberTableCell,
+} from "./chartNumberCell";
+import {
+  sameFieldEntry,
+  orderedSourceFieldsOnLine,
+  sourceJumpDetails,
+  compareFieldEntries,
+  numericFieldEntries,
+  firstNumericFieldEntry,
+  SOURCE_NUMBER_RE,
+  isSourceNumberText,
+  formatInputNumber,
+  formatOneDecimalNumber,
+} from "./chartSourceFields";
+import {
+  type NsProbabilityCurveSource,
+  loadNsProbabilityCurveSource,
+  NS_PROBABILITY_CURVE_FIELD_ORDER,
+  loadFieldEntriesAtPath,
+  isPathUnder,
+} from "./nsProbabilitySource";
+import { NS_PROB_KEY, NS_STS_CDF_KEY, NS_STS_BV_PROB_KEY, NS_STS_CDF_PROB_KEY } from "./nsProbabilitySource";
+import type { NsProbabilityEditor } from "./useNsProbabilityController";
+import type { ChartSourceJumpDetails } from "./chartSourceFields";
+export type { ChartSourceJumpDetails } from "./chartSourceFields";
 import { useSourceInputBuffer } from "@/hooks/useSourceInputBuffer";
 import { runSourceNavigation } from "@/services/sourceTransitions";
 import {
@@ -58,8 +128,6 @@ import {
   TOUCH_METER_TARGET_BV_HIGH,
   hasFiniteNsLowBndBounds,
   calculateNsTargetTerm,
-  isFiniteNsProbabilityCurve,
-  nsProbabilityCurveEndpoints,
   interpolateNsProbabilityCurve,
   calculateNsAreaComputation,
   calculateNormalWeightedTarget,
@@ -96,13 +164,23 @@ import {
   SortableContext, arrayMove, rectSortingStrategy, useSortable, verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowSync24Regular, ChevronDown24Regular, ChevronUp24Regular, Code24Regular, DataHistogram24Regular, DataScatter24Regular, LayoutColumnThree24Regular, LayoutRowThree24Regular, LayoutRowTwoSplitTop24Regular, Save24Regular, TableLink24Regular } from "@fluentui/react-icons";
+import {
+  ArrowSync24Regular,
+  ChevronDown24Regular,
+  ChevronUp24Regular,
+  Code24Regular,
+  DataHistogram24Regular,
+  DataScatter24Regular,
+  LayoutColumnThree24Regular,
+  LayoutRowThree24Regular,
+  LayoutRowTwoSplitTop24Regular,
+  TableLink24Regular,
+} from "@fluentui/react-icons";
 import { Panel, PanelGroup } from "react-resizable-panels";
 import { useTranslation } from "react-i18next";
 import { Button } from "@fluentui/react-components";
 
 import {
-  cppGetFieldsAtPath,
   cppGetFieldsInRange,
   cppResolveCardSource,
   type CardSourceSpec,
@@ -117,7 +195,6 @@ import { FaceLinkFormula } from "./FaceLinkFormula";
 import { BackSceneTargetFormula, FaceTargetFormula, NormalTargetFormula } from "./DerivedTargetFormula";
 import { FormulaHelpPopover } from "./FormulaHeader";
 import { NsAreaFormulaDetails } from "./NsAreaFormulaDetails";
-import { NsProbabilityFormulaDetails } from "./NsProbabilityFormulaDetails";
 
 type ChartTabId = "MainT" | "HS" | "NS" | "ABL" | "Face" | "Face_FLT" | "Touch";
 type StepperDirection = "up" | "down";
@@ -168,16 +245,13 @@ interface Props {
   focusTarget?: ChartFocusTarget | null;
   onFocusHandled?: (key: number) => void;
   sourceRevision?: number;
+  sourceEditor?: NsProbabilityEditor | null;
   sourceDraftText?: string | null;
   sourceInitialText?: string | null;
   sourceSavedText?: string | null;
   onSourceDraftTextChange?: (text: string) => boolean;
   onSaveSourceDraft?: () => Promise<void>;
   onSourceJump?: (label: string, spec: CardSourceSpec, details?: ChartSourceJumpDetails) => void;
-}
-
-export interface ChartSourceJumpDetails {
-  selection?: { line: number; value: string; ordinal: number; columnStart?: number; columnEnd?: number };
 }
 
 interface ChartFocusTarget {
@@ -269,18 +343,6 @@ interface NsDtSource {
   limitField: FieldEntry | null;
   fields: FieldEntry[];
 }
-
-interface NsProbabilityCurveSource {
-  bv: NsProbabilityCurve;
-  cdf: NsProbabilityCurve;
-  fields: FieldEntry[];
-}
-
-type NsProbabilityCurveId = "bv" | "cdf";
-type NsProbabilityCurveCellTarget = {
-  curveId: NsProbabilityCurveId;
-  fieldId: NsProbabilityCurveFieldId;
-};
 
 type NsNorTCellTarget =
   | { kind: "thdTable"; row: "bv" | "thd"; index: number }
@@ -384,7 +446,7 @@ interface HsYPseudoPoint {
 }
 
 const CHART_TABS: ChartTabId[] = ["MainT", "HS", "NS", "ABL", "Face", "Face_FLT", "Touch"];
-const SOURCE_NUMBER_RE = /[-+]?(?:0[xX][0-9a-fA-F]+|\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?/g;
+
 const MAIN_T_METRIC_CARD_ORDER: MainTMetricCardId[] = ["mainThd", "mtwv", "mainTarget"];
 const HS_METRIC_CARD_ORDER: HsMetricCardId[] = ["hsTarget", "hsY", "hsWeight", "hsBright", "hsMiddle", "hsDark"];
 const HS_Y_DYNAMIC_RANGE_PATH = "[0][3][1][34]" as const;
@@ -417,10 +479,10 @@ const HS_TARGET_AREA_LABEL_BY_ID: Record<string, string> = {
 };
 const MAIN_TARGET_CWV_KEY = "AE_TAG_FACE_20_CWV";
 const HS_TARGET_CWV_KEY = "AE_TAG_CWV";
-const NS_PROB_KEY = "AE_TAG_NS_PROB";
-const NS_STS_CDF_KEY = "AE_TAG_NS_STS_CDF";
-const NS_STS_BV_PROB_KEY = "AE_TAG_NS_STS_BVPROB";
-const NS_STS_CDF_PROB_KEY = "AE_TAG_NS_STS_CDFPROB";
+
+
+
+
 const NS_EVD_KEY = "AE_TAG_NS_EVD";
 const NS_LOWBND_THD_PATH = "[0][3][1].30" as const;
 const NS_LOWBND_THD_LIMIT_PATH = "[0][3][1].31" as const;
@@ -443,31 +505,7 @@ const NS_BT_SKY_PROB_X0_PATH = "[0][3][1].43" as const;
 const NS_BT_SKY_PROB_Y0_PATH = "[0][3][1].44" as const;
 const NS_BT_SKY_PROB_X1_PATH = "[0][3][1].45" as const;
 const NS_BT_SKY_PROB_Y1_PATH = "[0][3][1].46" as const;
-const NS_BV_PROB_X0_PATH = "[0][3][1].38" as const;
-const NS_BV_PROB_Y0_PATH = "[0][3][1].39" as const;
-const NS_BV_PROB_X1_PATH = "[0][3][1].40" as const;
-const NS_BV_PROB_Y1_PATH = "[0][3][1].41" as const;
-const NS_CDF_PROB_X0_PATH = "[0][3][1][12].0" as const;
-const NS_CDF_PROB_X1_PATH = "[0][3][1][12].1" as const;
-const NS_CDF_PROB_Y0_PATH = "[0][3][1][13].0" as const;
-const NS_CDF_PROB_Y1_PATH = "[0][3][1][13].1" as const;
-const NS_PROBABILITY_SOURCE_PATHS = [
-  NS_BV_PROB_X0_PATH,
-  NS_BV_PROB_Y0_PATH,
-  NS_BV_PROB_X1_PATH,
-  NS_BV_PROB_Y1_PATH,
-  NS_CDF_PROB_X0_PATH,
-  NS_CDF_PROB_X1_PATH,
-  NS_CDF_PROB_Y0_PATH,
-  NS_CDF_PROB_Y1_PATH,
-] as const;
-const NS_PROBABILITY_SOURCE_KEYWORDS = [
-  NS_PROB_KEY,
-  NS_STS_BV_PROB_KEY,
-  NS_STS_CDF_PROB_KEY,
-  NS_STS_CDF_KEY,
-] as const;
-const NS_PROBABILITY_CURVE_FIELD_ORDER: NsProbabilityCurveFieldId[] = ["x0", "x1", "y0", "y1"];
+
 const MTWV_VALUE_KEY = "AE_TAG_MTV6_MAINT_Y";
 const MTWV_WEIGHT_TABLE_PATH = "[0][3][1][20]" as const;
 const FACE_CWV_KEYS = ["AE_TAG_FACE_20_CWV", "AE_TAG_CWV"] as const;
@@ -772,6 +810,7 @@ export function ChartMapMode({
   activeCardKey,
   focusTarget,
   sourceRevision,
+  sourceEditor,
   sourceDraftText,
   sourceInitialText,
   sourceSavedText,
@@ -1610,7 +1649,8 @@ export function ChartMapMode({
       if (tab === "NS" || isFaceTab) {
         [nsBounds, nsProbability, nsNorT, nsBT] = await Promise.all([
           loadNsLowBndBounds(filePath),
-          loadNsProbabilityCurveSource(filePath),
+          loadNsProbabilityCurveSource(filePath, sourceEditor?.resolveFilePath === filePath && sourceEditor.revision === sourceRevision
+            ? { sessionId: sourceEditor.sessionId, revision: sourceEditor.revision, text: sourceEditor.text } : undefined),
           loadNsNorTSource(filePath),
           loadNsBTSource(filePath),
         ]);
@@ -1713,7 +1753,7 @@ export function ChartMapMode({
     return () => {
       cancelled = true;
     };
-  }, [filePath, isFaceTab, schema, sourceIdentity, sourceKey, sourceRevision, tab]);
+  }, [filePath, isFaceTab, schema, sourceIdentity, sourceKey, sourceRevision, tab, sourceEditor?.sessionId, sourceEditor?.revision, sourceEditor?.text]);
 
   const setMainTCardExpanded = (cardId: MainTMetricCardId, expanded: boolean) => {
     const collapsed = new Set(mainTCardCollapsedIds);
@@ -2099,9 +2139,10 @@ export function ChartMapMode({
           bvValue={imageBvValue}
           cdfValue={nsCdfValue}
           source={currentNsProbabilitySource}
+          sourceEditor={sourceEditor}
+          hasUnsavedChanges={nsTableHasUnsavedChanges}
           sourceDraftText={sourceDraftText}
           sourceSavedText={sourceSavedText}
-          onSourceDraftTextChange={onSourceDraftTextChange}
           onSaveSourceDraft={onSaveSourceDraft}
           onSourceJump={onSourceJump}
           onComputedChange={updateLiveNsProbability}
@@ -2640,72 +2681,6 @@ async function loadTouchTargetSource(filePath: string): Promise<TouchTargetSourc
       ...meterStableMaxFields,
       ...meterStableMinFields,
     ].sort(compareFieldEntries),
-  };
-}
-
-async function loadNsProbabilityCurveSource(filePath: string): Promise<NsProbabilityCurveSource> {
-  const [
-    bvX0Fields,
-    bvY0Fields,
-    bvX1Fields,
-    bvY1Fields,
-    cdfX0Fields,
-    cdfX1Fields,
-    cdfY0Fields,
-    cdfY1Fields,
-  ] = await Promise.all([
-    loadFieldEntriesAtPath(filePath, NS_BV_PROB_X0_PATH),
-    loadFieldEntriesAtPath(filePath, NS_BV_PROB_Y0_PATH),
-    loadFieldEntriesAtPath(filePath, NS_BV_PROB_X1_PATH),
-    loadFieldEntriesAtPath(filePath, NS_BV_PROB_Y1_PATH),
-    loadFieldEntriesAtPath(filePath, NS_CDF_PROB_X0_PATH),
-    loadFieldEntriesAtPath(filePath, NS_CDF_PROB_X1_PATH),
-    loadFieldEntriesAtPath(filePath, NS_CDF_PROB_Y0_PATH),
-    loadFieldEntriesAtPath(filePath, NS_CDF_PROB_Y1_PATH),
-  ]);
-  const bvX0Field = firstNumericFieldEntry(bvX0Fields);
-  const bvY0Field = firstNumericFieldEntry(bvY0Fields);
-  const bvX1Field = firstNumericFieldEntry(bvX1Fields);
-  const bvY1Field = firstNumericFieldEntry(bvY1Fields);
-  const cdfX0Field = firstNumericFieldEntry(cdfX0Fields);
-  const cdfX1Field = firstNumericFieldEntry(cdfX1Fields);
-  const cdfY0Field = firstNumericFieldEntry(cdfY0Fields);
-  const cdfY1Field = firstNumericFieldEntry(cdfY1Fields);
-  return {
-    bv: {
-      x0: parseFiniteNumber(bvX0Field?.value),
-      x1: parseFiniteNumber(bvX1Field?.value),
-      y0: parseFiniteNumber(bvY0Field?.value),
-      y1: parseFiniteNumber(bvY1Field?.value),
-      fields: {
-        x0: bvX0Field,
-        x1: bvX1Field,
-        y0: bvY0Field,
-        y1: bvY1Field,
-      },
-    },
-    cdf: {
-      x0: parseFiniteNumber(cdfX0Field?.value),
-      x1: parseFiniteNumber(cdfX1Field?.value),
-      y0: parseFiniteNumber(cdfY0Field?.value),
-      y1: parseFiniteNumber(cdfY1Field?.value),
-      fields: {
-        x0: cdfX0Field,
-        x1: cdfX1Field,
-        y0: cdfY0Field,
-        y1: cdfY1Field,
-      },
-    },
-    fields: [
-      bvX0Field,
-      bvY0Field,
-      bvX1Field,
-      bvY1Field,
-      cdfX0Field,
-      cdfX1Field,
-      cdfY0Field,
-      cdfY1Field,
-    ].filter((field): field is FieldEntry => Boolean(field)),
   };
 }
 
@@ -3612,18 +3587,6 @@ async function loadMainTargetB2dCorrCurve(
     [paths.value, paths.x1, paths.y1, paths.x2, paths.y2].map((path) => loadFieldValuesAtPath(filePath, path, [])),
   );
   return { value, x1, y1, x2, y2 };
-}
-
-async function loadFieldEntriesAtPath(filePath: string, path: string): Promise<FieldEntry[]> {
-  let fields: FieldEntry[] = [];
-  try {
-    fields = await cppGetFieldsAtPath(filePath, path);
-  } catch {
-    fields = [];
-  }
-  return fields
-    .filter((field) => isPathUnder(field.path, path))
-    .sort((a, b) => a.index - b.index || a.path.localeCompare(b.path));
 }
 
 async function loadFieldValuesAtPath(filePath: string, path: string, fallback: string[]): Promise<string[]> {
@@ -5256,686 +5219,6 @@ function NightSceneTargetCard({
   );
 }
 
-function NsProbabilityCard({
-  probValue,
-  bvProbValue,
-  cdfProbValue,
-  bvValue,
-  cdfValue,
-  source,
-  sourceDraftText,
-  sourceSavedText,
-  onSourceDraftTextChange,
-  onSaveSourceDraft,
-  onSourceJump,
-  onComputedChange,
-  initialExpanded,
-  onExpandedChange,
-}: {
-  probValue: string | null;
-  bvProbValue: string | null;
-  cdfProbValue: string | null;
-  bvValue: string | null;
-  cdfValue: string | null;
-  source: NsProbabilityCurveSource | null;
-  sourceDraftText?: string | null;
-  sourceSavedText?: string | null;
-  onSourceDraftTextChange?: (text: string) => boolean;
-  onSaveSourceDraft?: () => Promise<void>;
-  onSourceJump?: (label: string, spec: CardSourceSpec, details?: ChartSourceJumpDetails) => void;
-  onComputedChange?: (value: number) => void;
-  initialExpanded?: boolean;
-  onExpandedChange?: (expanded: boolean) => void;
-}) {
-  const { t } = useTranslation();
-  const parameterTablesRef = useRef<HTMLDivElement>(null);
-  const [expanded, setExpanded] = useState(initialExpanded ?? true);
-  const [editableSource, setEditableSource] = useState(source);
-  const cellPreviewRef = useRef<{ target: NsProbabilityCurveCellTarget; value: string } | null>(null);
-  const sourceDraftTextRef = useRef(sourceDraftText ?? "");
-  useEffect(() => {
-    if (!source) cellPreviewRef.current = null;
-    const preview = cellPreviewRef.current;
-    setEditableSource(source && preview ? previewNsProbabilitySourceTarget(source, preview.target, preview.value) : source);
-  }, [source]);
-  useEffect(() => {
-    sourceDraftTextRef.current = sourceDraftText ?? "";
-  }, [sourceDraftText]);
-  useEffect(() => {
-    setExpanded(initialExpanded ?? true);
-  }, [initialExpanded]);
-  const bv = parseFiniteNumber(bvValue);
-  const cdf = parseFiniteNumber(cdfValue);
-  const sourceProb = parseFiniteNumber(probValue);
-  const sourceBvProb = parseFiniteNumber(bvProbValue);
-  const sourceCdfProb = parseFiniteNumber(cdfProbValue);
-  const bvProb = editableSource ? interpolateNsProbabilityCurve(editableSource.bv, bv) : NaN;
-  const cdfProb = editableSource ? interpolateNsProbabilityCurve(editableSource.cdf, cdf) : NaN;
-  const computedProb = Number.isFinite(bvProb) && Number.isFinite(cdfProb)
-    ? bvProb * cdfProb / 1024
-    : NaN;
-  useEffect(() => {
-    onComputedChange?.(computedProb);
-  }, [computedProb, onComputedChange]);
-  const canEdit = Boolean(onSourceDraftTextChange && sourceDraftText !== null && sourceDraftText !== undefined);
-
-  const tableDirty = useMemo(() => nsTableHasUnsavedChanges(editableSource, sourceDraftText, sourceSavedText),
-    [editableSource, sourceDraftText, sourceSavedText]);
-
-  const previewCurveCell = (target: NsProbabilityCurveCellTarget, nextValue: string) => {
-    const trimmed = nextValue.trim();
-    if (!isSourceNumberText(trimmed)) return;
-    cellPreviewRef.current = editableSource && getNsProbabilityTargetField(editableSource, target)?.value.trim() === trimmed
-      ? null : { target, value: trimmed };
-    setEditableSource((current) => current ? previewNsProbabilitySourceTarget(current, target, trimmed) : current);
-  };
-
-  const updateCurveCell = (target: NsProbabilityCurveCellTarget, nextValue: string): boolean => {
-    if (!editableSource) return false;
-    const trimmed = nextValue.trim();
-    if (!isSourceNumberText(trimmed)) return false;
-    const field = getNsProbabilityTargetField(editableSource, target);
-    if (!field) return false;
-    const nextText = replaceNsProbabilityCellInSourceText(sourceDraftTextRef.current, editableSource, field, trimmed);
-    if (nextText === null) return false;
-    cellPreviewRef.current = null;
-    if (onSourceDraftTextChange?.(nextText) !== true) return false;
-    sourceDraftTextRef.current = nextText;
-    setEditableSource((current) => current ? updateNsProbabilitySourceField(current, field, trimmed) : current);
-    return true;
-  };
-
-  return (
-    <section style={{ ...thresholdCardStyle, borderRadius: 12 }}>
-      <div style={nsSectionHeaderStyle}>
-        <div style={thresholdTitleStyle}>NS Probability</div>
-        <div style={thresholdGroupActionsStyle}>
-          <FaceTableSaveButton dirty={tableDirty} onSave={onSaveSourceDraft} />
-          <button
-            type="button"
-            aria-label="Jump to NS Probability source"
-            disabled={!onSourceJump}
-            onClick={() => onSourceJump?.("NS.Probability", {
-              keywords: [...NS_PROBABILITY_SOURCE_KEYWORDS],
-              paths: [...NS_PROBABILITY_SOURCE_PATHS],
-              jump_to: "first",
-              highlight: "ranges",
-            })}
-            style={groupSourceButtonStyle(Boolean(onSourceJump))}
-          >
-            <Code24Regular className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            aria-label={expanded ? "Collapse NS Probability" : "Expand NS Probability"}
-            onClick={() => setExpanded((current) => {
-              const next = !current;
-              onExpandedChange?.(next);
-              return next;
-            })}
-            style={sourceButtonStyle(true)}
-          >
-            {expanded ? <ChevronUp24Regular className="h-4 w-4" /> : <ChevronDown24Regular className="h-4 w-4" />}
-          </button>
-        </div>
-      </div>
-      <div style={nsNorTSummaryStyle}>
-        <strong style={hsWeightSelectedPointStyle}>
-          BV {formatComputedNumber(bv)} / CDF {formatComputedNumber(cdf)}
-        </strong>
-        <span style={nsNorTOeReadoutStyle}>
-          <span>NS Prob:</span>
-          <span style={hsWeightWetValueStyle}>{formatComputedNumber(sourceProb)}</span>
-          <span>-&gt;</span>
-          <span style={hsWeightInterpolatedValueStyle}>{formatOneDecimalNumber(computedProb)}</span>
-          <FormulaHelpPopover label={`NS Probability · ${t("ns_area.details")}`} width={760}>
-            <NsProbabilityFormulaDetails source={editableSource} bv={bv} cdf={cdf}
-              recorded={{ bv: sourceBvProb, cdf: sourceCdfProb, probability: sourceProb }}
-              calculated={{ bv: bvProb, cdf: cdfProb, probability: computedProb }} />
-          </FormulaHelpPopover>
-        </span>
-      </div>
-      {expanded && <div style={nsProbabilityBodyStyle}>
-        <div className="chart-map-ns-probability-grid" style={nsProbabilityChartGridStyle}>
-          <div className="chart-map-ns-probability-parameters" style={nsProbabilityEmbeddedCardStyle}>
-            <div style={nsProbabilityPanelHeaderStyle}>{t("ns_probability.parameters_title")}</div>
-            <div ref={parameterTablesRef} className="chart-map-ns-probability-tables" style={nsProbabilityParameterTablesStyle}>
-              {(["bv", "cdf"] as const).map((curveId) => (
-                <NsProbabilityInterpolationTable
-                  key={curveId}
-                  curveId={curveId}
-                  curve={editableSource?.[curveId] ?? null}
-                  currentValue={curveId === "bv" ? bv : cdf}
-                  sourceFields={editableSource?.fields ?? []}
-                  editable={canEdit}
-                  onCellPreview={previewCurveCell}
-                  onCellCommit={updateCurveCell}
-                  onSourceJump={onSourceJump}
-                />
-              ))}
-            </div>
-          </div>
-          <div style={nsProbabilityEmbeddedCardStyle}>
-            <div style={nsProbabilityPanelHeaderStyle}>
-              <span>BV Prob</span>
-              <strong style={nsNestedResultStyle}>{formatOneDecimalNumber(bvProb)}</strong>
-            </div>
-            <NsProbabilityCurveChart
-              title="BV Prob"
-              axisAlignmentRef={parameterTablesRef}
-              showTitle={false}
-              showEditor={false}
-              fitContainer
-              xAxisLabel="BV"
-              currentLabel="BV"
-              currentValue={bv}
-              curveId="bv"
-              curve={editableSource?.bv ?? null}
-              editable={canEdit}
-              editorRowLabels={["bv", "prob"]}
-              sourceFields={editableSource?.fields ?? []}
-              onCellPreview={previewCurveCell}
-              onCellCommit={updateCurveCell}
-              onSourceJump={onSourceJump}
-            />
-          </div>
-          <div style={nsProbabilityEmbeddedCardStyle}>
-            <div style={nsProbabilityPanelHeaderStyle}>
-              <span>CDF Prob</span>
-              <strong style={nsNestedResultStyle}>{formatOneDecimalNumber(cdfProb)}</strong>
-            </div>
-            <NsProbabilityCurveChart
-              title="CDF Prob"
-              axisAlignmentRef={parameterTablesRef}
-              showTitle={false}
-              showEditor={false}
-              fitContainer
-              xAxisLabel="CDF"
-              currentLabel="CDF"
-              currentValue={cdf}
-              curveId="cdf"
-              curve={editableSource?.cdf ?? null}
-              editable={canEdit}
-              editorRowLabels={["cdf", "prob"]}
-              sourceFields={editableSource?.fields ?? []}
-              onCellPreview={previewCurveCell}
-              onCellCommit={updateCurveCell}
-              onSourceJump={onSourceJump}
-            />
-          </div>
-        </div>
-      </div>}
-    </section>
-  );
-}
-
-function NsProbabilityInterpolationTable({ curveId, curve, currentValue = NaN, sourceFields, editable, onCellPreview, onCellCommit, onSourceJump }: {
-  curveId: NsProbabilityCurveId;
-  curve: NsProbabilityCurve | null;
-  currentValue?: number;
-  sourceFields: FieldEntry[];
-  editable: boolean;
-  onCellPreview?: (target: NsProbabilityCurveCellTarget, value: string) => void;
-  onCellCommit?: (target: NsProbabilityCurveCellTarget, value: string) => boolean | void;
-  onSourceJump?: Props["onSourceJump"];
-}) {
-  const axis = curveId === "bv" ? "BV" : "CDF";
-  const title = `${axis} Prob`;
-  const activeIndexes = nsProbabilityTableActiveIndexes(curve, currentValue);
-  const rows: Array<{ label: string; fields: NsProbabilityCurveFieldId[] }> = [
-    { label: axis, fields: ["x0", "x1"] },
-    { label: "Prob", fields: ["y0", "y1"] },
-  ];
-  return (
-    <div role="table" aria-label={title} style={nsProbabilityInterpolationTableStyle}>
-      <div style={nsProbabilityInterpolationTitleStyle}>{title}</div>
-      <div role="row" style={{ display: "contents" }}>
-        {["Interval", `${axis}_L`, `${axis}_H`].map((label, index) => (
-          <div key={label} role="columnheader" style={{ ...nsNorTEvdDefineHeaderCellStyle,
-            borderRight: index === 2 ? "none" : nsNorTGroupedTableBorder }}>{label}</div>
-        ))}
-      </div>
-      {rows.map((row, rowIndex) => (
-        <div key={row.label} role="row" style={{ display: "contents" }}>
-          <div role="rowheader" style={{ ...nsNorTEvdDefineHeaderCellStyle,
-            borderBottom: rowIndex === 1 ? "none" : nsNorTGroupedTableBorder }}>{row.label}</div>
-          {row.fields.map((fieldId, columnIndex) => {
-            const field = curve?.fields[fieldId];
-            return <div key={fieldId} role="cell" style={{ display: "contents" }}>
-              <NsProbabilityTableValueCell
-                fieldId={fieldId} field={field} value={curve?.[fieldId] ?? NaN}
-                ariaLabel={field ? `${curveId}.${fieldId}.${field.path}` : `${curveId}.${fieldId}`}
-                sourceLabel={`NS.Probability.${curveId}.${fieldId}`}
-                sourceFields={sourceFields} editable={editable} grouped
-                plainBackground
-                axisHeader={rowIndex === 0} active={activeIndexes.has(columnIndex)}
-                lastColumn={columnIndex === 1} lastRow={rowIndex === 1}
-                onCellPreview={(fieldId, value) => onCellPreview?.({ curveId, fieldId }, value)}
-                onCellCommit={(fieldId, value) => onCellCommit?.({ curveId, fieldId }, value)}
-                onSourceJump={onSourceJump}
-              />
-            </div>;
-          })}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function NsProbabilityCurveChart({
-  title,
-  xAxisLabel,
-  currentLabel,
-  currentValue,
-  curveId,
-  curve,
-  editable,
-  editorRowLabels,
-  sourceFields,
-  showTitle = true,
-  fitContainer = false,
-  showEditor = true,
-  axisAlignmentRef,
-  sourceJumpLabelPrefix = "NS.Probability",
-  onCellPreview,
-  onCellCommit,
-  onSourceJump,
-}: {
-  title: string;
-  xAxisLabel: string;
-  currentLabel: string;
-  currentValue: number;
-  curveId: NsProbabilityCurveId;
-  curve: NsProbabilityCurve | null;
-  editable: boolean;
-  editorRowLabels: readonly [string, string];
-  sourceFields: FieldEntry[];
-  showTitle?: boolean;
-  fitContainer?: boolean;
-  showEditor?: boolean;
-  axisAlignmentRef?: RefObject<HTMLDivElement>;
-  sourceJumpLabelPrefix?: string;
-  onCellPreview?: (target: NsProbabilityCurveCellTarget, value: string) => void;
-  onCellCommit?: (target: NsProbabilityCurveCellTarget, value: string) => boolean | void;
-  onSourceJump?: (label: string, spec: CardSourceSpec, details?: ChartSourceJumpDetails) => void;
-}) {
-  const viewportRef = useRef<HTMLDivElement>(null);
-  const [viewport, setViewport] = useState<{ width: number; height: number; alignedAxisY: number | null }>({ width: 430, height: 200, alignedAxisY: null });
-  useLayoutEffect(() => {
-    const element = viewportRef.current;
-    if (!fitContainer || !element) return;
-    const update = () => {
-      const width = Math.round(element.clientWidth);
-      const height = Math.round(element.clientHeight);
-      if (width <= 0 || height <= 0) return;
-      const rect = element.getBoundingClientRect();
-      const lastTable = axisAlignmentRef?.current?.lastElementChild;
-      const inputs = lastTable?.querySelectorAll("input");
-      const table = (inputs?.[inputs.length - 1]?.parentElement ?? lastTable)?.getBoundingClientRect();
-      const tableAxisY = table ? table.bottom - rect.top : NaN;
-      const alignedAxisY = table && table.right <= rect.left + 1 && tableAxisY >= 64
-        ? tableAxisY : null;
-      setViewport((previous) => previous.width === width && previous.height === height && previous.alignedAxisY === alignedAxisY
-        ? previous : { width, height, alignedAxisY });
-    };
-    const observer = new ResizeObserver(update);
-    observer.observe(element);
-    if (axisAlignmentRef?.current) observer.observe(axisAlignmentRef.current);
-    update();
-    return () => observer.disconnect();
-  }, [fitContainer, axisAlignmentRef]);
-  const chart = fitContainer
-    ? { ...viewport, left: 16, right: 28, top: 6, bottom: 32 }
-    : { width: 430, height: 200, left: 56, right: 28, top: 34, bottom: 40 };
-  const plotW = chart.width - chart.left - chart.right;
-  const axisY = fitContainer && viewport.alignedAxisY !== null ? viewport.alignedAxisY : chart.height - chart.bottom;
-  const plotH = axisY - chart.top;
-  const activeCurve = curve && isFiniteNsProbabilityCurve(curve) ? curve : null;
-  const endpoints = activeCurve ? nsProbabilityCurveEndpoints(activeCurve) : null;
-  const currentYValue = activeCurve ? interpolateNsProbabilityCurve(activeCurve, currentValue) : NaN;
-  const xValues = activeCurve ? [activeCurve.x0, activeCurve.x1, currentValue].filter(Number.isFinite) : [];
-  const yValues = activeCurve ? [activeCurve.y0, activeCurve.y1, currentYValue, 1024].filter(Number.isFinite) : [1024];
-  const rawXMin = xValues.length > 0 ? Math.min(...xValues) : 0;
-  const rawXMax = xValues.length > 0 ? Math.max(...xValues) : 1024;
-  const xPadRatio = fitContainer ? 0.14 : curveId === "cdf" ? 0.12 : 0.28;
-  const xPad = Math.max(1, (rawXMax - rawXMin) * xPadRatio);
-  const xMin = rawXMin === rawXMax ? rawXMin - 1 : rawXMin - xPad;
-  const xMax = rawXMin === rawXMax ? rawXMax + 1 : rawXMax + xPad;
-  const yMin = 0;
-  const rawYMax = Math.max(1, ...yValues, yMin);
-  const yMax = rawYMax * 1.2;
-  const xToPx = (value: number) => chart.left + ((value - xMin) / (xMax - xMin)) * plotW;
-  const yToPx = (value: number) => chart.top + (1 - (value - yMin) / (yMax - yMin)) * plotH;
-  const yPointToPx = (value: number) => yToPx(clamp(value, yMin, yMax));
-  const currentY = yPointToPx(currentYValue);
-  const currentX = xToPx(clamp(currentValue, xMin, xMax));
-  const pointCollisionBounds = endpoints
-    ? [
-        { x: xToPx(endpoints.left.x), y: yPointToPx(endpoints.left.y) },
-        { x: xToPx(endpoints.right.x), y: yPointToPx(endpoints.right.y) },
-      ].map((point) => ({
-        left: point.x - 8,
-        right: point.x + 8,
-        top: point.y - 8,
-        bottom: point.y + 8,
-      }))
-    : [];
-  const editorBounds = {
-    left: chart.width - (fitContainer ? 8 + Math.min(166, chart.width - 16) : 4 + 108),
-    right: chart.width - (fitContainer ? 8 : 4),
-    top: 4,
-    bottom: 4 + 44,
-  };
-  const pointLabel = layoutNsProbabilityPointLabel({
-    width: chart.width, axisY, pointX: currentX, pointY: currentY,
-    axisLabel: currentLabel, input: formatComputedNumber(currentValue), probability: formatOneDecimalNumber(currentYValue),
-    obstacles: [...pointCollisionBounds, ...(showEditor && curve ? [editorBounds] : [])],
-  });
-  const curvePath = endpoints
-    ? [
-        [xMin, endpoints.left.y],
-        [endpoints.left.x, endpoints.left.y],
-        [endpoints.right.x, endpoints.right.y],
-        [xMax, endpoints.right.y],
-      ].map(([x, y], index) => `${index === 0 ? "M" : "L"} ${xToPx(x)} ${yPointToPx(y)}`).join(" ")
-    : "";
-  const staggerTicks = fitContainer && activeCurve
-    && Math.abs(xToPx(activeCurve.x1) - xToPx(activeCurve.x0))
-      < (formatComputedNumber(activeCurve.x0).length + formatComputedNumber(activeCurve.x1).length) * 3.5 + 8;
-
-  const chartSvg = (
-      <svg viewBox={`0 0 ${chart.width} ${chart.height}`} style={fitContainer ? nsProbabilityFitSvgStyle : chartSvgStyle} role="img" aria-label={`${title} chart`}>
-        {showTitle && <text x={12} y={18} textAnchor="start" style={chartTitleTextStyle}>{title}</text>}
-        <line x1={chart.left} y1={axisY} x2={chart.left} y2={chart.top + 8} style={b2dAxisLineStyle} />
-        <line x1={chart.left} y1={axisY} x2={chart.left + plotW + 10} y2={axisY} style={b2dAxisLineStyle} />
-        <path d={`M ${chart.left} ${chart.top + 2} L ${chart.left - 4} ${chart.top + 10} L ${chart.left + 4} ${chart.top + 10} Z`} style={b2dArrowStyle} />
-        <path d={`M ${chart.left + plotW + 15} ${axisY} L ${chart.left + plotW + 7} ${axisY - 4} L ${chart.left + plotW + 7} ${axisY + 4} Z`} style={b2dArrowStyle} />
-        {activeCurve && endpoints ? (
-          <>
-            <line x1={chart.left} y1={yPointToPx(endpoints.left.y)} x2={xToPx(endpoints.left.x)} y2={yPointToPx(endpoints.left.y)} style={nsProbabilityBoundaryLineStyle} />
-            <line x1={xToPx(endpoints.left.x)} y1={yPointToPx(endpoints.left.y)} x2={xToPx(endpoints.left.x)} y2={axisY} style={nsProbabilityBoundaryLineStyle} />
-            <line x1={chart.left} y1={yPointToPx(endpoints.right.y)} x2={xToPx(endpoints.right.x)} y2={yPointToPx(endpoints.right.y)} style={nsProbabilityBoundaryLineStyle} />
-            <line x1={xToPx(endpoints.right.x)} y1={yPointToPx(endpoints.right.y)} x2={xToPx(endpoints.right.x)} y2={axisY} style={nsProbabilityBoundaryLineStyle} />
-            <path d={curvePath} style={nsProbabilityCurveStyle} />
-            <circle cx={xToPx(endpoints.left.x)} cy={yPointToPx(endpoints.left.y)} r={3.2} style={nsProbabilityEndpointPointStyle} />
-            <circle cx={xToPx(endpoints.right.x)} cy={yPointToPx(endpoints.right.y)} r={3.2} style={nsProbabilityEndpointPointStyle} />
-            {Number.isFinite(currentValue) && Number.isFinite(currentYValue) && (
-              <>
-                <line x1={chart.left} y1={currentY} x2={currentX} y2={currentY} style={nsProbabilityCurrentGuideLineStyle} />
-                <line x1={currentX} y1={currentY} x2={currentX} y2={axisY} style={nsProbabilityCurrentGuideLineStyle} />
-                <circle cx={currentX} cy={currentY} r={3.6} style={nsProbabilityCurrentPointStyle} />
-                <g data-ns-point-label={pointLabel.mode} transform={`translate(${pointLabel.x} ${pointLabel.y})`}
-                  style={{ ...nsProbabilityCurrentValueTextStyle, fill: nsCardPalette.accentForeground,
-                    fontFamily: "var(--luxe-font-monospace)", fontSize: pointLabel.fontSize, fontWeight: 700 }}>
-                  {pointLabel.mode === "stacked" ? [
-                    { label: currentLabel, value: formatComputedNumber(currentValue) },
-                    { label: "P", value: formatOneDecimalNumber(currentYValue) },
-                  ].map((row, index) => <text key={row.label} y={12 + index * 16}>
-                    <tspan x={pointLabel.colonX - 2} textAnchor="end">{row.label}</tspan>
-                    <tspan x={pointLabel.colonX}>:</tspan>
-                    <tspan x={pointLabel.colonX + 9}>{row.value}</tspan>
-                  </text>) : <text x={0} y={12}>{pointLabel.text}</text>}
-                </g>
-              </>
-            )}
-            <text x={xToPx(activeCurve.x0)} y={axisY + 13} textAnchor="middle" style={chartAxisTextStyle}>{formatComputedNumber(activeCurve.x0)}</text>
-            <text x={xToPx(activeCurve.x1)} y={axisY + (staggerTicks ? 26 : 13)} textAnchor="middle" style={chartAxisTextStyle}>{formatComputedNumber(activeCurve.x1)}</text>
-          </>
-        ) : (
-          <text x={chart.left + plotW / 2} y={chart.top + plotH / 2} textAnchor="middle" style={chartAxisTextStyle}>
-            Data source pending
-          </text>
-        )}
-        <text x={chart.width - 12} y={axisY - 7} textAnchor="end" style={b2dXAxisLabelStyle}>{xAxisLabel}</text>
-      </svg>
-  );
-  const editor = showEditor && curve && (
-        <NsProbabilityCurveValueGrid
-          compactOverlay={fitContainer}
-          curveId={curveId}
-          curve={curve}
-          editable={editable}
-          rowLabels={editorRowLabels}
-          sourceFields={sourceFields}
-          sourceJumpLabelPrefix={sourceJumpLabelPrefix}
-          onCellPreview={onCellPreview}
-          onCellCommit={onCellCommit}
-          onSourceJump={onSourceJump}
-        />
-  );
-  return (
-    <div style={fitContainer ? nsProbabilityFitPanelStyle : nsProbabilityChartPanelStyle}>
-      {fitContainer ? <>
-        <div ref={viewportRef} style={{ ...nsProbabilityViewportStyle,
-          minHeight: Math.max(220, Math.ceil((viewport.alignedAxisY ?? 0) + 32)) }}>{chartSvg}</div>
-        {editor}
-      </> : <>{chartSvg}{editor}</>}
-    </div>
-  );
-}
-
-function NsProbabilityCurveValueGrid({
-  compactOverlay = false,
-  curveId,
-  curve,
-  editable,
-  rowLabels,
-  sourceFields,
-  sourceJumpLabelPrefix,
-  onCellPreview,
-  onCellCommit,
-  onSourceJump,
-}: {
-  compactOverlay?: boolean;
-  curveId: NsProbabilityCurveId;
-  curve: NsProbabilityCurve;
-  editable: boolean;
-  rowLabels: readonly [string, string];
-  sourceFields: FieldEntry[];
-  sourceJumpLabelPrefix: string;
-  onCellPreview?: (target: NsProbabilityCurveCellTarget, value: string) => void;
-  onCellCommit?: (target: NsProbabilityCurveCellTarget, value: string) => boolean | void;
-  onSourceJump?: (label: string, spec: CardSourceSpec, details?: ChartSourceJumpDetails) => void;
-}) {
-  const rows: Array<{ label: string; fields: NsProbabilityCurveFieldId[] }> = [
-    { label: rowLabels[0], fields: ["x0", "x1"] },
-    { label: rowLabels[1], fields: ["y0", "y1"] },
-  ];
-  return (
-    <div style={compactOverlay ? { ...nsProbabilityCurveEditorStyle, ...nsProbabilityOverlayEditorStyle } : nsProbabilityCurveEditorStyle}>
-      {rows.map((row) => (
-        <Fragment key={row.label}>
-          <div style={nsProbabilityCurveEditorLabelStyle}>{row.label}</div>
-          {row.fields.map((fieldId) => {
-            const field = curve.fields[fieldId];
-            const value = field?.value ?? formatInputNumber(curve[fieldId]);
-            return (
-              <NsProbabilityEditableValueCell
-                key={fieldId}
-                value={value}
-                editable={editable && Boolean(field)}
-                ariaLabel={field ? `${curveId}.${fieldId}.${field.path}` : `${curveId}.${fieldId}`}
-                onPreview={(nextValue) => onCellPreview?.({ curveId, fieldId }, nextValue)}
-                onCommit={(nextValue) => onCellCommit?.({ curveId, fieldId }, nextValue)}
-                onSourceJump={field && onSourceJump
-                  ? (value) => onSourceJump(`${sourceJumpLabelPrefix}.${fieldId}`, {
-                      paths: [field.path],
-                      jump_to: "first",
-                      highlight: "ranges",
-                    }, sourceJumpDetails(sourceFields, field, value))
-                  : undefined}
-              />
-            );
-          })}
-        </Fragment>
-      ))}
-    </div>
-  );
-}
-
-interface EditableTableCellStyleState {
-  editable: boolean;
-  active: boolean;
-  focused: boolean;
-  draftValue: string;
-}
-
-interface EditableNumberTableCellProps {
-  className?: string;
-  value: string;
-  editable: boolean;
-  active?: boolean;
-  ariaLabel: string;
-  domId?: string;
-  frameStyle: (state: EditableTableCellStyleState) => CSSProperties;
-  inputStyle: (state: EditableTableCellStyleState) => CSSProperties;
-  onPreview?: (value: string) => void;
-  onCommit?: (value: string) => boolean | void;
-  onSourceJump?: (value: string) => void;
-  commitBeforeSourceJump?: boolean;
-  commitPreviewedValue?: boolean;
-  validateValue?: (value: string) => boolean;
-  inputMode?: "decimal" | "text";
-}
-
-function EditableNumberTableCell({
-  className,
-  value,
-  editable,
-  active = false,
-  ariaLabel,
-  domId,
-  frameStyle,
-  inputStyle,
-  onPreview,
-  onCommit,
-  onSourceJump,
-  commitBeforeSourceJump = false,
-  commitPreviewedValue = false,
-  validateValue = isSourceNumberText,
-  inputMode = "decimal",
-}: EditableNumberTableCellProps) {
-  const [draftValue, setDraftValue] = useState(value);
-  const [focused, setFocused] = useState(false);
-  const committedDraftRef = useRef<string | null>(null);
-  const discardOnBlurRef = useRef(false);
-  const inputRef = useRef(value);
-  const previousValueRef = useRef(value);
-  const buffer = useSourceInputBuffer({ value: () => inputRef.current,
-    projection: [value, editable, onCommit, onSourceJump, onPreview, validateValue, commitBeforeSourceJump],
-    pending: () => editable && inputRef.current.trim() !== value.trim(), commit: () => commitDraft() });
-  const state = { editable, active, focused, draftValue };
-
-  useEffect(() => {
-    if (!buffer.composing() && (inputRef.current === previousValueRef.current || committedDraftRef.current === inputRef.current.trim())) {
-      inputRef.current = value; setDraftValue(value); committedDraftRef.current = null;
-    }
-    previousValueRef.current = value;
-  }, [value]);
-
-  const resetDraft = () => {
-    inputRef.current = value; buffer.reset();
-    setDraftValue(value);
-    onPreview?.(value);
-  };
-
-  const commitDraft = (): boolean => {
-    if (buffer.composing()) return false;
-    if (!editable) return true;
-    const nextValue = inputRef.current.trim();
-    if (nextValue === value.trim() && !commitPreviewedValue) return true;
-    if (committedDraftRef.current === nextValue) return true;
-    if (!validateValue(nextValue)) {
-      return false;
-    }
-    const committed = onCommit?.(nextValue);
-    if (committed !== true) {
-      return false;
-    }
-    committedDraftRef.current = nextValue;
-    return true;
-  };
-
-  const updateDraft = (nextValue: string) => {
-    committedDraftRef.current = null;
-    inputRef.current = nextValue; buffer.changed();
-    setDraftValue(nextValue);
-    onPreview?.(validateValue(nextValue.trim()) ? nextValue : value);
-  };
-
-  return (
-    <div id={domId} className={className} style={frameStyle(state)}>
-      <input
-        aria-label={ariaLabel}
-        value={draftValue}
-        readOnly={!editable}
-        tabIndex={editable ? 0 : -1}
-        onFocus={() => { buffer.activate(); setFocused(true); }}
-        onCompositionStart={() => buffer.compositionStart()}
-        onCompositionEnd={() => buffer.compositionEnd()}
-        onBlur={() => {
-          setFocused(false);
-          if (discardOnBlurRef.current) discardOnBlurRef.current = false;
-          else void buffer.flush();
-        }}
-        onChange={(event) => updateDraft(event.target.value)}
-        onContextMenu={(event) => {
-          if (!onSourceJump) return;
-          event.preventDefault();
-          const currentAction = buffer.actionReceipt();
-          const submitted = commitBeforeSourceJump || editable ? inputRef.current.trim() : value;
-          void buffer.flush().then((accepted) => { if (accepted && currentAction()) onSourceJump(submitted); });
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.nativeEvent?.isComposing && !buffer.composing()) {
-            event.preventDefault();
-            void buffer.flush();
-          }
-          if (event.key === "Escape") {
-            event.preventDefault();
-            discardOnBlurRef.current = true;
-            resetDraft();
-            event.currentTarget.blur();
-          }
-        }}
-        inputMode={inputMode}
-        style={inputStyle(state)}
-      />
-    </div>
-  );
-}
-
-function NsProbabilityEditableValueCell({
-  value,
-  editable,
-  ariaLabel,
-  onPreview,
-  onCommit,
-  onSourceJump,
-}: {
-  value: string;
-  editable: boolean;
-  ariaLabel: string;
-  onPreview?: (value: string) => void;
-  onCommit?: (value: string) => boolean | void;
-  onSourceJump?: (value: string) => void;
-}) {
-  return (
-    <EditableNumberTableCell
-      value={value}
-      editable={editable}
-      ariaLabel={ariaLabel}
-      frameStyle={({ editable: cellEditable, focused }) => nsProbabilityCurveEditorCellStyle(cellEditable, focused)}
-      inputStyle={({ editable: cellEditable }) => nsProbabilityCurveEditorInputStyle(cellEditable)}
-      onPreview={onPreview}
-      onCommit={onCommit}
-      onSourceJump={onSourceJump}
-      commitBeforeSourceJump={Boolean(onSourceJump)}
-      commitPreviewedValue={Boolean(onSourceJump)}
-    />
-  );
-}
-
 function NsNorTAreaCard({
   domId,
   tone = "normal",
@@ -7145,8 +6428,7 @@ function FaceTabContent({
     return true;
   };
 
-
-  const previewFaceAxisCell = (sourceKey: "faceProb" | "fddrRa" | "fdszRa", target: FaceProbCellTarget, nextValue: string) => {
+const previewFaceAxisCell = (sourceKey: "faceProb" | "fddrRa" | "fdszRa", target: FaceProbCellTarget, nextValue: string) => {
     const trimmed = nextValue.trim();
     if (!isSourceNumberText(trimmed)) return;
     setEditableSource((current) => current ? previewFaceFbtFaceProbSourceTarget(current, sourceKey, target, trimmed) : current);
@@ -12432,17 +11714,6 @@ interface HsAreaSelection {
   columnIndexes: Set<number>;
 }
 
-function numericFieldEntries(fields: FieldEntry[]): FieldEntry[] {
-  return fields
-    .slice()
-    .sort(compareFieldEntries)
-    .filter((field) => Number.isFinite(parseFiniteNumber(field.value)));
-}
-
-function firstNumericFieldEntry(fields: FieldEntry[]): FieldEntry | null {
-  return numericFieldEntries(fields)[0] ?? null;
-}
-
 function firstNumericFieldEntryValue(fields: FieldEntry[]): number {
   const field = firstNumericFieldEntry(fields);
   return parseFiniteNumber(field?.value);
@@ -12630,25 +11901,6 @@ function directValueIndex(path: string): number {
   return match ? Number.parseInt(match[1], 10) : -1;
 }
 
-function compareFieldEntries(a: FieldEntry, b: FieldEntry): number {
-  const aIndexes = numericPathOrder(a.path);
-  const bIndexes = numericPathOrder(b.path);
-  const count = Math.max(aIndexes.length, bIndexes.length);
-  for (let i = 0; i < count; i += 1) {
-    const diff = (aIndexes[i] ?? -1) - (bIndexes[i] ?? -1);
-    if (diff !== 0) return diff;
-  }
-  return a.line - b.line || a.index - b.index || a.path.localeCompare(b.path);
-}
-
-function numericPathOrder(path: string): number[] {
-  const order: number[] = [];
-  for (const match of path.matchAll(/\[(\d+)\]|\.(\d+)/g)) {
-    order.push(Number.parseInt(match[1] ?? match[2], 10));
-  }
-  return order.filter(Number.isFinite);
-}
-
 function locateHsWeightSelection(source: HsWeightSource | null, bv: number, drB2d: number, mid: number): HsWeightSelection {
   if (!source) return { bvIndexes: new Set(), drIndexesByBv: new Map(), midIndexes: new Set() };
   const bvBounds = boundsForAxis(bv, source.bvAxis);
@@ -12765,10 +12017,6 @@ function pathTail(path: string): string {
   return match?.[0] ?? path;
 }
 
-function isPathUnder(path: string, prefix: string): boolean {
-  return path === prefix || path.startsWith(`${prefix}.`) || path.startsWith(`${prefix}[`);
-}
-
 function readFirstTomlValue(tomlData: Record<string, string>, keys: readonly string[]): string | null {
   for (const key of keys) {
     const value = readTomlValue(tomlData, key);
@@ -12780,13 +12028,6 @@ function readFirstTomlValue(tomlData: Record<string, string>, keys: readonly str
 function firstNumericString(values: string[] | undefined): string | null {
   const found = values?.find((value) => Number.isFinite(parseFiniteNumber(value)));
   return found === undefined ? null : found.trim();
-}
-
-function isSourceNumberText(value: string): boolean {
-  if (!value) return false;
-  SOURCE_NUMBER_RE.lastIndex = 0;
-  const match = SOURCE_NUMBER_RE.exec(value);
-  return Boolean(match && match[0] === value);
 }
 
 function interpolateTableValue(
@@ -13017,55 +12258,6 @@ function nsTableHasUnsavedChanges(
     const saved = sourceFieldNumber(savedText, field, numericFields);
     return Number.isFinite(saved) && ((Number.isFinite(draft) && draft !== saved) || (Number.isFinite(value) && value !== saved));
   });
-}
-
-function getNsProbabilityTargetField(
-  source: NsProbabilityCurveSource,
-  target: NsProbabilityCurveCellTarget,
-): FieldEntry | null {
-  return source[target.curveId].fields[target.fieldId] ?? null;
-}
-
-function previewNsProbabilitySourceTarget(
-  source: NsProbabilityCurveSource,
-  target: NsProbabilityCurveCellTarget,
-  value: string,
-): NsProbabilityCurveSource {
-  const numericValue = parseFiniteNumber(value);
-  if (!Number.isFinite(numericValue)) return source;
-  return {
-    ...source,
-    [target.curveId]: {
-      ...source[target.curveId],
-      [target.fieldId]: numericValue,
-    },
-  };
-}
-
-function updateNsProbabilitySourceField(
-  source: NsProbabilityCurveSource,
-  field: FieldEntry,
-  value: string,
-): NsProbabilityCurveSource {
-  const numericValue = parseFiniteNumber(value);
-  const updateField = (candidate: FieldEntry | null): FieldEntry | null =>
-    candidate && sameFieldEntry(candidate, field) ? { ...candidate, value } : candidate;
-  const updateCurve = (curve: NsProbabilityCurve): NsProbabilityCurve => {
-    const nextCurve = { ...curve, fields: { ...curve.fields } };
-    for (const fieldId of NS_PROBABILITY_CURVE_FIELD_ORDER) {
-      if (!sameFieldEntry(curve.fields[fieldId], field)) continue;
-      nextCurve.fields[fieldId] = updateField(curve.fields[fieldId]);
-      if (Number.isFinite(numericValue)) nextCurve[fieldId] = numericValue;
-    }
-    return nextCurve;
-  };
-
-  return {
-    ...source,
-    bv: updateCurve(source.bv),
-    cdf: updateCurve(source.cdf),
-    fields: source.fields.map((item) => sameFieldEntry(item, field) ? { ...item, value } : item),
-  };
 }
 
 function getNsNorTTargetField(source: NsNorTSource, target: NsNorTCellTarget): FieldEntry | null {
@@ -13492,15 +12684,6 @@ function replaceHsAreaCellInSourceText(
   return replaceSourceFieldInSourceText(sourceText, source.fields, field, nextValue);
 }
 
-function replaceNsProbabilityCellInSourceText(
-  sourceText: string,
-  source: NsProbabilityCurveSource,
-  field: FieldEntry,
-  nextValue: string,
-): string | null {
-  return replaceSourceFieldInSourceText(sourceText, source.fields, field, nextValue);
-}
-
 function replaceNsNorTCellInSourceText(
   sourceText: string,
   source: NsNorTSource,
@@ -13527,40 +12710,6 @@ function replaceSourceFieldInSourceText(
   if (replaced === null || replaced === line) return null;
   lines[lineIndex] = replaced;
   return lines.join("\n");
-}
-
-function sameFieldEntry(left: FieldEntry | null | undefined, right: FieldEntry | null | undefined): boolean {
-  return Boolean(left && right && left.path === right.path && left.line === right.line && left.index === right.index);
-}
-
-const faceFieldsByLineCache = new WeakMap<FieldEntry[], Map<number, FieldEntry[]>>();
-
-function orderedSourceFieldsOnLine(fields: FieldEntry[], line: number): FieldEntry[] {
-  let byLine = faceFieldsByLineCache.get(fields);
-  if (!byLine) {
-    byLine = new Map();
-    faceFieldsByLineCache.set(fields, byLine);
-  }
-  const cached = byLine.get(line);
-  if (cached) return cached;
-  const ordered = fields
-    .filter((item) => item.line === line)
-    .sort((left, right) => left.index - right.index || left.path.localeCompare(right.path))
-    .filter((item, index, all) => all.findIndex((candidate) => sameFieldEntry(candidate, item)) === index);
-  byLine.set(line, ordered);
-  return ordered;
-}
-
-function sourceJumpDetails(fields: FieldEntry[], field: FieldEntry, value: string): ChartSourceJumpDetails {
-  const ordinal = orderedSourceFieldsOnLine(fields, field.line)
-    .findIndex((item) => sameFieldEntry(item, field));
-  return {
-    selection: {
-      line: field.line,
-      value,
-      ordinal,
-    },
-  };
 }
 
 const faceSourceLinesCache = new Map<string, string[]>();
@@ -13627,38 +12776,6 @@ function faceTableHasUnsavedChanges(
     const saved = sourceFieldNumber(savedText, field, source.fields);
     return Number.isFinite(saved) && ((Number.isFinite(draft) && draft !== saved) || (Number.isFinite(value) && value !== saved));
   });
-}
-
-function FaceTableSaveButton({
-  dirty, hideWhenClean = false, onSave,
-}: {
-  dirty: boolean;
-  hideWhenClean?: boolean;
-  onSave?: () => Promise<void>;
-}) {
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  if (hideWhenClean && !dirty) return null;
-  return (
-    <button
-      type="button"
-      style={{ ...groupSourceButtonStyle(Boolean(dirty && onSave)), opacity: dirty ? 1 : 0.45, position: "relative" }}
-      disabled={!dirty || !onSave || saving}
-      title={error ?? (dirty ? "保存表格修改" : "表格未修改")}
-      data-source-input-barrier
-      aria-label={dirty ? "保存表格修改" : "表格未修改"}
-      onClick={() => {
-        if (!onSave) return;
-        setSaving(true);
-        setError(null);
-        void onSave().catch((reason) => setError(reason instanceof Error ? reason.message : String(reason)))
-          .finally(() => setSaving(false));
-      }}
-    >
-      <Save24Regular className="h-4 w-4" />
-      {dirty && <span style={{ position: "absolute", top: -4, right: -2, color: "var(--colorPaletteRedForeground1)", fontWeight: 700 }}>*</span>}
-    </button>
-  );
 }
 
 function replaceThresholdCellInSourceText(
@@ -13775,10 +12892,6 @@ function interpolationColumnIndexes(x: number, xValues: string[] | undefined): S
   return result;
 }
 
-function formatOneDecimalNumber(value: number): string {
-  return Number.isFinite(value) ? value.toFixed(1) : "-";
-}
-
 function formatNsProbabilityPercent(value: number): string {
   const ratio = normaliseNsProbability(value);
   return Number.isFinite(ratio) ? `${(ratio * 100).toFixed(1)}%` : "-";
@@ -13810,55 +12923,6 @@ function formatExponentCoefficient(value: number): string {
 
 function formatMidRatioFactor(value: number): string {
   return Number.isFinite(value) ? (value / 1024).toFixed(2) : "-";
-}
-
-function formatInputNumber(value: number): string {
-  if (!Number.isFinite(value)) return "";
-  if (Number.isInteger(value)) return String(value);
-  return value.toFixed(3).replace(/\.?0+$/, "");
-}
-
-function layoutNsProbabilityPointLabel({ width, axisY, pointX, pointY, axisLabel, input, probability, obstacles }: {
-  width: number; axisY: number; pointX: number; pointY: number;
-  axisLabel: string; input: string; probability: string;
-  obstacles: Array<{ left: number; right: number; top: number; bottom: number }>;
-}) {
-  // Monospaced 12px text uses a conservative glyph width. Colon and value
-  // columns are shared by both rows, so short names such as P stay aligned.
-  const glyph = 7.5, margin = 8;
-  const availableWidth = Math.max(1, width - margin * 2);
-  const colonX = Math.max(axisLabel.length, 1) * glyph + 2;
-  const stackedWidth = colonX + 9 + Math.max(input.length, probability.length) * glyph;
-  const xPoint = Number.isFinite(pointX) ? pointX : width / 2;
-  const yPoint = Number.isFinite(pointY) ? pointY : axisY;
-  const blocked = [...obstacles, { left: xPoint - 6, right: xPoint + 6, top: yPoint - 6, bottom: yPoint + 6 }];
-  const positions = (labelWidth: number) => [xPoint - labelWidth / 2, xPoint + 12, xPoint - labelWidth - 12]
-    .map((x) => clamp(x, margin, Math.max(margin, width - labelWidth - margin)));
-  const clear = (x: number, y: number, w: number, h: number) => !blocked.some((obstacle) =>
-    rectsOverlap({ left: x, right: x + w, top: y, bottom: y + h }, obstacle));
-  const stackedY = yPoint - 42;
-  if (stackedY >= 6 && stackedWidth <= availableWidth) {
-    const x = positions(stackedWidth).find((x) => clear(x, stackedY, stackedWidth, 32));
-    if (x !== undefined) return { mode: "stacked" as const, x, y: stackedY, width: stackedWidth, height: 32, colonX, fontSize: 12, text: "" };
-  }
-  const text = `${axisLabel},P:${input},${probability}`;
-  const naturalWidth = text.length * glyph;
-  const labelWidth = Math.min(naturalWidth, availableWidth);
-  const fontSize = 12 * Math.min(1, availableWidth / Math.max(1, naturalWidth));
-  const ys = [clamp(yPoint - 26, 6, Math.max(6, axisY - 20)), clamp(yPoint + 12, 6, Math.max(6, axisY - 20))];
-  const candidates = ys.flatMap((y) => positions(labelWidth).map((x) => ({ x, y })));
-  const position = candidates.find(({ x, y }) => clear(x, y, labelWidth, 16)) ?? candidates[0];
-  return { mode: "compact" as const, ...position, width: labelWidth, height: 16, colonX: 0, fontSize, text };
-}
-
-function rectsOverlap(
-  left: { left: number; right: number; top: number; bottom: number },
-  right: { left: number; right: number; top: number; bottom: number },
-): boolean {
-  return left.left < right.right
-    && left.right > right.left
-    && left.top < right.bottom
-    && left.bottom > right.top;
 }
 
 function uniqueSortedNumbers(values: number[]): number[] {
@@ -13910,17 +12974,6 @@ const innerCanvasStyle: CSSProperties = {
   padding: 0,
 };
 
-const thresholdCardStyle: CSSProperties = {
-  position: "relative",
-  border: "1px solid var(--colorNeutralStroke2)",
-  borderRadius: "12px 12px 0 0",
-  margin: "0 0 12px",
-  padding: 0,
-  background: "var(--colorNeutralBackground1)",
-  overflow: "hidden",
-  boxShadow: "0 10px 26px rgba(0, 0, 0, 0.10)",
-};
-
 const hsMetricCardStyle: CSSProperties = {
   ...thresholdCardStyle,
   borderRadius: 12,
@@ -13936,62 +12989,7 @@ function metricCardDragWrapStyle(draggable: boolean, dragging: boolean): CSSProp
   };
 }
 
-const thresholdHeaderStyle: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "space-between",
-  gap: 12,
-  minHeight: 42,
-  padding: "0 12px",
-  background: "var(--colorNeutralBackground2)",
-  borderBottom: "1px solid var(--colorNeutralStroke2)",
-};
-
-const thresholdTitleStyle: CSSProperties = {
-  flex: "0 0 auto",
-  color: "var(--colorNeutralForeground1)",
-  fontSize: 13,
-  fontWeight: 700,
-  lineHeight: "18px",
-};
-
-const thresholdFormulaStyle: CSSProperties = {
-  display: "flex",
-  alignItems: "flex-end",
-  justifyContent: "space-between",
-  flexWrap: "wrap",
-  gap: 12,
-  padding: "9px 12px",
-  borderBottom: "1px solid var(--colorNeutralStroke2)",
-  background: "var(--colorNeutralBackground1)",
-  color: "var(--colorNeutralForeground2)",
-  fontFamily: "var(--luxe-font-monospace)",
-  fontSize: 12,
-};
-
 // Face table semantics: green axes/labels, neutral values, purple current hits.
-const nsCardPalette = {
-  sectionHeader: "var(--colorNeutralBackground2)",
-  nestedHeader: "color-mix(in srgb, var(--colorBrandBackground2) 20%, var(--colorNeutralBackground2))",
-  labelBackground: "var(--hs-weight-bv-bg)",
-  labelForeground: "var(--hs-weight-cell-fg)",
-  valueBackground: "var(--colorNeutralBackground1)",
-  valueForeground: "var(--colorNeutralForeground1)",
-  activeBackground: "color-mix(in srgb, var(--colorBrandBackground2) 24%, var(--colorNeutralBackground1))",
-  accentForeground: "color-mix(in srgb, var(--colorBrandForeground2) 70%, var(--colorNeutralForeground1))",
-  gridBorder: "1px solid var(--colorNeutralStroke2)",
-  frameBorder: "1px solid var(--colorNeutralStroke1)",
-};
-
-const nsSectionHeaderStyle: CSSProperties = {
-  ...thresholdHeaderStyle,
-  background: nsCardPalette.sectionHeader,
-};
-
-const nsNestedResultStyle: CSSProperties = {
-  color: nsCardPalette.accentForeground,
-  fontVariantNumeric: "tabular-nums",
-};
 
 const hsTargetFormulaRowStyle: CSSProperties = {
   ...thresholdFormulaStyle,
@@ -14754,13 +13752,6 @@ function hsTargetContributionStyle(active: boolean): CSSProperties {
   };
 }
 
-const nsNorTSummaryStyle: CSSProperties = {
-  ...thresholdFormulaStyle,
-  alignItems: "center",
-  justifyContent: "space-between",
-  gap: 10,
-};
-
 const nsAreaFormulaStyle: CSSProperties = {
   ...thresholdFormulaStyle,
   flexDirection: "column",
@@ -14776,18 +13767,6 @@ const nsAreaFormulaHeaderStyle: CSSProperties = {
   minWidth: 0,
 };
 
-const nsNorTOeReadoutStyle: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "flex-end",
-  flexWrap: "wrap",
-  gap: 4,
-  minWidth: 0,
-  marginLeft: "auto",
-  color: "var(--colorNeutralForeground2)",
-  fontSize: 13,
-};
-
 const nsNorTPanelStyle: CSSProperties = {
   display: "flex",
   flexDirection: "column",
@@ -14797,30 +13776,6 @@ const nsNorTPanelStyle: CSSProperties = {
   borderRadius: "8px 8px 0 0",
   background: "var(--colorNeutralBackground2)",
   overflow: "hidden",
-};
-
-const nsNorTPanelHeaderStyle: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "space-between",
-  gap: 8,
-  minHeight: 38,
-  padding: "8px 10px",
-  borderBottom: "1px solid color-mix(in srgb, var(--colorNeutralStroke2) 72%, transparent)",
-  background: "var(--colorNeutralBackground2)",
-  color: "var(--colorNeutralForeground1)",
-  fontSize: 13,
-  fontWeight: 850,
-};
-
-const nsNestedPanelHeaderStyle: CSSProperties = {
-  ...nsNorTPanelHeaderStyle,
-  background: nsCardPalette.nestedHeader,
-};
-
-const nsProbabilityPanelHeaderStyle: CSSProperties = {
-  ...nsNestedPanelHeaderStyle,
-  borderRadius: "6px 6px 0 0",
 };
 
 const nsNorTTableWrapStyle: CSSProperties = {
@@ -14834,8 +13789,6 @@ const nsNorTTableWrapStyle: CSSProperties = {
 };
 
 const nsNorTCurveTableBorder = nsCardPalette.gridBorder;
-const nsNorTParamTableBorder = nsCardPalette.gridBorder;
-const nsNorTGroupedTableBorder = nsCardPalette.gridBorder;
 
 const nsNorTParamTablesStyle: CSSProperties = {
   display: "grid",
@@ -14916,23 +13869,6 @@ const nsFlatProbabilityTableStyle: CSSProperties = {
   borderRight: "none",
 };
 
-const nsNorTEvdDefineHeaderCellStyle: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  minWidth: 0,
-  boxSizing: "border-box",
-  padding: "4px 3px",
-  borderRight: nsNorTGroupedTableBorder,
-  borderBottom: nsNorTGroupedTableBorder,
-  background: nsCardPalette.labelBackground,
-  color: nsCardPalette.labelForeground,
-  fontSize: 11,
-  lineHeight: "14px",
-  fontWeight: 500,
-  overflowWrap: "anywhere",
-};
-
 const nsNorTEvdDefineNoteStyle: CSSProperties = {
   gridColumn: "1 / -1",
   display: "flex",
@@ -14946,44 +13882,6 @@ const nsNorTEvdDefineNoteStyle: CSSProperties = {
   fontSize: 12,
   fontWeight: 600,
 };
-
-const nsNorTParamTitleStyle: CSSProperties = {
-  gridColumn: "1 / -1",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  minWidth: 0,
-  padding: "0 8px",
-  borderBottom: nsNorTParamTableBorder,
-  background: nsCardPalette.nestedHeader,
-  color: "var(--colorNeutralForeground1)",
-  fontSize: 12,
-  fontWeight: 500,
-};
-
-const nsNorTGroupedTitleStyle: CSSProperties = {
-  ...nsNorTParamTitleStyle,
-  boxSizing: "border-box",
-  padding: "4px 6px",
-  borderBottom: nsNorTGroupedTableBorder,
-  background: nsCardPalette.nestedHeader,
-  lineHeight: "16px",
-  textAlign: "center",
-  overflowWrap: "anywhere",
-};
-
-const nsProbabilityInterpolationTitleStyle: CSSProperties = {
-  ...nsNorTGroupedTitleStyle,
-  borderRadius: "6px 6px 0 0",
-};
-
-function nsNorTGroupedValueCellFrameStyle(focused: boolean, lastColumn: boolean, lastRow = false, active = false, axisHeader = false): CSSProperties {
-  return {
-    ...nsNorTParamValueCellFrameStyle(focused, active, axisHeader),
-    borderRight: lastColumn ? "none" : nsNorTGroupedTableBorder,
-    borderBottom: lastRow ? "none" : nsNorTGroupedTableBorder,
-  };
-}
 
 function nsPlainParameterCellStyle(style: CSSProperties): CSSProperties {
   return { ...style, background: "transparent", color: "inherit" };
@@ -15002,42 +13900,6 @@ const nsNorTParamLabelStyle: CSSProperties = {
   fontSize: 12,
   fontWeight: 500,
 };
-
-function nsNorTParamValueCellFrameStyle(focused: boolean, active = false, axisHeader = false): CSSProperties {
-  return {
-    position: "relative",
-    display: "flex",
-    alignItems: "stretch",
-    minWidth: 0,
-    padding: 0,
-    borderBottom: nsNorTParamTableBorder,
-    background: axisHeader ? nsCardPalette.labelBackground : active ? nsCardPalette.activeBackground : nsCardPalette.valueBackground,
-    outline: focused ? `2px solid ${nsCardPalette.accentForeground}` : "none",
-    outlineOffset: -2,
-    boxShadow: "none",
-    color: active || focused ? nsCardPalette.accentForeground : axisHeader ? nsCardPalette.labelForeground : nsCardPalette.valueForeground,
-    fontWeight: active ? 700 : 500,
-  };
-}
-
-function nsNorTParamValueCellInputStyle(editable: boolean): CSSProperties {
-  return {
-    width: "100%",
-    height: "100%",
-    minWidth: 0,
-    padding: "0 6px",
-    border: "none",
-    outline: "none",
-    background: "transparent",
-    color: "inherit",
-    fontFamily: "var(--luxe-font-monospace)",
-    fontSize: 12,
-    fontWeight: "inherit",
-    textAlign: "center",
-    cursor: editable ? "text" : "default",
-    boxSizing: "border-box",
-  };
-}
 
 function nsNorTCurveGridStyle(columnCount: number): CSSProperties {
   const count = Math.max(1, columnCount);
@@ -15148,54 +14010,6 @@ function NsNorTParamTable({
       />
     </div>
   );
-}
-
-interface NsProbabilityTableEditProps {
-  editable?: boolean;
-  onCellPreview?: (fieldId: NsProbabilityCurveFieldId, value: string) => void;
-  onCellCommit?: (fieldId: NsProbabilityCurveFieldId, value: string) => boolean | void;
-}
-
-function nsProbabilityTableActiveIndexes(curve: NsProbabilityCurve | null, currentValue: number): Set<number> {
-  return curve && isFiniteNsProbabilityCurve(curve)
-    ? locateLinearInterpolationIndexes(currentValue, [curve.x0, curve.x1])
-    : new Set<number>();
-}
-
-function NsProbabilityTableValueCell({ fieldId, field, value, ariaLabel, sourceLabel, sourceFields, onSourceJump,
-  editable = false, onCellPreview, onCellCommit, lastRow = false, grouped = false, lastColumn = false, active = false, axisHeader = false, plainBackground = false, plainValue = false,
-}: NsProbabilityTableEditProps & {
-  fieldId: NsProbabilityCurveFieldId;
-  field: FieldEntry | null | undefined;
-  value: number;
-  ariaLabel: string;
-  sourceLabel: string;
-  sourceFields: FieldEntry[];
-  onSourceJump?: Props["onSourceJump"];
-  lastRow?: boolean;
-  grouped?: boolean;
-  lastColumn?: boolean;
-  active?: boolean;
-  axisHeader?: boolean;
-  plainBackground?: boolean;
-  plainValue?: boolean;
-}) {
-  return <EditableNumberTableCell
-    ariaLabel={ariaLabel}
-    value={field?.value ?? formatInputNumber(value)}
-    editable={editable && Boolean(field)}
-    active={active}
-    frameStyle={({ focused }) => ({ ...(grouped ? nsNorTGroupedValueCellFrameStyle(focused, lastColumn, lastRow, active, axisHeader) : { ...nsNorTParamValueCellFrameStyle(focused, active, axisHeader), borderRight: nsNorTParamTableBorder,
-      borderBottom: lastRow ? "none" : nsNorTParamTableBorder }), ...(plainBackground || plainValue ? { background: "transparent" } : {}),
-      ...(plainValue ? { color: "inherit" } : {}) })}
-    inputStyle={({ editable }) => nsNorTParamValueCellInputStyle(editable)}
-    onPreview={(value) => onCellPreview?.(fieldId, value)}
-    onCommit={(value) => onCellCommit?.(fieldId, value)}
-    onSourceJump={field && field.line > 0 && onSourceJump ? (value) => onSourceJump(sourceLabel,
-      { paths: [field.path], jump_to: "first", highlight: "ranges" }, sourceJumpDetails(sourceFields, field, value)) : undefined}
-    commitBeforeSourceJump
-    commitPreviewedValue
-  />;
 }
 
 function NsSkyBvTable({ curve, currentValue = NaN, sourceFields = [], onSourceJump, ...editing }: NsProbabilityTableEditProps & {
@@ -15413,38 +14227,6 @@ function nsNorTCellInputStyle(editable: boolean, active: boolean, variant: "axis
   };
 }
 
-const nsProbabilityBodyStyle: CSSProperties = {
-  containerType: "inline-size",
-  containerName: "ns-probability",
-  padding: 0,
-  background: "var(--colorNeutralBackground1)",
-};
-
-const nsProbabilityChartGridStyle: CSSProperties = {
-  display: "grid",
-  alignItems: "stretch",
-  gap: 0,
-  minWidth: 0,
-};
-
-const nsProbabilityParameterTablesStyle: CSSProperties = {
-  display: "grid",
-  alignContent: "start",
-  gap: 10,
-  padding: "10px 10px 30px",
-  minWidth: 0,
-};
-
-const nsProbabilityInterpolationTableStyle: CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "minmax(0, 0.9fr) repeat(2, minmax(0, 1fr))",
-  gridTemplateRows: "repeat(4, minmax(28px, auto))",
-  minWidth: 0,
-  border: nsCardPalette.frameBorder,
-  borderRadius: 6,
-  overflow: "hidden",
-};
-
 const FACE_PROBABILITY_CARD_GAP = 6;
 
 const faceProbabilityCurveGridStyle: CSSProperties = {
@@ -15630,175 +14412,6 @@ const nsProbabilityChartCardStyle: CSSProperties = {
   boxShadow: "0 1px 2px rgba(0, 0, 0, 0.06)",
   overflow: "hidden",
   background: "var(--colorNeutralBackground1)",
-};
-
-const nsProbabilityEmbeddedCardStyle: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  height: "100%",
-  minWidth: 0,
-  overflow: "hidden",
-  background: "var(--colorNeutralBackground1)",
-  borderRadius: 0,
-  boxShadow: "none",
-};
-
-const nsProbabilityChartPanelStyle: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  height: "100%",
-  position: "relative",
-  minWidth: 0,
-  flex: "1 1 auto",
-  maxWidth: 620,
-  margin: "0 auto",
-};
-
-const nsProbabilityCurveEditorStyle: CSSProperties = {
-  position: "absolute",
-  top: 4,
-  right: 4,
-  display: "grid",
-  gridTemplateColumns: "56px repeat(2, 54px)",
-  gridTemplateRows: "repeat(2, 22px)",
-  gap: 0,
-  overflow: "hidden",
-  border: "1px solid color-mix(in srgb, var(--colorNeutralStroke2) 72%, transparent)",
-  borderRadius: 8,
-  background: "var(--colorNeutralBackground1)",
-  boxShadow: "0 1px 3px rgba(0, 0, 0, 0.08)",
-  zIndex: 1,
-};
-
-const nsProbabilityFitPanelStyle: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  position: "relative",
-  flex: "1 1 auto",
-  width: "100%",
-  minWidth: 0,
-  minHeight: 220,
-};
-
-const nsProbabilityOverlayEditorStyle: CSSProperties = {
-  right: 8,
-  width: "min(166px, calc(100% - 16px))",
-  gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-};
-
-const nsProbabilityViewportStyle: CSSProperties = {
-  position: "relative",
-  flex: "1 1 0",
-  minHeight: 220,
-  minWidth: 0,
-};
-
-const nsProbabilityFitSvgStyle: CSSProperties = {
-  position: "absolute",
-  inset: 0,
-  width: "100%",
-  height: "100%",
-  display: "block",
-  background: "var(--colorNeutralBackground1)",
-};
-
-const nsProbabilityCurveEditorLabelStyle: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  minWidth: 0,
-  padding: "0 4px",
-  borderRight: "1px solid color-mix(in srgb, var(--colorNeutralStroke2) 56%, transparent)",
-  borderBottom: "1px solid color-mix(in srgb, var(--colorNeutralStroke2) 56%, transparent)",
-  background: "color-mix(in srgb, var(--colorNeutralForeground1) 3%, var(--colorNeutralBackground1))",
-  color: "var(--colorNeutralForeground2)",
-  fontFamily: "var(--luxe-font-monospace)",
-  fontSize: 10,
-  fontWeight: 850,
-  textTransform: "none",
-};
-
-function nsProbabilityCurveEditorCellStyle(editable: boolean, focused: boolean): CSSProperties {
-  return {
-    display: "flex",
-    alignItems: "stretch",
-    minWidth: 0,
-    padding: 0,
-    borderRight: "1px solid color-mix(in srgb, var(--colorNeutralStroke2) 56%, transparent)",
-    borderBottom: "1px solid color-mix(in srgb, var(--colorNeutralStroke2) 56%, transparent)",
-    borderColor: focused
-      ? "var(--colorBrandForeground1)"
-      : "color-mix(in srgb, var(--colorNeutralStroke2) 56%, transparent)",
-    outline: focused ? "1.5px solid var(--colorBrandForeground1)" : "none",
-    outlineOffset: -2,
-    background: editable
-      ? "var(--colorNeutralBackground1)"
-      : "color-mix(in srgb, var(--colorNeutralForeground1) 4%, var(--colorNeutralBackground1))",
-    boxShadow: focused
-      ? "inset 0 0 0 1px var(--colorBrandForeground1)"
-      : "none",
-    transition: "border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease",
-  };
-}
-
-function nsProbabilityCurveEditorInputStyle(editable: boolean): CSSProperties {
-  return {
-    width: "100%",
-    height: "100%",
-    minWidth: 0,
-    padding: "0 4px",
-    border: "none",
-    outline: "none",
-    background: "transparent",
-    color: editable ? "var(--colorNeutralForeground1)" : "var(--colorNeutralForegroundDisabled)",
-    fontFamily: "var(--luxe-font-monospace)",
-    fontSize: 10,
-    fontWeight: 800,
-    textAlign: "center",
-    cursor: editable ? "text" : "default",
-    boxSizing: "border-box",
-  };
-}
-
-const nsProbabilityBoundaryLineStyle: CSSProperties = {
-  stroke: "rgba(239, 68, 68, 0.78)",
-  strokeWidth: 1,
-  strokeDasharray: "4 4",
-};
-
-const nsProbabilityCurveStyle: CSSProperties = {
-  fill: "none",
-  stroke: "#17a8e5",
-  strokeWidth: 3,
-  strokeLinecap: "round",
-  strokeLinejoin: "round",
-};
-
-const nsProbabilityEndpointPointStyle: CSSProperties = {
-  fill: "#c97911",
-  stroke: "var(--colorNeutralBackground1)",
-  strokeWidth: 1.4,
-};
-
-const nsProbabilityCurrentGuideLineStyle: CSSProperties = {
-  stroke: "rgba(126, 71, 196, 0.7)",
-  strokeWidth: 1.2,
-  strokeDasharray: "4 4",
-};
-
-const nsProbabilityCurrentPointStyle: CSSProperties = {
-  fill: "var(--colorBrandForeground1)",
-  stroke: "var(--colorNeutralBackground1)",
-  strokeWidth: 1.5,
-};
-
-const nsProbabilityCurrentValueTextStyle: CSSProperties = {
-  fill: "var(--colorBrandForeground1)",
-  stroke: "var(--colorNeutralBackground1)",
-  strokeWidth: 4,
-  paintOrder: "stroke",
-  fontSize: 12,
-  fontWeight: 850,
 };
 
 const nsAreaPlaceholderBodyStyle: CSSProperties = {
@@ -16711,13 +15324,6 @@ const thresholdGroupTitleStyle: CSSProperties = {
   fontWeight: 700,
 };
 
-const thresholdGroupActionsStyle: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 6,
-  flex: "0 0 auto",
-};
-
 const bvControlRowStyle: CSSProperties = {
   display: "grid",
   gridTemplateColumns: "minmax(112px, 0.72fr) minmax(0, 0.82fr) minmax(0, 0.98fr)",
@@ -17014,13 +15620,6 @@ const thresholdInlineResultStyle: CSSProperties = {
   fontWeight: 800,
 };
 
-const hsWeightSelectedPointStyle: CSSProperties = {
-  flex: "0 0 auto",
-  color: "var(--colorBrandForeground1)",
-  fontSize: 13,
-  fontWeight: 800,
-};
-
 const hsWeightFormulaTextStyle: CSSProperties = {
   flex: "0 1 auto",
   marginLeft: "auto",
@@ -17029,50 +15628,8 @@ const hsWeightFormulaTextStyle: CSSProperties = {
   textAlign: "right",
 };
 
-const hsWeightWetValueStyle: CSSProperties = {
-  color: "var(--colorNeutralForeground1)",
-  fontWeight: 800,
-};
-
-const hsWeightInterpolatedValueStyle: CSSProperties = {
-  color: "var(--colorBrandForeground1)",
-  fontWeight: 800,
-};
-
-function sourceButtonStyle(enabled: boolean): CSSProperties {
-  return {
-    flex: "0 0 auto",
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    width: 28,
-    height: 28,
-    border: "1px solid var(--colorNeutralStroke2)",
-    borderRadius: 8,
-    background: enabled ? "var(--colorNeutralBackground3)" : "var(--colorNeutralBackground2)",
-    color: enabled ? "var(--colorBrandForeground1)" : "var(--colorNeutralForegroundDisabled)",
-    cursor: enabled ? "pointer" : "default",
-  };
-}
-
 function hsSourceButtonStyle(enabled: boolean): CSSProperties {
   return { ...sourceButtonStyle(enabled), background: enabled ? "var(--colorNeutralBackground1)" : "var(--colorNeutralBackground2)" };
-}
-
-function groupSourceButtonStyle(enabled: boolean): CSSProperties {
-  return {
-    flex: "0 0 auto",
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    width: 28,
-    height: 28,
-    border: "1px solid var(--colorNeutralStroke2)",
-    borderRadius: 8,
-    background: enabled ? "var(--colorNeutralBackground1)" : "var(--colorNeutralBackground2)",
-    color: enabled ? "var(--colorBrandForeground1)" : "var(--colorNeutralForegroundDisabled)",
-    cursor: enabled ? "pointer" : "default",
-  };
 }
 
 const bindingIconButtonStyle: CSSProperties = {
@@ -17396,27 +15953,6 @@ const chartWrapStyle: CSSProperties = {
   borderBottom: "1px solid var(--colorNeutralStroke2)",
 };
 
-const chartSvgStyle: CSSProperties = {
-  display: "block",
-  width: "100%",
-  maxWidth: 620,
-  minHeight: 220,
-  margin: "0 auto",
-  background: "var(--colorNeutralBackground1)",
-  boxSizing: "border-box",
-};
-
-const chartTitleTextStyle: CSSProperties = {
-  fill: "var(--colorNeutralForeground1)",
-  fontSize: 12,
-  fontWeight: 700,
-};
-
-const chartAxisTextStyle: CSSProperties = {
-  fill: "var(--colorNeutralForeground2)",
-  fontSize: 11,
-};
-
 const chartValueTextStyle: CSSProperties = {
   fill: "var(--colorNeutralForeground1)",
   fontSize: 12,
@@ -17493,19 +16029,9 @@ const b2dFormulaTextStyle: CSSProperties = {
   wordBreak: "break-word",
 };
 
-const b2dAxisLineStyle: CSSProperties = {
-  stroke: "color-mix(in srgb, var(--colorPaletteMarigoldForeground2) 78%, #5f3b00)",
-  strokeWidth: 3,
-  strokeLinecap: "round",
-};
-
 const faceProbabilityAxisLineStyle: CSSProperties = {
   ...b2dAxisLineStyle,
   strokeWidth: 2,
-};
-
-const b2dArrowStyle: CSSProperties = {
-  fill: "color-mix(in srgb, var(--colorPaletteMarigoldForeground2) 78%, #5f3b00)",
 };
 
 const b2dCurveStyle: CSSProperties = {
@@ -17532,12 +16058,6 @@ const b2dTickTextStyle: CSSProperties = {
   fill: "#006ce5",
   fontSize: 10,
   fontWeight: 800,
-};
-
-const b2dXAxisLabelStyle: CSSProperties = {
-  fill: "var(--colorPaletteDarkOrangeForeground2)",
-  fontSize: 10,
-  fontWeight: 700,
 };
 
 function chartDragPointStyle(active: boolean): CSSProperties {

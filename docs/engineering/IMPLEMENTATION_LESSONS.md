@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-24：A3 NS Probability 单卡纵切（代码候选，未独审/原生）
+**亮点**：生产 `ChartMapMode` 的 `nsProb` 已调用独立 `NsProbabilityCard.tsx` / `useNsProbabilityController.ts`；`nsProbabilityProjection.ts` 复用既有 AE 纯计算，输出数值概率/轴，不把 SVG/命中/视口塞入领域数据。共享数值格与样式只移出一份继续复用，未建第二 store/trait/依赖框架。
+**痛点**：旧卡以 `sourceDraftTextRef.current` 和局部 ordinal 替换全文，字段投影本身缺少 session/revision 来源；重复 token、旧异步结果与新 render 之间必须显式区分。原数值算法的 `100 * .14` 实为 `14.000000000000002`，一位显示可为 `-0.0`；等价提取不能按“更好看”改 golden 或舍入。
+**闭坑**：查询前捕获并保留原正文/版本，只有路径/版本对齐的来源可编辑；`nsProbabilityPatch` 验证 UTF-8 范围与 expectedText 后把完整事务交原 onPatch/store，全批拒旧、一次 undo，不把旧投影按最新正文重定位。输入格原严格 ACK/冻结 callback/IME/Enter-blur/Escape/action receipt 状态机未改，完整模块测试从真实 View 逐层取实际事件到同一 store；未复制一个“正确版” controller。CRLF 测试分别验证原始 patch 不变换行与既有 DocumentSession 的 LF 草稿/CRLF 序列化，不能错误要求 draft 直接存 CRLF。
+**验证**：eab52895ff91bac863208669ed530621c13f9dac 隔离区先跑相关现存 150/150；新增 golden/patch/真实控件链与集中全量、类型、版本结果及固定 SHA 见交接报告。AST 对照有 98 个移出声明忽略 export/空白后完全相同；六个变化声明为卡装配/回调类型、数值 chart-data 调用、来源类型和查询 origin，非算法重写。远端 gh 首次 DNS 失败，token 真伪未定；协调者接手精确候选 CI，未 push/dispatch/改 YAML/登录或系统配置。Windows CI、实际 React DOM/StrictMode/WebView2 IME、视觉/退出/安装原生均未执行；本地未 Cargo/frontend/Tauri build，客户文件/主线/M1/工具分支未触碰。
+
 ### 2026-12-24：独立审查 R4——SaveAs 完整 operation 纳入退出所有权
 **亮点**：Save/SaveAs在第一个await前同步登记operation，覆盖flush/capture、prepare、内部队列、ACK/cache及目标lease收尾，32项/估算载荷64MiB有界；drain等待operation和底层queue，operation内部只等自己的工作、不调用drain等自身。最终fence后原子封存operation及queue接纳，host失败才恢复，已发起prepare不可能在授权后新启动copy。
 **痛点**：c14原383通过与Windows编译绿不覆盖prepare之前没有queue计数的窗口；小白同registry完整hook与quit/restart/install的clean/dirty六组合证实host可先获准，root.inert/epoch单点并非后台Promise取消。

@@ -25,7 +25,8 @@ function mounted(name, file = "ChartMapMode") {
   };
   const runtime = loadSourceInputRuntime(react);
   const component = loadUiDeclarations(`../../src/views/mtk/isp6s/ImagePane/${file}.tsx`, [name], {
-    ...react, useLayoutEffect: react.useEffect, useSourceInputBuffer: runtime.useSourceInputBuffer,
+    ...react, ...loadUiDeclarations("../../src/views/mtk/isp6s/ImagePane/chartSourceFields.ts", ["isSourceNumberText"], {}),
+    useLayoutEffect: react.useEffect, useSourceInputBuffer: runtime.useSourceInputBuffer,
     Button: "button", HoverTooltip: "span", ChevronDown24Regular: "i", ChevronUp24Regular: "i", Copy24Regular: "i",
     // Presentation only. Validation, control events, state machine and ACK are real.
     mtwvHeatmapCellStyle: () => ({}), mtwvHeatmapInputStyle: () => ({}),
@@ -54,7 +55,7 @@ function mounted(name, file = "ChartMapMode") {
   };
 }
 const cases = [
-  ["MtwvHeatmapCell", "ChartMapMode"], ["EditableNumberTableCell", "ChartMapMode"],
+  ["MtwvHeatmapCell", "ChartMapMode"], ["EditableNumberTableCell", "chartNumberCell"],
   ["ParameterCell", "ParaCheckMode"], ["ToneNumberCell", "ToneChartMapMode"],
 ];
 function propsFor(name, onCommit, value = "1") {
