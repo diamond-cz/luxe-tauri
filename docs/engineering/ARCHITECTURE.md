@@ -143,4 +143,14 @@ state文件名复用原单一constant（仅crate可见），debug不查询curren
 
 新增Rust host参数/TEMP用例待准确CI，不本地Cargo；Node只做原文/接线比较，不能冒充Rust路径行为。StateStore仍保Tauri JoinHandle/runtime调度，**不是完全host-free或整个A5完成**；必要runtime/error/metadata、完整case/hardlink/file-ID、copy故障与M3保留。历史state_file/lib整文件rustfmt差异不扩散，本片新state.rs静态格式与完整原文对照分开记。
 
+## A5 metadata source 叶子错误有限片
+
+`image_scan/metadata_source.rs` 不再导入平台级 `AppError/AppResult`，只定义当前实际所需的 `MetadataSourceError::{Io, Invalid, NotFound, Other}` 与std I/O转换；不实现第二套host格式/wire。真实callee已定向确认：父 `read_jpeg_metadata` 返回std::io::Result，native decoder返回Result<_,String>，因此只改leaf错误类型即可解除它对Tauri/shortcut错误类型的依赖，不必重写decoder或协议。
+
+依赖方向为 `error.rs` 的host AppError adapter → crate可见leaf error（由image_scan/mod.rs只重导出该类型）；一对一回原Io/Invalid/NotFound/Other，不增加前缀/丢native错误、不改原Display/Serialize字符串。mod/exif_document实际caller仍通过原 `?` 适配，叶子内部and_then链也保持同一leaf错误，prepared/cache/source选择/UTF8/16MiB/progress/decoder逻辑不变。
+
+本片严格三生产文件；完整mod除类型重导出外逐字不变，exif_document全文不变，batch warn+空map、signature/generation/预算/任务owner均不移动。prepared只读TOML与compat惰性JPEG界限照旧，非TOML路径/missing/ambiguous/I/O/oversize/UTF8/native错误按原文构造。新Rust TEMP与原host变体Display/JSON golden待精确CI；Node只对完整父Git对象静态比较，不翻Rust成JS或冒认Rust基线/运行。
+
+这不是整个leaf所有依赖可独立成crate或全metadata纯化：leaf仍复用原父JPEG reader、progress类型与现decoder，只把不必要的host错误类型出向依赖去掉。StateStore runtime/200ms、其他error/metadata必要边界、fullcase/hardlink/file-ID保存语义、copy故障和M3仍未完，无新框架/依赖/权限。
+
 不要为了表面目录整齐一次性完成剩余迁移。每一批都以类型检查、完整 Node 回归、适用的 CI/桌面验证和真实经验账本为交付边界。

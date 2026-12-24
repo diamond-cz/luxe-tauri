@@ -187,6 +187,16 @@ Orca后继区/分支 `m2-a5-state-bootstrap` / `diamond-cz/m2-a5-state-bootstrap
 
 本片只移bootstrap，不迁runtime/error/metadata，不扩fullcase/hardlink/file-ID/copy，未本地Cargo/frontend/Tauri build或操作app/真实用户配置。state_file/lib历史整文件rustfmt差异开工已存在，不为格式扩散；state.rs新增/修改代码格式静态通过与原文检查分开记录。无完整A5/M2/A通过声明。
 
+## A5 后继有限候选：metadata_source leaf error（2026-12-24）
+
+Orca后继区/分支 `m2-a5-metadata-error` / `diamond-cz/m2-a5-metadata-error`，显式base `45b9f21b1935e5e5249d32b62dfbb5554d225908`；原PR7冻结，19aa编译失败历史不抹除，45b9接受由协调者通知，本worker不复查旧run。
+
+仅metadata_source.rs/error.rs/image_scan/mod.rs三生产文件：leaf只所需Io/Invalid/NotFound/Other＋From<io>，host显式From映回原AppError变体，mod仅crate可见重导出。不全局替AppError/改DocumentResponse或Serialize，原prepared/compat路径/16MiB/UTF8/cache/progress/native decode原样。原read_jpeg为io::Result、decoder为Result<_,String>，mod/exif全部直接caller以原问号/leaf内部链可合法适配，无需扩大调用者或新抽象；新SHA仍须Rust CI确认类型/行为。
+
+原相关Node57/57；完整父Git对象静态snapshot及固定错误golden先锁定，再新增原文/依赖方向/caller适配4项静态，收敛61/61；同一次最终自动发现完整Node473/473（48文件、concurrency=1），tsc/version、leaf/error文件rustfmt与staged diff-check通过。真实Rust TEMP/host mapping共10项新测试待精确CI，本地禁Cargo、不冒认Rust基线；image_scan/mod仅一行重导出，不扩散原整file格式。准确固定SHA与远端见交棒报告。原batch错误项warn/空map不整批失败、缓存代次及Channel/限流/执行器各owner未动。
+
+本片仅leaf error出向依赖，不称所有metadata/leaf独立crate纯化、runtime已解或A5/M2/A完成。fullcase/hardlink/file-ID/atomic replacement保存语义、copy自身partial和M3等原清单保留；无新权限/crate/依赖/YAML、真实app/系统客户或本地build操作。
+
 ## 下一切片顺序
 
 1. 完成当前lease/SaveAs固定SHA的Windows CI，补齐安全支持范围与拒绝策略；扩大故障矩阵时只用TEMP，不借绿CI解除客户数据禁用。

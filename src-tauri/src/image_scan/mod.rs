@@ -11,6 +11,7 @@ mod metadata_pipeline_tests;
 mod exif_document;
 mod metadata_import;
 mod metadata_source;
+pub(crate) use self::metadata_source::MetadataSourceError;
 
 pub use self::metadata_import::{prepare_image_metadata, merge_image_metadata, replace_image_metadata, ImageMetadataPreparationResult, ImageMetadataPreparationSummary};
 mod mtk_exif;

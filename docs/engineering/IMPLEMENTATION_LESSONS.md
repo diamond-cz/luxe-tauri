@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-24：A5 metadata_source叶子错误三文件有限边界
+**亮点**：先核全部直接caller与callee签名，JPEG reader仅std I/O、decoder仅String错误，所以leaf可真实移除平台AppError依赖而不改解码器。host在error.rs显式一对一映回原Io/Invalid/NotFound/Other；完整mod只重导出类型、EXIF caller完全不改，原问号和内部and_then链沿原位置转换。
+**痛点**：叶子不需要承担host错误Display/Serialize，若再实现一套格式就会变成重复权威；原native decode失败与JPEG文件I/O/UTF8 invalid前缀不同，不能统一成“metadata error”。首次静态snapshot经读取预览截断导致完整mod对照失败，随即改从精确父Git对象完整捕获并核字节，不把预览当完整oracle。
+**闭坑**：完整父leaf主体除错误类型名/已明确rustfmt闭包块逐token原样且所有字符串保持，原host enum/Serialize逐字不变，mod/exif全文对照锁cache/batch/progress/owner。Rust10项新回归测host Display/JSON原变体/native code、实际TEMP错误/成功/native decoder进度与真实batch空map容错；Node只静态不冒认Rust运行。
+**验证**：原相关Node57/57；最终集中定向/type/version/rustfmt/diff及固定SHA/准确CI见报告，本地无Cargo/真实app/客户系统权限。leaf仍复用父reader/progress/decoder，不谎称独立crate纯化或A5全部完成，runtime/fullcase/hardlink/copy/M3余项保留。
+
 ### 2026-12-24：19aa bootstrap P1编译回归——退出flush类型仍需StateStore导入
 **根因**：实施方把启动改成AppState::load_store后误删lib的StateStore import，但完整lib的ExitRequested仍用 `Arc<StateStore>`。准确19aa Windows CI51557383077报E0425、lib/lib-test未编译，六项新Rust未执行；这是本批代码P1构建阻断，不是网络/fixture，也不以旧Node468或fmt抵消。
 **修复**：只恢复原 `use crate::config::{LocaleCatalog, StateStore};`，不删类型注解或退出flush、不改bootstrap/runtime/错误。原静态逆替换曾把import删除列为允许差异，导致即使退出源码原文不变也漏名字作用域；新检查只允许bootstrap call变化并要求完整lib等父，另锁ExitRequested注解/import/flush先于exit授权，删除import的变异必须被该静态检查拒绝。
