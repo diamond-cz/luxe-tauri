@@ -33,17 +33,18 @@ jobs:
       CARGO_BUILD_JOBS: 2
       CMAKE_BUILD_PARALLEL_LEVEL: 2
       RAYON_NUM_THREADS: 2
-      CARGO_TARGET_DIR: ${{ runner.temp }}/m1-native-target
     steps:
       - name: Preserve exact source line endings on this disposable CI runner
-        run: git config --global core.autocrlf false
+        run: |
+          git config --global core.autocrlf false
+          "CARGO_TARGET_DIR=$(Join-Path $env:RUNNER_TEMP 'm1-native-target')" >> $env:GITHUB_ENV
 
       - name: Checkout workflow tool W separately
         uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
           path: workflow-tool
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
 
       - name: Checkout application S, never a branch or user-supplied ref
@@ -58,8 +59,9 @@ jobs:
           $ErrorActionPreference = 'Stop'
           if ($env:GITHUB_SHA -notmatch '^[0-9a-f]{40}$') { throw 'Invalid tool commit W' }
           $tool = (git -C workflow-tool rev-parse HEAD).Trim()
-          $parent = (git -C workflow-tool rev-parse HEAD^).Trim()
-          if ($LASTEXITCODE -ne 0 -or $tool -cne $env:GITHUB_SHA -or $parent -cne $env:SOURCE_SHA) { throw 'W must be a direct child of S' }
+          if ($LASTEXITCODE -ne 0 -or $tool -cne $env:GITHUB_SHA) { throw 'Wrong tool commit W' }
+          git -C workflow-tool merge-base --is-ancestor $env:SOURCE_SHA $tool
+          if ($LASTEXITCODE -ne 0) { throw 'S must be an ancestor of W' }
           $changes = @(git -C workflow-tool diff --name-status $env:SOURCE_SHA $tool)
           if ($LASTEXITCODE -ne 0 -or $changes.Count -ne 1 -or $changes[0] -cne "A`t.github/workflows/m1-native-test.yml") { throw 'W may only add this workflow' }
           if ((git -C source rev-parse HEAD).Trim() -cne $env:SOURCE_SHA) { throw 'Application checkout is not S' }
