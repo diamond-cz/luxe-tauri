@@ -217,6 +217,14 @@ Pin严格同token，前端finally释放后旧token失效，磁盘材料不删；
 
 原Node基线40/40；新增真实hook/operation+typed错误→原template→SaveAs catch→实际span/title与静态原文检查，中间7bd174候选收敛48/48、一次完整自动发现Node485/485（50文件、concurrency=1），tsc/version、受影响Rust rustfmt及staged diff-check通过；集中自审另补prior lookup error遮蔽hover的真实组件红绿，以同PR普通追加只修title组合，最终再相关48/48及tsc/version/diff，不重复无关全集；新13项Rust本地未编译运行，单一SHA/准确CI见报告。无新持久恢复索引/权限/依赖，copy编码/BOM/混合换行/安全提交原策略与原tests保留，fullcase/hardlink/atomic replace、单一集成/主app制品notice/M3欠账不减。
 
+## 唯一隔离集成候选（2026-12-24，非合入main）
+
+仅在 `diamond-cz/plan-a-integration` 将累计S=`10e91391a23e1e757f690748170ace6d088780e5` 与本次协调者实时refs API固定M=`b9341091a023ed663c1df1bd29417be25f20085f` 一次合成。共同祖先 `00d3627fdd643d8803414dd332e8cb63c6e89ad0`；M独有25a803/a91c583/b934三提交实际为v0.2.20版本/说明、发布校验证据与清理工具文档，没有新增业务源码或布局差异。保main五份版本/锁与changelog/README/clean工具，保S全部应用合同；唯一实际冲突是IMPLEMENTATION_LESSONS并行新增，双方完整保留。
+
+本次不增加业务拆分、不逐PR重复merge、不改main/旧PR/树，产品代码TS/TSX与Rust服务均以S为准且精确原文核对，main独有文件精确M核对。一次完整Node499/499（51文件、concurrency=1）及tsc/version/diff通过；源保真核237份TS/TSX/Rust与原50份Node测试等S，main九文件等M，依赖条目不变。冻结提交完整SHA、父链、新准确CI与独审状态由报告记录；旧分片绿不能代I，禁止本地Cargo/frontend/Tauri build/运行真实app。
+
+本期A3单卡已按监督原授权核准，其他卡残余不作必拆；完整case/hardlink与atomic replace成功事实仍UNVERIFIED、不可用错误PInvoke结果改产品。单一I还需准确WindowsCI/独审、准确主app产物与notice/已知工具失败收口及M3有限原生，不能称完整A/M2验收或ready。owner后置许可旧树清理只在本I接受后，逐树核无active/未决/用户dirty独有内容、引用可恢复，再用Orca安全删除；main/integration保留，M1工具独有未集成提交/脏材料先保留列原因，当前不删任何树。
+
 ## 下一切片顺序
 
 1. 完成当前lease/SaveAs固定SHA的Windows CI，补齐安全支持范围与拒绝策略；扩大故障矩阵时只用TEMP，不借绿CI解除客户数据禁用。

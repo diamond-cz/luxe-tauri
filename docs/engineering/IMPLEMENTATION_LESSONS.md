@@ -4,6 +4,11 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-24：方案A唯一隔离集成（非合入main）
+**双基线**：累计已验S=`10e91391a23e1e757f690748170ace6d088780e5`，协调者本次实时GitHub refs API核定M=`b9341091a023ed663c1df1bd29417be25f20085f`，merge-base=`00d3627fdd643d8803414dd332e8cb63c6e89ad0`；只在Orca新integration分支一次merge固定M，不逐PR重复merge/cherry-pick，也不改main/旧树。开工Git连接reset与API TLS timeout由协调者正常连接补证M，未迁凭据或改网络。
+**实际冲突**：仅本账本顶部并行新增记录冲突；完整保留S全部M1/A3/A4/C1/A5/copy记录与M两条v0.2.20/清理脚本记录，不选ours/theirs丢历史。代码/布局/公式无冲突；main独有三提交实际仅版本/更新说明、发布文档与clean工具/README，保版本0.2.20和原锁，不运行version:sync或升级依赖。只执行clean的合成TEMP测试，不运行项目clean/删除任何旧树或材料。
+**验证/边界**：一次集中完整Node499/499（51文件、concurrency=1）、tsc/version/diff通过；237份TS/TSX/Rust源码及原50份Node测试逐字等S，main九份新增/版本/说明文件逐字等M，JS/Cargo依赖条目不变；双方账本新增块和共同后缀完整保留。无生产源码格式变化，不重跑/扩散原Rust历史格式差异，不本地Cargo/frontend/Tauri build/app；固定I准确SHA/独审/CI由报告记录，旧分片绿不替I，主app制品notice/M3门禁未满足前不ready、不合main/发布。条件清理旧树须在本I独审/CI接受后另核活跃任务、dirty/独有材料/可恢复引用，只准Orca正规安全删除；M1工具独有提交不可冒认已集成，当前不清理。
+
 ### 2026-12-24：Copy自身partial闭环与precommit清理诊断
 **亮点**：不是只沿原save/helper绿；私有具体operation seam让新/已有target真实穿copy编码/verify/token到原safe_replace，TEMP实际改变删/改/replace/hardlink/cleanup后置条件，原helper/wire/权限不重做。成功commit后的清理warning仍成功，失败finally释放不删恢复材料，主operation native_code和辅助cleanup码明确分开。
 **痛点**：原copy precommit失败后let_=remove忽略了清理失败，实际temp仍存但response.recovery空。目标recovery pin原本仅lease级，finally release后新prepare是新snapshot，不能修一点就宣称跨按钮永久禁用；另UI路径虽完整进Error.message，但truncate span无全文hover。
@@ -227,6 +232,18 @@
 **痛点**：原草稿和 undo 归组件实例，不能通过仅保留初次读取文本恢复编辑历史；store 不能反向导入视图内 `SourceCodeDraft`，所以把类型与原规范化函数迁入 feature，并由原视图重导出保持调用兼容。隔离工作区无依赖，获准按原锁安装；Node 22 虽已在 npm 缓存，Git Bash PATH 调整未生效，早期命令仍是 Node 24，发现后显式调用 Node 22 重跑，不将早期结果冒充规范基线。新 hook 从 CRLF 视图提取时混入 LF/CRLF，暂存区检查将 CR 识别为尾随空白；统一该新文件为 LF 后重新暂存检查。
 **闭坑**：集成测试加载真实 hook/store 并用既有字段替换器验证跨页/文件/重导入、保存期间编辑、失败 dirty、旧读取丢弃、reader/容量保护和中文/emoji UTF-8 列。当前历史仍是有界全文 snapshot，不是增量 patch 引擎；安全磁盘 token/原子保存、内存 parse、完整 stale patch、未提交 IME/控件关闭屏障、全局文本字节预算和退出确认均未完成，不能把本切片称为完整 A1/A2 或完整方案 A。
 **验证**：`npm ci --ignore-scripts --no-audit --no-fund` 安装既有 247 包，未改 manifest/lock、未运行安装脚本；该安装进程为 Node 24。随后显式以现成 `node.exe` v22.24.0 运行 `scripts/run-tests.mjs --list`、`node_modules/typescript/bin/tsc --noEmit`、`scripts/sync-version.mjs --check`、`scripts/run-tests.mjs`：原基线 297/297，修改后 306/306 通过，类型/版本检查通过；新增定向 9/9 通过；`git diff --check` 通过。未改 Rust，未本地运行 Cargo/Tauri 构建或测试；未推送/开 PR/触发 CI，未进行真实桌面、截图或磁盘故障验收。
+
+### 2026-12-24：白名单统一清理与删除前安全检查
+**亮点**：`scripts/clean.mjs` 提供集中 `BUILD_DIRS`、默认构建产物清理、`--all` 根目录临时材料清理与 `--dry-run`；`package.json` 注册 `npm run clean`，README 替换原分散手工删除命令。项目根由脚本位置定位并验证 Git 顶层和项目名称，所有候选先统一预检查，再逐项复查删除；Git 索引与 HEAD 两端保护已跟踪文件，包括已暂存删除但磁盘仍保留的副本。路径自身、父级和内部链接/Windows junction、受保护密钥/状态/配置/依赖/清单名称均会阻止清理。
+**痛点**：`.gitignore` 同时忽略产物与密钥、状态等不可丢弃内容，不能当作删除清单；根目录 `.tmp-*` 中含无法从 Git 恢复的验证证据，故必须显式 `--all`。Node 文件系统检查与递归删除不是原子操作，不能保证并发替换路径时的安全，也不回滚已删除内容；必须先停止相关进程。权限、占用等删除错误返回失败，不增加强制绕过开关。系统临时目录无法可靠区分其他工作区活跃测试，故不纳入清理；自定义外部 target 及 `src-tauri/gen` 也不自动处理。
+**闭坑**：扩展清理范围只修改显式白名单并补测试，不接受用户路径或以 cwd/环境变量扩展目标，不执行 Cargo、构建或 `git clean`。任何候选预检查不通过均不能先删其他目录；路径缺失跳过、非目录拒绝、未知参数失败。`scripts/clean.test.mjs` 使用系统临时区内隔离 Git 仓库验证实际删除与保留，禁止把真实项目清理作为自动测试。
+**验证**：Node22.24.0 下 `npm run typecheck`、`npm run version:check`、`npm test` 通过，311/311项成功（新增14项清理测试，包含Windows junction、悬空链接、受保护文件、Git跟踪与暂存删除、预览不删除、白名单及重复执行）。真实项目只执行 `npm run clean -- --all --dry-run`，列出插件 target 和10个根目录临时材料目录，未删除任何真实产物；`git diff --check` 通过。未执行真实目录删除、外部进程占用/权限失败实测或本地 Rust/Tauri 编译；尚未远端 CI 验证。
+
+### 2026-12-24：v0.2.20 主分支发布准备
+**亮点**：按 `v0.2.19..main` 的33条提交整理 `src/data/changelog.json` 中文更新说明，覆盖字体设置、HS/NS 计算与展示、切图与排序、恢复行为及业务模块化；从 `src-tauri/tauri.conf.json` 更新0.2.20，复用 `scripts/sync-version.mjs` 同步 npm/Cargo 清单和锁文件。发布继续使用现有工作流生成中文说明、NSIS/MSI、更新签名、代理清单和校验文件。
+**痛点**：默认本地 Node 为24，与 CI 的22不同，验证通过 `npx --yes --package=node@22` 固定到22.24.0；主分支之外另有开发中的文档会话分支，本次不合并。HS GreenS Delta-Y 参数暂复用 EXIF，配套插件0.1.9为独立发布，均在更新说明明确边界。
+**闭坑**：版本变更必须同时提交五份版本文件与唯一对应的 changelog；签名密钥、状态文件、构建产物和本地智能体配置不入库。不预先创建正式 Release，待标签工作流构建、测试、上传校验后发布；构建成功不等于桌面交互已验收。
+**验证**：Node22.24.0 下 `npm run version:sync`、`npm run version:check`、`npm run typecheck` 和 `npm test` 通过，297/297测试成功；`git diff --check` 通过（仅 LF/CRLF 提示）。中文提交 `25a803a` 与注释标签 `v0.2.20` 已通过 `git push --atomic` 推送；发布工作流 [51497604740](https://github.com/diamond-cz/luxe-tauri/actions/runs/51497604740) 成功完成前端/Rust构建、Rust测试、NSIS/MSI打包、签名和上传校验，正式 Release 已发布且 latest 指向 v0.2.20。使用 `gh release download v0.2.20` 下载全部五个附件，`sha256sum -c SHA256SUMS.txt` 四项校验全部通过。主CI [51497604764](https://github.com/diamond-cz/luxe-tauri/actions/runs/51497604764) 首次因 `image_exif_details.rs:19` 创建临时目录报 `AlreadyExists` 失败，`gh run rerun 51497604764 --failed` 重跑通过；独立插件流程 [51497604774](https://github.com/diamond-cz/luxe-tauri/actions/runs/51497604774) 在发布阶段被0.1.9包不可变保护拒绝（重建字节不同），未覆盖已发布插件，不影响应用发布。安装启动、桌面交互和实际客户端升级尚未验收；未执行本地 Rust/Tauri 编译。
 
 ### 2026-12-21：业务模块化第一批与统一回归入口
 **亮点**：新增 `src/features/mtk/model/isp.ts`、`config/ispTabs.ts`，迁移全部页面、store、服务及测试引用，消除服务读取页面配置的反向依赖；`isp6s/ae/model.ts` 与 `targetCalculations.ts` 从 `ChartMapMode.tsx` 原样提取 91 个声明（23 个类型、68 个函数/常量），页面由 19,055 行降至 18,287 行。新计算测试转译并导入完整模块，现有 UI/加载/编辑回归继续使用真实模块导出。`scripts/run-tests.mjs` 与主 CI 共用自动发现入口，覆盖 `scripts/`、`src/`、`tests/`；保留旧测试子集命令。7 份 HiViewer 通用文档迁入 `docs/integrations/hiviewer/reference/`，`plugins/README.md` 改为 LUXE 实际插件入口；公共约定进入 `CONTRIBUTING.md`，架构与未完成范围见 `docs/engineering/ARCHITECTURE.md`。
