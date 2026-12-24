@@ -542,6 +542,7 @@ test('LVTarget input previews interpolation before commit and cancels without ch
   assert.deepEqual(commits, ['1400', '0']);
   change('1600');
   renderInput().onContextMenu({ preventDefault: () => {} });
+  for (let i = 0; i < 8; i++) await Promise.resolve();
   assert.equal(jumps[0][2], '1600');
   assert.deepEqual(commits, ['1400', '0', '1600']);
   change('1800');

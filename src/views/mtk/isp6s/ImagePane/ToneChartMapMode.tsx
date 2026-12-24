@@ -757,7 +757,13 @@ function ToneNumberCell({ field, fallback, active, heat, hitCount, showCount, on
           if (field) controls.onPreview?.(field, null); event.currentTarget.blur();
         }
       }}
-      onContextMenu={(event) => { if (!field) return; event.preventDefault(); const ok = commit(); if (ok) { controls.onPreview?.(field, null); controls.onCellJump(tableId, field, inputRef.current.trim()); } }} />
+      onContextMenu={(event) => {
+        if (!field) return; event.preventDefault();
+        const submitted = inputRef.current.trim();
+        void buffer.flush().then((accepted) => {
+          if (accepted) { controls.onPreview?.(field, null); controls.onCellJump(tableId, field, submitted); }
+        });
+      }} />
   </div>;
 }
 

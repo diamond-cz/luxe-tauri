@@ -8,7 +8,7 @@ const tick = async () => { for (let i = 0; i < 10; i++) await Promise.resolve();
 
 function mounted(name, file = "ChartMapMode") {
   const slots = [], effects = [];
-  let index = 0, dirty = false;
+  let index = 0, dirty = false, lastTree;
   const react = {
     useState(initial) { const at = index++; if (!(at in slots)) slots[at] = initial;
       return [slots[at], value => { slots[at] = typeof value === "function" ? value(slots[at]) : value; dirty = true; }]; },
@@ -36,12 +36,17 @@ function mounted(name, file = "ChartMapMode") {
     if (node.type === "input" || node.type === "textarea") return node.props;
     for (const child of [node.props?.children].flat(Infinity)) { const found = findInput(child); if (found) return found; }
   };
-  return { ...runtime,
+  const findContext = node => {
+    if (!node || typeof node !== "object") return;
+    if (node.props?.onContextMenu) return node.props.onContextMenu;
+    for (const child of [node.props?.children].flat(Infinity)) { const found = findContext(child); if (found) return found; }
+  };
+  return { ...runtime, context: () => findContext(lastTree),
     render(props) {
       for (let turn = 0; turn < 10; turn++) {
         dirty = false; index = 0; const tree = component(props);
         effects.forEach(effect => { if (effect.pending) { const fn = effect.pending; delete effect.pending; effect.cleanup = fn(); } });
-        if (!dirty) return findInput(tree);
+        if (!dirty) { lastTree = tree; return findInput(tree); }
       }
       throw Error("control did not settle");
     },
@@ -115,6 +120,31 @@ for (const [name, file] of cases) {
       assert.equal(ui.render(propsFor(name, binding(), "5")).value, "5");
     } finally { ui.unmount(); }
     assert.equal(ui.input.sourceInputBufferCount(), 0);
+  });
+  test(`${name}: right-click cannot authorize retained input through a new source callback`, async () => {
+    const ui = mounted(name, file); let accepted = "1", revision = 0, calls = 0, jumps = 0;
+    const binding = () => { const sourceRevision = revision; return value => {
+      calls++; if (sourceRevision !== revision) return false;
+      accepted = value; revision++; return true;
+    }; };
+    const props = () => {
+      const p = { ...propsFor(name, binding(), accepted), commitBeforeSourceJump: true, onSourceJump: () => { jumps++; } };
+      if (p.controls) p.controls.onCellJump = () => { jumps++; };
+      return p;
+    };
+    try {
+      let projection = props(), input = ui.render(projection);
+      input.onChange({ target: { value: "3" } }); ui.render(projection);
+      revision++; accepted = "4"; projection = props(); input = ui.render(projection);
+      assert.equal(input.value, "3");
+      ui.context()({ preventDefault() {}, stopPropagation() {} }); await tick();
+      assert.equal(accepted, "4"); assert.equal(jumps, 0); assert.equal(calls, 1);
+      assert.equal(ui.render(projection).value, "3");
+      await assert.rejects(ui.input.flushSourceInputs(), error => error.code === "invalid_input");
+      key(ui.render(projection), "Escape"); await tick();
+      assert.equal(ui.render(projection).value, "4");
+      ui.context()({ preventDefault() {}, stopPropagation() {} }); await tick(); assert.equal(jumps, 1);
+    } finally { ui.unmount(); }
   });
   test(`${name}: composition blocks a barrier and Enter; explicit acceptance follows composition end`, async () => {
     const ui = mounted(name, file); let accepted = "1", calls = 0;

@@ -34,10 +34,8 @@ export function ParaCheckMode({ filePath, schema, tomlData, sourceEditor, toneMo
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [pendingEdit, setPendingEdit] = useState(false);
-  const pendingCommitRef = useRef<(() => boolean) | null>(null);
-  const trackPendingEdit = useCallback((commit: (() => boolean) | null) => {
-    pendingCommitRef.current = commit;
-    setPendingEdit(Boolean(commit));
+  const trackPendingEdit = useCallback((flush: (() => Promise<boolean>) | null) => {
+    setPendingEdit(Boolean(flush));
   }, []);
   const editorRef = useRef(sourceEditor);
   editorRef.current = sourceEditor;
@@ -138,7 +136,6 @@ export function ParaCheckMode({ filePath, schema, tomlData, sourceEditor, toneMo
             onClick={() => {
               const editor = editorRef.current;
               if (!editor) return;
-              if (pendingCommitRef.current && !pendingCommitRef.current()) return;
               setSaving(true);
               setError(null);
               void editor.onSave().catch((reason) => setError(reason instanceof Error ? reason.message : String(reason)))
@@ -198,7 +195,7 @@ function ParameterCell({ value, label, imageValue, sourceName, editable, onCommi
   editable: boolean;
   onCommit: (value: string) => boolean;
   onSourceJump: () => void;
-  onPendingEdit: (commit: (() => boolean) | null) => void;
+  onPendingEdit: (flush: (() => Promise<boolean>) | null) => void;
 }) {
   const [inputValue, setInputValue] = useState(value);
   const [focused, setFocused] = useState(false);
@@ -239,9 +236,12 @@ function ParameterCell({ value, label, imageValue, sourceName, editable, onCommi
         buffer.changed();
         inputRef.current = event.target.value;
         setInputValue(event.target.value);
-        onPendingEdit(event.target.value.trim() !== value ? commit : null);
+        onPendingEdit(event.target.value.trim() !== value ? buffer.flush : null);
       }}
-      onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); if (commit()) onSourceJump(); }}
+      onContextMenu={(event) => {
+        event.preventDefault(); event.stopPropagation();
+        void buffer.flush().then((accepted) => { if (accepted) onSourceJump(); });
+      }}
       onKeyDown={(event) => {
         if (event.key === "Enter" && !event.nativeEvent.isComposing && !buffer.composing()) { event.preventDefault(); void buffer.flush(); }
         if (event.key === "Escape") { event.preventDefault(); reset(); event.currentTarget.blur(); }

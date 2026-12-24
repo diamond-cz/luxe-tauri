@@ -4965,8 +4965,8 @@ function MtwvHeatmapCell({
       onContextMenu={(event) => {
         if (!onSourceJump) return;
         event.preventDefault();
-        const committed = commitDraft();
-        if (committed) onSourceJump(inputRef.current.trim());
+        const submitted = inputRef.current.trim();
+        void buffer.flush().then((accepted) => { if (accepted) onSourceJump(submitted); });
       }}
     >
       <input
@@ -5876,8 +5876,8 @@ function EditableNumberTableCell({
         onContextMenu={(event) => {
           if (!onSourceJump) return;
           event.preventDefault();
-          const committed = commitBeforeSourceJump && commitDraft();
-          if (committed || !commitBeforeSourceJump) onSourceJump(committed ? inputRef.current.trim() : value);
+          const submitted = commitBeforeSourceJump || editable ? inputRef.current.trim() : value;
+          void buffer.flush().then((accepted) => { if (accepted) onSourceJump(submitted); });
         }}
         onKeyDown={(event) => {
           if (event.key === "Enter" && !event.nativeEvent?.isComposing && !buffer.composing()) {

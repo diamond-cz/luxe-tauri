@@ -88,6 +88,58 @@ function setup(options = {}) {
   };
 }
 
+function mountParameter(input) {
+  const slots = [], effects = []; let at = 0, dirty = false;
+  const react = {
+    useState(initial) { const i = at++; if (!(i in slots)) slots[i] = initial;
+      return [slots[i], next => { slots[i] = typeof next === "function" ? next(slots[i]) : next; dirty = true; }]; },
+    useRef(initial) { return slots[at++] ??= { current: initial }; },
+    useEffect(fn, deps) { const i = at++, previous = effects[i];
+      if (!previous || deps.some((value, j) => !Object.is(value, previous.deps[j]))) {
+        previous?.cleanup?.(); effects[i] = { deps, pending: fn };
+      }
+    },
+  };
+  const hook = load("../../src/hooks/useSourceInputBuffer.ts", { react, "@/features/source/inputBuffers": input });
+  const code = ts.transpileModule(readFileSync(new URL("../../src/views/mtk/isp6s/ImagePane/ParaCheckMode.tsx", import.meta.url), "utf8")
+    + "\nexport { ParameterCell };", { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+  const module = { exports: {} };
+  const imports = { react, "@/hooks/useSourceInputBuffer": hook,
+    "@fluentui/react-components": { Button: "button" }, "@fluentui/react-icons": { Save24Regular: "i" },
+    "@/ipc/cppParser": {}, "./paraCheckSource": load("../../src/views/mtk/isp6s/ImagePane/paraCheckSource.ts", {}) };
+  new Function("require", "module", "exports", code)(id => imports[id] ?? require(id), module, module.exports);
+  return {
+    render(props) { for (let turn = 0; turn < 10; turn++) {
+      at = 0; dirty = false; const tree = module.exports.ParameterCell(props);
+      effects.forEach(effect => { if (effect.pending) { const fn = effect.pending; delete effect.pending; effect.cleanup = fn(); } });
+      if (!dirty) return tree.props;
+    } throw Error("Parameter did not settle"); },
+    unmount() { effects.forEach(effect => effect.cleanup?.()); },
+  };
+}
+
+test("full Parameter module right-click cannot reauthorize stale input, save wrong text, or report an ACK", async () => {
+  const app = setup(); app.render(); await tick(); let view = app.render(), jumps = 0;
+  const ui = mountParameter(app.input);
+  const props = (value, source) => ({ value, editable: true, imageValue: value, sourceName: "AE", label: "fixture",
+    onPendingEdit() {}, onSourceJump() { jumps++; }, onCommit: text => source.onPatch({ sessionId: source.draft.sessionId,
+      revision: source.draft.version, patches: [{ startUtf8: 8, endUtf8: 9, expectedText: source.draft.text.slice(8, 9), text }] }) });
+  try {
+    let projection = props("1", view), input = ui.render(projection);
+    input.onChange({ target: { value: "3" } }); ui.render(projection);
+    assert.equal(view.onTextChange("int x = 4;\n"), true); view = app.render(); projection = props("4", view);
+    input = ui.render(projection); assert.equal(input.value, "3");
+    input.onContextMenu({ preventDefault() {}, stopPropagation() {} }); await tick();
+    assert.equal(app.render().draft.text, "int x = 4;\n"); assert.equal(jumps, 0);
+    await assert.rejects(app.render().onSave(), /input_pending/); assert.equal(app.saves.length, 0);
+    input = ui.render(projection); input.onKeyDown({ key: "Escape", nativeEvent: { isComposing: false }, preventDefault() {}, currentTarget: { blur: () => input.onBlur() } });
+    await tick(); assert.equal(ui.render(projection).value, "4");
+    const saving = app.render().onSave(); await tick(); assert.equal(app.saves[0].contents, "int x = 4;\r\n");
+    app.finish(); await saving; assert.equal(app.render().dirty, false);
+    assert.equal(app.render().undoHistoryRef.current.length, 1);
+  } finally { ui.unmount(); app.unmount(); }
+});
+
 test("real source hook and field editor share one session across route/file/remount and reimport", async () => {
   const app = setup();
   app.render(); await tick();

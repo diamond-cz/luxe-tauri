@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-24：独立审查 R1——右键不能给旧输入重新授权
+**亮点**：四类数值控件的右键提交与Enter/blur统一调用冻结来源的buffer.flush，并等待严格ACK后才源码跳转；拒绝时不回退、不跳转、不改peer正文。Para保存去掉pendingCommitRef直接commit旁路，始终调用实际hook保存，非法输入走既有五语言错误。
+**痛点**：2e37160原360通过仍遗漏四个右键旁路；独审实际复现保留旧3、peer改4后新render的commit让4变3，甚至真实patch/save IPC后clean。保留input不等于保留来源，必须覆盖所有提交入口。
+**闭坑**：新增四类peer更新后右键拒绝/保输入/不跳转、Escape后可恢复跳转；完整Para模块+真实useSourceDraft/store/patch/save链确认拒绝保存旧3，显式取消后只保存peer4。R2保存flush→snapshot微任务窗口另修，不用本修复覆盖其未关闭状态。
+**验证**：显式Node22生产树定向及完整结果在阶段报告；原生焦点/IME未验证，导航/退出WIP不混入本修复。
+
 ### 2026-12-24：真实控件 ACK 与保存快照前输入屏障
 **亮点**：Mtwv、通用数值、ParaCheck、Tone独立数值格和SourceCodeView接入真实输入hook；onCommit/onTextChange必须返回实际boolean接受，void不再视为ACK。首个未接受输入固定其来源commit回调，新投影不能给旧输入重新背书；拒绝保留input，Escape显式取消，Enter/blur共享ACK。Source compositionEnd只有实际接受后才清本地文本。
 **痛点**：原Mtwv未编辑值不能跟随props，Tone旧effect会覆盖焦点中输入；旧Chart/Tone父回调在失败时仍更新局部投影并返回成功。现previous-value guard与接受后才更新局部投影同时修正，不能只换一个底层helper。
