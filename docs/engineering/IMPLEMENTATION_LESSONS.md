@@ -10,6 +10,13 @@
 **闭坑**：真实三入口六组合等待prepare、copy、finally lease收尾；新增普通Save等待post-ACK清理、prepare/copy失败与重试、取消/host失败恢复、新operation在settings期间完成或仍pending均撤销旧fence、嵌套path队列无自等、接纳容量/最终封存拒新。R2 capture前复验及在途R+1不变；SaveAs文件选择dialog尚未调用hook时不算磁盘operation，但迟到返回调用hook也会在封存接纳处拒绝，不能启动prepare。
 **验证**：同一registry/store/queue生产模块定向及固定SHA CI由阶段报告记录，预算WIP不混入本修复；无原生退出/安装或客户文件损坏复现，不自行关闭R4。
 
+### 2026-12-24：编辑闭环总逻辑文本预算（独立小切片，canonical未动）
+**亮点**：唯一生产documentStore对open/edit/patch/travel/save发布统一接64MiB逻辑UTF16去重载荷与32MiB单文本上限，覆盖current/saved/initial/past/future及在途load/parse/save快照引用；同值primitive字符串只计一次，不将持有者数量当重复正文。拒绝不发布候选状态，仅成功接纳时淘汰clean未挂载且无lease的会话，并由统一baseline回收适配释放token。
+**痛点**：只限制每会话history不能限制16个会话的总保留文本；只看当前store又会漏算取消后仍在途的解析/读请求、已清redo但仍保存的snapshot。异步owner lease须等真正settle，而不是卸载就提前清账；保存R的text已预留，ACK不会为新增savedText突然超额拒绝或误清R+1。
+**闭坑**：字段patch拼接前核结果长度，过大全文在差分adapter前拒绝；所有预算拒绝返回实际capacity而非ACK或伪装stale，保原dirty/history及控件未接受文本。临时reservation最多64，加载ticket、parse timer/active/latest、save/SaveAs成功失败与取消各有释放路径；测试通过小限额的同一store工厂避免制造大内存压力，生产仍只有一个默认store。
+**边界**：这是按内容去重的逻辑载荷，不是JS/WebView硬heap上限；JS无法证明相等字符串物理共享，rope/编码副本、React旧闭包、控件未接受大输入及Rust独立cache/磁盘baseline另有生命周期，不能声称都被64MiB物理限额覆盖。canonical/大小写/链接身份本轮完全未改，按协调收敛指令留原范围待后续，不暗称别名统一。
+**验证**：真实预算store及hook/load/parse/save定向43/43；最终一次生产全量/类型/版本及准确SHA CI由阶段报告记录，无本地Cargo/frontend/Tauri build、客户文件或原生验收。
+
 ### 2026-12-24：独立审查 R3——ACK 与迟到 UI 动作的权限分离
 **亮点**：input buffer增加动作凭据，捕获输入generation与渲染source/field/callback投影；四类右键在真正jump/preview前复验，卸载、Escape/新输入、props或callback换代均撤销，即使flush是clean/no-op已resolved true。Tone在preview后、jump前再验，不给旧submitted换最新callback背书。
 **痛点**：原R1/R2已由小白固定独审关闭，但ba20引入的异步then未覆盖clean快路径；仅提交ACK的generation检查不能撤销已resolved true后的迟到jump，不能用400绿CI抵消该新P2。

@@ -190,6 +190,76 @@ test("new input while Save As prepares its target prevents copy IPC and releases
   } finally { buffer.dispose(); app.unmount(); }
 });
 
+test("real hook capacity refusal retains unaccepted control text and the entire previous draft/history", async () => {
+  const factory = load("../../src/stores/documentStore.ts", { "@/features/source/documentSession": domain, "@/features/source/sourcePatches": patches });
+  const stores = factory.createDocumentStore({ textBytes: 16, singleTextBytes: 8 });
+  const app = setup({ stores, read: async () => "a" }); app.render(); await tick(); const view = app.render();
+  const before = stores.useDocumentStore.getState().sessions["AE.cpp"];
+  let local = "12345";
+  const buffer = app.input.createSourceInputBuffer(() => ({ value: () => local, pending: () => local !== app.render().draft.text, commit: () => view.onTextChange(local) }));
+  try {
+    buffer.changed(); assert.equal(await buffer.flush(), false);
+    assert.equal(app.render().error, "capacity"); assert.equal(local, "12345");
+    assert.equal(stores.useDocumentStore.getState().sessions["AE.cpp"], before);
+    await assert.rejects(view.onSave(), /input_pending/); assert.equal(app.saves.length, 0);
+  } finally { buffer.dispose(); app.unmount(); }
+  assert.equal(stores.documentTextUsage().reservations, 0);
+});
+
+test("real rejected open releases its file/load leases and never evicts protected state", async () => {
+  const factory = load("../../src/stores/documentStore.ts", { "@/features/source/documentSession": domain, "@/features/source/sourcePatches": patches });
+  const stores = factory.createDocumentStore({ textBytes: 16, singleTextBytes: 8 });
+  const app = setup({ stores, read: async () => "12345" }); app.render(); await tick();
+  assert.equal(app.render().draft, null); assert.equal(app.render().error, "capacity");
+  assert.deepEqual(app.released, ["opened"]); app.unmount();
+  assert.equal(stores.documentTextUsage().reservations, 0);
+});
+
+test("real canceled parse holds its logical snapshot lease until invoke settles and then releases its handle", async () => {
+  const factory = load("../../src/stores/documentStore.ts", { "@/features/source/documentSession": domain, "@/features/source/sourcePatches": patches });
+  const stores = factory.createDocumentStore({ sessions: 1 });
+  const app = setup({ stores, read: async () => "a" }); app.render(); await tick(); let view = app.render();
+  view.onTextChange("b"); view = app.render(); app.runTimers(); const parse = app.parses[0];
+  stores.useDocumentStore.getState().saved("AE.cpp", view.draft); app.unmount();
+  assert.equal(stores.documentTextUsage().reservations, 1);
+  assert.throws(() => stores.useDocumentStore.getState().open("other.cpp", "c", 1), /session-limit/);
+  parse.resolve({ document_id: parse.documentId, session_id: parse.sessionId, revision: parse.revision, handle: "cancelled-budget-handle" });
+  await tick(); assert.equal(stores.documentTextUsage().reservations, 0);
+  assert.ok(app.snapshotReleases.includes("cancelled-budget-handle"));
+  stores.useDocumentStore.getState().open("other.cpp", "c", 1); assert.ok(app.released.includes("opened"));
+});
+
+test("real queued save pins its snapshot after unmount and releases the lease on acknowledged completion", async () => {
+  const factory = load("../../src/stores/documentStore.ts", { "@/features/source/documentSession": domain, "@/features/source/sourcePatches": patches });
+  const stores = factory.createDocumentStore({ sessions: 1 });
+  const app = setup({ stores, read: async () => "a" }); app.render(); await tick(); let view = app.render();
+  view.onTextChange("b"); view = app.render(); const saving = view.onSave(); await tick(); app.unmount();
+  assert.equal(stores.documentTextUsage().reservations, 1);
+  assert.throws(() => stores.useDocumentStore.getState().open("other.cpp", "c", 1), /session-limit/);
+  app.finish(); await saving; assert.equal(stores.documentTextUsage().reservations, 0);
+  stores.useDocumentStore.getState().open("other.cpp", "c", 1); assert.ok(app.released.includes("saved-1"));
+});
+
+test("real Save As preparation failure and post-prepare input rejection release their text reservations", async () => {
+  for (const failure of ["prepare", "input"]) {
+    const factory = load("../../src/stores/documentStore.ts", { "@/features/source/documentSession": domain, "@/features/source/sourcePatches": patches });
+    const stores = factory.createDocumentStore(); let finish, fail;
+    const app = setup({ stores, read: async () => "a", prepare: () => new Promise((resolve, reject) => { finish = resolve; fail = reject; }) });
+    app.render(); await tick(); const view = app.render();
+    const buffer = app.input.createSourceInputBuffer(() => ({ value: () => "pending", pending: () => true, commit: () => false }));
+    try {
+      const saving = view.onSaveAs("TEMP/copy.cpp"); void saving.catch(() => {}); await tick();
+      assert.equal(stores.documentTextUsage().reservations, 1);
+      if (failure === "prepare") fail(new Error("prepare-refused"));
+      else { buffer.compositionStart(); finish(); }
+      await assert.rejects(saving, failure === "prepare" ? /prepare-refused/ : /input_pending/);
+      assert.equal(stores.documentTextUsage().reservations, 0); assert.equal(app.copies.length, 0);
+      assert.equal(app.released.includes("target-copy"), failure === "input");
+      assert.equal(app.render().draft.text, "a");
+    } finally { buffer.dispose(); app.unmount(); }
+  }
+});
+
 test("real source hook and field editor share one session across route/file/remount and reimport", async () => {
   const app = setup();
   app.render(); await tick();

@@ -8,6 +8,16 @@
 - 隔离分支：`feat/plan-a-document-session`；不在 main 开发，不合并或发版。
 - 本地 Rust 仅静态检查，编译/行为测试由 CI 验证；桌面验收另行记录。
 
+## D老板批准的三里程碑（保留完整方案 A）
+
+| 里程碑 | 本批验收边界 | 当前门禁 |
+| --- | --- | --- |
+| M1 文档闭环代码/CI阶段 | 当前文档编辑、内存解析、保存/副本、导航与受控退出；R1/R2/R3固定审查修复、R4完整operation以及已开始的总逻辑文本预算 | 固定R1/R2/R3关闭结论由小白给出；R4与预算待独审，形成一个唯一候选后冻结，未做原生不得写原生通过；仍Draft |
+| M2 原A剩余实现 | canonical session alias/身份边界、A3单NS/HS卡片、A4公式adapter/受限AST及排序规则调度、A5现crate必要host隔离、copy自身partial故障及原清单其他未完 | M1验收后继续，无需另索普通授权；新依赖/破坏行为仍先报；不移B、不删范围 |
+| M3 完整A最终验收 | 单一完整候选全量回归、准确CI、原生IME/窗口/tray/退出/更新及所有遗留决策 | 只有全部满足才完整A验收/讨论ready；当前无merge/release或客户参数授权 |
+
+**M1 canonical支持边界**：现有文件服务已返回canonical路径、disk token绑定与外部冲突/SaveAs目标拒绝，本轮不改该合同；前端仍按raw路径持有会话，不保证大小写、symlink/junction、hardlink/file-ID等所有别名共享session。canonical新实现明确在M2，不能把M1预算/退出门禁称为全别名统一或完整A完成。
+
 ## 完整阶段清单
 
 | 阶段 | 范围 | 当前状态 |
@@ -109,6 +119,18 @@ F5在写任何替换/恢复字节前，通过源安全描述符+protected DACL�
 本切片新增实际控件与入口事件/状态机测试，以及真实hook/store/patch/save链、微任务/写等待/确认/更新矩阵。测试mock仅原生IPC/对话框、React调度和展示，不复制接受状态机。固定候选SHA及准确CI见阶段报告，**原生React StrictMode、真实IME/焦点、tray/close/更新安装均未验收**；客户参数、合并/发布仍禁止，PR维持Draft。
 
 后续仍包含完整A预算/canonical、A3单卡、A4公式/排序、A5现crate内部host隔离、copy服务自身partial故障与A6完整冻结，不因本切片暗减。
+
+## 当前总逻辑文本预算（实现待固定独审）
+
+生产仍只有一个主WebView `useDocumentStore`；同模块factory仅隔离测试限额/状态，UI不创建第二草稿权威。接纳前核全store **64MiB内容去重的逻辑UTF16载荷**，每个已接受文本至多32MiB UTF16，已有每向history100步/8MiB及16会话上限继续保留。current、saved、initial、past、future中的相等primitive字符串值计一次，加载ticket引用旧session、解析timer/进行中/最新pending以及save/SaveAs在途snapshot也以有界reservation计入；最多64个reservation，不建立未界定的正文等待队列。
+
+新会话/扩展超额时只尝试淘汰clean、无reader、无在途lease的其他会话；找不到则原子拒绝发布，既有dirty、mounted、history及baseline对象不变，尝试过的候选淘汰不触发资源释放。baseline回收订阅只在实际state publication后释放不再采用的token；加载输家/容量拒绝仍由各自finally释放自己未采用lease。解析/读调用取消或卸载不提前清除仍被invoke持有的文本reservation，真正settle后才释放；保存snapshot预留保证R ACK推进savedText无需另找预算，R+1仍按原合同dirty。
+
+过大全文在差分adapter前拒绝；字段patch在join结果前按验证的span长度拒绝。容量错误回实际accept=false与既有本地化capacity提示，不把拒绝伪报ACK，也不自动截短/清除用户输入；控件本地未接受文本仍保留，用户可取消或自行保留恢复。普通多控件flush仍顺序接受而非跨控件原子回滚。
+
+**不宣称硬heap上限**：primitive相等无法证明底层物理共享，JS rope/substring、React旧render闭包、编码IPC副本、尚未接受的DOM/控件大输入不由该数字硬限；Rust原磁盘baseline、内存parse cache仍使用各自原预算。本切片未测实际MB下降或原生renderer内存，也未把“逻辑去重”当实际分配去重。
+
+按D老板批准的三里程碑，本批只闭当前R3/预算与编辑-解析-保存-退出，形成M1候选交独审；**canonical session alias未开始，raw路径/大小写/链接/file-ID边界未改善**，不能用本批budget宣称同文件多路径已统一。M2保留canonical、A3–A5及copy故障等原A全部剩余范围，M3集中完整候选原生与遗留决策；当前仍Draft，不称完整A验收。
 
 ## 下一切片顺序
 

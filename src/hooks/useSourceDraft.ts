@@ -1,7 +1,7 @@
 import { assertSourceInputsSettled, flushSourceInputs, sourceInputEpoch } from "@/features/source/inputBuffers";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { retainDocument, useDocumentStore } from "@/stores/documentStore";
-import { serializeSourceText, sourceDraftDirty } from "@/features/source/documentSession";
+import { retainDocument, retainDocumentSnapshot, configureDocumentReleases, useDocumentStore } from "@/stores/documentStore";
+import { assertDocumentTextSize, serializeSourceText, sourceDraftDirty } from "@/features/source/documentSession";
 import { DocumentFileError, openDocumentFile, releaseDocumentFile, saveDocumentFile, prepareDocumentCopy, saveDocumentCopy } from "@/ipc/text";
 import type { SourcePatchTransaction } from "@/features/source/sourcePatches";
 import { latestSourceParser } from "@/features/source/latestSourceParser";
@@ -9,6 +9,8 @@ import type { SourceCodeDraft } from "@/features/source/documentSession";
 import { sourceTextTransaction } from "@/features/source/sourcePatches";
 import { queueDocumentWrite, runDocumentOperation, type DocumentOperation } from "@/features/source/documentWrites";
 import { cppClearCache, parseSourceSnapshot, releaseSourceSnapshot } from "@/ipc/cppParser";
+
+configureDocumentReleases(token => { void releaseDocumentFile(token).catch(error => console.warn("release retired document baseline", error)); });
 
 function sourceOperation(run: (operation: DocumentOperation) => Promise<void>): Promise<void> {
   return runDocumentOperation(run).catch(reason => {
@@ -53,18 +55,17 @@ export function useSourceDraft(filePath: string, importRevision: number) {
     setTempPending(false);
     const existing = useDocumentStore.getState().sessions[filePath];
     if (!existing || (!sourceDraftDirty(existing.draft) && existing.importRevision !== importRevision)) {
-      const ticket = useDocumentStore.getState().beginLoad(filePath);
+      let ticket;
+      try { ticket = useDocumentStore.getState().beginLoad(filePath); }
+      catch (reason) {
+        setError(new DocumentFileError("capacity", String(reason)).message);
+        return () => { cancelled = true; release(); };
+      }
       settleLoad = () => useDocumentStore.getState().settleLoad(filePath, ticket.generation);
       openDocumentFile(filePath).then((file) => {
         try {
           if (!cancelled) {
-            const before = useDocumentStore.getState().sessions;
             useDocumentStore.getState().completeLoad(filePath, file.text, importRevision, ticket, file);
-            const retained = new Set(Object.values(useDocumentStore.getState().sessions).map((session) => session.baseline?.disk_token));
-            for (const session of Object.values(before)) {
-              const token = session.baseline?.disk_token;
-              if (token && !retained.has(token)) void releaseDocumentFile(token).catch((error) => console.warn("release document baseline", error));
-            }
           }
         } finally {
           // Every open gets its own file lease, including canceled, rejected and losing readers.
@@ -72,7 +73,7 @@ export function useSourceDraft(filePath: string, importRevision: number) {
           if (!adopted) void releaseDocumentFile(file.disk_token).catch((error) => console.warn("release unused document baseline", error));
         }
       }).catch((reason) => {
-        if (!cancelled) setError(reason instanceof Error && reason.message.startsWith("document-session-limit")
+        if (!cancelled) setError(reason instanceof Error && ("code" in reason && reason.code === "capacity" || reason.message.startsWith("document-session-limit"))
           ? new DocumentFileError("capacity", reason.message).message
           : reason instanceof Error ? reason.message : String(reason));
       }).finally(settleLoad);
@@ -82,10 +83,15 @@ export function useSourceDraft(filePath: string, importRevision: number) {
 
   useEffect(() => {
     if (!draft || !dirty) { setTempDraft(null); setTempPending(false); return; }
+    let releaseSnapshot: () => void;
+    try { releaseSnapshot = retainDocumentSnapshot(draft); }
+    catch (reason) { setError(new DocumentFileError("capacity", String(reason)).message); setTempPending(false); return; }
     let canceled = false;
+    let started = false;
     let ownedHandle: string | undefined;
     setTempPending(true);
     const timer = setTimeout(() => {
+      started = true;
       parseQueue.current!.load(draft).then((result) => {
         if (!result) return;
         const latest = current();
@@ -103,11 +109,12 @@ export function useSourceDraft(filePath: string, importRevision: number) {
             ? new DocumentFileError("parse_busy", "").message
             : reason instanceof Error ? reason.message : String(reason));
         }
-      }).finally(() => { if (!canceled) setTempPending(false); });
+      }).finally(() => { releaseSnapshot(); if (!canceled) setTempPending(false); });
     }, 120);
     return () => {
       canceled = true;
       clearTimeout(timer);
+      if (!started) releaseSnapshot();
       parseQueue.current!.cancel();
       if (ownedHandle) void releaseSourceSnapshot(ownedHandle).catch((error) => console.warn("release source snapshot", error));
     };
@@ -119,7 +126,8 @@ export function useSourceDraft(filePath: string, importRevision: number) {
       setError(null);
       return true;
     } catch (reason) {
-      setError(new DocumentFileError("stale_projection", reason instanceof Error ? reason.message : String(reason)).message);
+      setError(new DocumentFileError(reason instanceof Error && "code" in reason && reason.code === "capacity" ? "capacity" : "stale_projection",
+        reason instanceof Error ? reason.message : String(reason)).message);
       return false;
     }
   }, [filePath]);
@@ -132,6 +140,8 @@ export function useSourceDraft(filePath: string, importRevision: number) {
       return false;
     }
     if (snapshot.text === text) return true;
+    try { assertDocumentTextSize(text); }
+    catch (reason) { setError(new DocumentFileError("capacity", String(reason)).message); return false; }
     return onPatch(sourceTextTransaction(draft.text, text, draft.sessionId, draft.version));
   }, [current, draft, onPatch]);
 
@@ -146,6 +156,10 @@ export function useSourceDraft(filePath: string, importRevision: number) {
       if (sourceInputEpoch() !== epoch) throw new Error("input-changed-before-save");
     } catch { throw new DocumentFileError("input_pending", ""); }
   };
+  const reserveSaveSnapshot = (snapshot: SourceCodeDraft) => {
+    try { return retainDocumentSnapshot(snapshot); }
+    catch (reason) { throw new DocumentFileError("capacity", reason instanceof Error ? reason.message : String(reason)); }
+  };
   const onSave = useCallback(() => sourceOperation(async (operation) => {
     const inputEpoch = await flushBeforeSave();
     // Awaiting the flush is not a ticket to capture forever: a new input may
@@ -154,27 +168,30 @@ export function useSourceDraft(filePath: string, importRevision: number) {
     const snapshot = current();
     if (!snapshot) return;
     operation.reserve(snapshot.text.length * 2);
-    const identity = useDocumentStore.getState().sessions[filePath]?.baseline?.canonical_path ?? filePath;
-    await queueDocumentWrite(identity, async () => {
-      const latest = useDocumentStore.getState().sessions[filePath];
-      if (latest?.draft.sessionId !== snapshot.sessionId || latest.draft.loadVersion !== snapshot.loadVersion)
-        throw new DocumentFileError("stale_projection", "session replaced before queued write");
-      if (!latest.baseline) throw new DocumentFileError("missing_baseline", "");
-      assertSaveInput(inputEpoch);
-      operation.check();
-      const saved = await saveDocumentFile(latest.baseline.canonical_path, latest.baseline.disk_token, serializeSourceText(snapshot));
-      // Saving R must not mark an edit accepted during the write (R+1) as saved.
-      useDocumentStore.getState().saved(filePath, snapshot, saved.disk_token);
-      const retained = Object.values(useDocumentStore.getState().sessions).some((session) => session.baseline?.disk_token === saved.disk_token);
-      if (!retained) await releaseDocumentFile(saved.disk_token);
-      // The old token is retired by Rust's successful commit; a delayed old release is harmless.
-    }, snapshot.text.length * 2).catch((reason) => {
-      if (reason instanceof Error && "code" in reason && reason.code === "capacity")
-        throw new DocumentFileError("capacity", reason.message);
-      throw reason;
-    });
-    await cppClearCache();
-    if (current()?.text === snapshot.text) setTempDraft(null);
+    const releaseSnapshot = reserveSaveSnapshot(snapshot);
+    try {
+      const identity = useDocumentStore.getState().sessions[filePath]?.baseline?.canonical_path ?? filePath;
+      await queueDocumentWrite(identity, async () => {
+        const latest = useDocumentStore.getState().sessions[filePath];
+        if (latest?.draft.sessionId !== snapshot.sessionId || latest.draft.loadVersion !== snapshot.loadVersion)
+          throw new DocumentFileError("stale_projection", "session replaced before queued write");
+        if (!latest.baseline) throw new DocumentFileError("missing_baseline", "");
+        assertSaveInput(inputEpoch);
+        operation.check();
+        const saved = await saveDocumentFile(latest.baseline.canonical_path, latest.baseline.disk_token, serializeSourceText(snapshot));
+        // Saving R must not mark an edit accepted during the write (R+1) as saved.
+        useDocumentStore.getState().saved(filePath, snapshot, saved.disk_token);
+        const retained = Object.values(useDocumentStore.getState().sessions).some((session) => session.baseline?.disk_token === saved.disk_token);
+        if (!retained) await releaseDocumentFile(saved.disk_token);
+        // The old token is retired by Rust's successful commit; a delayed old release is harmless.
+      }, snapshot.text.length * 2).catch((reason) => {
+        if (reason instanceof Error && "code" in reason && reason.code === "capacity")
+          throw new DocumentFileError("capacity", reason.message);
+        throw reason;
+      });
+      await cppClearCache();
+      if (current()?.text === snapshot.text) setTempDraft(null);
+    } finally { releaseSnapshot(); }
   }), [current, filePath]);
 
   const onSaveAs = useCallback((path: string) => sourceOperation(async (operation) => {
@@ -185,23 +202,27 @@ export function useSourceDraft(filePath: string, importRevision: number) {
     operation.reserve(snapshot.text.length * 2);
     // Existing UI says “save as a new parameter file”: this creates a copy, not a
     // session rename. Original path, undo history and dirty baseline remain unchanged.
-    const target = await prepareDocumentCopy(path);
+    const releaseSnapshot = reserveSaveSnapshot(snapshot);
+    let target: Awaited<ReturnType<typeof prepareDocumentCopy>> | undefined;
     try {
-      await queueDocumentWrite(target.canonical_path, async () => {
+      const prepared = target = await prepareDocumentCopy(path);
+      await queueDocumentWrite(prepared.canonical_path, async () => {
         const latest = useDocumentStore.getState().sessions[filePath];
         if (latest?.draft.sessionId !== snapshot.sessionId || latest.draft.loadVersion !== snapshot.loadVersion)
           throw new DocumentFileError("stale_projection", "source session replaced during Save As");
         if (!latest.baseline) throw new DocumentFileError("missing_baseline", "");
         assertSaveInput(inputEpoch);
         operation.check();
-        await saveDocumentCopy(latest.baseline.disk_token, target.target_token, serializeSourceText(snapshot));
+        await saveDocumentCopy(latest.baseline.disk_token, prepared.target_token, serializeSourceText(snapshot));
       }, snapshot.text.length * 2);
     } catch (reason) {
       if (reason instanceof Error && "code" in reason && reason.code === "capacity")
         throw new DocumentFileError("capacity", reason.message);
       throw reason;
     } finally {
-      await releaseDocumentFile(target.target_token).catch((error) => console.warn("release Save As target", error));
+      try {
+        if (target) await releaseDocumentFile(target.target_token).catch((error) => console.warn("release Save As target", error));
+      } finally { releaseSnapshot(); }
     }
   }), [current, filePath]);
 

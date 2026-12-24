@@ -29,6 +29,28 @@ export interface DocumentSession {
 
 export const DOCUMENT_HISTORY_BYTES = 8 * 1024 * 1024;
 export const DOCUMENT_HISTORY_STEPS = 100;
+// Logical UTF-16 payload, not a hard JS/WebView heap bound. Equal primitive
+// string values are charged once; JS does not expose their allocation identity.
+export const DOCUMENT_TEXT_BYTES = 64 * 1024 * 1024;
+export const DOCUMENT_SINGLE_TEXT_BYTES = 32 * 1024 * 1024;
+export class DocumentCapacityError extends Error {
+  readonly code = "capacity";
+  constructor(detail = "document-text-capacity") { super(detail); }
+}
+export function documentSessionTexts(session: DocumentSession): string[] {
+  return [session.draft.text, session.draft.savedText, session.draft.initialText, ...session.past, ...session.future];
+}
+export function retainedDocumentTextBytes(sessions: Iterable<DocumentSession>, reservations: Iterable<readonly string[]> = []): number {
+  const unique = new Set<string>();
+  for (const session of sessions) for (const text of documentSessionTexts(session)) unique.add(text);
+  for (const texts of reservations) for (const text of texts) unique.add(text);
+  let bytes = 0;
+  for (const text of unique) bytes += text.length * 2;
+  return bytes;
+}
+export function assertDocumentTextSize(text: string): void {
+  if (text.length * 2 > DOCUMENT_SINGLE_TEXT_BYTES) throw new DocumentCapacityError();
+}
 
 export function normalizeSourceText(rawText: string): Pick<SourceCodeDraft, "text" | "lineEnding"> {
   return { text: rawText.replace(/\r\n/g, "\n"), lineEnding: rawText.includes("\r\n") ? "\r\n" : "\n" };

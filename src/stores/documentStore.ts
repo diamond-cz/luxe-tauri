@@ -2,104 +2,142 @@ import { applySourcePatches, type SourcePatchTransaction } from "@/features/sour
 import { create } from "zustand";
 import {
   acknowledgeDocumentSave, editDocument, openDocument, sourceDraftDirty, travelDocument,
+  DOCUMENT_TEXT_BYTES, DOCUMENT_SINGLE_TEXT_BYTES, DocumentCapacityError,
+  documentSessionTexts, retainedDocumentTextBytes,
   type DocumentSession, type SourceCodeDraft, type DocumentFileBaseline,
 } from "@/features/source/documentSession";
 
-// Only this store owns accepted drafts. React controls may still hold uncommitted IME/field text.
-const SESSION_LIMIT = 16;
-const readers = new Map<string, number>();
-const loads = new Map<string, { generation: number; previous: DocumentSession | undefined; pending: number }>();
-let loadSequence = 0;
-export function retainDocument(path: string): () => void {
-  readers.set(path, (readers.get(path) ?? 0) + 1);
-  let released = false;
-  return () => {
-    if (released) return;
-    released = true;
-    const remaining = (readers.get(path) ?? 1) - 1;
-    if (remaining) readers.set(path, remaining);
-    else {
-      readers.delete(path);
-      // Path ownership ends even when this last reader never started the current request.
-      loads.delete(path);
-    }
-  };
-}
-export function documentSessionResourceCounts(): { readers: number; loads: number } {
-  return { readers: [...readers.values()].reduce((count, value) => count + value, 0), loads: loads.size };
-}
-
+type LoadTicket = { generation: number; previous: DocumentSession | undefined };
 interface DocumentState {
   sessions: Record<string, DocumentSession>;
   open: (path: string, text: string, importRevision: number, baseline?: DocumentFileBaseline) => void;
-  beginLoad: (path: string) => { generation: number; previous: DocumentSession | undefined };
+  beginLoad: (path: string) => LoadTicket;
   cancelLoad: (path: string, generation: number) => void;
   settleLoad: (path: string, generation: number) => void;
-  completeLoad: (path: string, text: string, importRevision: number, ticket: { generation: number; previous: DocumentSession | undefined }, baseline?: DocumentFileBaseline) => void;
+  completeLoad: (path: string, text: string, importRevision: number, ticket: LoadTicket, baseline?: DocumentFileBaseline) => void;
   patch: (path: string, transaction: SourcePatchTransaction) => void;
   edit: (path: string, text: string, revision: number) => void;
   travel: (path: string, direction: "undo" | "redo") => void;
   saved: (path: string, snapshot: SourceCodeDraft, diskToken?: string) => void;
 }
 
-export const useDocumentStore = create<DocumentState>((set, get) => ({
-  sessions: {},
-  beginLoad: (path) => {
-    const previous = get().sessions[path];
-    const shared = loads.get(path);
-    if (shared && shared.previous === previous) {
-      shared.pending++;
-      return { generation: shared.generation, previous };
+/** One main-WebView authority. The factory isolates fixtures, not production stores. */
+export function createDocumentStore(limits: { textBytes?: number; singleTextBytes?: number; sessions?: number } = {}) {
+  const textLimit = limits.textBytes ?? DOCUMENT_TEXT_BYTES;
+  const singleLimit = limits.singleTextBytes ?? DOCUMENT_SINGLE_TEXT_BYTES;
+  const sessionLimit = limits.sessions ?? 16;
+  const readers = new Map<string, number>();
+  const loads = new Map<string, LoadTicket & { pending: number }>();
+  const loadReservations = new Map<number, { pending: number; release: () => void }>();
+  const reservations = new Map<symbol, { path: string; texts: readonly string[] }>();
+  let loadSequence = 0;
+  let releaseBaseline: (token: string) => void = () => {};
+  const reservedTexts = () => [...reservations.values()].map(item => item.texts);
+  const bytes = (sessions: Record<string, DocumentSession>) => retainedDocumentTextBytes(Object.values(sessions), reservedTexts());
+  const checkText = (text: string) => { if (text.length * 2 > singleLimit) throw new DocumentCapacityError(); };
+  const protectedPath = (path: string) => readers.has(path) || [...reservations.values()].some(item => item.path === path);
+  const fit = (sessions: Record<string, DocumentSession>, path: string, next: DocumentSession) => {
+    if (next === sessions[path]) return sessions;
+    const candidate = { ...sessions, [path]: next };
+    while (Object.keys(candidate).length > sessionLimit || bytes(candidate) > textLimit) {
+      const victim = Object.keys(candidate).find(key => key !== path && !protectedPath(key) && !sourceDraftDirty(candidate[key].draft));
+      if (!victim) throw new DocumentCapacityError(Object.keys(candidate).length > sessionLimit ? "document-session-limit" : "document-text-capacity");
+      delete candidate[victim];
     }
-    const ticket = { generation: ++loadSequence, previous };
-    loads.set(path, { ...ticket, pending: 1 });
-    return ticket;
-  },
-  cancelLoad: (path, generation) => {
-    // A departing reader cannot cancel the publication lease of a surviving reader.
-    if (!readers.has(path) && loads.get(path)?.generation === generation) loads.delete(path);
-  },
-  settleLoad: (path, generation) => {
-    const entry = loads.get(path);
-    if (entry?.generation === generation && --entry.pending === 0) loads.delete(path);
-  },
-  completeLoad: (path, text, importRevision, ticket, baseline) => {
-    // Import revisions belong to consumers, not a shared clock. Compare load ownership
-    // and the immutable session identity captured before I/O (including save/undo changes).
-    if (loads.get(path)?.generation !== ticket.generation || get().sessions[path] !== ticket.previous) return;
-    loads.delete(path);
-    get().open(path, text, importRevision, baseline);
-  },
-  open: (path, text, importRevision, baseline) => set((state) => {
-    const previous = state.sessions[path];
-    const next = openDocument(path, text, importRevision, previous, baseline);
-    if (next === previous) return state;
-    const sessions = { ...state.sessions };
-    if (!previous && Object.keys(sessions).length >= SESSION_LIMIT) {
-      const disposable = Object.keys(sessions).find((key) => !readers.has(key) && !sourceDraftDirty(sessions[key].draft));
-      if (!disposable) throw new Error("document-session-limit: save documents before opening another");
-      delete sessions[disposable];
+    return candidate;
+  };
+  const reserve = (path: string, texts: readonly string[]) => {
+    if (reservations.size >= 64) throw new DocumentCapacityError("document-reservation-limit");
+    const id = Symbol("document-text-lease");
+    reservations.set(id, { path, texts });
+    if (bytes(useDocumentStore.getState().sessions) > textLimit) {
+      reservations.delete(id); throw new DocumentCapacityError();
     }
-    sessions[path] = next;
-    return { sessions };
-  }),
-  patch: (path, transaction) => set((state) => {
-    const current = state.sessions[path];
-    if (!current) throw new Error("missing-document-session");
-    const text = applySourcePatches(current.draft.text, transaction, current.draft.sessionId, current.draft.version);
-    return { sessions: { ...state.sessions, [path]: editDocument(current, text, transaction.revision) } };
-  }),
-  edit: (path, text, revision) => set((state) => {
-    const current = state.sessions[path];
-    if (!current) return state;
-    return { sessions: { ...state.sessions, [path]: editDocument(current, text, revision) } };
-  }),
-  travel: (path, direction) => set((state) => {
-    const current = state.sessions[path];
-    return current ? { sessions: { ...state.sessions, [path]: travelDocument(current, direction) } } : state;
-  }),
-  saved: (path, snapshot, diskToken) => set((state) => {
-    const current = state.sessions[path];
-    return current ? { sessions: { ...state.sessions, [path]: acknowledgeDocumentSave(current, snapshot, diskToken) } } : state;
-  }),
-}));
+    return () => { reservations.delete(id); };
+  };
+  const useDocumentStore = create<DocumentState>((set, get) => ({
+    sessions: {},
+    beginLoad: (path) => {
+      const previous = get().sessions[path];
+      const shared = loads.get(path);
+      if (shared && shared.previous === previous) {
+        shared.pending++; loadReservations.get(shared.generation)!.pending++;
+        return { generation: shared.generation, previous };
+      }
+      const release = reserve(path, previous ? documentSessionTexts(previous) : []);
+      const ticket = { generation: ++loadSequence, previous };
+      loads.set(path, { ...ticket, pending: 1 });
+      loadReservations.set(ticket.generation, { pending: 1, release });
+      return ticket;
+    },
+    cancelLoad: (path, generation) => {
+      if (!readers.has(path) && loads.get(path)?.generation === generation) loads.delete(path);
+    },
+    settleLoad: (path, generation) => {
+      const reservation = loadReservations.get(generation);
+      if (reservation && --reservation.pending === 0) { reservation.release(); loadReservations.delete(generation); }
+      const entry = loads.get(path);
+      if (entry?.generation === generation && --entry.pending === 0) loads.delete(path);
+    },
+    completeLoad: (path, text, importRevision, ticket, baseline) => {
+      if (loads.get(path)?.generation !== ticket.generation || get().sessions[path] !== ticket.previous) return;
+      loads.delete(path);
+      get().open(path, text, importRevision, baseline);
+    },
+    open: (path, text, importRevision, baseline) => set(state => {
+      const previous = state.sessions[path];
+      if (previous && (sourceDraftDirty(previous.draft) || previous.importRevision === importRevision)) return state;
+      checkText(text);
+      const next = openDocument(path, text, importRevision, previous, baseline);
+      return { sessions: fit(state.sessions, path, next) };
+    }),
+    patch: (path, transaction) => set(state => {
+      const current = state.sessions[path];
+      if (!current) throw new Error("missing-document-session");
+      const text = applySourcePatches(current.draft.text, transaction, current.draft.sessionId, current.draft.version, singleLimit);
+      return { sessions: fit(state.sessions, path, editDocument(current, text, transaction.revision)) };
+    }),
+    edit: (path, text, revision) => set(state => {
+      const current = state.sessions[path];
+      if (!current) return state;
+      checkText(text);
+      return { sessions: fit(state.sessions, path, editDocument(current, text, revision)) };
+    }),
+    travel: (path, direction) => set(state => {
+      const current = state.sessions[path];
+      return current ? { sessions: fit(state.sessions, path, travelDocument(current, direction)) } : state;
+    }),
+    saved: (path, snapshot, diskToken) => set(state => {
+      const current = state.sessions[path];
+      return current ? { sessions: fit(state.sessions, path, acknowledgeDocumentSave(current, snapshot, diskToken)) } : state;
+    }),
+  }));
+  // Reclamation is tied to actual publication, never speculative victim selection.
+  // The hook installs the IPC adapter once per module; fixtures may supply a recorder.
+  useDocumentStore.subscribe((next, previous) => {
+    if (next.sessions === previous.sessions) return;
+    const retained = new Set(Object.values(next.sessions).map(session => session.baseline?.disk_token));
+    const retired = new Set(Object.values(previous.sessions).map(session => session.baseline?.disk_token));
+    for (const token of retired) if (token && !retained.has(token)) releaseBaseline(token);
+  });
+  return {
+    useDocumentStore,
+    configureDocumentReleases(release: (token: string) => void) { releaseBaseline = release; },
+    retainDocumentSnapshot(draft: SourceCodeDraft) { return reserve(draft.filePath, [draft.text, draft.savedText, draft.initialText]); },
+    documentTextUsage() { return { bytes: bytes(useDocumentStore.getState().sessions), limit: textLimit, reservations: reservations.size }; },
+    retainDocument(path: string) {
+      readers.set(path, (readers.get(path) ?? 0) + 1);
+      let released = false;
+      return () => {
+        if (released) return; released = true;
+        const remaining = (readers.get(path) ?? 1) - 1;
+        if (remaining) readers.set(path, remaining);
+        else { readers.delete(path); loads.delete(path); }
+      };
+    },
+    documentSessionResourceCounts() { return { readers: [...readers.values()].reduce((count, value) => count + value, 0), loads: loads.size }; },
+  };
+}
+
+export const { useDocumentStore, configureDocumentReleases, retainDocument, retainDocumentSnapshot,
+  documentTextUsage, documentSessionResourceCounts } = createDocumentStore();

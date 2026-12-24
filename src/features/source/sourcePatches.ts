@@ -12,7 +12,7 @@ export interface SourcePatchTransaction {
 }
 
 /** Validate every change before applying any. Byte ranges are end-exclusive. */
-export function applySourcePatches(text: string, transaction: SourcePatchTransaction, sessionId: number, revision: number): string {
+export function applySourcePatches(text: string, transaction: SourcePatchTransaction, sessionId: number, revision: number, maxResultBytes = Infinity): string {
   if (transaction.sessionId !== sessionId || transaction.revision !== revision) throw new Error("stale-source-projection");
   if (transaction.patches.length > 4096) throw new Error("source-patch-budget");
   const encoded = new TextEncoder().encode(text);
@@ -36,6 +36,9 @@ export function applySourcePatches(text: string, transaction: SourcePatchTransac
     end = patch.endUtf8;
     lastInsertion = patch.startUtf8 === patch.endUtf8 ? patch.startUtf8 : -1;
   }
+  const resultUnits = spans.reduce((units, span) => units + span.text.length - (span.end - span.start), text.length);
+  if (!Number.isSafeInteger(resultUnits) || resultUnits * 2 > maxResultBytes)
+    throw Object.assign(new Error("document-text-capacity"), { code: "capacity" });
   let result = text;
   for (const span of spans.reverse()) result = result.slice(0, span.start) + span.text + result.slice(span.end);
   return result;
