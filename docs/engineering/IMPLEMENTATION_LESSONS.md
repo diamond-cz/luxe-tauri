@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-24：独立审查 R2——flush 凭据在 snapshot/IPC 前同步复验
+**亮点**：保存flush记录input epoch；await返回后立即同步检查epoch与全体settled，再捕获snapshot。原文件/副本实际IPC开始前再次检查；SaveAs准备目标期间新输入阻止copy且finally释放目标lease。
+**痛点**：2e37160只在flush函数内部检查，返回到hook snapshot之间可由queueMicrotask注册新IME，已接受正文仍可送入save/prepare。多加await不能消除TOCTOU，必须在真正使用凭据处同步核验。
+**闭坑**：真实hook/registry回归覆盖Save与SaveAs在微任务中新增IME、变化后又恢复settled、SaveAs prepare期间输入；均无越权服务调用/保原历史dirty。已经开始IPC的R不再复验旧epoch：其后真实注册控件接受R+1，R的ACK仍成功且只推进R的savedText，R+1保持dirty。
+**验证**：本地显式Node22真实hook专项和完整生产树结果由阶段报告记录；不做原生微任务时序外推，不将本修复称完整导航/退出或A验收。
+
 ### 2026-12-24：独立审查 R1——右键不能给旧输入重新授权
 **亮点**：四类数值控件的右键提交与Enter/blur统一调用冻结来源的buffer.flush，并等待严格ACK后才源码跳转；拒绝时不回退、不跳转、不改peer正文。Para保存去掉pendingCommitRef直接commit旁路，始终调用实际hook保存，非法输入走既有五语言错误。
 **痛点**：2e37160原360通过仍遗漏四个右键旁路；独审实际复现保留旧3、peer改4后新render的commit让4变3，甚至真实patch/save IPC后clean。保留input不等于保留来源，必须覆盖所有提交入口。

@@ -1,4 +1,4 @@
-import { assertSourceInputsSettled, flushSourceInputs } from "@/features/source/inputBuffers";
+import { assertSourceInputsSettled, flushSourceInputs, sourceInputEpoch } from "@/features/source/inputBuffers";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { retainDocument, useDocumentStore } from "@/stores/documentStore";
 import { serializeSourceText, sourceDraftDirty } from "@/features/source/documentSession";
@@ -127,11 +127,21 @@ export function useSourceDraft(filePath: string, importRevision: number) {
   }, [current, draft, onPatch]);
 
   const flushBeforeSave = async () => {
-    try { await flushSourceInputs(); }
+    const epoch = sourceInputEpoch();
+    try { await flushSourceInputs(); return epoch; }
     catch { throw new DocumentFileError("input_pending", ""); }
   };
+  const assertSaveInput = (epoch: number) => {
+    try {
+      assertSourceInputsSettled();
+      if (sourceInputEpoch() !== epoch) throw new Error("input-changed-before-save");
+    } catch { throw new DocumentFileError("input_pending", ""); }
+  };
   const onSave = useCallback(async () => {
-    await flushBeforeSave();
+    const inputEpoch = await flushBeforeSave();
+    // Awaiting the flush is not a ticket to capture forever: a new input may
+    // register in the microtask gap. Check synchronously at capture and IPC start.
+    assertSaveInput(inputEpoch);
     const snapshot = current();
     if (!snapshot) return;
     const identity = useDocumentStore.getState().sessions[filePath]?.baseline?.canonical_path ?? filePath;
@@ -140,6 +150,7 @@ export function useSourceDraft(filePath: string, importRevision: number) {
       if (latest?.draft.sessionId !== snapshot.sessionId || latest.draft.loadVersion !== snapshot.loadVersion)
         throw new DocumentFileError("stale_projection", "session replaced before queued write");
       if (!latest.baseline) throw new DocumentFileError("missing_baseline", "");
+      assertSaveInput(inputEpoch);
       const saved = await saveDocumentFile(latest.baseline.canonical_path, latest.baseline.disk_token, serializeSourceText(snapshot));
       // Saving R must not mark an edit accepted during the write (R+1) as saved.
       useDocumentStore.getState().saved(filePath, snapshot, saved.disk_token);
@@ -156,7 +167,8 @@ export function useSourceDraft(filePath: string, importRevision: number) {
   }, [current, filePath]);
 
   const onSaveAs = useCallback(async (path: string) => {
-    await flushBeforeSave();
+    const inputEpoch = await flushBeforeSave();
+    assertSaveInput(inputEpoch);
     const snapshot = current();
     if (!snapshot) return;
     // Existing UI says “save as a new parameter file”: this creates a copy, not a
@@ -168,6 +180,7 @@ export function useSourceDraft(filePath: string, importRevision: number) {
         if (latest?.draft.sessionId !== snapshot.sessionId || latest.draft.loadVersion !== snapshot.loadVersion)
           throw new DocumentFileError("stale_projection", "source session replaced during Save As");
         if (!latest.baseline) throw new DocumentFileError("missing_baseline", "");
+        assertSaveInput(inputEpoch);
         await saveDocumentCopy(latest.baseline.disk_token, target.target_token, serializeSourceText(snapshot));
       }, snapshot.text.length * 2);
     } catch (reason) {

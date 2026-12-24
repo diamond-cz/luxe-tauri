@@ -39,7 +39,7 @@ function setup(options = {}) {
   const { input } = loadSourceInputRuntime(react);
   let finishSave, rejectSave;
   const saves = [];
-  const released = [], copies = [], parses = [], snapshotReleases = [];
+  const released = [], copies = [], parses = [], snapshotReleases = [], prepares = [];
   const timers = new Map(); let timerId = 0;
   let reads = 0;
   const hook = load("../../src/hooks/useSourceDraft.ts", {
@@ -60,7 +60,10 @@ function setup(options = {}) {
     "@/ipc/text": {
       DocumentFileError: class extends Error { constructor(code) { super(code); this.code = code; } },
       releaseDocumentFile: async (token) => { released.push(token); },
-      prepareDocumentCopy: async (path) => ({ canonical_path: path, target_token: "target-copy", exists: false }),
+      prepareDocumentCopy: async (path) => {
+        prepares.push(path); if (options.prepare) await options.prepare();
+        return { canonical_path: path, target_token: "target-copy", exists: false };
+      },
       saveDocumentCopy: async (sourceToken, targetToken, contents) => {
         copies.push({ sourceToken, targetToken, contents });
         if (options.copyFailure) throw Object.assign(new Error(options.copyFailure), { code: options.copyFailure });
@@ -77,7 +80,7 @@ function setup(options = {}) {
     },
   }).useSourceDraft;
   return {
-    stores, saves, released, copies, parses, snapshotReleases, input,
+    stores, saves, released, copies, parses, snapshotReleases, input, prepares,
     runTimers() { const queued = [...timers.values()]; timers.clear(); queued.forEach(fn => fn()); },
     render(path = "AE.cpp", revision = 1) { cursor = ref = effect = 0; const result = hook(path, revision);
       for (const e of effects) if (e.pending) { const fn = e.pending; delete e.pending; e.cleanup = fn(); }
@@ -138,6 +141,53 @@ test("full Parameter module right-click cannot reauthorize stale input, save wro
     app.finish(); await saving; assert.equal(app.render().dirty, false);
     assert.equal(app.render().undoHistoryRef.current.length, 1);
   } finally { ui.unmount(); app.unmount(); }
+});
+
+test("save snapshot capture revalidates input epoch after flush, before save or Save As prepare", async () => {
+  for (const mode of ["save", "saveAs"]) for (const kind of ["composition", "changed-back-to-settled"]) {
+    const app = setup(); app.render(); await tick(); let view = app.render();
+    view.onTextChange("accepted dirty"); view = app.render();
+    const before = app.stores.useDocumentStore.getState().sessions["AE.cpp"];
+    let pending = true;
+    const buffer = app.input.createSourceInputBuffer(() => ({ value: () => "new input", pending: () => pending, commit: () => false }));
+    try {
+      const saving = mode === "save" ? view.onSave() : view.onSaveAs("TEMP/copy.cpp");
+      queueMicrotask(() => {
+        buffer.compositionStart();
+        if (kind === "changed-back-to-settled") { pending = false; buffer.reset(); }
+      });
+      await assert.rejects(saving, /input_pending/);
+      assert.equal(app.saves.length, 0); assert.equal(app.prepares.length, 0); assert.equal(app.copies.length, 0);
+      assert.equal(app.stores.useDocumentStore.getState().sessions["AE.cpp"], before);
+    } finally { buffer.dispose(); app.unmount(); }
+  }
+});
+
+test("a registered edit after save IPC starts remains dirty without invalidating the in-flight save ACK", async () => {
+  const app = setup(); app.render(); await tick(); let view = app.render();
+  view.onTextChange("R"); view = app.render(); const saving = view.onSave(); await tick();
+  assert.equal(app.saves[0].contents, "R");
+  let local = "R+1";
+  const buffer = app.input.createSourceInputBuffer(() => ({ value: () => local,
+    pending: () => local !== app.render().draft.text, commit: () => view.onTextChange(local) }));
+  try {
+    buffer.changed(); assert.equal(await buffer.flush(), true);
+    app.finish(); await saving; view = app.render();
+    assert.equal(view.draft.savedText, "R"); assert.equal(view.draft.text, "R+1"); assert.equal(view.dirty, true);
+  } finally { buffer.dispose(); app.unmount(); }
+});
+
+test("new input while Save As prepares its target prevents copy IPC and releases only that target lease", async () => {
+  let release; const app = setup({ prepare: () => new Promise(resolve => { release = resolve; }) });
+  app.render(); await tick(); const view = app.render();
+  const before = app.stores.useDocumentStore.getState().sessions["AE.cpp"];
+  const buffer = app.input.createSourceInputBuffer(() => ({ value: () => "new composition", pending: () => true, commit: () => false }));
+  try {
+    const saving = view.onSaveAs("TEMP/copy.cpp"); await tick(); assert.equal(app.prepares.length, 1);
+    buffer.compositionStart(); release(); await assert.rejects(saving, /input_pending/);
+    assert.equal(app.copies.length, 0); assert.ok(app.released.includes("target-copy"));
+    assert.equal(app.stores.useDocumentStore.getState().sessions["AE.cpp"], before);
+  } finally { buffer.dispose(); app.unmount(); }
 });
 
 test("real source hook and field editor share one session across route/file/remount and reimport", async () => {
