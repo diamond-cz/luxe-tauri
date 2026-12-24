@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-24：C1-P2 fresh remount误判旧canonical记录（有限修复候选）
+**根因**：原guard把 `key === requested` 一律视为legacy raw split；当显示字符串本来恰等旧可信canonical A、fresh resolve已变B时，保留的A dirty会阻止B加载，而显示为A/./的同过程可通过。这是P2活性/声明路径不对称，不是已发生dirty丢失或误写的P1。
+**修复**：只在旧baseline仍精确绑定其自身key时，把它识别为保留的旧canonical文档而非新target的split证据；baseline指向当前target的任何异key记录照旧拒绝，requested同key但baseline缺失/不匹配自身key仍保守拒绝。mounted reimport拒retarget、open绑定比较、generation/previous与所有历史/lease/预算逻辑均不改，不引入新identity抽象或历史自动合并。
+**验证**：真实store/hook/typed API新增canonical-equal和dot alias两正例、旧A dirty/undo/token完整保留、多reader共享B且mounted A仍拒重定向、legacy/未知/不一致baseline两dirty负例、read期间新增split及resolve/open mismatch拒adopt/释放。改前实测canonical-equal read仍1次，修后恢复2次；相关128/128，原审查者TEMP补充仅替换运行时import指向当前模块重放7/7（不是独审接受），集中全量/类型/版本与固定SHA见交棒报告。
+**边界**：只修C1-P2，不修改Rust/保存语义/权限/依赖或fullcase/hardlink/A5；392原准确CI成功不作为新SHA通过，symlink/case/跨卷UNVERIFIED保持，无本地Cargo或原生操作。
+
 ### 2026-12-24：C1 host可证同canonical路径共享首有限片
 **亮点**：现文件服务窄resolve不读正文/占baseline，typed IPC返回真实OS路径；原documentStore在同generation和captured previous session下共享一个在途read，正文/历史/dirty/reader/reservation仍同权威。每reader只持display/canonical轻量绑定，ImagePane真实binding也分离展示与disk/parse身份；同alias保存R时peer接受R+1不误清dirty。
 **痛点**：只在open返回后再rekey不能保证并发alias一次load；仅按path/generation复用Promise又会把peer已替换session后的新请求错误join到旧previous，定向旧finally测试实际发现后补previous identity守卫。旧测试“两个reader必有两次read”已不是新合同，必须改平台门控/异步推进而不能删存活、取消、budget和lease断言。解析虽无正文也须有限接纳，取消不等于native invoke终止。

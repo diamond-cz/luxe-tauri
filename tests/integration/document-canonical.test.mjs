@@ -200,6 +200,104 @@ test("typed SaveAs passes canonical source lease, preserves same-source rejectio
   } finally { h.dispose(); }
 });
 
+test("C1-P2 fresh remount can enter a new resolved target for both canonical-equal and dot display paths", async () => {
+  const next = "C:/TEMP/公开/new-target.cpp";
+  for (const requested of [canonical, alias]) {
+    const h = harness(), oldReader = h.mount(), fresh = h.mount();
+    try {
+      let view = await open(h, oldReader, requested, 1, "old target");
+      assert.equal(view.onTextChange("old dirty"), true); oldReader.render(requested);
+      const retained = h.store.getState().sessions[canonical];
+      const oldToken = retained.baseline.disk_token;
+      assert.deepEqual(retained.past, ["old target"]);
+      oldReader.unmount();
+      fresh.render(requested); h.resolutions.at(-1).resolve(next); await tick();
+      assert.equal(h.opens.length, 2, `${requested}: a self-bound old canonical session is not a raw split`);
+      assert.equal(fresh.render(requested).error, null);
+      const nextToken = h.opens[1].resolve("new target", next); await tick();
+      view = fresh.render(requested);
+      assert.equal(view.draft.filePath, next); assert.equal(view.draft.text, "new target");
+      assert.notEqual(view.draft.sessionId, retained.draft.sessionId);
+      assert.equal(h.store.getState().sessions[canonical], retained, "old dirty/history/baseline object is not merged or replaced");
+      assert.equal(retained.baseline.disk_token, oldToken); assert.deepEqual(retained.past, ["old target"]);
+      assert.equal(h.store.getState().sessions[next].baseline.disk_token, nextToken);
+      assert.ok(!h.releases.includes(oldToken)); assert.ok(!h.releases.includes(nextToken));
+      assert.equal(h.usage().reservations, 0);
+    } finally { h.dispose(); assert.deepEqual(h.counts(), { readers: 0, loads: 0 }); }
+  }
+});
+
+test("C1-P2 fresh readers share the new target while the mounted old canonical reader still rejects retarget", async () => {
+  const h = harness(), mounted = h.mount(), a = h.mount(), b = h.mount();
+  const next = "C:/TEMP/公开/new-target.cpp";
+  try {
+    let view = await open(h, mounted, canonical, 1, "old target");
+    view.onTextChange("old dirty"); mounted.render(canonical);
+    const old = h.store.getState().sessions[canonical], oldToken = old.baseline.disk_token;
+    a.render(canonical); b.render(alias);
+    h.resolutions.at(-1).resolve(next); h.resolutions.at(-2).resolve(next); await tick();
+    assert.equal(h.opens.length, 2, "two fresh routes join one in-flight read for B");
+    assert.equal(a.render(canonical).error, null); assert.equal(b.render(alias).error, null);
+    assert.equal(h.counts().readers, 3, "both fresh readers join B without releasing the mounted A reader");
+    mounted.render(canonical, 2); h.resolutions.at(-1).resolve(next); await tick();
+    assert.match(mounted.render(canonical, 2).error, /conflict/);
+    assert.equal(mounted.render(canonical, 2).draft, old.draft);
+    a.unmount(); const token = h.opens[1].resolve("new target", next); await tick();
+    view = b.render(alias); assert.equal(view.draft.filePath, next); assert.equal(view.draft.text, "new target");
+    assert.equal(h.store.getState().sessions[canonical], old); assert.ok(!h.releases.includes(oldToken)); assert.ok(!h.releases.includes(token));
+    const saving = mounted.render(canonical, 2).onSave(); await tick();
+    assert.equal(h.saves[0].path, canonical); assert.equal(h.saves[0].expectedDiskToken, oldToken);
+    assert.equal(h.saves[0].contents, "old dirty"); h.saves[0].resolve(); await saving;
+    assert.equal(h.store.getState().sessions[next].baseline.disk_token, token);
+    assert.deepEqual(h.store.getState().sessions[canonical].past, ["old target"]);
+  } finally { h.dispose(); assert.equal(h.usage().reservations, 0); }
+});
+
+test("C1-P2 real legacy split and unproven raw records still block without dropping either dirty history", async () => {
+  const next = "C:/TEMP/公开/new-target.cpp";
+  for (const baselinePath of [next, undefined, "C:/TEMP/公开/unrelated.cpp"]) {
+    const h = harness(), reader = h.mount();
+    try {
+      const baseline = baselinePath ? { canonical_path: baselinePath, disk_token: "legacy-token", encoding: "Utf8", newline: "lf" } : undefined;
+      h.store.getState().open(canonical, "raw initial", 1, baseline);
+      h.store.getState().edit(canonical, "raw dirty", 0);
+      h.store.getState().open(next, "next initial", 1, { canonical_path: next, disk_token: "next-token", encoding: "Utf8", newline: "lf" });
+      h.store.getState().edit(next, "next dirty", 0);
+      const before = h.store.getState().sessions;
+      reader.render(canonical); h.resolutions.at(-1).resolve(next); await tick();
+      assert.match(reader.render(canonical).error, /conflict/);
+      assert.equal(reader.render(canonical).draft, null); assert.equal(h.opens.length, 0);
+      assert.equal(h.store.getState().sessions, before);
+      assert.deepEqual(before[canonical].past, ["raw initial"]); assert.deepEqual(before[next].past, ["next initial"]);
+      assert.deepEqual(h.releases, []); assert.equal(h.usage().reservations, 0);
+    } finally { h.dispose(); }
+  }
+});
+
+test("C1-P2 fresh retarget still checks actual open binding and a split that appears during the shared read", async () => {
+  const next = "C:/TEMP/公开/new-target.cpp";
+  for (const failure of ["mismatch", "split"]) {
+    const h = harness(), oldReader = h.mount(), fresh = h.mount();
+    try {
+      let view = await open(h, oldReader, canonical, 1, "old initial");
+      view.onTextChange("old dirty"); oldReader.render(canonical);
+      const old = h.store.getState().sessions[canonical]; oldReader.unmount();
+      fresh.render(canonical); h.resolutions.at(-1).resolve(next); await tick();
+      assert.equal(h.opens.length, 2);
+      if (failure === "split") {
+        h.store.getState().open(alias, "split initial", 1, { canonical_path: next, disk_token: "split-token", encoding: "Utf8", newline: "lf" });
+        h.store.getState().edit(alias, "split dirty", 0);
+      }
+      const before = h.store.getState().sessions;
+      const unused = h.opens[1].resolve("unadopted", failure === "mismatch" ? "C:/TEMP/wrong.cpp" : next); await tick();
+      assert.match(fresh.render(canonical).error, /conflict/); assert.equal(fresh.render(canonical).draft, null);
+      assert.equal(h.store.getState().sessions, before); assert.equal(before[canonical], old);
+      assert.ok(h.releases.includes(unused)); assert.ok(!h.releases.includes(old.baseline.disk_token));
+      assert.equal(h.usage().reservations, 0); assert.equal(h.counts().loads, 0);
+    } finally { h.dispose(); }
+  }
+});
+
 test("case-distinct canonical paths and hard-link-like different paths are not guessed equivalent", async () => {
   const h = harness(), a = h.mount(), b = h.mount();
   try {

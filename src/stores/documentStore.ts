@@ -124,7 +124,11 @@ export function createDocumentStore(limits: { textBytes?: number; singleTextByte
   });
   const assertCanonicalDocument = (path: string, requested: string) => {
     const split = Object.entries(useDocumentStore.getState().sessions).some(([key, session]) =>
-      key !== path && (key === requested || session.baseline?.canonical_path === path));
+      key !== path && (session.baseline?.canonical_path === path
+        // A baseline bound to its own key is a retained old canonical document,
+        // not evidence that this requested route still aliases the new target.
+        // Missing/mismatched baseline provenance remains a conservative conflict.
+        || key === requested && session.baseline?.canonical_path !== key));
     if (split) throw Object.assign(new Error("existing-document-alias-conflict"), { code: "conflict" });
   };
   return {
