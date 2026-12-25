@@ -27,6 +27,7 @@ interface ToneGroup {
 
 interface Props {
   filePath: string;
+  sourcePending?: boolean;
   parsed: ParseResult | null;
   caLtmParsed: ParseResult | null;
   caLtmPath: string | null;
@@ -348,7 +349,7 @@ function buildCaLtmGroups(result: ParseResult): ToneGroup[] {
 }
 
 export function ToneChartMapMode({
-  filePath, parsed, caLtmParsed, caLtmPath, caLtmSourcePath, caLtmSourceRevision, caLtmStatus, caLtmMessage,
+  filePath, sourcePending = false, parsed, caLtmParsed, caLtmPath, caLtmSourcePath, caLtmSourceRevision, caLtmStatus, caLtmMessage,
   tomlData, entries, imageDataRevision = 0, visibleHeatmapPaths, sourceDraftText, sourceInitialText, sourceSavedText,
   onSourceDraftTextChange, onSaveSourceDraft, onSelectHeatmapImages, onSourceJump,
 }: Props) {
@@ -403,6 +404,9 @@ export function ToneChartMapMode({
   };
 
   useEffect(() => {
+    // Keep the mounted same-session display; a pending revision has no usable
+    // parser handle. Do not restore imported data or read the disk in its place.
+    if (sourcePending) return;
     let cancelled = false;
     if (!filePath || !parsed) {
       setResult(parsed);
@@ -418,7 +422,7 @@ export function ToneChartMapMode({
       if (!cancelled) setError(reason instanceof Error ? reason.message : String(reason));
     });
     return () => { cancelled = true; };
-  }, [filePath, parsed]);
+  }, [filePath, sourcePending, parsed]);
 
   const groups = useMemo(() => result ? buildToneGroups(result) : {
     LTM: [], LCE: [], GMA: [], DCE: [], "CA-LTM": [],

@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-25：R本地候选——单元格提交触发图表整棵卸载/重挂，不是应抑制所有render
+**根因/历史**：`6cb21037a3c4640907f4b2143c02ba0e818dfad2`把`useSourceDraft.chartPath`在dirty且内存parse未ready时改为null（安全意图是不读旧盘/旧handle）；`ImagePane.tsx`却仍以Boolean(chartPath)决定整个ChartMap/Tone子树存在，导致每次接受patch→共享draft revision变化→120ms debounce/parse窗口卸载图表→新handle后重挂。main固定b934同处保留展示路径，没有这个空值窗口；不能将用户看到的整片闪烁打发为React普通render或猜StrictMode/HMR，也不把该局部证据冒充App根全树profiler结论。
+**最小修**：不改store/parse/patch/IME/保存或回退旧handle；ImagePane将同文档chart挂载与当前parse能力分离，明确pending且旧通用投影写入返回false，chart仍收到空能力而非旧盘路径；ChartMap/Tone pending effect不发源IPC/不清卡数据，原cleanup继续拒旧异步，新handle就绪仍加载；presentation identity用原文档/session/tab，不用每个parse handle作lifetime，真正document loadVersion变化则按sessionId+loadVersion重建，避免reimport携旧投影。不是全树memo或私有草稿。
+**真实定向证据**：新增测试执行真实useSourceDraft/共享store/patch/input buffer与完整ImagePane JSX，现有hook调度/平台/子图表是受控stub，没有新DOM依赖。AE和Tone各3次接受编辑，修前pane-hook render调用11、selector通知3、chart分支mount4/unmount3；修后render仍11/通知仍3、mount1/unmount0，证明消除卸载而非压掉正确通知。其余覆盖同canonical peer更新/异文档不通知、parse失败只读保持、旧async拒、实际loader新handle发布、IME/Enter-blur、undo/redo与R保存后R+1仍dirty、真正reload重置。原仅sessionId key的中途负例暴露loadVersion重载需重建，已补；初版pending callback可undefined被tsc拒后改显式false ACK，不弱原必需接口。
+**验证/边界**：集中19份相关测试319/319、tsc --noEmit/version --check/diff通过，未重跑无关522全集，用户已有dev未停止/重启/抢输入；未用DOM/真实Canvas/WebView profiler，所以实际用户画面仍待其现dev手动复验，不捏造帧率/内存或根App重绘次数。四份未审W2工具WIP原始hash完全保留不stage；新应用R祖先含本地未push工具W024e17c，先只本地固定交监督决定远端对象范围，禁止顺带push/CI/包run。后续包literalL必须另按新应用候选更新，M3/物理alias/main合入/ready/发布门禁不变，无本地Cargo/frontend/Tauri build/app/客户文件或系统操作。
+
 ### 2026-12-25：L本地候选——clean安全Git查询强制真实对象，关闭replace refs误删反例
 **主因/P1**：正式K独审证实I→J过滤`GIT_NO_REPLACE_OBJECTS=1`后反而重新启用本地replace refs；已提交`dist/keep-source`被仅暂存删除、HEAD被替换为空tree时，即使root/index正确，J/K的`ls-tree HEAD`仍漏掉真实已提交文件并exit0误删。不是CI路径映射漏洞，也不能由原clean23/独立12绿抵消；扩展亲验I在父变量未设时也可删，故不能只把该变量保留给调用方决定。
 **最小关闭**：仅统一Git helper每次安全查询显式加Git全局`--no-replace-objects`，强制top/index/HEAD verify/HEAD tree四调用使用真实对象，不依赖父变量1/未设/0；保留J的仓库/index/object/命令配置子env隔离、普通配置文件和父env，K非零BigInt dev/ino同目录守卫及全部allowlist/track/protected/link/全预检/删除core原文不变，不扩展CLI入口或权限/依赖。

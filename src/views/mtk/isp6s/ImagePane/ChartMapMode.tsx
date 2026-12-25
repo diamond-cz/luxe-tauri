@@ -231,6 +231,7 @@ type HsAreaCellTarget =
 interface Props {
   filePath: string;
   sourceBasePath: string;
+  sourcePending?: boolean;
   schema:   Isp6sSchemaRoot;
   entries: ImageEntry[];
   imageDataRevision?: number;
@@ -797,6 +798,7 @@ export function ChartMapMode({
   onFocusHandled,
   filePath,
   sourceBasePath,
+  sourcePending = false,
   schema,
   entries,
   imageDataRevision = 0,
@@ -994,13 +996,15 @@ export function ChartMapMode({
     }
   }, [isFaceTab, tab, visual.chart_face_heatmap_modes]);
   const sourceIdentity = useMemo(() => {
+    // A parse handle/revision is a read capability, not a component/document
+    // lifetime. Keep same-session presentation through pending -> ready while
+    // new handles still trigger the guarded loader below.
+    if (sourceEditor && sourceBasePath) return `${sourceBasePath}\u0000${sourceEditor.sessionId}\u0000${tab}`;
     if (!filePath) return null;
-    // Keep editable snapshots mounted for the same original parameter file
-    // while a new temporary draft revision parses in the background.
     return isFaceTab || tab === "HS" || tab === "NS"
       ? `${sourceBasePath}\u0000${tab}`
       : `${filePath}\u0000${sourceRevision ?? 0}`;
-  }, [filePath, isFaceTab, sourceBasePath, sourceRevision, tab]);
+  }, [filePath, isFaceTab, sourceBasePath, sourceRevision, sourceEditor?.sessionId, tab]);
   const heatmapBvKey = schema.Image?.BV ?? "AE_TAG_REALBVX1000";
   useEffect(() => {
     if (!heatmapRequested || requestedHeatmapFields.length === 0 || entries.length === 0) return;
@@ -1559,6 +1563,10 @@ export function ChartMapMode({
   }, [patchVis]);
 
   useEffect(() => {
+    // A dirty revision has no current parser capability yet. Preserve the
+    // already-displayed projection, cancel prior work via cleanup, and do not
+    // clear all cards or read disk/an expired previous handle as a fallback.
+    if (sourcePending) return;
     let cancelled = false;
     const spec = schema.card_source?.[sourceKey];
     if (!filePath) {
@@ -1753,7 +1761,7 @@ export function ChartMapMode({
     return () => {
       cancelled = true;
     };
-  }, [filePath, isFaceTab, schema, sourceIdentity, sourceKey, sourceRevision, tab, sourceEditor?.sessionId, sourceEditor?.revision, sourceEditor?.text]);
+  }, [filePath, sourcePending, isFaceTab, schema, sourceIdentity, sourceKey, sourceRevision, tab, sourceEditor?.sessionId, sourceEditor?.revision, sourceEditor?.text]);
 
   const setMainTCardExpanded = (cardId: MainTMetricCardId, expanded: boolean) => {
     const collapsed = new Set(mainTCardCollapsedIds);

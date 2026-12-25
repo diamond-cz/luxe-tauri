@@ -65,6 +65,8 @@ interface Props {
   onHide?: () => void;
 }
 
+const rejectPendingSourceEdit = () => false;
+
 const TABS: { id: PreviewMode; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
   { id: "chart_map",   label: "图表映射", Icon: ChartMultiple24Regular },
   { id: "param_map",   label: "源码映射", Icon: Code24Regular },
@@ -87,6 +89,11 @@ export function ImagePane({
   const caLtmActive = toneMode && toneTab === "CA-LTM"
     && !(effectiveMode === "param_map" && sourceOverride?.filePath === filePath);
   const activeSource = caLtmActive ? caSource : toneSource;
+  // Readiness gates parser/field access, not the lifetime of the same document's
+  // chart subtree. Never substitute a stale handle just to keep it mounted.
+  const toneSourcePending = Boolean(toneSource.draft && toneSource.dirty && !toneSource.tempReady);
+  const caSourcePending = Boolean(caSource.draft && caSource.dirty && !caSource.tempReady);
+  const chartVisible = Boolean(toneSource.chartPath || toneSource.draft || (toneMode && caLtmPath));
   const activeFilePath = caLtmActive ? caLtmPath ?? "" : filePath;
   const [chartFocus, setChartFocus] = useState<{ label: string; key: number } | null>(null);
 
@@ -274,8 +281,9 @@ export function ImagePane({
       </div>
 
       <div className="min-h-0 flex-1 overflow-hidden" aria-busy={imageDataPending}>
-        {effectiveMode === "chart_map" && (toneMode ? Boolean(toneSource.chartPath || caLtmPath) : Boolean(toneSource.chartPath)) && (
+        {effectiveMode === "chart_map" && chartVisible && (
           <div ref={chartWrapRef}
+               aria-busy={toneSourcePending || (caLtmActive && caSourcePending)}
                style={{ width: "100%", height: "100%" }}
                onScrollCapture={(event) => {
                  const target = event.target;
@@ -284,7 +292,9 @@ export function ImagePane({
                  }
                }}>
             {toneMode ? <ToneChartMapMode
+              key={toneSource.draft ? `${toneSource.draft.sessionId}:${toneSource.draft.loadVersion}` : filePath}
               filePath={toneSource.chartPath ?? ""}
+              sourcePending={toneSourcePending}
               parsed={toneParsed ?? null}
               caLtmParsed={caLtmParsed ?? null}
               caLtmPath={caLtmPath ?? null}
@@ -299,17 +309,19 @@ export function ImagePane({
               sourceDraftText={toneSource.draft?.text ?? null}
               sourceInitialText={toneSource.draft?.initialText ?? null}
               sourceSavedText={toneSource.draft?.savedText ?? null}
-              onSourceDraftTextChange={toneSource.onTextChange}
+              onSourceDraftTextChange={toneSourcePending ? rejectPendingSourceEdit : toneSource.onTextChange}
               onSaveSourceDraft={toneSource.onSave}
               onSelectHeatmapImages={onSelectHeatmapImages}
               onSourceJump={handleSourceJump}
             /> : <ChartMapMode
+              key={toneSource.draft ? `${toneSource.draft.sessionId}:${toneSource.draft.loadVersion}` : filePath}
               sourceEditor={toneSource.draft ? {
                 sessionId: toneSource.draft.sessionId, revision: toneSource.draft.version,
                 text: toneSource.draft.text, onPatch: toneSource.onPatch,
                 resolveFilePath: toneSource.chartPath,
               } : null}
-              filePath={toneSource.chartPath!}
+              filePath={toneSource.chartPath ?? ""}
+              sourcePending={toneSourcePending}
               sourceBasePath={filePath}
               schema={schema}
               entries={entries}
@@ -326,18 +338,18 @@ export function ImagePane({
               sourceDraftText={toneSource.draft?.text ?? null}
               sourceInitialText={toneSource.draft?.initialText ?? null}
               sourceSavedText={toneSource.draft?.savedText ?? null}
-              onSourceDraftTextChange={toneSource.onTextChange}
+              onSourceDraftTextChange={toneSourcePending ? rejectPendingSourceEdit : toneSource.onTextChange}
               onSaveSourceDraft={toneSource.onSave}
               onSourceJump={handleSourceJump}
             />}
           </div>
         )}
-        {effectiveMode === "chart_map" && !toneSource.chartPath && !toneMode && (
+        {effectiveMode === "chart_map" && !chartVisible && !toneMode && (
           <div className="flex h-full items-center justify-center text-xs" style={{ color: "var(--colorNeutralForeground3)" }}>
             {toneSource.tempPending ? "\u6b63\u5728\u540c\u6b65\u6e90\u7801\u8349\u7a3f..." : "\u6e90\u7801\u8349\u7a3f\u672a\u51c6\u5907\u5b8c\u6210"}
           </div>
         )}
-        {effectiveMode === "chart_map" && toneMode && !toneSource.chartPath && !caLtmPath && (
+        {effectiveMode === "chart_map" && toneMode && !chartVisible && (
           <div className="flex h-full items-center justify-center text-xs" style={{ color: "var(--colorNeutralForeground3)" }}>
             请在上方导入 Tone.cpp 或 CA-LTM.cpp 参数文件
           </div>

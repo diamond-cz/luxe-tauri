@@ -1226,7 +1226,7 @@ test('HS and NS keep source identity across temporary draft revisions but isolat
   };
   visit(parsed);
   assert.ok(callback);
-  const identity = new Function('filePath', 'sourceBasePath', 'sourceRevision', 'tab', 'isFaceTab', `return (${callback.getText(parsed)})();`);
+  const identity = new Function('filePath', 'sourceBasePath', 'sourceRevision', 'tab', 'isFaceTab', 'sourceEditor', `return (${callback.getText(parsed)})();`);
   const original = identity('AE.cpp', 'AE.cpp', 0, 'HS', false);
   assert.equal(identity('temp.cpp', 'AE.cpp', 1, 'HS', false), original);
   assert.equal(identity('temp.cpp', 'AE.cpp', 0, 'HS', false), original, 'pending temp write must preserve HS state too');
