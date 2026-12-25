@@ -13,11 +13,9 @@ import {
 import {
   fetchPoetry,
   resolveCloseDecision,
-  hideMainWindow,
-  quitApp,
-  restartApp,
   type CloseDecision,
 } from "@/ipc/shell";
+import { hideMainWindow, quitApp, restartApp } from "@/services/appLifecycle";
 import { useWindowStore } from "@/stores/windowStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useShortcutStore } from "@/stores/shortcutStore";

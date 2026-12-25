@@ -1,8 +1,6 @@
 import { call } from "@/ipc/client";
-import { runSourceExit, runSourceNavigation } from "@/services/sourceTransitions";
-import { sourceInputEpoch, assertSourceInputsSettled, SourceInputBlocked } from "@/features/source/inputBuffers";
 import type { Shortcuts, Settings, SystemFont } from "@/types/ipc";
-import { flushStateNow, saveStateSection } from "./stateIo";
+import { saveStateSection } from "./stateIo";
 
 /* ---- locales ---- */
 export const getAllLocaleBundles = () =>
@@ -31,21 +29,14 @@ export type CloseDecision = "ask" | "tray" | "quit";
 export const resolveCloseDecision = () =>
   call<CloseDecision>("resolve_close_decision");
 
-export const hideMainWindow = async () => {
-  if (!await runSourceNavigation(() => {})) throw new SourceInputBlocked("invalid_input");
-  const epoch = sourceInputEpoch();
-  assertSourceInputsSettled();
-  await flushStateNow();
-  assertSourceInputsSettled();
-  if (sourceInputEpoch() !== epoch) throw new SourceInputBlocked("changed_during_flush");
-  await call<void>("hide_main_window");
-};
+// Transport only. Guarded UI actions live in services/appLifecycle.ts.
+export const hideMainWindowCommand = () => call<void>("hide_main_window");
 
 export const showMainWindow = () =>
   call<void>("show_main_window");
 
-export const quitApp = () => runSourceExit(flushStateNow, () => call<void>("quit_app"));
-export const restartApp = () => runSourceExit(flushStateNow, () => call<void>("restart_app"));
+export const quitAppCommand = () => call<void>("quit_app");
+export const restartAppCommand = () => call<void>("restart_app");
 
 /* ---- settings convenience ---- */
 export const saveSettings = (next: Settings) =>

@@ -1,9 +1,7 @@
 import type { FieldEntry } from "@/types/cpp_parser";
 import { parseFiniteNumber } from "@/features/mtk/isp6s/ae/targetCalculations";
 
-export interface ChartSourceJumpDetails {
-  selection?: { line: number; value: string; ordinal: number; columnStart?: number; columnEnd?: number };
-}
+import type { ChartSourceJumpDetails } from "./contracts";
 
 export function numericFieldEntries(fields: FieldEntry[]): FieldEntry[] {
   return fields

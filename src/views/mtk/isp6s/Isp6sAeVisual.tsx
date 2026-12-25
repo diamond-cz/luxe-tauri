@@ -17,7 +17,7 @@ import { NormalTable } from "./TablePane/NormalTable";
 import { FaceTable } from "./TablePane/FaceTable";
 import { ExifTable } from "./TablePane/ExifTable";
 import { ParaCheckMode } from "./ImagePane/ParaCheckMode";
-import type { PreviewMode, SourceEditorBinding } from "./ImagePane/ImagePane";
+import type { PreviewMode, SourceEditorBinding } from "./ImagePane/contracts";
 import type { ParseResult } from "@/types/cpp_parser";
 import { workspaceSession, type DetailsTab, type ScrollPosition, type WorkspaceSession } from "./workspaceSession";
 import { WorkspaceColumns, WorkspaceHideButton } from "./WorkspaceColumns";

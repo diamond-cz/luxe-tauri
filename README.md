@@ -12,11 +12,12 @@ LUXE 是面向 Camera Tuning 工程师的 AE（自动曝光）算法可视化工
 
 ## 开发
 
-当前自动构建目标为 **Windows x64**。环境参照 CI：Node.js 22、Rust 1.95.0、Visual Studio 2022 的 C++ 桌面开发工具及 Windows SDK；包管理器使用 npm。运行应用需要 WebView2 Runtime；Tauri 首次打包会下载 WiX/NSIS 工具。本机性能有限时，本地仅运行类型检查和脚本测试；Rust/Tauri 编译、桌面开发运行及安装包生成交给 GitHub Actions。
+当前自动构建目标为 **Windows x64**。环境参照 CI：Node.js 24.15.0、Rust 1.95.0、Visual Studio 2022 的 C++ 桌面开发工具及 Windows SDK；包管理器固定为 npm 11.12.1。运行应用需要 WebView2 Runtime；Tauri 首次打包会下载 WiX/NSIS 工具。本机性能有限时，本地仅运行类型检查和脚本测试；Rust/Tauri 编译、桌面开发运行及安装包生成交给 GitHub Actions。
 
 ```powershell
 git clone https://github.com/diamond-cz/luxe-tauri.git
 cd luxe-tauri
+npm run toolchain:check
 npm ci
 npm run typecheck
 ```
@@ -28,6 +29,7 @@ HiViewer 图片联动插件的功能边界、GitHub Actions 构建产物和手�
 
 | 命令                   | 用途                              |
 | ---------------------- | --------------------------------- |
+| `npm run toolchain:check` | 校验 Node/npm 版本及 npm 启动器一致性 |
 | `npm run dev`          | 仅启动 Vite，完整桌面功能需 Tauri |
 | `npm run typecheck`    | TypeScript 类型检查               |
 | `npm test`             | 全部 Node 脚本、同目录业务和集成测试（主 CI 同入口） |
@@ -147,7 +149,7 @@ git push origin vX.Y.Z
 
 日常代码改动由 `ci.yml` 验证；改动 HiViewer 联动时，`plugin.yml` 独立生成可安装插件包；正式发版时推送与 `src-tauri/tauri.conf.json` 版本一致的 `vX.Y.Z` tag，由 `release.yml` 发布签名安装包。插件构建与正式应用发布互不替代。
 
-发布任务固定 Node.js 22、Rust 1.95.0，复用 npm/Rust 依赖缓存，并按以下顺序执行：
+发布任务固定 Node.js 24.15.0、Rust 1.95.0，复用 npm/Rust 依赖缓存，并按以下顺序执行：
 
 1. 核对 tag 对应提交、版本文件、Secret 和 Release 状态，试签密钥。
 2. 执行脚本测试；通过 `tauri build --no-bundle` 一次构建前端和应用，再运行 Rust 测试。

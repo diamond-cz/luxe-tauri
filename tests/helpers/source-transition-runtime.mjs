@@ -12,6 +12,17 @@ export function loadSourceModule(relative, imports = {}) {
   return module.exports;
 }
 
+/** Load the real service and transport together; substitute only native call/flush ports. */
+export function loadAppLifecycle(runtime, { call = async () => {}, flushStateNow = async () => {} } = {}) {
+  const transport = loadSourceModule("../../src/ipc/shell.ts", {
+    "@/ipc/client": { call }, "./stateIo": { flushStateNow },
+  });
+  return loadSourceModule("../../src/services/appLifecycle.ts", {
+    "@/ipc/shell": transport, "@/ipc/stateIo": { flushStateNow },
+    "./sourceTransitions": runtime.transitions, "@/features/source/inputBuffers": runtime.input,
+  });
+}
+
 /** All input/write/barrier/service/store logic is real; only native dialog ports vary. */
 export function sourceTransitionRuntime(options = {}) {
   const input = loadSourceInputRuntime({}).input;

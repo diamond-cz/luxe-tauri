@@ -92,6 +92,7 @@ test('shell waits for path validation before showing saved imports and ignores r
       '@/ipc/stateIo': { loadState: async () => root, saveStateSection: async (section, value) => { writes.push({ section, value }); },
         currentAvailRect: async () => ({}), computeAdaptiveGeometry: async () => ({}), applyWindowGeometry: async () => {} },
       '@/ipc/shell': { fetchPoetry: async () => {} },
+      '@/services/appLifecycle': {},
       '@/stores/windowStore': { useWindowStore: silentStore },
       '@/stores/settingsStore': { useSettingsStore: silentStore },
       '@/stores/shortcutStore': { useShortcutStore: silentStore },
@@ -152,8 +153,10 @@ test('shell queues visual changes before immediate close, restores them on resta
     } };
     const io = loadModule('../src/ipc/stateIo.ts', { './client': client });
     const runtime = sourceTransitionRuntime();
-    const shell = loadModule('../src/ipc/shell.ts', { '@/ipc/client': client, './stateIo': io,
-      '@/services/sourceTransitions': runtime.transitions, '@/features/source/inputBuffers': runtime.input });
+    const shell = loadModule('../src/ipc/shell.ts', { '@/ipc/client': client, './stateIo': io });
+    const lifecycle = loadModule('../src/services/appLifecycle.ts', {
+      '@/ipc/shell': shell, '@/ipc/stateIo': io,
+      './sourceTransitions': runtime.transitions, '@/features/source/inputBuffers': runtime.input });
     let effect, close;
     const noop = () => {};
     const silentStore = selector => selector(new Proxy({}, { get: () => noop }));
@@ -168,6 +171,7 @@ test('shell queues visual changes before immediate close, restores them on resta
       '@tauri-apps/api/event': { listen: unlisten },
       '@/ipc/stateIo': { ...io, currentAvailRect: async () => ({}), computeAdaptiveGeometry: async () => ({}), applyWindowGeometry: async () => {} },
       '@/ipc/shell': shell,
+      '@/services/appLifecycle': lifecycle,
       '@/stores/windowStore': { useWindowStore: silentStore },
       '@/stores/settingsStore': { useSettingsStore: silentStore },
       '@/stores/shortcutStore': { useShortcutStore: silentStore },

@@ -40,7 +40,19 @@ scripts/                                     开发/发布工具和历史测试
 - 参数加载和源码编辑仍由既有页面与 IPC 管理；没有新增并行 repository、store 或缓存。共享常量只有一个定义，页面与计算模块共同消费。
 - 按需创建目录，不为简单组件生成全套空分层；暂不搬动未建立边界的图片工作区服务。
 
-以上依赖由 `tests/integration/architecture.test.mjs` 检查。其检查范围是导入边界与文档目标存在性，不等于完整循环依赖分析或桌面行为验收。
+以上依赖由 `tests/integration/architecture.test.mjs` 检查，包含静态 import 与 re-export（含类型）。其检查范围是明确的导入边界与文档目标存在性，不覆盖所有动态加载、不等于完整循环依赖分析或桌面行为验收。
+
+## P1：应用生命周期、编辑合同与存量热点约束
+
+- UI 隐藏/退出/重启统一从 `src/services/appLifecycle.ts` 进入。该 service 复用原 `sourceTransitions`、input epoch/settled 检查及 `stateIo.flushStateNow`；隐藏仍在 flush 后复验 epoch，退出/重启仍走同一文档 operation/dirty/确认/flush/最终 commit 屏障，不新建 owner、队列或 store。
+- `src/ipc/shell.ts` 的 `hideMainWindowCommand` / `quitAppCommand` / `restartAppCommand` 只封装原 Rust 命令；应用调用方仅允许上述 service。原 UI 调用者 `useShellBootstrap`、`CloseBehaviorDialog` 改读 service，不保留 IPC → service 的兼容重导出。IPC 不得静态导入或重导出 service。
+- `ImagePane/contracts.ts` 是局部共享的 `PreviewMode`、`SourceEditorBinding`、`ChartSourceJumpDetails`、`SourceOverride`、`ChartPreviewTarget` 唯一定义；所有调用方直接类型导入，不再从 ImagePane/ChartMapMode/ParamMapMode 组件或 renderer 绕行。模块仅类型导入，发射结果为空模块，不移动正文、dirty/history、patch 或投影权限。
+- `tests/fixtures/legacy-view-budgets.json` 固定本批开始时 `ChartMapMode.tsx` / `TablePane.tsx` 的运行时 AST 节点预算及 `ChartMapMode` / `ImageTab` 两个协调函数预算。测试先用锁定 TypeScript 去掉类型并排除 import/re-export，再计节点；注释、格式和类型拆分不影响预算，压缩行数不能绕过。新增实现应先提取内聚模块；确需调整预算须明确边界审查，不能例行重新生成基线。后续真实提取后应下调相应预算。
+- 预算是防继续膨胀的有限门禁，不是职责/复杂度或性能的数学证明；本批没有宣称拆完整张 ChartMap 或 TablePane，也没有新增卡片框架、并行缓存或状态。
+
+行为回归执行真实 appLifecycle → 原 IPC adapter → native call 替身、source barrier/store/write queue，覆盖隐藏 flush/迟到输入/失败重试及退出重启的原 operation 链。复制边界回归保留原 fixture，只将 ParamMapMode 的比较切到完整发射运行时代码，以允许类型合同迁出且继续禁止 UI/保存运行时变化；并非更新 golden 掩盖差异。
+
+Node/npm 的固定版本、双源码审计的版本文件位置和包管理器决策见 [工具链与包管理器](TOOLCHAIN.md)。
 
 ## 测试入口
 

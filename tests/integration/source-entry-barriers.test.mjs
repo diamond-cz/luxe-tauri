@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { sourceTransitionRuntime, loadSourceModule } from "../helpers/source-transition-runtime.mjs";
+import { sourceTransitionRuntime, loadSourceModule, loadAppLifecycle } from "../helpers/source-transition-runtime.mjs";
 import { loadUiCallback, loadUiDeclarations, loadUiEvent } from "../helpers/load-ui-declarations.mjs";
 const turn = () => new Promise(resolve => setImmediate(resolve));
 const deferred = () => { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; };
@@ -14,10 +14,8 @@ function control(runtime, commit) {
 }
 function shell(runtime, prepare = async () => {}) {
   const calls = [];
-  const api = loadSourceModule("../../src/ipc/shell.ts", {
-    "@/ipc/client": { call: async name => { calls.push(name); } },
-    "./stateIo": { flushStateNow: prepare }, "@/services/sourceTransitions": runtime.transitions,
-    "@/features/source/inputBuffers": runtime.input,
+  const api = loadAppLifecycle(runtime, {
+    call: async name => { calls.push(name); }, flushStateNow: prepare,
   });
   return { ...api, calls };
 }
@@ -219,7 +217,7 @@ test("shell capture guard prevents collapse unmount while retaining normal input
   } finally { c.buffer.dispose(); }
 });
 
-test("actual close, shortcut, tray quit and tray restart handlers all traverse the guarded IPC entry", async () => {
+test("actual close, shortcut, tray quit and tray restart handlers all traverse the guarded lifecycle service", async () => {
   const runtime = sourceTransitionRuntime(), api = shell(runtime), events = new Map();
   const mtk = loadSourceModule("../../src/stores/mtkStore.ts").useMtkStore;
   const visual = loadSourceModule("../../src/stores/isp6sVisualStore.ts").useIsp6sVisualStore;
@@ -233,7 +231,8 @@ test("actual close, shortcut, tray quit and tray restart handlers all traverse t
     "@tauri-apps/api/event": { listen: async (name, fn) => { events.set(name, fn); return () => events.delete(name); } },
     "@/ipc/stateIo": { loadState: async () => ({ mtk: mtk.getState().mtk, main_window: {}, settings: { language: 0, auto_update: false }, shortcuts: {}, isp6s_ae_visual: visual.getState().visual }),
       saveStateSection: async () => {}, currentAvailRect: async () => ({}), computeAdaptiveGeometry: async () => ({}), applyWindowGeometry: async () => {} },
-    "@/ipc/shell": { ...api, resolveCloseDecision: async () => "quit", fetchPoetry: async () => {} },
+    "@/ipc/shell": { resolveCloseDecision: async () => "quit", fetchPoetry: async () => {} },
+    "@/services/appLifecycle": api,
     "@/stores/mtkStore": { useMtkStore: mtk }, "@/stores/isp6sVisualStore": { useIsp6sVisualStore: visual },
     "@/stores/windowStore": { useWindowStore: silent }, "@/stores/settingsStore": { useSettingsStore: silent },
     "@/stores/shortcutStore": { useShortcutStore: silent }, "@/stores/poetryStore": { usePoetryStore: silent },

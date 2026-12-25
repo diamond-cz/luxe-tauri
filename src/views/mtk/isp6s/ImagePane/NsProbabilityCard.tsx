@@ -11,7 +11,7 @@ import { ChevronDown24Regular, ChevronUp24Regular, Code24Regular, Save24Regular 
 import type { CardSourceSpec } from "@/ipc/cppParser";
 import type { FieldEntry } from "@/types/cpp_parser";
 import type { NsProbabilityCurve, NsProbabilityCurveFieldId } from "@/features/mtk/isp6s/ae/model";
-import type { ChartSourceJumpDetails } from "./chartSourceFields";
+import type { ChartSourceJumpDetails } from "./contracts";
 import type { NsProbabilityCurveId, NsProbabilityCurveCellTarget } from "./nsProbabilitySource";
 import { NS_PROBABILITY_SOURCE_PATHS, NS_PROBABILITY_SOURCE_KEYWORDS } from "./nsProbabilitySource";
 import { isFiniteNsProbabilityCurve, locateLinearInterpolationIndexes, formatComputedNumber, clamp } from "@/features/mtk/isp6s/ae/targetCalculations";

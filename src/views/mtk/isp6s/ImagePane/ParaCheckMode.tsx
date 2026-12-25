@@ -5,7 +5,7 @@ import { Save24Regular } from "@fluentui/react-icons";
 import { useSourceInputBuffer } from "@/hooks/useSourceInputBuffer";
 import { parseCppFile, type Isp6sSchemaRoot } from "@/ipc/cppParser";
 import type { FieldEntry } from "@/types/cpp_parser";
-import type { SourceEditorBinding } from "./ImagePane";
+import type { SourceEditorBinding } from "./contracts";
 import { isParaCheckNumber, locateParaCheckField } from "./paraCheckSource";
 
 interface Props {

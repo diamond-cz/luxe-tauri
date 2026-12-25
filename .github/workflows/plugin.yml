@@ -19,6 +19,9 @@ on:
       - "scripts/plugin-release.mjs"
       - "scripts/plugin-update.test.ps1"
       - "package.json"
+      - "package-lock.json"
+      - ".node-version"
+      - "scripts/check-toolchain.mjs"
       - ".github/workflows/plugin.yml"
   pull_request:
     paths:
@@ -36,6 +39,9 @@ on:
       - "scripts/plugin-release.mjs"
       - "scripts/plugin-update.test.ps1"
       - "package.json"
+      - "package-lock.json"
+      - ".node-version"
+      - "scripts/check-toolchain.mjs"
       - ".github/workflows/plugin.yml"
   workflow_dispatch:
     inputs:
@@ -62,9 +68,11 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version-file: .node-version
           cache: npm
 
+      - run: npm install --global npm@11.12.1
+      - run: npm run toolchain:check
       - run: npm ci
       - run: npm run sync:test
       - run: npm run plugin:test

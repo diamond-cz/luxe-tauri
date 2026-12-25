@@ -9,7 +9,8 @@ import {
 } from "@fluentui/react-icons";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { hideMainWindow, quitApp, saveSettings } from "@/ipc/shell";
+import { saveSettings } from "@/ipc/shell";
+import { hideMainWindow, quitApp } from "@/services/appLifecycle";
 import { useSettingsStore } from "@/stores/settingsStore";
 import type { Settings } from "@/types/ipc";
 

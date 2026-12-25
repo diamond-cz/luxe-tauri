@@ -4,6 +4,16 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-25：P1 有限重构与 Node 24.15.0 基线
+
+- **亮点**：新增 `src/services/appLifecycle.ts`，将隐藏/退出/重启的原输入 epoch、flush 与退出屏障编排从 `src/ipc/shell.ts` 原样迁出；原生命令改为明确的 `*Command` 传输入口，实际 UI 调用方只读 service。`ImagePane/contracts.ts` 统一五个原有编辑/导航类型，删除组件间类型绕行，不新增 store、任务队列、缓存或编辑协议。架构测试覆盖静态重导出、IPC→service 禁止、无保护命令的调用方、合同唯一归属，以及两个存量大文件/协调函数的运行时 AST 预算；预算不受类型、注释和压缩行数影响，但不是职责正确性的证明。
+- **亮点**：`.node-version`、manifest/lock engines、四条工作流、当前 README/CONTRIBUTING/本地规则统一为 Node 24.15.0；保留 npm 11.12.1，升级 Node 类型到锁定的 24.19.5（仅另带 undici-types 变化）。新增 `toolchain:check` 检查脚本 Node、npm 启动器 Node 和 npm 版本；双源码审计使用 `workflow-tool/.node-version`，不改固定历史 L 的源/锁身份。npm/pnpm/Yarn 的取舍与后续迁移条件进入 `TOOLCHAIN.md` 及文档索引，没有进行未测的速度/内存收益宣称。
+- **痛点**：本机 PATH 的 Node 为 24.15.0，npm 启动器却绑定 24.14.1；相邻安装目录自带 npm CLI 还为 11.11.0，与全局 prefix 的 11.12.1 不同。仅检查两个 `--version` 不足，因此最终用 24.15.0 显式执行全局 npm 11.12.1 CLI 验证，未改全局安装或 PATH。工作区 `npm ci` 因占用的 esbuild/native 模块 EPERM 失败；未终止进程，用正确 CLI 的 `install --ignore-scripts` 恢复依赖（仍有旧占用文件清理警告），不是把它冒称为成功 ci。
+- **痛点/闭坑**：首轮全量 659 项中 658 过、1 失败，原因是 copy 边界测试逐字比较整个 ParamMapMode，误将纯类型迁出认作运行时变化。保留原 fixture，将该项改为完整 TypeScript 发射运行时代码比较，仍单独移除唯一既有 hover 差异；其他 hook/IPC/Rust 原文约束继续保留，类型归属由架构测试补守。新增实际 service+transport 的隐藏等待/IME/迟到 epoch/错误重试回归，原 quit/restart/operation 测试只换接线，不复制业务状态机。
+- **闭坑**：以后 UI 隐藏/退出/重启必须从 appLifecycle 进入，不从 IPC 兼容重导出 service；共享合同直接从 contracts 导入。存量 AST 预算只在明确审查后调整，真实提取后下调，不能常规刷新掩盖新增职责。当前 Node 配置升级不等于已修正用户系统的 npm 启动器；正常 `npm run toolchain:check` 在旧启动器下应明确失败。历史账本中的 Node22 验证记录不改写为 Node24。
+- **验证**：Node 24.15.0/npm 11.12.1 下完整 `npm test` 最终 **659/659 通过**；`npm run typecheck`、`npm run version:check`、`npm run toolchain:check` 通过（实际使用 `node <全局 npm-cli.js>` 入口）。P1 首次定向 56/56、修正后的 copy 定向 4/4 通过；Python/PyYAML 解析四份 workflow 通过；静态 TS import/re-export 图含类型的强连通分量检查无环。独立 TEMP 中正确工具链执行 `npm ci --ignore-scripts --no-audit --no-fund` 成功（247 包，锁文件逐字节未变，TEMP 已清理）；安装生命周期脚本有意未执行。`git diff --check` 通过；仅既有 LF/CRLF 提示。
+- **未验证**：未运行本地前端打包、Rust/Tauri 编译、CI 或桌面 UI/托盘/安装包验收；不把 Node 测试、静态预算或类型迁移称为完整 ChartMap/TablePane 拆分。固定源审计在新 Node 下需重新运行，旧结果不代替新环境验收；系统启动器与被占用的旧依赖文件仍由用户在适当时机统一/关闭后清理。
+
 ### 2026-12-25：T本地候选——卡片参数绑定的迟到结果不能重置当前投影局部字段
 **S残留P2/红证据**：正式独审执行MainT `applyBvBindings`旧handle读挂起→关闭panel→canonical peer在value前插other9→新line2投影已发布采用且合法value77→旧绑定回包又setEditableRows成line1→当前合法投影token接受88误改other。自有回归用真实hook/store/ImagePane、生产字段effect/绑定apply与实际替换helper复现ACK true/other88,value77；不是passive采用顺序问题，不以S335或用户视觉通过抵消。
 **最小闭环**：只MainT BV/MID与Mtwv三个局部loader加窄请求receipt，捕获实际filePath/正文/字段props、S已发布代次所绑定的commit函数identity及panel实例状态，render即更新来源对象、effect撤旧请求；自身递增序号只许最新请求采用。成功、catch与finally所有结果路径均核同origin/序号/mounted，旧闭包连新请求也不能启动；空当前capability不读源。关闭按钮仍隐藏panel，但同时撤销未完成请求的局部采用资格（不宣称中止底层IPC/回滚已应用绑定）；卸载/切源/undo/新投影也撤销，原已完成匹配绑定正常。不恢复remount/清图/旧盘handle，不扩全局async框架。

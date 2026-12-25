@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import ts from "typescript";
 const root = new URL("../../", import.meta.url);
 const read = path => readFileSync(new URL(path, root), "utf8").replaceAll("\r\n", "\n");
 const fixture = JSON.parse(read("tests/fixtures/document-copy-original.json"));
@@ -45,10 +46,15 @@ test("static regression: original suppressed cleanup failure lacks recovery, fix
   assert.ok(body.includes(".recovery = Some((failure.native_code, failure.recovery.clone()))"));
 });
 
-test("static original recovery helper and whole frontend hook/typed commands stay unchanged", () => {
+test("static original recovery helper and whole frontend hook/typed commands/runtime stay unchanged", () => {
   for (const path of ["src-tauri/src/safe_replace.rs", "src/hooks/useSourceDraft.ts", "src-tauri/src/commands/text_cmds.rs", "src/ipc/text.ts"]) assert.equal(read(path), fixture[path]);
   const page = "src/views/mtk/isp6s/ImagePane/ParamMapMode.tsx";
-  assert.equal(read(page).replace("            title={[err, actionMessage].filter(Boolean).join(\"\\n\") || undefined}\n", ""), fixture[page], "only full-message hover is added; no UI layout/text or retry state changes");
+  // Type contracts now live in contracts.ts; compare complete emitted runtime,
+  // not a rewritten golden or selected UI fragments. The architecture test guards type ownership.
+  const runtime = source => ts.transpileModule(source, { compilerOptions: {
+    target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.Preserve,
+  } }).outputText;
+  assert.equal(runtime(read(page).replace("            title={[err, actionMessage].filter(Boolean).join(\"\\n\") || undefined}\n", "")), runtime(fixture[page]), "only full-message hover is added; type-only extraction cannot change UI layout/text or retry runtime");
   assert.ok(body.indexOf("verify()?;") < body.indexOf("commit(&temporary"));
   assert.ok(body.includes("if error.kind() == std::io::ErrorKind::AlreadyExists"));
   assert.ok(body.includes('"copy committed; extra temporary hard link retained after cleanup failure"'));

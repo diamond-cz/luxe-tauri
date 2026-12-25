@@ -67,8 +67,7 @@ import {
 } from "./nsProbabilitySource";
 import { NS_PROB_KEY, NS_STS_CDF_KEY, NS_STS_BV_PROB_KEY, NS_STS_CDF_PROB_KEY } from "./nsProbabilitySource";
 import type { NsProbabilityEditor } from "./useNsProbabilityController";
-import type { ChartSourceJumpDetails } from "./chartSourceFields";
-export type { ChartSourceJumpDetails } from "./chartSourceFields";
+import type { ChartSourceJumpDetails } from "./contracts";
 import { useSourceInputBuffer } from "@/hooks/useSourceInputBuffer";
 import { runSourceNavigation } from "@/services/sourceTransitions";
 import {

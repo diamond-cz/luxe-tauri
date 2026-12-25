@@ -16,6 +16,7 @@
 | 配置 | [本地工作状态](config/LOCAL_STATE.md) | 状态文件位置、迁移和开发验证 |
 | 工程 | [方案 A 实施与验收](engineering/PLAN_A_PROGRESS.md) | 完整 A0–A6 清单、DocumentSession 首切片、验证与未完成边界 |
 | 工程 | [架构与渐进重构](engineering/ARCHITECTURE.md) | 业务模块边界、统一测试发现、已完成迁移与后续拆分范围 |
+| 工程 | [工具链与包管理器](engineering/TOOLCHAIN.md) | Node 24.15.0/npm 11.12.1 基线、Windows 启动器排查、npm/pnpm/Yarn 取舍 |
 | 接入 | [HiViewer 接入与参考](integrations/hiviewer/README.md) | LUXE 插件与外部宿主的归属、历史参考来源及版本限制 |
 | 工程 | [实现亮点与痛点账本](engineering/IMPLEMENTATION_LESSONS.md) | 可复用方案、实际根因、闭坑条件和验证记录 |
 | 工程 | [证据目录用途与清理](engineering/EVIDENCE_MAINTENANCE.md) | 截图/分析脚本的作用、清理范围、运行影响与历史材料恢复边界 |

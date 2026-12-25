@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { tsModuleRuntime } from "../helpers/ts-module-runtime.mjs";
-import { sourceTransitionRuntime, loadSourceModule } from "../helpers/source-transition-runtime.mjs";
+import { sourceTransitionRuntime, loadSourceModule, loadAppLifecycle } from "../helpers/source-transition-runtime.mjs";
 const turn = () => new Promise(resolve => setImmediate(resolve));
 const gate = () => { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; };
 
@@ -49,10 +49,7 @@ function hostEntry(runtime, kind, options = {}) {
   const commands = [];
   const prepare = options.settings ?? (async () => {});
   const commit = async command => { commands.push(command); await options.commit?.(); };
-  const shell = loadSourceModule("../../src/ipc/shell.ts", {
-    "@/ipc/client": { call: commit }, "./stateIo": { flushStateNow: prepare },
-    "@/services/sourceTransitions": runtime.transitions, "@/features/source/inputBuffers": runtime.input,
-  });
+  const lifecycle = loadAppLifecycle(runtime, { call: commit, flushStateNow: prepare });
   const store = loadSourceModule("../../src/stores/updateStore.ts", {
     "@/services/updateCheck": { CURRENT_VERSION: "fixture", GITHUB_RELEASES_URL: "https://example.invalid" },
   }).useUpdateStore;
@@ -61,7 +58,7 @@ function hostEntry(runtime, kind, options = {}) {
     "@/stores/updateStore": { useUpdateStore: store }, "@/services/sourceTransitions": runtime.transitions,
     "@/ipc/stateIo": { flushStateNow: prepare },
   });
-  return { commands, store, start: () => kind === "quit" ? shell.quitApp() : kind === "restart" ? shell.restartApp() : update.installAvailableUpdate() };
+  return { commands, store, start: () => kind === "quit" ? lifecycle.quitApp() : kind === "restart" ? lifecycle.restartApp() : update.installAvailableUpdate() };
 }
 
 test("Save As entire prepare/copy/lease-cleanup drains before quit/restart/install for clean and dirty source", { timeout: 10000 }, async () => {

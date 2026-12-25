@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { SourceEditorBinding } from "./ImagePane";
+import type { SourceEditorBinding } from "./contracts";
 import type { NsProbabilityCurveSource, NsProbabilityCurveCellTarget } from "./nsProbabilitySource";
 import { getNsProbabilityTargetField, previewNsProbabilitySourceTarget, updateNsProbabilitySourceField, nsProbabilityPatch } from "./nsProbabilitySource";
 import { isSourceNumberText } from "./chartSourceFields";

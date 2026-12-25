@@ -9,7 +9,7 @@ import { parseCppFile, type CardSourceSpec } from "@/ipc/cppParser";
 import { loadImageTomlFieldsBatchShared, type ImageEntry } from "@/ipc/imageScan";
 import { useIsp6sVisualStore } from "@/stores/isp6sVisualStore";
 import type { FieldEntry, ParseResult, StructNode } from "@/types/cpp_parser";
-import type { ChartSourceJumpDetails } from "./ChartMapMode";
+import type { ChartSourceJumpDetails } from "./contracts";
 import { calculateLceTarget, type LceTargetCalculation } from "./toneLceTarget";
 import { ToneLceCharts } from "./ToneLceCharts";
 import { ToneLceChartHeader } from "./ToneLceChartHeader";

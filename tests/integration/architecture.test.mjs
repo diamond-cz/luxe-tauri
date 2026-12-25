@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import ts from "typescript";
+import { moduleReferences, runtimeBudget } from "../helpers/architecture-boundaries.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 function files(relative, extension) {
@@ -18,14 +19,76 @@ function imports(file) {
   return source.statements.filter(ts.isImportDeclaration);
 }
 
-test("services, stores, IPC and common components never import page implementations or page types", () => {
-  for (const folder of ["src/services", "src/stores", "src/ipc", "src/components/common", "src/features"]) {
+test("services, stores, IPC and shared components never import or re-export page implementations or types", () => {
+  for (const folder of ["src/services", "src/stores", "src/ipc", "src/components", "src/features"]) {
     for (const file of [...files(folder, ".ts"), ...files(folder, ".tsx")]) {
-      for (const declaration of imports(file)) {
-        const id = declaration.moduleSpecifier.text;
+      for (const { id } of moduleReferences(file, readFileSync(path.join(root, file), "utf8"))) {
         const resolved = id.startsWith("@/") ? `src/${id.slice(2)}` : id.startsWith(".") ? path.posix.normalize(path.posix.join(path.posix.dirname(file), id)) : id;
         assert.ok(!resolved.startsWith("src/views/"), `${file} depends on page ${id}`);
       }
+    }
+  }
+});
+
+test("IPC never imports or re-exports service orchestration", () => {
+  for (const file of files("src/ipc", ".ts")) {
+    for (const { id } of moduleReferences(file, readFileSync(path.join(root, file), "utf8"))) {
+      const resolved = id.startsWith("@/") ? `src/${id.slice(2)}` : path.posix.normalize(path.posix.join(path.posix.dirname(file), id));
+      assert.ok(!resolved.startsWith("src/services/"), `${file} depends on service ${id}`);
+    }
+  }
+});
+
+test("native lifecycle commands have one guarded application caller, never UI or re-export shortcuts", () => {
+  const commands = ["hideMainWindowCommand", "quitAppCommand", "restartAppCommand"];
+  for (const file of [...files("src", ".ts"), ...files("src", ".tsx")]) {
+    const source = ts.createSourceFile(file, readFileSync(path.join(root, file), "utf8"), ts.ScriptTarget.Latest, true);
+    for (const node of source.statements) {
+      if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+        const id = node.moduleSpecifier?.text;
+        const resolved = id?.startsWith("@/") ? `src/${id.slice(2)}` : id?.startsWith(".") ? path.posix.normalize(path.posix.join(path.posix.dirname(file), id)) : id;
+        if (resolved !== "src/ipc/shell") continue;
+        const named = ts.isImportDeclaration(node) ? node.importClause?.namedBindings : node.exportClause;
+        // Namespace imports / export * could bypass the named-command check.
+        assert.ok(named && (ts.isNamedImports(named) || ts.isNamedExports(named)), `${file}: shell imports must be explicit`);
+        if (named.elements.some(item => commands.includes((item.propertyName ?? item.name).text))) {
+          assert.equal(file, "src/services/appLifecycle.ts", `${file}: use the guarded lifecycle service`);
+          assert.ok(ts.isImportDeclaration(node), "do not re-export unguarded lifecycle commands");
+        }
+      }
+    }
+  }
+});
+
+test("shared ImagePane contracts have no runtime dependencies or component-owned definitions", () => {
+  const folder = "src/views/mtk/isp6s/ImagePane";
+  const contracts = readFileSync(path.join(root, folder, "contracts.ts"), "utf8");
+  assert.equal(ts.transpileModule(contracts, { compilerOptions: { module: ts.ModuleKind.ESNext } }).outputText.trim(), "export {};");
+  const names = new Set(["SourceEditorBinding", "PreviewMode", "ChartSourceJumpDetails", "SourceOverride", "ChartPreviewTarget"]);
+  for (const file of [...files("src/views", ".ts"), ...files("src/views", ".tsx")]) {
+    if (file === `${folder}/contracts.ts`) continue;
+    const source = ts.createSourceFile(file, readFileSync(path.join(root, file), "utf8"), ts.ScriptTarget.Latest, true);
+    for (const node of source.statements) {
+      if ((ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node)) && names.has(node.name.text)) {
+        assert.fail(`${file}: ${node.name.text} belongs to ImagePane/contracts.ts`);
+      }
+      if (!ts.isImportDeclaration(node) || !node.importClause?.namedBindings || !ts.isNamedImports(node.importClause.namedBindings)) continue;
+      if (node.importClause.namedBindings.elements.some(item => names.has((item.propertyName ?? item.name).text))) {
+        const id = node.moduleSpecifier.text;
+        const resolved = id.startsWith("@/") ? `src/${id.slice(2)}` : path.posix.normalize(path.posix.join(path.posix.dirname(file), id));
+        assert.equal(resolved, `${folder}/contracts`, `${file}: import contracts directly, not from a view or renderer`);
+      }
+    }
+  }
+});
+
+test("legacy ChartMapMode and ImageTab implementations cannot grow without an explicit boundary review", () => {
+  const budgets = JSON.parse(readFileSync(path.join(root, "tests/fixtures/legacy-view-budgets.json"), "utf8"));
+  for (const [file, cap] of Object.entries(budgets)) {
+    const actual = runtimeBudget(readFileSync(path.join(root, file), "utf8"));
+    assert.ok(actual.nodes <= cap.nodes, `${file}: ${actual.nodes} runtime AST nodes exceed ${cap.nodes}; extract a cohesive module, not a larger budget`);
+    for (const [name, nodes] of Object.entries(cap.functions)) {
+      assert.ok(actual.functions[name] <= nodes, `${file}#${name}: implementation grew beyond ${nodes} nodes`);
     }
   }
 });

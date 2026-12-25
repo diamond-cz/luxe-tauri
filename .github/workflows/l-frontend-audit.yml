@@ -51,12 +51,19 @@ jobs:
           path: source
           persist-credentials: false
 
-      - name: Use existing reviewed Node version
+      - name: Use the current workflow Node version
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version-file: workflow-tool/.node-version
           cache: npm
           cache-dependency-path: source/package-lock.json
+
+      - name: Pin npm
+        run: npm install --global npm@11.12.1
+
+      - name: Verify workflow Node.js and npm
+        working-directory: workflow-tool
+        run: npm run toolchain:check
 
       - name: Guard W versus exact L and snapshot every tracked source byte
         run: |

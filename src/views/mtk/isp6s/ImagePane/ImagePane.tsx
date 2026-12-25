@@ -10,32 +10,15 @@ import { useIsp6sVisualStore } from "@/stores/isp6sVisualStore";
 import { useSourceDraft } from "@/hooks/useSourceDraft";
 import { runSourceNavigation } from "@/services/sourceTransitions";
 import { WorkspaceHideButton } from "@/views/mtk/isp6s/WorkspaceColumns";
-import { ChartMapMode, type ChartSourceJumpDetails } from "./ChartMapMode";
+import { ChartMapMode } from "./ChartMapMode";
 import { ToneChartMapMode } from "./ToneChartMapMode";
-import { ParamMapMode, type ChartPreviewTarget, type SourceOverride } from "./ParamMapMode";
+import { ParamMapMode } from "./ParamMapMode";
+import type { PreviewMode, SourceEditorBinding, ChartSourceJumpDetails, ChartPreviewTarget, SourceOverride } from "./contracts";
 import {
   ChartMultiple24Regular,
   Code24Regular,
   CodeBlock24Regular,
 } from "@fluentui/react-icons";
-
-export type PreviewMode = "para_check" | "param_map" | "chart_map";
-
-import type { SourcePatchTransaction } from "@/features/source/sourcePatches";
-export interface SourceEditorBinding {
-  sessionId: number;
-  revision: number;
-  onPatch: (transaction: SourcePatchTransaction) => boolean;
-  filePath: string;
-  importRevision: number;
-  resolveFilePath: string | null;
-  text: string;
-  savedText: string;
-  getText: () => string;
-  onTextChange: (text: string) => boolean;
-  onSave: () => Promise<void>;
-  onSourceJump: (label: string, spec: CardSourceSpec, details?: ChartSourceJumpDetails) => void;
-}
 
 interface Props {
   mode:        PreviewMode | "image" | "image_split";

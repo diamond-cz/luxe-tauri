@@ -4,8 +4,9 @@
 
 ## 环境与依赖
 
-- 当前 CI 目标：Windows x64；Node.js 22、npm 11.12.1、Rust 1.95.0。
-- 使用 `npm ci`，实际 JS/Rust 依赖版本以 `package-lock.json`、`src-tauri/Cargo.lock` 为准，不以范围推断安装版本。
+- 当前 CI 目标：Windows x64；Node.js 24.15.0、npm 11.12.1、Rust 1.95.0。
+- Node 版本以 `.node-version` 为准；`package.json` 的 engines 与 packageManager 同步约束 Node/npm。先运行 `npm run toolchain:check`，再用 `npm ci`；实际 JS/Rust 依赖版本以 `package-lock.json`、`src-tauri/Cargo.lock` 为准，不以范围推断安装版本。
+- 本阶段保留 npm，不混用 pnpm/Yarn 锁文件。工具链升级、Windows 多 Node 启动器排查和包管理器取舍见 [工具链与包管理器](docs/engineering/TOOLCHAIN.md)。
 - React 18、Fluent UI 9、Zustand 5、Tauri 2 是现有基础；不要仅为目录整理引入第二套 UI、状态或测试框架。
 - 本地性能约束：不要运行 `cargo build/check/test`、`npm run rust:test`、`npm run tauri:dev` 或 `npm run tauri:build/msi/debug`。前端打包、Rust 编译和测试、原生插件及安装包交给 GitHub Actions。
 
@@ -16,6 +17,7 @@
 3. 本地运行：
 
    ```powershell
+   npm run toolchain:check
    npm run typecheck
    npm test
    npm run version:check
@@ -31,7 +33,8 @@
 ## 不可破坏的契约
 
 - React 使用 Fluent 语义令牌；共享状态复用既有 Zustand store，不为迁移创建平行状态。
-- IPC 经过 `src/ipc/` 类型化封装；新命令同时核对 Rust 实现、`src-tauri/src/lib.rs`、双端类型及 capabilities。
+- IPC 经过 `src/ipc/` 类型化封装；新命令同时核对 Rust 实现、`src-tauri/src/lib.rs`、双端类型及 capabilities。退出、重启和隐藏的 UI 入口统一调用 `src/services/appLifecycle.ts`，不得直接调用无保护的原生命令。
+- 既有 `ChartMapMode`/`TablePane` 热点受运行时 AST 预算约束；新增业务先建立窄模块边界，不通过压缩代码、提高预算或新增全局 store 绕过。共享编辑合同只从 `ImagePane/contracts.ts` 导入。
 - 持久化复用 `src/ipc/stateIo.ts` 的队列与 flush 入口；字段变化核对 Rust schema、默认值、旧 TOML 兼容和测试。
 - 语言固定为 `zh_CN`、`zh_TW`、`en_US`、`ja_JP`、`tr_TR`，不改变既有顺序及迁移语义。
 - 图片、Canvas、Blob URL、缓存、观察器和后台任务改动前先读 [内存维护约定](docs/performance/MEMORY_RECOVERY.md)。缓存有预算和清理入口，异步结果隔离过期请求，监听器随卸载释放，跨页面清理用 `trimMemory(true)`。

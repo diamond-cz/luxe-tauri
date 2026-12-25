@@ -59,7 +59,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version-file: .node-version
           cache: npm
 
       - name: Set up Rust
@@ -117,6 +117,12 @@ jobs:
             throw "Release lookup failed with HTTP $($response.StatusCode)"
           }
           Write-Host "Release state checked (HTTP $($response.StatusCode))."
+
+      - name: Pin npm
+        run: npm install --global npm@11.12.1
+
+      - name: Verify Node.js and npm
+        run: npm run toolchain:check
 
       - name: Install dependencies
         run: npm ci

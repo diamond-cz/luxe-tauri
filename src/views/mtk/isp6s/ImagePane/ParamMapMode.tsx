@@ -14,9 +14,9 @@ import {
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 
 import { HoverTooltip } from "@/components/common/HoverTooltip";
-import type { ChartSourceJumpDetails } from "./ChartMapMode";
+import type { SourceOverride, ChartPreviewTarget } from "./contracts";
 import { cppResolveCardSource } from "@/ipc/cppParser";
-import type { CardSourceSpec, Isp6sSchemaRoot } from "@/ipc/cppParser";
+import type { Isp6sSchemaRoot } from "@/ipc/cppParser";
 import type { FieldEntry, StructNode } from "@/types/cpp_parser";
 import {
   SourceCodeView,
@@ -47,16 +47,6 @@ interface Props {
   sourceFields?: FieldEntry[];
   sourceTree?: StructNode;
   scrollSession?: WorkspaceSession;
-}
-
-export interface SourceOverride {
-  label: string;
-  spec: CardSourceSpec;
-  details?: ChartSourceJumpDetails;
-}
-
-export interface ChartPreviewTarget {
-  label: string;
 }
 
 const MAIN_T_SOURCE_RANGE_GROUPS: SourceRangeGroup[] = [

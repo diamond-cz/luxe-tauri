@@ -35,7 +35,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version-file: .node-version
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -48,6 +48,8 @@ jobs:
           workspaces: src-tauri -> target
           shared-key: windows-x64
           save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+      - run: npm install --global npm@11.12.1
+      - run: npm run toolchain:check
       - run: npm ci
       - run: npm run version:check
       # Discover scripts, colocated feature tests and integration tests together.
