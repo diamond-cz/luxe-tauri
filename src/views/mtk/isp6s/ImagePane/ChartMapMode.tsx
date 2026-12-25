@@ -1,4 +1,4 @@
-import { bindPublishedProjectionWrite, captureSourceProjection, type PublishedSourceProjection, type ProjectionWriteState } from "./sourceProjection";
+import { beginBindingRequest, bindingRequestCurrent, cancelBindingRequest, bindPublishedProjectionWrite, captureSourceProjection, type PublishedSourceProjection, type ProjectionWriteState } from "./sourceProjection";
 import {
   NsProbabilityCard,
   NsProbabilityCurveChart,
@@ -4084,6 +4084,22 @@ function MainTargetThresholdCard({
   const bvSectionRef = useRef<HTMLElement | null>(null);
   const midSectionRef = useRef<HTMLElement | null>(null);
   const sourceDraftTextRef = useRef(sourceDraftText ?? "");
+  const bindingOrigin = useMemo(() => ({ filePath, sourceDraftText, onSourceDraftTextChange, rows, midCurve, b2dCurve, b2dCorrCurve, bindingPanel }),
+    [filePath, sourceDraftText, onSourceDraftTextChange, rows, midCurve, b2dCurve, b2dCorrCurve, bindingPanel]);
+  const bindingRequestState = useRef({ origin: bindingOrigin, sequence: 0, mounted: true });
+  bindingRequestState.current.origin = bindingOrigin;
+  useEffect(() => {
+    bindingRequestState.current.mounted = true;
+    return () => { bindingRequestState.current.mounted = false; cancelBindingRequest(bindingRequestState.current); };
+  }, []);
+  useEffect(() => {
+    cancelBindingRequest(bindingRequestState.current);
+    setBindingLoading(false); setBindingMessage(null);
+  }, [bindingOrigin]);
+  const closeBindingPanel = () => {
+    cancelBindingRequest(bindingRequestState.current);
+    setBindingLoading(false); setBindingPanel(null);
+  };
   const bv = editableRows.find((row) => row.label === "BV");
   const base = editableRows.find((row) => row.label === "Base");
   const exp = editableRows.find((row) => row.label === "Exp");
@@ -4238,6 +4254,9 @@ function MainTargetThresholdCard({
   ];
 
   const applyBvBindings = async (entries: BindingEntry[]) => {
+    if (!filePath) return;
+    const request = beginBindingRequest(bindingRequestState.current, bindingOrigin);
+    if (!request) return;
     setBindingLoading(true);
     setBindingMessage(null);
     try {
@@ -4251,17 +4270,21 @@ function MainTargetThresholdCard({
         { label: "Base", path: nextPaths.Base },
         { label: "Exp", path: nextPaths.Exp },
       ]);
+      if (!bindingRequestCurrent(bindingRequestState.current, request)) return;
       setBvBindingPaths(nextPaths);
       setEditableRows(nextRows);
       setBindingMessage("已应用 bv 控制绑定");
     } catch (err) {
-      setBindingMessage(err instanceof Error ? err.message : String(err));
+      if (bindingRequestCurrent(bindingRequestState.current, request)) setBindingMessage(err instanceof Error ? err.message : String(err));
     } finally {
-      setBindingLoading(false);
+      if (bindingRequestCurrent(bindingRequestState.current, request)) setBindingLoading(false);
     }
   };
 
   const applyMidBindings = async (entries: BindingEntry[]) => {
+    if (!filePath) return;
+    const request = beginBindingRequest(bindingRequestState.current, bindingOrigin);
+    if (!request) return;
     setBindingLoading(true);
     setBindingMessage(null);
     try {
@@ -4297,15 +4320,16 @@ function MainTargetThresholdCard({
           y2: nextPaths.corrY2,
         }),
       ]);
+      if (!bindingRequestCurrent(bindingRequestState.current, request)) return;
       setMidBindingPaths(nextPaths);
       setEditableMidCurve(nextMidCurve);
       setEditableB2dCurve(nextB2dCurve);
       setEditableB2dCorrCurve(nextB2dCorrCurve);
       setBindingMessage("已应用 mid 控制绑定");
     } catch (err) {
-      setBindingMessage(err instanceof Error ? err.message : String(err));
+      if (bindingRequestCurrent(bindingRequestState.current, request)) setBindingMessage(err instanceof Error ? err.message : String(err));
     } finally {
-      setBindingLoading(false);
+      if (bindingRequestCurrent(bindingRequestState.current, request)) setBindingLoading(false);
     }
   };
 
@@ -4618,7 +4642,7 @@ function MainTargetThresholdCard({
           entries={bindingPanel === "bv" ? bvBindingEntries : midBindingEntries}
           loading={bindingLoading}
           message={bindingMessage}
-          onClose={() => setBindingPanel(null)}
+          onClose={closeBindingPanel}
           onApply={bindingPanel === "bv" ? applyBvBindings : applyMidBindings}
           onReset={bindingPanel === "bv" ? resetBvBindings : resetMidBindings}
           onSourceJump={onSourceJump
@@ -4669,6 +4693,22 @@ function MtwvCard({
   const [bindingMessage, setBindingMessage] = useState<string | null>(null);
   const cardRef = useRef<HTMLElement | null>(null);
   const sourceDraftTextRef = useRef(sourceDraftText ?? "");
+  const bindingOrigin = useMemo(() => ({ filePath, sourceDraftText, onSourceDraftTextChange, source, bindingOpen }),
+    [filePath, sourceDraftText, onSourceDraftTextChange, source, bindingOpen]);
+  const bindingRequestState = useRef({ origin: bindingOrigin, sequence: 0, mounted: true });
+  bindingRequestState.current.origin = bindingOrigin;
+  useEffect(() => {
+    bindingRequestState.current.mounted = true;
+    return () => { bindingRequestState.current.mounted = false; cancelBindingRequest(bindingRequestState.current); };
+  }, []);
+  useEffect(() => {
+    cancelBindingRequest(bindingRequestState.current);
+    setBindingLoading(false); setBindingMessage(null);
+  }, [bindingOrigin]);
+  const closeBindings = () => {
+    cancelBindingRequest(bindingRequestState.current);
+    setBindingLoading(false); setBindingOpen(false);
+  };
   const maxColumns = Math.max(1, ...editableSource.rows.map((row) => row.values.length));
   const mtwvMatrix = useMemo(
     () => buildMtwvMatrix(editableSource.rows, maxColumns),
@@ -4712,18 +4752,22 @@ function MtwvCard({
   }];
 
   const applyBindings = async (entries: BindingEntry[]) => {
+    if (!filePath) return;
+    const request = beginBindingRequest(bindingRequestState.current, bindingOrigin);
+    if (!request) return;
     setBindingLoading(true);
     setBindingMessage(null);
     try {
       const nextPath = entries.find((entry) => entry.id === "weightTable")?.path.trim() || MTWV_WEIGHT_TABLE_PATH;
       const nextSource = await loadMtwvWeightTable(filePath, nextPath);
+      if (!bindingRequestCurrent(bindingRequestState.current, request)) return;
       setBindingPath(nextPath);
       setEditableSource(nextSource);
       setBindingMessage("Applied Weight table binding");
     } catch (err) {
-      setBindingMessage(err instanceof Error ? err.message : String(err));
+      if (bindingRequestCurrent(bindingRequestState.current, request)) setBindingMessage(err instanceof Error ? err.message : String(err));
     } finally {
-      setBindingLoading(false);
+      if (bindingRequestCurrent(bindingRequestState.current, request)) setBindingLoading(false);
     }
   };
 
@@ -4875,7 +4919,7 @@ function MtwvCard({
           entries={bindingEntries}
           loading={bindingLoading}
           message={bindingMessage}
-          onClose={() => setBindingOpen(false)}
+          onClose={closeBindings}
           onApply={applyBindings}
           onReset={resetBindings}
           onSourceJump={onSourceJump

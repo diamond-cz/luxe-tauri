@@ -41,3 +41,21 @@ export function bindPublishedProjectionWrite(published: PublishedSourceProjectio
     return commit?.(text) === true;
   };
 }
+
+// Only the card-local binding loaders use this receipt. Their result may
+// replace field positions, so a latest top-level write token cannot authorize
+// a result started against a different local source/publication generation.
+export interface BindingRequestState {
+  origin: object;
+  sequence: number;
+  mounted: boolean;
+}
+export interface BindingRequestReceipt { origin: object; sequence: number }
+export function beginBindingRequest(state: BindingRequestState, origin: object): BindingRequestReceipt | null {
+  if (!state.mounted || state.origin !== origin) return null;
+  return { origin, sequence: ++state.sequence };
+}
+export function bindingRequestCurrent(state: BindingRequestState, receipt: BindingRequestReceipt): boolean {
+  return state.mounted && state.origin === receipt.origin && state.sequence === receipt.sequence;
+}
+export function cancelBindingRequest(state: BindingRequestState): void { state.sequence++; }

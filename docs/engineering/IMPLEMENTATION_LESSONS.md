@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-25：T本地候选——卡片参数绑定的迟到结果不能重置当前投影局部字段
+**S残留P2/红证据**：正式独审执行MainT `applyBvBindings`旧handle读挂起→关闭panel→canonical peer在value前插other9→新line2投影已发布采用且合法value77→旧绑定回包又setEditableRows成line1→当前合法投影token接受88误改other。自有回归用真实hook/store/ImagePane、生产字段effect/绑定apply与实际替换helper复现ACK true/other88,value77；不是passive采用顺序问题，不以S335或用户视觉通过抵消。
+**最小闭环**：只MainT BV/MID与Mtwv三个局部loader加窄请求receipt，捕获实际filePath/正文/字段props、S已发布代次所绑定的commit函数identity及panel实例状态，render即更新来源对象、effect撤旧请求；自身递增序号只许最新请求采用。成功、catch与finally所有结果路径均核同origin/序号/mounted，旧闭包连新请求也不能启动；空当前capability不读源。关闭按钮仍隐藏panel，但同时撤销未完成请求的局部采用资格（不宣称中止底层IPC/回滚已应用绑定）；卸载/切源/undo/新投影也撤销，原已完成匹配绑定正常。不恢复remount/清图/旧盘handle，不扩全局async框架。
+**验证**：精确坏例修后旧回包不再把line2退成line1，之后合法88仅改value、other9保持，chart仍1mount/0unmount。新增三实际loader受控Promise矩阵核当前成功、同源两请求逆序、BV/MID共享最新序号、旧source/projection/字段/undo/handle、关闭重开、错误/finally不污染新loading/message、当前失败后恢复、卸载零setter及旧apply closure/无handle零读；真实局部state/effect/callback从生产AST执行，不复制正确算法。原19相关335保留，加新20文件集中388/388、tsc/version/diff过；真实DOM/Canvas/原生dev未验，不停重启用户进程，不本地Cargo/frontend/Tauri build。
+**交付**：普通中文新T parentS本地冻结，四W2 WIP raw hash原样不stage，W非执行工具历史准保不重排。先T定向复审再准确push/CI，owner合main及本次既有plugin自动发布已准但不跳安全门禁，不改plugin YAML/manual补发布或主app发版；包额度未用、后续literal应用源显式更新，M3/物理alias/hardlink门禁保持。
+
 ### 2026-12-25：S本地候选——图表写资格必须等实际字段投影发布，不是只有parse handle就绪
 **P2/修前红**：正式R独审发现`ImagePane`在hook tempReady后恢复当前onTextChange，但AE字段loader尚在途、保留MainT旧line/ordinal；同canonical peer在旧value前插`int other = 9;`后，旧value写77可true ACK并误改other。自有回归执行真实hook/store/完整ImagePane与ChartMap effect、实际MainT callback/替换helper，AE和完整Tone父组件均准确重现`other9/value1→other77/value1`；R319和用户视觉通过不能抵消此反例，不把Tone另报第二个新增缺陷。
 **最小修**：窄`sourceProjection.ts`只描述session/revision/text/readPath/作用域/context及发布对象代次；AE所有11条通用文本替换路由、Tone commit统一捕获实际发布凭据，loader开始/失败撤销、成功与真实字段/result同时记录。当前handle/源正文/修订/作用域不匹配、旧对象代次或组件卸载都false ACK；回调固定旧凭据/旧commit，不借最新ref升级旧动作。AE再等发布render的passive采用边界才授可写，防保留卡的本地editable rows尚未采用新props时借新资格；Tone结果与字段在同组件发布。补Face/HS/Tone no-op路径也验资格，不因“值相同”绕过。NS既有origin、Para snapshot与六共享核心原样，R的同文档1mount/0unmount不回退。

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { tsModuleRuntime } from "../helpers/ts-module-runtime.mjs";
 import { loadUiCallback, loadUiDeclarations } from "../helpers/load-ui-declarations.mjs";
+import { chartBindingRuntime } from "../helpers/chart-binding-runtime.mjs";
 
 // Same scoped hook/JSX scheduling seam as the existing source-control fixtures.
 // Real production store, hook, ImagePane JSX, patch/history and input buffer run;
@@ -453,4 +454,31 @@ test("all actual generic AE card routes use the guarded published callback rathe
   const visit = n => { if (ts.isJsxAttribute(n) && n.name.getText(ast) === "onSourceDraftTextChange") {
     assert.equal(n.initializer.expression.getText(ast), "onSourceDraftTextChange"); routes++;
   } ts.forEachChild(n, visit); }; visit(owner); assert.equal(routes, 11);
+});
+
+test("late real Base binding read cannot reintroduce old line1 fields after a canonical peer's line2 projection and valid value77 edit", async t => {
+  const s = scenario(); t.after(() => s.dispose()); const pane = s.reader(), peer = s.reader("AE-alias.cpp"); s.flush(); await s.settle();
+  const top = aeProjectionHarness(s, pane); let stop = top.effect(); await tick();
+  const card = chartBindingRuntime("bv"); t.after(() => card.unmount());
+  const props = () => ({ rows: top.rows, sourceDraftText: pane.chart.props.sourceDraftText,
+    onSourceDraftTextChange: top.guarded(), filePath: pane.chart.props.filePath, midCurve: null, b2dCurve: null, b2dCorrCurve: null });
+  card.render(props()); card.output.open(); card.render(); const oldApply = card.output.apply;
+  const oldBinding = oldApply([{ id: "Base", path: top.oldRow.path }]); assert.equal(card.pending.length, 1);
+  card.output.close(); card.render();
+  const inserted = "int other = 9;\nint value = 1;";
+  peer.bindings.at(-1).onTextChange(inserted); s.flush(); card.render(props()); stop(); top.effect();
+  s.runTimers(); await s.resolveParses("new-fields"); stop = top.effect(); await tick();
+  top.pending[0].resolve([{ ...top.oldRow, fields: [{ ...top.oldRow.fields[0], line: 2 }] }]); await tick();
+  card.render(props()); assert.equal(card.output.update("Base", 0, "77"), true); s.flush();
+  card.render(props()); stop(); top.effect(); s.runTimers(); await s.resolveParses("after77"); stop = top.effect(); await tick();
+  top.pending[1].resolve([{ ...top.oldRow, values: ["77"], fields: [{ ...top.oldRow.fields[0], line: 2, value: "77" }] }]); await tick();
+  card.render(props()); assert.equal(card.output.rows[0].fields[0].line, 2);
+  card.pending[0].resolve([top.oldRow]); await oldBinding; card.render(props());
+  const before = pane.bindings.at(-1).text, localLine = card.output.rows[0].fields[0].line;
+  const ack = card.output.update("Base", 0, "88"); s.flush();
+  t.diagnostic(JSON.stringify({ mode: "late-child-binding", before, localLineAfterOldResult: localLine, ack,
+    actual: pane.bindings.at(-1).text, intended: "int other = 9;\nint value = 88;", mounts: pane.mounts, unmounts: pane.unmounts }));
+  assert.equal(localLine, 2, "a late binding response cannot overwrite newly adopted fields");
+  assert.equal(ack, true); assert.equal(pane.bindings.at(-1).text, "int other = 9;\nint value = 88;");
+  assert.equal(pane.mounts, 1); assert.equal(pane.unmounts, 0); stop();
 });
