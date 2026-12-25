@@ -1,0 +1,103 @@
+{
+  "schema": 1,
+  "purpose": "Finite exact-L target exclusion contract, not arbitrary plugin trust",
+  "versions": {
+    "vite": "6.4.3",
+    "rollup": "4.59.0",
+    "@vitejs/plugin-react": "5.2.0",
+    "esbuild": "0.25.12",
+    "postcss": "8.5.20",
+    "tailwindcss": "3.4.19",
+    "autoprefixer": "10.4.23",
+    "@tauri-apps/cli": "2.12.3"
+  },
+  "sources": [
+    {
+      "path": "node_modules/vite/dist/node/chunks/dep-Dm0c1Wj2.js",
+      "lfSha256": "88f9adf5652dc907fa20c9bf936a91fbe1c1328ca3624c39c649692eccb301e6",
+      "hookSource": true
+    },
+    {
+      "path": "node_modules/vite/dist/node/constants.js",
+      "lfSha256": "58c1d17e5f8118fe278a620a1ca11bc2554d3c7fb899ac9d13ffeb5a15279e17",
+      "hookSource": false
+    },
+    {
+      "path": "node_modules/rollup/dist/es/shared/node-entry.js",
+      "lfSha256": "64dca0e6a401b129d2a55bf6a6759f4671b50b8cd30782e3ab73104ffe4f3c3e",
+      "hookSource": true
+    },
+    {
+      "path": "node_modules/rollup/dist/rollup.d.ts",
+      "lfSha256": "ee70b8037ecdf0de6c04f35277f253663a536d7e38f1539d270e4e916d225a3f",
+      "hookSource": false
+    },
+    {
+      "path": "node_modules/@vitejs/plugin-react/dist/index.js",
+      "lfSha256": "cc933d62eb636fe7920b57eded02a38e8400ed64ecbd9a99e005661bf256d892",
+      "hookSource": true
+    },
+    {
+      "path": "node_modules/esbuild/lib/main.js",
+      "lfSha256": "0d1241812c443111d39475dfc66836003e9ef8b87e54d990dd67df29d20010e1",
+      "hookSource": false
+    },
+    {
+      "path": "vite.config.ts",
+      "lfSha256": "e337d97783f12a52687124bb753bef38959eb66db4c3996921c3f297aa36e956",
+      "hookSource": false
+    },
+    {
+      "path": "postcss.config.js",
+      "lfSha256": "e32657baf631d7c5f4dc67b4b2ee0ec8e7d5b3c41860e09cddce7c0377cd80bc",
+      "hookSource": false
+    },
+    {
+      "path": "tailwind.config.ts",
+      "lfSha256": "e41ceaaf08fc8d7499323cf0d79a075bdcc4710fc592880c2c804d69519fb187",
+      "hookSource": false
+    },
+    {
+      "path": "index.html",
+      "lfSha256": "687e060be9dfeab9bb2b983db79ed6528e7e5d56411585fc48604953ae0e9752",
+      "hookSource": false
+    },
+    {
+      "path": "column-settings.html",
+      "lfSha256": "25574b134899f84c267402308b8e6ea636ab8651d88151ddac2355561a6127f3",
+      "hookSource": false
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "generation-inclusion",
+      "source": "rollup node-entry.js:17001-17006,17284-17291,19130-19175",
+      "condition": "Only GENERATE phase false excludes target AST/namespace/import-not-treeshaken/export-shim; null is never false"
+    },
+    {
+      "id": "namespace-facade",
+      "source": "rollup node-entry.js:18277-18294,18448-18469,19281-19293",
+      "condition": "No target namespace import, dynamic importer, implicit/entry/facade, synthetic exports or retained rendered exports/bindings"
+    },
+    {
+      "id": "react-production",
+      "source": "plugin-react index.js:87-93,148-155,293-299,332-340",
+      "condition": "Original react() defaults exclude node_modules; production no refresh; all runtime hook function text anchored to exact hashed sources"
+    },
+    {
+      "id": "target-esm",
+      "source": "vite chunk:9169-9220,4346-4368,constants.js:38-45",
+      "condition": "Exact physical .module.js or other exact archive .js code unchanged except stripped sourceMappingURL; reject target proxies/unknown queries/transform changes"
+    },
+    {
+      "id": "post-render",
+      "source": "rollup:20350-20426; vite:9236-9271,10436-10445,45625-45898,46112-46138",
+      "condition": "Pinned built-in post render hooks consume rendered chunks/fixed helpers, not target source; no custom output options, plugin factories or external/treeshake override"
+    },
+    {
+      "id": "output-channels",
+      "source": "L HTML/CSS/PostCSS/Tailwind inputs and vite emit paths",
+      "condition": "Only original two HTML inputs, source CSS + fixed PostCSS config, tracked logo assets, exact built-in helper generators; actual public empty; no maps, unknown file/proxy or target copy; complete disk set/hashes"
+    }
+  ]
+}

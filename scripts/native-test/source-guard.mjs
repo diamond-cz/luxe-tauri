@@ -1,3 +1,4 @@
+import { rejectCancelledAuditExecution } from "./tool-policy.mjs";
 // Pure local Git/filesystem guard; never invokes a bundler or Cargo.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -53,6 +54,7 @@ export function verifyInstalledIdentity(root) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  rejectCancelledAuditExecution();
   const [phase, source, snapshot, tool] = process.argv.slice(2);
   const current = sourceSnapshot(realpathSync(source));
   if (phase === "before") {
