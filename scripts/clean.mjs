@@ -36,7 +36,10 @@ function git(root, args) {
   // or index. -C alone does not override inherited GIT_WORK_TREE/GIT_DIR, and an
   // alternate GIT_INDEX_FILE could hide this project's tracked files.
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !gitContextKey.test(name)));
-  return execFileSync("git", ["-C", root, ...args], { encoding: "utf8", maxBuffer: 32 * 1024 * 1024, env });
+  // Replace refs can hide real HEAD files staged for deletion even in the
+  // correct repo/index. Enforce original objects on every safety query: the
+  // caller may omit/unset GIT_NO_REPLACE_OBJECTS, and isolation strips it too.
+  return execFileSync("git", ["--no-replace-objects", "-C", root, ...args], { encoding: "utf8", maxBuffer: 32 * 1024 * 1024, env });
 }
 
 function directoryIdentity(directory) {

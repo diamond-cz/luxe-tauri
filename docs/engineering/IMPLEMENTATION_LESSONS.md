@@ -4,9 +4,16 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-25：L本地候选——clean安全Git查询强制真实对象，关闭replace refs误删反例
+**主因/P1**：正式K独审证实I→J过滤`GIT_NO_REPLACE_OBJECTS=1`后反而重新启用本地replace refs；已提交`dist/keep-source`被仅暂存删除、HEAD被替换为空tree时，即使root/index正确，J/K的`ls-tree HEAD`仍漏掉真实已提交文件并exit0误删。不是CI路径映射漏洞，也不能由原clean23/独立12绿抵消；扩展亲验I在父变量未设时也可删，故不能只把该变量保留给调用方决定。
+**最小关闭**：仅统一Git helper每次安全查询显式加Git全局`--no-replace-objects`，强制top/index/HEAD verify/HEAD tree四调用使用真实对象，不依赖父变量1/未设/0；保留J的仓库/index/object/命令配置子env隔离、普通配置文件和父env，K非零BigInt dev/ino同目录守卫及全部allowlist/track/protected/link/全预检/删除core原文不变，不扩展CLI入口或权限/依赖。
+**真实红绿/oracle**：自有TEMP由固定I/J/K Git对象和本L源码复制实际CLI，提交source→replace为空tree→仅暂存删除，父变量1/未设/0共12次；I未设误删、1/0拒绝保留，J/K各三次全误删，L三次全拒绝且七候选内八哨兵逐字节保持、refs与index字节不变。仓内新增12项真实CLI矩阵覆盖普通HEAD、replace HEAD、replace index、replace叠加全Git污染及三种父值，另正例在replace存在时仍实际预览/清理仅未跟踪产物、refs/index/source不变；观察真实子Git而不模拟Git结果的测试核四查询强制选项/隔离及父环境不变。先于实现的K红为六项真实哨兵丢失，另强制query断言红；最初query探针曾因Windows裸路径`--import`失败，改为file URL后重新得到缺强制选项的真实红，不把首轮harness错误算产品缺陷。
+**alias证据纠偏**：K账本原“实际CLI沿junction可预览”过强，原argv/模块realpath入口可导致alias CLI exit0且无输出，不能证明执行过rootguard；本轮只修测试oracle为实际`cleanProject(alias)`返回候选/日志/字节以及删除动作，真实路径CLI另核实际删除输出，不新增alias CLI执行功能。正式独审的真实导出函数alias补测同层级支持rootguard，不证明旧runner两profile为同目录。
+**验证/门槛**：本地clean37/37（保原23项的有效防线并纠正alias证据、加14项）、tsc --noEmit、version --check、diff及相对K的完整生产源码最小差异检查通过，未重跑无关全量；固定本地L/证据见交棒，不push/dispatch/rerun或第三CI，先由小白对新固定SHA定向复核再决定一次准确WindowsCI。I/J Validate失败、原build/Cargo skipped及当前无runner物理identity仍未关闭，主app notice/已知工具/M3/hardlink门槛不减，不ready/合main/release/tag。12树清理已依owner另授权完成，本记录不重开/恢复/删除旧树或M1工具，不改审查TEMP/父env/global配置/凭据，不本地Cargo/frontend/Tauri build/app/客户系统操作。
+
 ### 2026-12-25：J准确CI再次失败——根目录身份不能靠两次realpath拼写相等
 **新事实**：Validate51701752470/head61eb6f15已FAILURE，Node505中486过/19失败；新诊断显示root与Git top有不同profile路径拼写，ignoredGitContext=[]。因此上批Git上下文隔离虽有本地红绿，未关闭本Windows现象，不能再报running或把污染认作CI根因。该日志没有两个目录的物理ID，已结束runner的映射本机不能凭用户名/basename证明，未访问转述中的其他用户路径。
-**本地证据/最小候选**：自有TEMP真实junction与目标的Node OS-backed BigInt dev+ino相同且非零，另两个同basename有效repo的ino不同；实际CLI沿junction可预览、真异root的本地core.worktree重定向被拒，实际嵌套repo/protected/tracked/link及原GIT污染负例保留。根安全检查改为清理前两边均为目录且非零device+inode精确相同，不对用户名/内容/大小/时间猜同根，不一律lowercase放宽；元数据缺失/异常/零值拒绝，并输出root/top各identity诊断，不读异根目录内容。既有候选link拒绝/白名单/track/预检/删除逻辑不变，J的子进程环境隔离也保留。
+**本地证据/最小候选**：自有TEMP真实junction与目标的Node OS-backed BigInt dev+ino相同且非零，另两个同basename有效repo的ino不同；真实junction的rootguard行为以导出`cleanProject(alias)`补测为证；原alias argv CLI仅exit0且无输出、不证明执行过预览（L阶段证据纠偏），真实路径CLI另证可清理，真异root的本地core.worktree重定向被拒，实际嵌套repo/protected/tracked/link及原GIT污染负例保留。根安全检查改为清理前两边均为目录且非零device+inode精确相同，不对用户名/内容/大小/时间猜同根，不一律lowercase放宽；元数据缺失/异常/零值拒绝，并输出root/top各identity诊断，不读异根目录内容。既有候选link拒绝/白名单/track/预检/删除逻辑不变，J的子进程环境隔离也保留。
 **未验/门槛**：本地clean23/23（保原J20项断言、加3项真实alias/异根/嵌套repo）、tsc/version/diff和原删除core/环境隔离原文检查通过，未重跑无关全集。这仅是安全的本地物理身份核证候选，不声称已证明原CI两条路径相同，更不是J失败已关闭；无法取有效身份就fail-closed。按监督先本地定向/静态审查，不push或第三次盲CI，原I/J失败历史保留，原I build/Cargo skipped不改写。Node stat device+inode不是新产品canonical/file-ID合并策略，不扩大app/系统/权限或清理范围。
 
 ### 2026-12-25：综合I准确CI失败——clean的Git仓库上下文隔离

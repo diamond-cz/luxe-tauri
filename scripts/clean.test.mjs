@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, sym
 import { execFileSync, spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import test from "node:test";
 import { BUILD_DIRS, cleanProject, parseArgs } from "./clean.mjs";
 
@@ -163,9 +163,136 @@ function poisonedGitContext(other) {
     GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "core.worktree", GIT_CONFIG_VALUE_0: other,
   };
 }
+function fixtureGit(root, args, options = {}) {
+  return execFileSync("git", ["--no-replace-objects", "-C", root, ...args], {
+    env: fixtureGitEnv, encoding: "utf8", ...options,
+  });
+}
+function gitSafetySnapshot(root) {
+  return {
+    refs: fixtureGit(root, ["for-each-ref", "--format=%(refname) %(objectname)"]),
+    head: readFileSync(path.join(root, ".git/HEAD")),
+    index: readFileSync(path.join(root, ".git/index")),
+  };
+}
+function assertSentinels(root, files) {
+  for (const [file, content] of files) assert.deepEqual(readFileSync(path.join(root, file)), Buffer.from(content), file);
+}
 function runCleanCli(script, args, cwd, gitEnv = {}) {
   return spawnSync(process.execPath, [script, ...args], { cwd, env: { ...fixtureGitEnv, ...gitEnv }, encoding: "utf8" });
 }
+
+// Real Git objects and the actual CLI are the oracle, not a copied safety algorithm.
+for (const mode of ["replace-head", "ordinary-head", "replace-index", "replace-head-polluted"]) {
+  for (const setting of [undefined, "1", "0"]) {
+    test(`actual CLI replace refs: ${mode}, parent GIT_NO_REPLACE_OBJECTS=${setting ?? "unset"}`, t => {
+      const { root, script } = cliFixture(t), other = fixture(t);
+      const files = new Map(BUILD_DIRS.map((dir, i) => [`${dir}/before-failure.bin`, `untracked-${i}\r\n` ]));
+      files.set(".tmp-proof/untracked.bin", "scratch-must-survive");
+      files.set("dist/keep-source", "committed-source\r\n中文\0end");
+      for (const [file, content] of files) put(root, file, content);
+      put(other, "dist/external-sentinel", "external-unchanged");
+      fixtureGit(root, ["add", "dist/keep-source"]);
+      fixtureGit(root, ["-c", "user.name=Clean Test", "-c", "user.email=clean@example.invalid",
+        "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-m", "real source"], { stdio: "pipe" });
+      const head = fixtureGit(root, ["rev-parse", "HEAD"]).trim();
+      if (mode !== "ordinary-head") {
+        const emptyTree = fixtureGit(root, ["mktree"], { input: "" }).trim();
+        const replacement = fixtureGit(root, ["commit-tree", emptyTree, "-m", "empty replacement"], {
+          env: { ...fixtureGitEnv, GIT_AUTHOR_NAME: "Clean Test", GIT_AUTHOR_EMAIL: "clean@example.invalid",
+            GIT_COMMITTER_NAME: "Clean Test", GIT_COMMITTER_EMAIL: "clean@example.invalid" },
+        }).trim();
+        fixtureGit(root, ["replace", head, replacement]);
+        assert.equal(execFileSync("git", ["-C", root, "ls-tree", "-r", "--name-only", "HEAD"], {
+          env: fixtureGitEnv, encoding: "utf8",
+        }), "", "the real replacement must hide the original tree before testing the CLI");
+      }
+      assert.equal(fixtureGit(root, ["ls-tree", "-r", "--name-only", "HEAD"]).trim(), "dist/keep-source");
+      if (mode !== "replace-index") fixtureGit(root, ["rm", "--cached", "dist/keep-source"]);
+      assert.equal(fixtureGit(root, ["ls-files", "--cached"]).trim(), mode === "replace-index" ? "dist/keep-source" : "");
+      const before = gitSafetySnapshot(root);
+      const env = mode === "replace-head-polluted" ? poisonedGitContext(other) : {};
+      if (setting !== undefined) env.GIT_NO_REPLACE_OBJECTS = setting;
+      const result = runCleanCli(script, ["--all"], other, env);
+      // Check every byte and Git state even when the parent CLI wrongly reports success.
+      assertSentinels(root, files);
+      assert.equal(readFileSync(path.join(other, "dist/external-sentinel"), "utf8"), "external-unchanged");
+      assert.deepEqual(gitSafetySnapshot(root), before, "cleanup must not rewrite any refs, HEAD or index bytes");
+      assert.equal(existsSync(path.join(other, ".git/alternate-index")), false);
+      assert.equal(result.status, 1, result.stderr);
+      assert.match(result.stderr, /Git 跟踪/);
+      assert.equal(result.stdout, "", "all candidates must be preflighted before deletion or success output");
+    });
+  }
+}
+
+test("actual CLI previews and removes untracked outputs with replace refs while leaving real source, refs and index unchanged", t => {
+  for (const setting of [undefined, "1", "0"]) {
+    const { root, script } = cliFixture(t), other = fixture(t);
+    put(root, "src/keep-source", "real-source\r\n");
+    fixtureGit(root, ["add", "src/keep-source"]);
+    fixtureGit(root, ["-c", "user.name=Clean Test", "-c", "user.email=clean@example.invalid",
+      "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-m", "source outside outputs"], { stdio: "pipe" });
+    const emptyTree = fixtureGit(root, ["mktree"], { input: "" }).trim();
+    const replacement = fixtureGit(root, ["commit-tree", emptyTree, "-m", "empty replacement"], {
+      env: { ...fixtureGitEnv, GIT_AUTHOR_NAME: "Clean Test", GIT_AUTHOR_EMAIL: "clean@example.invalid",
+        GIT_COMMITTER_NAME: "Clean Test", GIT_COMMITTER_EMAIL: "clean@example.invalid" },
+    }).trim();
+    fixtureGit(root, ["replace", "HEAD", replacement]);
+    const files = new Map([...BUILD_DIRS, ".tmp-proof"].map(dir => [`${dir}/generated.bin`, "generated-only"]));
+    for (const [file, content] of files) put(root, file, content);
+    const before = gitSafetySnapshot(root), env = setting === undefined ? {} : { GIT_NO_REPLACE_OBJECTS: setting };
+    const preview = runCleanCli(script, ["--all", "--dry-run"], other, env);
+    assert.equal(preview.status, 0, preview.stderr); assert.match(preview.stdout, /预览，不删除/);
+    assert.match(preview.stdout, /可清理 7 个目录/); assertSentinels(root, files);
+    const cleaned = runCleanCli(script, ["--all"], other, env);
+    assert.equal(cleaned.status, 0, cleaned.stderr); assert.match(cleaned.stdout, /已清理 7 个目录/);
+    for (const file of files.keys()) assert.equal(existsSync(path.join(root, file)), false);
+    assert.equal(readFileSync(path.join(root, "src/keep-source"), "utf8"), "real-source\r\n");
+    assert.equal(JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).name, "luxe-tauri");
+    assert.deepEqual(gitSafetySnapshot(root), before);
+  }
+});
+
+test("every real safety Git query explicitly disables replace objects without mutating the parent environment", t => {
+  const { root, script } = cliFixture(t), other = fixture(t);
+  put(root, "src/committed.txt"); put(root, "dist/generated", "preview-only");
+  fixtureGit(root, ["add", "src/committed.txt"]);
+  fixtureGit(root, ["-c", "user.name=Clean Test", "-c", "user.email=clean@example.invalid",
+    "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-m", "query coverage"], { stdio: "pipe" });
+  const before = gitSafetySnapshot(root);
+  const probe = path.join(other, "record-real-git.mjs"), capture = path.join(other, "queries.json");
+  writeFileSync(probe, `import cp from "node:child_process"; import fs from "node:fs"; import { syncBuiltinESMExports } from "node:module";
+const original = cp.execFileSync, before = { ...process.env }, queries = [];
+cp.execFileSync = (command, args, options) => {
+  if (command === "git") queries.push({ args,
+    injectedPresent: ${JSON.stringify(Object.keys(poisonedGitContext(other)))}.filter(name => name in options.env),
+    noReplacePresent: "GIT_NO_REPLACE_OBJECTS" in options.env,
+    ordinaryEnvironmentPreserved: Object.entries(before).filter(([name]) => !/^GIT_/i.test(name)).every(([name, value]) => options.env[name] === value),
+  });
+  return original(command, args, options);
+};
+syncBuiltinESMExports();
+process.on("exit", () => fs.writeFileSync(${JSON.stringify(capture)}, JSON.stringify({ queries, parentUnchanged: JSON.stringify(before) === JSON.stringify(process.env) })));
+`);
+  const env = { ...fixtureGitEnv, ...poisonedGitContext(other), GIT_NO_REPLACE_OBJECTS: "0" };
+  const result = spawnSync(process.execPath, ["--import", pathToFileURL(probe).href, script, "--dry-run"], { cwd: other, env, encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr); assert.match(result.stdout, /预览，不删除/);
+  const observed = JSON.parse(readFileSync(capture, "utf8"));
+  assert.equal(observed.parentUnchanged, true);
+  assert.deepEqual(observed.queries.map(({ args }) => args.slice(3)), [
+    ["rev-parse", "--show-toplevel"], ["ls-files", "-z", "--cached"],
+    ["rev-parse", "--verify", "--quiet", "HEAD"], ["ls-tree", "-r", "--name-only", "-z", "HEAD"],
+  ]);
+  for (const query of observed.queries) {
+    assert.deepEqual(query.args.slice(0, 3), ["--no-replace-objects", "-C", root]);
+    assert.deepEqual(query.injectedPresent, []);
+    assert.equal(query.noReplacePresent, false, "the explicit Git option, not caller env, enforces real objects");
+    assert.equal(query.ordinaryEnvironmentPreserved, true);
+  }
+  assert.equal(readFileSync(path.join(root, "dist/generated"), "utf8"), "preview-only");
+  assert.deepEqual(gitSafetySnapshot(root), before);
+});
 
 test("actual CLI ignores external repository/worktree and command-config selectors without cleaning the other repository", t => {
   for (const kind of ["worktree", "gitdir", "inline-config", "config-parameters", "all"]) {
@@ -236,7 +363,7 @@ test("normal Git config-file settings are preserved and invalid configuration fa
   assert.equal(existsSync(path.join(root, "dist/keep")), true, "normal configuration is preserved, not silently replaced to make cleanup pass");
 });
 
-test("actual root junction is accepted only with matching nonzero OS directory identity", t => {
+test("actual root junction is accepted by the exported function only with matching nonzero OS directory identity", t => {
   const { root, script } = cliFixture(t), holder = fixture(t);
   const alias = path.join(holder, "root-alias");
   symlinkSync(root, alias, process.platform === "win32" ? "junction" : "dir");
@@ -245,10 +372,17 @@ test("actual root junction is accepted only with matching nonzero OS directory i
   assert.notEqual(physical.dev, 0n); assert.notEqual(physical.ino, 0n);
   assert.equal(viaAlias.dev, physical.dev); assert.equal(viaAlias.ino, physical.ino);
   put(root, "dist/generated"); put(holder, "outside-sentinel");
-  const byAlias = runCleanCli(path.join(alias, "scripts/clean.mjs"), ["--dry-run"], holder);
-  assert.equal(byAlias.status, 0, byAlias.stderr); assert.equal(existsSync(path.join(root, "dist/generated")), true);
+  const logs = [];
+  assert.deepEqual(cleanProject(alias, { dryRun: true, log: line => logs.push(line) }), ["dist"]);
+  assert.ok(logs.some(line => line.startsWith("预览，不删除："))); assert.equal(logs.at(-1), "可清理 1 个目录。");
+  assert.equal(readFileSync(path.join(root, "dist/generated"), "utf8"), "sentinel");
+  assert.deepEqual(cleanProject(alias, quiet), ["dist"]); assert.equal(existsSync(path.join(root, "dist")), false);
+  // Alias argv may not match the module's realpath entry guard: exit 0 alone is
+  // not execution evidence. Keep that product entry behavior outside this fix.
+  put(root, "dist/generated");
   const byReal = runCleanCli(script, [], holder);
-  assert.equal(byReal.status, 0, byReal.stderr); assert.equal(existsSync(path.join(root, "dist")), false);
+  assert.equal(byReal.status, 0, byReal.stderr); assert.match(byReal.stdout, /已删除：dist/);
+  assert.match(byReal.stdout, /已清理 1 个目录/); assert.equal(existsSync(path.join(root, "dist")), false);
   assert.equal(readFileSync(path.join(holder, "outside-sentinel"), "utf8"), "sentinel");
 });
 
