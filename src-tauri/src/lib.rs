@@ -1,6 +1,7 @@
 pub mod commands;
 pub mod config;
 pub mod cpp_parser;
+pub mod document_files;
 pub mod error;
 pub mod events;
 pub mod image_scan;
@@ -18,9 +19,9 @@ use std::sync::Arc;
 
 use tauri::{Manager, RunEvent};
 
-use crate::config::{LocaleCatalog, StateStore};
+use crate::config::LocaleCatalog;
 use crate::shortcuts::{make_registry, Registry};
-use crate::state::AppState;
+use crate::state::{AppState, StateRuntime};
 
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
@@ -57,7 +58,7 @@ pub fn run() {
             }
 
             // Persistent state.
-            let store = StateStore::load(handle).expect("state.toml load failed");
+            let store = AppState::load_store(handle).expect("state.toml load failed");
             let initial_shortcuts = store.snapshot().shortcuts.clone();
             app.manage(AppState::new(store));
 
@@ -124,6 +125,7 @@ pub fn run() {
             commands::close_cmds::hide_main_window,
             commands::close_cmds::show_main_window,
             commands::close_cmds::quit_app,
+            commands::close_cmds::restart_app,
             commands::fs_cmds::get_config_dir,
             commands::fs_cmds::open_path,
             commands::fs_cmds::open_url,
@@ -132,6 +134,8 @@ pub fn run() {
             commands::fs_cmds::ensure_directory,
             commands::fs_cmds::resolve_dropped_path,
             commands::cpp_cmds::parse_cpp_file,
+            commands::cpp_cmds::parse_source_snapshot,
+            commands::cpp_cmds::release_source_snapshot,
             commands::cpp_cmds::cpp_get_fields_at_path,
             commands::cpp_cmds::cpp_get_values_at_path,
             commands::cpp_cmds::cpp_get_node_at_path,
@@ -159,6 +163,12 @@ pub fn run() {
             commands::image_cmds::load_image_hover_preview,
             commands::image_sync_cmds::publish_image_selection,
             commands::image_sync_cmds::complete_image_sync_selection,
+            commands::text_cmds::resolve_document_file,
+            commands::text_cmds::open_document_file,
+            commands::text_cmds::save_document_file,
+            commands::text_cmds::release_document_file,
+            commands::text_cmds::prepare_document_copy,
+            commands::text_cmds::save_document_copy,
             commands::text_cmds::read_text_file,
             commands::text_cmds::write_temp_text_file,
             commands::text_cmds::write_text_file,
@@ -171,9 +181,9 @@ pub fn run() {
     app.run(move |app_handle, event| {
         if let RunEvent::ExitRequested { code, api, .. } = event {
             if let Some(state) = app_handle.try_state::<AppState>() {
-                let store: Arc<StateStore> = Arc::clone(&state.state_store);
+                let runtime: Arc<StateRuntime> = Arc::clone(&state.state_runtime);
                 let rt = tauri::async_runtime::handle();
-                let _ = rt.block_on(async move { store.flush_now().await });
+                let _ = rt.block_on(async move { runtime.flush_now().await });
             }
             if !exit.allow_exit(app_handle, code, false) {
                 api.prevent_exit();

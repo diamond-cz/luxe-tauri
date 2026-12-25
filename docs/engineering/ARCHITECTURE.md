@@ -63,9 +63,116 @@ scripts/                                     开发/发布工具和历史测试
 
 尚未完成，不能计为本轮已交付：
 
-- `ChartMapMode.tsx` 仍很大。下一批先按 NS 或 HS 单卡片的 props/回调边界拆 UI，再提取加载/源码映射和控制 Hook；不同时改变数值算法及生命周期。
+- `ChartMapMode.tsx` 仍很大。NS Probability 的首个 A3 有限纵切见下节；其余 NS/HS 卡片、整页加载/布局/热力图协调仍未拆分，不能将单卡提取视为全 Chart 迁移。
 - `TablePane.tsx` 的渲染、选择、排序和元数据协调需分别建立边界；图片工作区与图片同步的内聚应继续复用原 store、共享任务与缓存清理。
 - Rust `image_scan/mod.rs` 后续再按扫描、预览/缩略图、准备后读取、缓存拆分；公共重导出和清理代次保持稳定，编译/行为测试由 CI 验证。本轮未改 Rust。
 - `native/gen/schemas/` 跟踪策略尚未改变；应用/插件安装与桌面交互需要 CI 产物实测。
+
+## A3 首个有限纵切：NS Probability
+
+生产入口仍是 `ImagePane.tsx → ChartMapMode.tsx` 的 `nsProb` 卡，不增加路由或第二份文档状态：
+
+- `NsProbabilityCard.tsx`：原卡 DOM、表格、SVG、Fluent 样式与屏幕坐标/标签避让；其无业务副作用的既有曲线 renderer、单元格及样式继续供旧卡复用。`ResizeObserver` 仍只随图表挂载并在卸载断开。
+- `useNsProbabilityController.ts`：展开、局部数值预览、计算回传与提交协调；编辑合同是既有 `SourceEditorBinding` 的窄 `Pick`，不是平行 store。预览不写文档，严格 `onPatch(...) === true` 后才清本地待提交标记。
+- `features/mtk/isp6s/ae/nsProbabilityProjection.ts`：复用 `targetCalculations.ts` 的 BV/CDF 插值与端点；输出概率及数值轴边界，不持有 DOM、视口、源码字段、命中区域或缓存。保留降轴、等轴无效、NaN、原浮点 padding 与未舍入的 `BV_Prob × CDF_Prob / 1024`；数值不新增 0–1024 clamp，只有旧 View 继续做屏幕裁剪。
+- `nsProbabilitySource.ts`：原八字段路径加载、数值预览映射及精确 patch。异步查询前捕获 `{sessionId, revision, text}`，只有查询路径/版本与 editor 一致才附来源；缺来源只读。提交验证该来源正文中的解码 UTF-8 `column_start/column_end`、完整 token 与 `expectedText`，不以重复数字搜索或最新 revision 重定位。事务进入既有 `onPatch → documentStore.patch`，拒旧、全批拒绝与一次 undo 仍由同一 DocumentSession 合同执行。
+- `chartNumberCell.tsx` / `chartSourceFields.ts`：只原样移出双方必需的既有数值输入、严格 ACK/IME/Enter-blur/Escape/action receipt、字段排序/跳转与显示格式化；不增加通用 controller 框架。
+
+数据仍来自当前图片 TOML 的 `AE_TAG_NS_PROB`、`AE_TAG_NS_STS_BVPROB`、`AE_TAG_NS_STS_CDFPROB`、`AE_TAG_NS_STS_CDF` 及既有 BV 字段；参数为 BV `.38/.39/.40/.41`、CDF `[12].0/.1` 与 `[13].0/.1`（均在 `[0][3][1]` 下）。`ChartMapMode` 继续拥有批量加载的取消/identity 隔离、图片来源 identity、布局/排序和 live probability 回传。snapshot handle/pin/release、解析排队及逻辑文本预算仍由 M1 原 owner 管理，本卡不新建 lease/cache 或改变 Save/SaveAs/退出 operation/fence。
+
+**剩余耦合**：卡 dirty 星标继续调用父页注入的既有 `nsTableHasUnsavedChanges`；共享 renderer/样式及通用 path reader 仅等价移出，其他卡仍依赖它们。NorT/BT/DT、Face 与批量公式读取器没有获得新的 controller/patch 来源合同；canonical、A4/A5 及完整 A/M3 原生验收不在本切片内。
+
+测试新增完整模块加载的 projection golden，以及真实 View → controller → 输入 buffer → patch → store 事件链；平台 IPC、React 调度与帮助弹层展示为测试适配，不复制接受状态机。它们不等于真实 React DOM/StrictMode/WebView2 IME 或桌面视觉验收。
+
+## A4 首子切片：自定义列存储与表达式
+
+`TablePane.tsx` / `ColumnSettingsWindow.tsx` 直接消费 `features/mtk/isp6s/imageTable/`：
+
+- `columnExpressions.ts` 无任何 import、React/store/IPC/localStorage/页面依赖。tokenizer → 数字或 join/list AST → compile 与 evaluate、compiled dependency keys 分离；外层兼容函数保留原 recognition 文案与旧词法 dependency 行为。没有 JS 执行、文件/网络权限、全局 AST/result cache 或新语法。原 256 正文 code units / 64 tokens 预算不变，AST 深度由 token 自然约束，不额外收紧合法输入。
+- `columnStorage.ts` 只负责旧 localStorage key 读取、原 schema 筛选和按 all/face/normal 独立迁移 snapshot；两种模式 key、损坏/无存储/访问异常容错原样保留。旧 custom/override readers 也归此 adapter，但不是新的持久化权威。新设置保存仍从原 `src/ipc/stateIo.ts` 的 `saveImageTableMode → save_image_table_mode` 队列进入 host，继续传另一模式 legacy snapshot；不重写、删除旧 key。
+- `columnSettings.ts` 保留原纯 normalize/显示 scope、阈值/列顺序与事件合同，避免 storage adapter 反向依赖页面。旧 `imageTableCustomColumns.ts` / `imageTableColumnSettings.ts` 只是兼容重导出，不留第二实现。
+
+数据流：旧 storage 或 loadState → normalize/modeSettings → 列配置 recognition → 原 stateIo 保存/flush；TablePane 收集 source keys → 既有有界 metadata loader → 原 alias/TOML lookup → 纯 AST 求值/显示。AEGain、CWR/Normal/BackTar/FLinkTar alias 与内建 EV/delta 特判仍归原 TablePane，未把这些业务语义偷偷重写到表达式引擎。
+
+保留历史不对称：recognition 对 abs/log2 严格一参，但旧持久化公式渲染仍求全部参数后取首参；无效算术依赖仍用词法 token 收集；raw key 不强套公式预算。编译会先拒绝语法非法的公式而不调用部分 lookup（显示仍 `-`）；合法公式求值顺序/缺失短路不变。golden 来自 base 完整原模块，不复制公式 oracle。列配置窗口为完整模块事件/原 stateIo 队列测试；TablePane renderer 使用原声明及其依赖，另有真实 import 边界约束，仍不等于整页 React DOM 或桌面验收。
+
+首子片之后的排序规则/loader 有限边界见下节；它保留原 missing-last、原索引平手、单数值数组、1024 行分块及取消/代次合同。本次不称 A4/M2/完整 A 关闭。
+
+## A4 排序有限片：纯规则与有界 loader
+
+实际 `TablePane.tsx` 直接消费同一 feature 的两个窄模块，旧 `TablePane/imageTableSort.ts` 仅兼容重导出：
+
+- `sortRules.ts`：无 import 或平台状态，仅原样 `parseImageSortNumber` / `sortImageRows` 与 direction 类型。解析顺序仍为 trim → 去逗号/下划线/空白后 Number → 原 regex 首数值 fallback；非有限为 missing。升降序都 missing-last，相等（含 ±0）/双 missing 始终按原 source index `i`，不是筛选后下标、路径、label 或 UUID。
+- `sortLoader.ts`：runtime 只依赖上述纯 parser；保留原注入 readBatch，不直接发 IPC。`ImageSortContext` 仅把原 entries 引用 + metadata revision 结构显式命名，snapshot 的 `key` 仍是原字段 source/formula；不增加 dataset/column 全局 store 或身份权威。每表一个 active invoke + 一个 latest pending，1024 行分块，生成后立即把字段 map 转为每行一个 Float64 标量；无完成结果 cache。
+
+TablePane 仍拥有 React sortState/方向/loading、源索引行、`entries/revision/key` 原展示 gate 与 effect cleanup。真实调用链是原 `loadImageTomlFieldsBatchShared` 注入 feature loader → 原表达式/text reader → 纯数值 parser → snapshot → 原三项 gate → 纯比较器。换数组/同路径新 revision/新 source key 会拒绝旧结果；方向和筛选不重读。取消只能阻止后续分块/旧结果，不能物理 abort 已开始的 invoke；单列完成结果由原 React state 持有，方向反转复用 8N 数组。
+
+测试先由完整原 `imageTableSort.ts` 捕获 59 个 parser 与 64 组筛选/乱序行 golden（另含非有限/负零/极值标量），不复制比较器 oracle。完整 feature loader 以可控 Promise 覆盖边界分块/active+latest/取消/失败恢复/身份变化；TablePane 测试解析真实 import、执行原 initializer、effect 本体及其实际依赖数组、sortedRows callback/gate，平台调度为窄适配而非复制业务代码。后者不是完整页面/React DOM/StrictMode/WebView2，仍需精确 SHA 独审、CI 与适用原生验收；图片缓存、公式、UI、Rust、DocumentSession/canonical/A5 均未改。
+
+## C1 首有限片：host 可证相同 canonical 路径的共享 session
+
+主 WebView 仍只有既有 `documentStore.ts` 一份正文/dirty/history/undo 权威。`text_cmds.rs → document_files::resolve_document_path` 增加无正文、无baseline lease的现存regular-file身份解析，经 `src/ipc/text.ts` 的 typed `resolveDocumentFile` 返回OS实际 canonical 字符串；没有新crate、权限声明、Rust草稿或metadata/cache框架。绝对/相对/点段及可解析链接只在OS确实返回同一规范结果时共享，不做 blanket lowercase 或内容/size/mtime 猜测。
+
+`useSourceDraft(displayPath, importRevision)` 每次挂载、显示路径/重导入变化重新resolve；每reader仅保一对轻量display/canonical路由。正文read之前，在同一store的原load ticket/reservation下 `loadCanonicalDocument` 按canonical key、generation和captured previous session共享在途Promise（无完成结果cache）；当前有效generation的并发alias只读一次、adopt一个baseline，reader取消不撤销其他reader的所有权。最后reader离开会撤销原ticket，已开始invoke仍须settle并释放自己未采用lease；其后remount可开启新generation，不假称物理abort旧IO。
+
+adopt前验证实际open返回canonical与resolve预期完全一致，再沿原completeLoad的generation/previous守卫发布。原raw-key分裂记录若已知指向该canonical或匹配本次requested alias，拒绝冲突，不迁移/覆盖两份dirty历史或选winner。解析请求也用原64个reservation接纳预算（不含正文），取消后到真实settle才释放；全文/历史、reader保护、会话/逻辑文本预算及基线lease回收仍归原store。
+
+源索引变化不涉及此片。DocumentSession的 `draft.filePath` / parse document_id现在是可信canonical disk identity，ImagePane展示/路由保留displayPath，干净字段查询也用resolved path；patch仍验证sessionId/revision，保存仍用baseline canonical/token，切显示alias不能retarget写入。mounted alias重导入发现重定向/不存在时保原session并报错，重新挂载则重新解析；dirty重导入不覆盖，R保存ACK只推进R，另一个alias的R+1仍dirty。SaveAs现有same_source/target_open/no-clobber/副本不重命名合同不改。
+
+**明确未完**：不保证Windows所有大小写别名统一（目录可区分大小写，实际结果不同就不合并），不统一hardlink/file-ID；canonicalize不等于物理同文件，原子replace可能更换file-ID/分离链接，不能承诺所有链接保存或降级危险原位写。未知等价保守不合并，路径逻辑文档与磁盘版本冲突分开；无全盘watcher、跨进程草稿共享或OS compare-and-swap保证。hardlink/完整case-policy、A5/copy故障及M3仍在原A清单。
+
+测试实际加载完整hook/store/typed IPC，以native-response gates驱动resolve/read/cancel/alias/预算/lease/parse/save链，并执行真实ImagePane binding effect；平台/React调度为适配，非完整DOM/StrictMode。Rust TEMP fixtures验证路径/metadata-only/原保存保护/删除replacement并尝试现权限symlink与当前目录case-policy，不改权限或cwd；不支持的symlink/相对跨卷/case-sensitive分支必须记未验，不能拿绿色test总数当该原生矩阵全覆盖。本地不Cargo，准确新SHA CI与独审结果另记。
+
+## A5 首有限片：HiViewer source / sequence 接纳规则
+
+`image_sync/protocol.rs` 原消息校验已无Tauri依赖（同文件仍有Tokio有界JSONL framing），`commands/image_sync_cmds.rs` 已是路径/主窗口/参数验证后的薄hub调用，二者不为目录整齐重拆。真正混合点在 `image_sync/mod.rs` 的connection-local source容量/stale sequence决定。
+
+新同目录私有 `admission.rs::selection_rejection` 仅借用现connection的 `&HashMap<String,u64>`，返回原 `too-many-sources` / `stale-sequence` / None；只依赖std，无Tauri/Channel/State/Tokio/全局状态或新协议校验。Map仍由原pipe connection唯一持有，32源上限仍由原host常量注入。有效接纳后的sequence插入也仍留host，且先推进再reserve/emit，receiver-busy/发送失败/timeout不会因此允许同sequence重试。
+
+mod原入口实际调用纯规则，其余整段生产host（framing、过滤luxe自身/非selection、pending/guard、emit、3秒等待、业务结果ACK、writer timeout）原文不变；ImageSyncHub仍是pending completion唯一owner。接纳通过不是accepted=true，只有实际应用completion决定accepted；late completion与guard取消合同不变，没有新状态机/effect/trait/executor/crate。
+
+原完整host生产源码与两个真实hub测试在提取前留静态snapshot，Node仅核实际接线/只读依赖及原文不变，不能当作Rust执行。新增Rust定值golden覆盖正常/重复旧乱序/32源第33拒绝/不额外校验，真实原hub/oneshot测试覆盖busy与取消、应用正负结果、timeout后旧完成不伤新delivery，原两hub测试保留；它们必须由准确新SHA CI编译运行，本地不Cargo，也没有宣称真实Tauri emit/HiViewer桌面已验。
+
+这只是A5的一个必要窄边界，不是domain error/AppPaths/metadata服务全部完成；已存在的DocumentFiles域服务、纯protocol校验/薄command不重复造权威，其他必要host边界、canonical完整case/hardlink/file-ID保存语义、copy故障与M3仍待后续。
+
+## A5 StateStore bootstrap 有限片
+
+`config/state_file.rs` 不再接 `AppHandle`：原load中的app_config_dir/current_exe/debug manifest装配移到既有host wrapper `state.rs::AppState::load_store`，`lib.rs`实际启动改调该入口，仍按原顺序snapshot shortcuts再 `AppState::new(store)` / manage唯一store。host中私有 `load_bootstrap_store` 仅接具体build-mode/manifest/executable/fallback值，调用原 `StateStore::load_development` / `load_paths`，供TEMP fixture同时覆盖debug/release分支；不是新AppPaths权威/trait/executor或第二状态。
+
+state文件名复用原单一constant（仅crate可见），debug不查询current_exe、release失败用fallback，portable/resources/user/legacy迁移与坏TOML行为均沿原服务。除移除bootstrap及其AppHandle/Manager import、constant可见性外，完整state_file正文（含load_candidates、200ms debounce、writer lock、write_now/flush_now及原并发测试）逐字不变。原AppError::Path及启动expect错误不改，无错误/DocumentResponse/schema/权限变化。
+
+新增Rust host参数/TEMP用例待准确CI，不本地Cargo；Node只做原文/接线比较，不能冒充Rust路径行为。StateStore仍保Tauri JoinHandle/runtime调度，**不是完全host-free或整个A5完成**；必要runtime/error/metadata、完整case/hardlink/file-ID、copy故障与M3保留。历史state_file/lib整文件rustfmt差异不扩散，本片新state.rs静态格式与完整原文对照分开记。
+
+## A5 metadata source 叶子错误有限片
+
+`image_scan/metadata_source.rs` 不再导入平台级 `AppError/AppResult`，只定义当前实际所需的 `MetadataSourceError::{Io, Invalid, NotFound, Other}` 与std I/O转换；不实现第二套host格式/wire。真实callee已定向确认：父 `read_jpeg_metadata` 返回std::io::Result，native decoder返回Result<_,String>，因此只改leaf错误类型即可解除它对Tauri/shortcut错误类型的依赖，不必重写decoder或协议。
+
+依赖方向为 `error.rs` 的host AppError adapter → crate可见leaf error（由image_scan/mod.rs只重导出该类型）；一对一回原Io/Invalid/NotFound/Other，不增加前缀/丢native错误、不改原Display/Serialize字符串。mod/exif_document实际caller仍通过原 `?` 适配，叶子内部and_then链也保持同一leaf错误，prepared/cache/source选择/UTF8/16MiB/progress/decoder逻辑不变。
+
+本片严格三生产文件；完整mod除类型重导出外逐字不变，exif_document全文不变，batch warn+空map、signature/generation/预算/任务owner均不移动。prepared只读TOML与compat惰性JPEG界限照旧，非TOML路径/missing/ambiguous/I/O/oversize/UTF8/native错误按原文构造。新Rust TEMP与原host变体Display/JSON golden待精确CI；Node只对完整父Git对象静态比较，不翻Rust成JS或冒认Rust基线/运行。
+
+这不是整个leaf所有依赖可独立成crate或全metadata纯化：leaf仍复用原父JPEG reader、progress类型与现decoder，只把不必要的host错误类型出向依赖去掉。StateStore runtime/200ms、其他error/metadata必要边界、fullcase/hardlink/file-ID保存语义、copy故障和M3仍未完，无新框架/依赖/权限。
+
+## A5 StateStore runtime 所有权有限片
+
+StateStore保留原同步路径/读取/转换/写入与writer mutex，patch_section/save_image_table_mode只在原RwLock下更新成功后返回；不再持Tauri JoinHandle、sleep或debouncer。既有host `state.rs` 中具体 `StateRuntime` 持同一 `Arc<StateStore>` 与唯一 `Mutex<Option<JoinHandle<()>>>` cancel槽，AppState::new只构造一次并保留原state_store供所有读者；没有新trait、通用executor/global或第二store/debouncer。
+
+host wrapper在原同步mutation成功后才schedule，完整保原cancel锁下take/abort旧→200ms spawn→存handle。task捕获同store执行原write_now，后台失败仍原log；flush_now持同一cancel锁take/abort后调用store.write_now（内部另有原writer锁）。已开始的同步write不能被abort强制中止，锁序和原串行语义不被包装成新CAS/物理取消承诺。
+
+实际caller闭环只有state_cmds、shortcut_cmds、window_cmds三既有command的写/flush接收者切到state_runtime，读snapshot/path仍state_store；lib退出clone带正确import的Arc<StateRuntime>，原block_on flush→exit.allow_exit顺序不变。wire、错误、快捷键注册先于持久化、窗口取值先于patch均原文。六生产文件为真实必要闭环，不扩大全部command。
+
+Rust新增6项使用真实Tauri/Tokio任务/Mutex和StateStore TEMP：200ms后台写、并发schedule取消与flush后无迟到写、真实锁队列下mutation/schedule/flush顺序、服务writer锁下flush持cancel锁、写失败恢复、非法mutation不排程；一个cfg(test)方法仅安全持实际writer锁作同步门，无JS模拟。原workspace/state并发与6bootstrap测试保业务断言，仅真实异步写API改接host owner。新SHA CI必须运行这些，Node仅原文/接线静态，不能当Rust。
+
+本片仍不宣称完整A5/所有domain hostfree：平台错误adapter与其他必要边界按原清单，fullcase/hardlink/file-ID/atomic replacement、copy partial和M3保留，无新依赖/权限/路径/schema/UI/metadata队列或安全保存协议变化。
+
+## Copy确定性partial服务链与恢复诊断
+
+`DocumentFiles::save_copy_with`是原copy流程的私有具体operation seam：同步temp完成后门、原safe_replace commit、原hard-link publication、cleanup四个函数参数，production默认还是原具体操作；不新建trait/fault框架/cache或平行copy实现。safe_replace原backup/verify/replace/recovery逻辑完整不变，新unit TEMP测试直接穿过copy编码/verify/budget/token与实际helper，指定码1176/1177只在实际删/改本fixture目标后返回，不诱发危险native错误。
+
+commit前失败且自有temp清理失败的已证诊断缺口，现仅在created且temp实际仍为file时转原recovery_required/精确temp路径。同token pin与原recovery生命周期一致；primary message保原操作为首、native_code仍原操作，cleanup码只辅助detail。成功commit清理失败仍成功/退休target，无误清source；release只释放lease不删材料。
+
+重新prepare是新target快照并重新检查外改/no-clobber/预算，不是永久pin或自动恢复。partial删掉目标时，source仍原文件，旧target在独立backup，新副本在replacement；新prepare按new-target语义，不偷偷恢复/覆盖材料。前端useSourceDraft操作/finally原文不变，typed DocumentFileError与现template保主码/恢复路径，真实SaveAs catch展示；仅给现truncate span加合并err与actionMessage的完整title，保可视优先级并补鼠标全文，避免prior lookup error遮掉后发恢复路径，辅助cleanup detail并未被现template展示，不宣称复制/键盘/原生hover验收。
+
+监督已按正式原A“一张NS或HS卡”核准本期NS Probability满足，其他卡仍耦合只架构残余/优化，不自动变本期必须全拆；最终集成/原生仍验已交卡，copy/canonical/hardlink/产物notice/M3真欠项保留。
 
 不要为了表面目录整齐一次性完成剩余迁移。每一批都以类型检查、完整 Node 回归、适用的 CI/桌面验证和真实经验账本为交付边界。

@@ -21,7 +21,7 @@
 | requestId仅隔离结果，旧全目录读取仍执行到底；多个切列任务可以积压 | 每张表只执行一个排序分块，并保留一个最新待处理列；切列/关闭/卸载后不再提交剩余分块，已开始的单次invoke允许结束 |
 | 当前排序列数据没有显式来源身份 | snapshot包含entries引用、revision和key，身份不符不参与排序，元数据刷新重新读 |
 
-入口为 `TablePane/imageTableSort.ts` 的 `createImageTableSortLoader`、`sortImageRows`，由 `ImageTab` 调用。排序只保留当前列的数值数组，空间为8N字节；1万行80,000字节，10万行800,000字节，不新增全局完成结果缓存。请求去重仍调用 `src/ipc/imageScan.ts` 的原入口，其进行中Map在resolve/reject后清除。
+当时入口为 `TablePane/imageTableSort.ts` 的 `createImageTableSortLoader`、`sortImageRows`，由 `ImageTab` 调用。2026-12-24 的 A4 有限边界候选将两者原样移至 `features/mtk/isp6s/imageTable/sortLoader.ts` / `sortRules.ts` 并由 TablePane 直接消费，旧模块只兼容重导出；以下历史性能/内存数据未重新测量，不能视为新候选的原生验收。排序只保留当前列的数值数组，空间为8N字节；1万行80,000字节，10万行800,000字节，不新增全局完成结果缓存。请求去重仍调用 `src/ipc/imageScan.ts` 的原入口，其进行中Map在resolve/reject后清除。
 
 原数值解析行为、缺失值末尾排序、相同值按原始索引稳定排序、复合字符串和自定义列公式保持原语义。取消排序恢复原目录顺序；筛选后仍使用原索引访问标量。
 

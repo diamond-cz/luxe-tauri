@@ -15,6 +15,7 @@ import {
   resolveCloseDecision,
   hideMainWindow,
   quitApp,
+  restartApp,
   type CloseDecision,
 } from "@/ipc/shell";
 import { useWindowStore } from "@/stores/windowStore";
@@ -155,6 +156,8 @@ export function useShellBootstrap(handlers: ShellHandlers) {
           event.preventDefault();
           await quitApp().catch(() => {});
         }
+        } catch (error) {
+          console.warn("close action blocked or failed", error);
         } finally {
           closeDecisionPending = false;
         }
@@ -182,8 +185,8 @@ export function useShellBootstrap(handlers: ShellHandlers) {
               break;
             case "refresh_poetry": fetchPoetry().catch(() => {});       break;
             case "settings":       handlersRef.current.onNavigate?.("/settings"); break;
-            case "quit":           // backend already exits
-              break;
+            case "quit":           void quitApp().catch(() => {}); break;
+            case "restart":        void restartApp().catch(() => {}); break;
           }
         },
       ));

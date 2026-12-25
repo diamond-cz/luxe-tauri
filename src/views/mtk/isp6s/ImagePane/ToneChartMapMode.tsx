@@ -1,3 +1,6 @@
+import { bindPublishedProjectionWrite, captureSourceProjection, type PublishedSourceProjection, type ProjectionSource, type ProjectionWriteState } from "./sourceProjection";
+import { useSourceInputBuffer } from "@/hooks/useSourceInputBuffer";
+import { runSourceNavigation } from "@/services/sourceTransitions";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Code24Regular, DataHistogram24Regular, Save24Regular } from "@fluentui/react-icons";
 import { useTranslation } from "react-i18next";
@@ -13,6 +16,7 @@ import { ToneLceChartHeader } from "./ToneLceChartHeader";
 import { DerivedTargetFormula } from "./DerivedTargetFormula";
 import { tabButtonStyle, tabStripWrapStyle } from "./chartMapTabStyles";
 
+const NO_TONE_PROJECTION = {};
 const TONE_TABS = ["LTM", "LCE", "GMA", "DCE", "CA-LTM"] as const;
 type ToneTab = (typeof TONE_TABS)[number];
 
@@ -25,6 +29,8 @@ interface ToneGroup {
 
 interface Props {
   filePath: string;
+  sourcePending?: boolean;
+  sourceEditor?: ProjectionSource | null;
   parsed: ParseResult | null;
   caLtmParsed: ParseResult | null;
   caLtmPath: string | null;
@@ -39,7 +45,7 @@ interface Props {
   sourceDraftText: string | null;
   sourceInitialText: string | null;
   sourceSavedText: string | null;
-  onSourceDraftTextChange: (text: string) => void;
+  onSourceDraftTextChange: (text: string) => boolean;
   onSaveSourceDraft: () => Promise<void>;
   onSelectHeatmapImages?: (paths: string[]) => void;
   onSourceJump: (label: string, spec: CardSourceSpec, details?: ChartSourceJumpDetails) => void;
@@ -346,17 +352,18 @@ function buildCaLtmGroups(result: ParseResult): ToneGroup[] {
 }
 
 export function ToneChartMapMode({
-  filePath, parsed, caLtmParsed, caLtmPath, caLtmSourcePath, caLtmSourceRevision, caLtmStatus, caLtmMessage,
+  filePath, sourcePending = false, sourceEditor, parsed, caLtmParsed, caLtmPath, caLtmSourcePath, caLtmSourceRevision, caLtmStatus, caLtmMessage,
   tomlData, entries, imageDataRevision = 0, visibleHeatmapPaths, sourceDraftText, sourceInitialText, sourceSavedText,
-  onSourceDraftTextChange, onSaveSourceDraft, onSelectHeatmapImages, onSourceJump,
+  onSourceDraftTextChange: onCurrentSourceDraftTextChange, onSaveSourceDraft, onSelectHeatmapImages, onSourceJump,
 }: Props) {
   const [result, setResult] = useState(parsed);
+  const [publishedProjection, setPublishedProjection] = useState<PublishedSourceProjection | null>(null);
   const [error, setError] = useState<string | null>(null);
   const savedTab = useIsp6sVisualStore((state) => state.visual.tone_chart_map_tab);
   const tab: ToneTab = TONE_TABS.find((item) => item === savedTab) ?? "LTM";
   const savedHeatmapModes = useIsp6sVisualStore((state) => state.visual.chart_face_heatmap_modes);
   const patchVisual = useIsp6sVisualStore((state) => state.patch);
-  const setTab = (next: ToneTab) => patchVisual({ tone_chart_map_tab: next });
+  const setTab = (next: ToneTab) => { void runSourceNavigation(() => patchVisual({ tone_chart_map_tab: next })); };
   const heatmapModes = Object.fromEntries(
     (["ratio", "target", "prob", "darkStrength", "brightStrength", "face"] as const).map((id) => {
       const saved = savedHeatmapModes?.[`ToneMap_${id}`];
@@ -367,6 +374,15 @@ export function ToneChartMapMode({
   const [heatmapRetry, setHeatmapRetry] = useState(0);
   const sourceDraftRef = useRef(sourceDraftText);
   sourceDraftRef.current = sourceDraftText;
+  const sourceWriteStateRef = useRef<ProjectionWriteState>({ published: publishedProjection, source: sourceEditor,
+    readPath: filePath, scope: "Tone", context: parsed ?? NO_TONE_PROJECTION, pending: sourcePending });
+  sourceWriteStateRef.current = { published: publishedProjection, source: sourceEditor,
+    readPath: filePath, scope: "Tone", context: parsed ?? NO_TONE_PROJECTION, pending: sourcePending };
+  useEffect(() => () => {
+    sourceWriteStateRef.current = { ...sourceWriteStateRef.current, published: null, pending: true };
+  }, []);
+  const onSourceDraftTextChange = useMemo(() => bindPublishedProjectionWrite(publishedProjection,
+    () => sourceWriteStateRef.current, onCurrentSourceDraftTextChange), [publishedProjection, onCurrentSourceDraftTextChange]);
 
   const heatmapRequested = Object.values(heatmapModes).some((mode) => mode.enabled);
   useEffect(() => {
@@ -401,6 +417,10 @@ export function ToneChartMapMode({
   };
 
   useEffect(() => {
+    // Keep the mounted same-session display; a pending revision has no usable
+    // parser handle. Do not restore imported data or read the disk in its place.
+    if (sourcePending) return;
+    setPublishedProjection(null);
     let cancelled = false;
     if (!filePath || !parsed) {
       setResult(parsed);
@@ -410,13 +430,14 @@ export function ToneChartMapMode({
     parseCppFile(filePath).then((next) => {
       if (!cancelled) {
         setResult(next);
+        setPublishedProjection(captureSourceProjection(sourceEditor, filePath, "Tone", parsed));
         setError(null);
       }
     }).catch((reason) => {
-      if (!cancelled) setError(reason instanceof Error ? reason.message : String(reason));
+      if (!cancelled) { setPublishedProjection(null); setError(reason instanceof Error ? reason.message : String(reason)); }
     });
     return () => { cancelled = true; };
-  }, [filePath, parsed]);
+  }, [filePath, sourcePending, parsed, sourceEditor?.sessionId, sourceEditor?.revision, sourceEditor?.text]);
 
   const groups = useMemo(() => result ? buildToneGroups(result) : {
     LTM: [], LCE: [], GMA: [], DCE: [], "CA-LTM": [],
@@ -470,10 +491,9 @@ export function ToneChartMapMode({
     if (!current) return false;
     const next = replaceFieldToken(current, field, lineFields, trimmed);
     if (next === null) return false;
-    if (next !== current) {
-      sourceDraftRef.current = next;
-      onSourceDraftTextChange(next);
-    }
+    // Even a no-op ACK must own the currently published field projection.
+    if (onSourceDraftTextChange(next) !== true) return false;
+    if (next !== current) sourceDraftRef.current = next;
     return true;
   };
   const jumpToCell = (tableId: ToneLceTableId, field: FieldEntry, value: string) => {
@@ -632,6 +652,7 @@ function ToneLceTableHeader({ tableId, title, result, rows, controls }: {
     </div>
     <div className="flex shrink-0 items-center gap-1">
       <button type="button" className="relative flex h-7 w-7 items-center justify-center" disabled={!dirty || saving} title={saveError ?? (dirty ? "保存表格修改" : "表格未修改")}
+        data-source-input-barrier
         aria-label="保存表格修改" style={{ opacity: dirty ? 1 : 0.45, color: "var(--colorBrandForeground1)" }}
         onClick={() => { setSaving(true); setSaveError(null); void controls.onSaveSourceDraft().catch((reason) => setSaveError(String(reason))).finally(() => setSaving(false)); }}>
         <Save24Regular className="h-4 w-4" />{dirty && <span className="absolute -right-0.5 -top-1 text-sm" style={{ color: "var(--colorPaletteRedForeground1)" }}>*</span>}
@@ -680,17 +701,29 @@ function ToneNumberCell({ field, fallback, active, heat, hitCount, showCount, on
 }) {
   const value = field?.value ?? fallback ?? "-";
   const [draft, setDraft] = useState(value);
-  const [focused, setFocused] = useState(false);
+  const [, setFocused] = useState(false);
   const lastCommitted = useRef<string | null>(null);
   const discardOnBlur = useRef(false);
-  // Preview does not alter field/value. A replaced source field must reset even
-  // a focused input so its stale text cannot later be committed to the new source.
-  useEffect(() => { setDraft(value); }, [focused, value, field]);
+  const inputRef = useRef(value);
+  const previousValueRef = useRef(value);
+  const buffer = useSourceInputBuffer({ value: () => inputRef.current,
+    projection: [value, field, tableId, controls.onCommit, controls.onCellJump, controls.onPreview, controls.sourceDraftText],
+    pending: () => Boolean(field) && inputRef.current.trim() !== value,
+    commit: () => commit() });
+  // A new source projection may refresh untouched/accepted text, never rejected input.
+  useEffect(() => {
+    if (!buffer.composing() && (inputRef.current === previousValueRef.current || lastCommitted.current === inputRef.current.trim())) {
+      inputRef.current = value; setDraft(value); lastCommitted.current = null;
+    }
+    previousValueRef.current = value;
+  }, [value, field]);
   const commit = () => {
-    if (!field || draft.trim() === value) return true;
-    if (lastCommitted.current === draft.trim()) return true;
-    if (!controls.onCommit(field, draft)) { setDraft(value); return false; }
-    lastCommitted.current = draft.trim();
+    if (buffer.composing()) return false;
+    const next = inputRef.current.trim();
+    if (!field || next === value) return true;
+    if (lastCommitted.current === next) return true;
+    if (controls.onCommit(field, next) !== true) return false;
+    lastCommitted.current = next;
     return true;
   };
   const color = field ? fieldChangeColor(field, value, controls.sourceInitialText, controls.lineFields) : undefined;
@@ -720,20 +753,42 @@ function ToneNumberCell({ field, fallback, active, heat, hitCount, showCount, on
     <input value={draft} readOnly={!field || !controls.sourceDraftText} aria-label={`${tableId} ${field?.path ?? fallback ?? ""}`}
       inputMode="decimal" className="h-full w-full min-w-0 bg-transparent px-1 text-center font-mono text-[10px] outline-none"
       style={{ color: "inherit", cursor: field ? "text" : "default" }}
-      onFocus={(event) => { setFocused(true); event.currentTarget.select(); }}
+      onFocus={(event) => { buffer.activate(); setFocused(true); event.currentTarget.select(); }}
+      onCompositionStart={() => buffer.compositionStart()}
+      onCompositionEnd={() => buffer.compositionEnd()}
       onBlur={() => {
         setFocused(false);
         if (discardOnBlur.current) discardOnBlur.current = false;
-        else commit();
+        else void buffer.flush();
         if (field) controls.onPreview?.(field, null);
       }}
       onChange={(event) => {
         lastCommitted.current = null;
+        inputRef.current = event.target.value;
+        buffer.changed();
         setDraft(event.target.value);
-        if (field && controls.sourceDraftText) controls.onPreview?.(field, event.target.value);
+        if (!buffer.composing() && field && controls.sourceDraftText) controls.onPreview?.(field, event.target.value);
       }}
-      onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); commit(); event.currentTarget.blur(); } else if (event.key === "Escape") { event.preventDefault(); discardOnBlur.current = true; setDraft(value); if (field) controls.onPreview?.(field, null); event.currentTarget.blur(); } }}
-      onContextMenu={(event) => { if (!field) return; event.preventDefault(); const ok = commit(); controls.onPreview?.(field, null); controls.onCellJump(tableId, field, ok ? draft.trim() : value); }} />
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && !event.nativeEvent.isComposing && !buffer.composing()) {
+          event.preventDefault(); void buffer.flush();
+        } else if (event.key === "Escape") {
+          event.preventDefault(); discardOnBlur.current = true; inputRef.current = value;
+          lastCommitted.current = null; buffer.reset(); setDraft(value);
+          if (field) controls.onPreview?.(field, null); event.currentTarget.blur();
+        }
+      }}
+      onContextMenu={(event) => {
+        if (!field) return; event.preventDefault();
+        const currentAction = buffer.actionReceipt();
+        const submitted = inputRef.current.trim();
+        void buffer.flush().then((accepted) => {
+          if (accepted && currentAction()) {
+            controls.onPreview?.(field, null);
+            if (currentAction()) controls.onCellJump(tableId, field, submitted);
+          }
+        });
+      }} />
   </div>;
 }
 

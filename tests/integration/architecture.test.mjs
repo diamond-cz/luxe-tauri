@@ -38,6 +38,13 @@ test("AE calculations have no runtime imports and the model contains only type i
   }
 });
 
+test("NS Probability numerical projection depends only on the existing AE domain boundary", () => {
+  const file = "src/features/mtk/isp6s/ae/nsProbabilityProjection.ts";
+  for (const declaration of imports(file)) {
+    assert.ok(["./model", "./targetCalculations"].includes(declaration.moduleSpecifier.text), `${file} gained a non-domain dependency`);
+  }
+});
+
 test("maintained documentation and migrated host references have no missing local file links", () => {
   const documents = ["README.md", "CONTRIBUTING.md", "docs/README.md", "docs/engineering/ARCHITECTURE.md", "plugins/README.md",
     ...files("docs/integrations/hiviewer", ".md")];

@@ -1,0 +1,121 @@
+name: L frontend attribution qualification (NO Rust or package)
+
+# Fixed W is a bounded frontend-attribution qualification tool, not a main-app
+# packaging authorization. NO push/pull_request trigger and NO expensive steps.
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Exact reviewed application L only
+        required: true
+        default: e35e58e60e5446323ba03f8c9185ffff3090ef60
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fixed-L-frontend-attribution-qualification
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  qualify-frontend-audit:
+    if: >-
+      github.repository == 'diamond-cz/luxe-tauri' &&
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/diamond-cz/plan-a-integration' &&
+      inputs.source_sha == 'e35e58e60e5446323ba03f8c9185ffff3090ef60' &&
+      github.run_attempt == 1
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Preserve literal source bytes on this disposable runner
+        run: git config --global core.autocrlf false
+
+      - name: Checkout immutable workflow tool W separately
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: workflow-tool
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checkout literal application L, not workflow W
+        uses: actions/checkout@v4
+        with:
+          ref: e35e58e60e5446323ba03f8c9185ffff3090ef60
+          path: source
+          persist-credentials: false
+
+      - name: Use existing reviewed Node version
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+
+      - name: Guard W versus exact L and snapshot every tracked source byte
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $report = Join-Path $env:RUNNER_TEMP 'luxe-L-frontend-audit'
+          New-Item -ItemType Directory -Path $report | Out-Null
+          "LUXE_AUDIT_DIRECTORY=$report" >> $env:GITHUB_ENV
+          node workflow-tool/scripts/native-test/source-guard.mjs before source "$report/source-before.json" workflow-tool
+          if ($LASTEXITCODE -ne 0) { throw 'Wrong immutable source/tool identity' }
+
+      - name: Install exact existing source npm lock only
+        working-directory: source
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw 'Locked install failed' }
+          npm run version:check
+          if ($LASTEXITCODE -ne 0) { throw 'Fixed L version check failed' }
+          node ../workflow-tool/scripts/native-test/source-guard.mjs installed . "$env:LUXE_AUDIT_DIRECTORY/source-before.json" ../workflow-tool
+          if ($LASTEXITCODE -ne 0) { throw 'Exact target package archive/member identity differs' }
+
+      - name: Audit the original frontend script without changing its flags or output semantics
+        working-directory: source
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:LUXE_AUDIT_SOURCE_ROOT = [IO.Path]::GetFullPath((Get-Location).Path)
+          $env:LUXE_AUDIT_REPORT = Join-Path $env:LUXE_AUDIT_DIRECTORY 'frontend-attribution.json'
+          $loader = [IO.Path]::GetFullPath('../workflow-tool/scripts/native-test/vite-audit-preload.mjs')
+          $env:NODE_OPTIONS = "--import=$([Uri]::new($loader).AbsoluteUri)"
+          # The original L config branches on these release-platform values.
+          # This is an A-only qualification run, NOT proof of an embedded B build.
+          $env:TAURI_ENV_PLATFORM = 'windows'
+          Remove-Item Env:TAURI_ENV_DEBUG -ErrorAction SilentlyContinue
+          npm run build
+          if ($LASTEXITCODE -ne 0) { throw 'Frontend attribution failed closed; no Rust or payload is permitted' }
+
+      - name: Preserve L bytes and explicitly prohibit any packaging in this qualification W
+        if: always()
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $env:LUXE_AUDIT_DIRECTORY) { throw 'No verified diagnostic directory' }
+          node workflow-tool/scripts/native-test/source-guard.mjs after source "$env:LUXE_AUDIT_DIRECTORY/source-before.json" workflow-tool
+          if ($LASTEXITCODE -ne 0) { throw 'Tracked source changed' }
+          [ordered]@{
+            applicationSource = 'e35e58e60e5446323ba03f8c9185ffff3090ef60'
+            toolW = $env:GITHUB_SHA
+            runId = $env:GITHUB_RUN_ID
+            attempt = $env:GITHUB_RUN_ATTEMPT
+            job = $env:GITHUB_JOB
+            purpose = 'Observer qualification only; no application packaging'
+            rustAuthorized = $false
+            applicationExecuted = $false
+          } | ConvertTo-Json | Set-Content (Join-Path $env:LUXE_AUDIT_DIRECTORY 'qualification-manifest.json') -Encoding utf8NoBOM
+
+      - name: Preserve only minimal attribution diagnostics, never dist or source maps
+        if: always() && env.LUXE_AUDIT_DIRECTORY != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: fixed-L-attribution-diagnostics-${{ github.run_id }}
+          path: ${{ env.LUXE_AUDIT_DIRECTORY }}/*.json
+          if-no-files-found: error
+          retention-days: 7

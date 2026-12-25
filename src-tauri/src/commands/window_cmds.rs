@@ -56,7 +56,7 @@ pub async fn save_window_geometry(
         "screen_h":  avail.height,
     });
     state
-        .state_store
+        .state_runtime
         .patch_section("main_window", value)
         .await
 }

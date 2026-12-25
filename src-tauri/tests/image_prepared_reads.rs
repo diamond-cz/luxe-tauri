@@ -1,6 +1,7 @@
 //! Public projections used by the IPC layer must never restart native JPEG work.
 use std::fs;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use luxe_tauri_lib::image_scan::{
@@ -16,16 +17,58 @@ impl TempDir {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let path =
-            std::env::temp_dir().join(format!("luxe-prepared-{}-{nonce}", std::process::id()));
-        fs::create_dir(&path).unwrap();
-        Self(path)
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        Self::with_nonce(nonce, &NEXT)
+    }
+
+    fn with_nonce(nonce: u128, next: &AtomicU64) -> Self {
+        // Windows wall-clock resolution is coarser than concurrent test startup.
+        // A timestamp alone is not unique; reserve each name atomically on disk too.
+        for _ in 0..128 {
+            let sequence = next.fetch_add(1, Ordering::Relaxed);
+            let path = std::env::temp_dir().join(format!(
+                "luxe-prepared-{}-{nonce}-{sequence}",
+                std::process::id()
+            ));
+            match fs::create_dir(&path) {
+                Ok(()) => return Self(path),
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(error) => panic!("cannot create prepared-read fixture: {error}"),
+            }
+        }
+        panic!("prepared-read fixture namespace exhausted")
     }
 }
 impl Drop for TempDir {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
     }
+}
+
+#[test]
+fn fixture_names_survive_same_clock_tick_and_existing_candidate() {
+    let nonce = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let counter = AtomicU64::new(0);
+    let existing = TempDir::with_nonce(nonce, &counter);
+    fs::write(existing.0.join("sentinel"), b"keep").unwrap();
+    // Restarting the counter reproduces an existing candidate deterministically.
+    let counter = AtomicU64::new(0);
+    let dirs = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..16)
+            .map(|_| scope.spawn(|| TempDir::with_nonce(nonce, &counter)))
+            .collect();
+        workers
+            .into_iter()
+            .map(|worker| worker.join().unwrap())
+            .collect::<Vec<_>>()
+    });
+    let unique: std::collections::HashSet<_> = dirs.iter().map(|dir| &dir.0).collect();
+    assert_eq!(unique.len(), 16);
+    assert!(dirs.iter().all(|dir| dir.0 != existing.0));
+    assert_eq!(fs::read(existing.0.join("sentinel")).unwrap(), b"keep");
 }
 
 fn jpeg() -> Vec<u8> {

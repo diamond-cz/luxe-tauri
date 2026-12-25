@@ -17,7 +17,7 @@ import {
   Sparkle24Regular,
 } from "@fluentui/react-icons";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useSourceNavigate } from "@/hooks/useSourceNavigate";
 
 import logo from "@/assets/luxe-logo.png";
 import { SortableCard } from "@/components/common/SortableCard";
@@ -66,7 +66,7 @@ const PLATFORM_CARDS: PlatformCard[] = [
 ];
 
 export function HomeView() {
-  const navigate = useNavigate();
+  const navigate = useSourceNavigate();
   const { t } = useTranslation();
   const poetry = usePoetryStore((s) => s.line);
   const updateStatus = useUpdateStore((s) => s.status);

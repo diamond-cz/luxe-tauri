@@ -1,7 +1,16 @@
 import { call } from "./client";
+import type { SourceSnapshotResponse } from "@/types/ipc";
 import type { FieldEntry, ParseResult, StructNode } from "@/types/cpp_parser";
 
 /** Mirror of `src-tauri/src/commands/cpp_cmds.rs`. Path arg is the AE.cpp/...cpp file path. */
+
+export const parseSourceSnapshot = async (documentId: string, sessionId: number, revision: number, contents: string) => {
+  const response = await call<SourceSnapshotResponse>("parse_source_snapshot", { documentId, sessionId, revision, contents });
+  if (response.status === "busy") throw Object.assign(new Error("source_snapshot_busy"), { code: "parse_busy", retryAfterMs: response.retry_after_ms });
+  if (response.status === "error") throw Object.assign(new Error(response.message), { code: response.code });
+  return response.value;
+};
+export const releaseSourceSnapshot = (handle: string) => call<void>("release_source_snapshot", { handle });
 
 export const parseCppFile = (path: string) =>
   call<ParseResult>("parse_cpp_file", { path });

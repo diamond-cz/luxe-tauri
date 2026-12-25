@@ -1,15 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
-import ts from "typescript";
+import { tsModuleRuntime } from "../../../../../tests/helpers/ts-module-runtime.mjs";
 
-const source = readFileSync(new URL("./imageTableCustomColumns.ts", import.meta.url), "utf8");
-const compiled = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-}).outputText;
-const { AE_GAIN_PAIR_SOURCE, customImageColumnText, imageColumnSourceKeys, isAeGainPairSource, readImageTableColumnOverrides, recognizeImageColumnSource } = await import(
-  `data:text/javascript;base64,${Buffer.from(compiled).toString("base64")}`
-);
+const { AE_GAIN_PAIR_SOURCE, customImageColumnText, imageColumnSourceKeys, isAeGainPairSource, readImageTableColumnOverrides, recognizeImageColumnSource } = tsModuleRuntime()("src/views/mtk/isp6s/TablePane/imageTableCustomColumns.ts");
 
 const values = { A: "8", B: "2" };
 const lookup = (key) => values[key] ?? "-";

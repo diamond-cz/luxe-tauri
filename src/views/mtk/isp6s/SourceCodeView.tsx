@@ -1,3 +1,4 @@
+import { useSourceInputBuffer } from "@/hooks/useSourceInputBuffer";
 import {
   useEffect,
   useLayoutEffect,
@@ -30,7 +31,7 @@ interface Props {
   sourceSelection?: { line: number; value: string; ordinal: number; columnStart?: number; columnEnd?: number };
   sourceFields?: FieldEntry[];
   sourceTree?: StructNode;
-  onTextChange: (text: string) => void;
+  onTextChange: (text: string) => boolean;
   onPreviewChart?: (targetLabel?: string) => void;
   chartJumpLabel?: string;
   rangeGroups?: SourceRangeGroup[];
@@ -51,35 +52,9 @@ interface SourceArea {
   rangeIndices: number[];
 }
 
-export interface SourceCodeDraft {
-  filePath: string;
-  text: string;
-  savedText: string;
-  initialText: string;
-  lineEnding: "\n" | "\r\n";
-  version: number;
-  loadVersion: number;
-}
-
-export function normalizeSourceText(rawText: string): Pick<SourceCodeDraft, "text" | "lineEnding"> {
-  const lineEnding = rawText.includes("\r\n") ? "\r\n" : "\n";
-  return {
-    text: rawText.replace(/\r\n/g, "\n"),
-    lineEnding,
-  };
-}
-
-export function serializeSourceText(draft: Pick<SourceCodeDraft, "text" | "lineEnding">): string {
-  return draft.text.replace(/\n/g, draft.lineEnding);
-}
-
-export function sourceDraftDirty(draft: SourceCodeDraft | null): boolean {
-  return Boolean(draft && draft.text !== draft.savedText);
-}
-
-export function sourceDraftCanRestore(draft: SourceCodeDraft | null): boolean {
-  return Boolean(draft && draft.text !== draft.initialText);
-}
+import type { SourceCodeDraft } from "@/features/source/documentSession";
+export { normalizeSourceText, serializeSourceText, sourceDraftDirty, sourceDraftCanRestore } from "@/features/source/documentSession";
+export type { SourceCodeDraft } from "@/features/source/documentSession";
 
 export function SourceCodeView({
   draft,
@@ -144,7 +119,22 @@ export function SourceCodeView({
     const section = sourceSections.find((node) => node.line_start <= line && line <= node.line_end);
     return section ? [section.path] : [];
   };
-  const text = draft?.text ?? "";
+  const [compositionText, setCompositionText] = useState<string | null>(null);
+  const inputTextRef = useRef<string | null>(null);
+  const acceptedText = draft?.text ?? "";
+  const text = compositionText ?? acceptedText;
+  const sourceBuffer = useSourceInputBuffer({ value: () => inputTextRef.current ?? acceptedText,
+    pending: () => inputTextRef.current !== null && inputTextRef.current !== acceptedText,
+    commit: () => onTextChange(inputTextRef.current ?? acceptedText) });
+  const flushText = () => {
+    const submitted = inputTextRef.current;
+    void sourceBuffer.flush().then((accepted) => {
+      if (accepted && inputTextRef.current === submitted) {
+        inputTextRef.current = null;
+        setCompositionText(null);
+      }
+    });
+  };
   const lines = useMemo(() => text.split(/\r?\n/), [text]);
   const lineCount = Math.max(1, lines.length);
   const editorHeight = lineCount * LINE_H;
@@ -479,13 +469,30 @@ export function SourceCodeView({
               spellCheck={false}
               wrap="off"
               value={text}
-              onFocus={() => syncActiveLineFromTextarea()}
+              onFocus={() => { sourceBuffer.activate(); syncActiveLineFromTextarea(); }}
+              onBlur={() => { if (!sourceBuffer.composing()) flushText(); }}
+              onKeyDown={(event) => {
+                if (event.key === "Escape" && !event.nativeEvent.isComposing && !sourceBuffer.composing()) {
+                  event.preventDefault(); inputTextRef.current = null;
+                  sourceBuffer.reset(); setCompositionText(null);
+                }
+              }}
+              onCompositionStart={() => sourceBuffer.compositionStart()}
+              onCompositionEnd={(event) => {
+                inputTextRef.current = event.currentTarget.value;
+                setCompositionText(event.currentTarget.value);
+                sourceBuffer.compositionEnd();
+                flushText();
+              }}
               onClick={() => syncActiveLineFromTextarea()}
               onKeyUp={() => syncActiveLineFromTextarea()}
               onSelect={() => syncActiveLineFromTextarea()}
               onMouseUp={() => syncActiveLineFromTextarea()}
               onChange={(event) => {
-                onTextChange(event.target.value);
+                inputTextRef.current = event.target.value;
+                setCompositionText(event.target.value);
+                sourceBuffer.changed();
+                if (!sourceBuffer.composing()) flushText();
                 syncActiveLineFromTextarea(event.target.value, event.target.selectionStart);
               }}
               style={{ ...sourceTextareaStyle, width: codeWidth, height: editorHeight }}

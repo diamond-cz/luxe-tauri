@@ -4,6 +4,271 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-25：T本地候选——卡片参数绑定的迟到结果不能重置当前投影局部字段
+**S残留P2/红证据**：正式独审执行MainT `applyBvBindings`旧handle读挂起→关闭panel→canonical peer在value前插other9→新line2投影已发布采用且合法value77→旧绑定回包又setEditableRows成line1→当前合法投影token接受88误改other。自有回归用真实hook/store/ImagePane、生产字段effect/绑定apply与实际替换helper复现ACK true/other88,value77；不是passive采用顺序问题，不以S335或用户视觉通过抵消。
+**最小闭环**：只MainT BV/MID与Mtwv三个局部loader加窄请求receipt，捕获实际filePath/正文/字段props、S已发布代次所绑定的commit函数identity及panel实例状态，render即更新来源对象、effect撤旧请求；自身递增序号只许最新请求采用。成功、catch与finally所有结果路径均核同origin/序号/mounted，旧闭包连新请求也不能启动；空当前capability不读源。关闭按钮仍隐藏panel，但同时撤销未完成请求的局部采用资格（不宣称中止底层IPC/回滚已应用绑定）；卸载/切源/undo/新投影也撤销，原已完成匹配绑定正常。不恢复remount/清图/旧盘handle，不扩全局async框架。
+**验证**：精确坏例修后旧回包不再把line2退成line1，之后合法88仅改value、other9保持，chart仍1mount/0unmount。新增三实际loader受控Promise矩阵核当前成功、同源两请求逆序、BV/MID共享最新序号、旧source/projection/字段/undo/handle、关闭重开、错误/finally不污染新loading/message、当前失败后恢复、卸载零setter及旧apply closure/无handle零读；真实局部state/effect/callback从生产AST执行，不复制正确算法。原19相关335保留，加新20文件集中388/388、tsc/version/diff过；真实DOM/Canvas/原生dev未验，不停重启用户进程，不本地Cargo/frontend/Tauri build。
+**交付**：普通中文新T parentS本地冻结，四W2 WIP raw hash原样不stage，W非执行工具历史准保不重排。先T定向复审再准确push/CI，owner合main及本次既有plugin自动发布已准但不跳安全门禁，不改plugin YAML/manual补发布或主app发版；包额度未用、后续literal应用源显式更新，M3/物理alias/hardlink门禁保持。
+
+### 2026-12-25：S本地候选——图表写资格必须等实际字段投影发布，不是只有parse handle就绪
+**P2/修前红**：正式R独审发现`ImagePane`在hook tempReady后恢复当前onTextChange，但AE字段loader尚在途、保留MainT旧line/ordinal；同canonical peer在旧value前插`int other = 9;`后，旧value写77可true ACK并误改other。自有回归执行真实hook/store/完整ImagePane与ChartMap effect、实际MainT callback/替换helper，AE和完整Tone父组件均准确重现`other9/value1→other77/value1`；R319和用户视觉通过不能抵消此反例，不把Tone另报第二个新增缺陷。
+**最小修**：窄`sourceProjection.ts`只描述session/revision/text/readPath/作用域/context及发布对象代次；AE所有11条通用文本替换路由、Tone commit统一捕获实际发布凭据，loader开始/失败撤销、成功与真实字段/result同时记录。当前handle/源正文/修订/作用域不匹配、旧对象代次或组件卸载都false ACK；回调固定旧凭据/旧commit，不借最新ref升级旧动作。AE再等发布render的passive采用边界才授可写，防保留卡的本地editable rows尚未采用新props时借新资格；Tone结果与字段在同组件发布。补Face/HS/Tone no-op路径也验资格，不因“值相同”绕过。NS既有origin、Para snapshot与六共享核心原样，R的同文档1mount/0unmount不回退。
+**修后证据**：两个准确窗口均false ACK且文档仍other9/value1、保未接受77输入；新匹配投影发布后true ACK仅改value77且只增一次undo。补loader reject、旧load迟到、旧callback延后/同正文新代次、会话/修订/文本/handle/scope/context/pending各拒绝、全11通用路由实绑guard。连续三次编辑AE/Tone仍各1mount/0unmount、hook调用11/selector通知3，不吞peer通知或伪称DOM/FPS。集中19份相关335/335、tsc/version/diff过；独审TEMP只读不执行/改动，本地无Cargo/frontend/Tauri build、用户dev不重启/抢输入。
+**交付门槛**：普通中文本地commit固定新S，parentR；四W2工具WIP raw hash不变且不stage，W已获准仅作为不执行历史随后续正常push保留。本轮仍不push/CI/ready/merge，先新固定S独审。owner已准本次合main触发现有plugin自动发布，不改YAML/停workflow或manual补发布；该授权不豁免本P2或准确新CI，不含主app签名/tag/release。原包literalL将来必须按已接受新应用源另更新，包额度/M3/物理alias等边界保持。
+
+### 2026-12-25：R本地候选——单元格提交触发图表整棵卸载/重挂，不是应抑制所有render
+**根因/历史**：`6cb21037a3c4640907f4b2143c02ba0e818dfad2`把`useSourceDraft.chartPath`在dirty且内存parse未ready时改为null（安全意图是不读旧盘/旧handle）；`ImagePane.tsx`却仍以Boolean(chartPath)决定整个ChartMap/Tone子树存在，导致每次接受patch→共享draft revision变化→120ms debounce/parse窗口卸载图表→新handle后重挂。main固定b934同处保留展示路径，没有这个空值窗口；不能将用户看到的整片闪烁打发为React普通render或猜StrictMode/HMR，也不把该局部证据冒充App根全树profiler结论。
+**最小修**：不改store/parse/patch/IME/保存或回退旧handle；ImagePane将同文档chart挂载与当前parse能力分离，明确pending且旧通用投影写入返回false，chart仍收到空能力而非旧盘路径；ChartMap/Tone pending effect不发源IPC/不清卡数据，原cleanup继续拒旧异步，新handle就绪仍加载；presentation identity用原文档/session/tab，不用每个parse handle作lifetime，真正document loadVersion变化则按sessionId+loadVersion重建，避免reimport携旧投影。不是全树memo或私有草稿。
+**真实定向证据**：新增测试执行真实useSourceDraft/共享store/patch/input buffer与完整ImagePane JSX，现有hook调度/平台/子图表是受控stub，没有新DOM依赖。AE和Tone各3次接受编辑，修前pane-hook render调用11、selector通知3、chart分支mount4/unmount3；修后render仍11/通知仍3、mount1/unmount0，证明消除卸载而非压掉正确通知。其余覆盖同canonical peer更新/异文档不通知、parse失败只读保持、旧async拒、实际loader新handle发布、IME/Enter-blur、undo/redo与R保存后R+1仍dirty、真正reload重置。原仅sessionId key的中途负例暴露loadVersion重载需重建，已补；初版pending callback可undefined被tsc拒后改显式false ACK，不弱原必需接口。
+**验证/边界**：集中19份相关测试319/319、tsc --noEmit/version --check/diff通过，未重跑无关522全集，用户已有dev未停止/重启/抢输入；未用DOM/真实Canvas/WebView profiler，所以实际用户画面仍待其现dev手动复验，不捏造帧率/内存或根App重绘次数。四份未审W2工具WIP原始hash完全保留不stage；新应用R祖先含本地未push工具W024e17c，先只本地固定交监督决定远端对象范围，禁止顺带push/CI/包run。后续包literalL必须另按新应用候选更新，M3/物理alias/main合入/ready/发布门禁不变，无本地Cargo/frontend/Tauri build/app/客户文件或系统操作。
+
+### 2026-12-25：L本地候选——clean安全Git查询强制真实对象，关闭replace refs误删反例
+**主因/P1**：正式K独审证实I→J过滤`GIT_NO_REPLACE_OBJECTS=1`后反而重新启用本地replace refs；已提交`dist/keep-source`被仅暂存删除、HEAD被替换为空tree时，即使root/index正确，J/K的`ls-tree HEAD`仍漏掉真实已提交文件并exit0误删。不是CI路径映射漏洞，也不能由原clean23/独立12绿抵消；扩展亲验I在父变量未设时也可删，故不能只把该变量保留给调用方决定。
+**最小关闭**：仅统一Git helper每次安全查询显式加Git全局`--no-replace-objects`，强制top/index/HEAD verify/HEAD tree四调用使用真实对象，不依赖父变量1/未设/0；保留J的仓库/index/object/命令配置子env隔离、普通配置文件和父env，K非零BigInt dev/ino同目录守卫及全部allowlist/track/protected/link/全预检/删除core原文不变，不扩展CLI入口或权限/依赖。
+**真实红绿/oracle**：自有TEMP由固定I/J/K Git对象和本L源码复制实际CLI，提交source→replace为空tree→仅暂存删除，父变量1/未设/0共12次；I未设误删、1/0拒绝保留，J/K各三次全误删，L三次全拒绝且七候选内八哨兵逐字节保持、refs与index字节不变。仓内新增12项真实CLI矩阵覆盖普通HEAD、replace HEAD、replace index、replace叠加全Git污染及三种父值，另正例在replace存在时仍实际预览/清理仅未跟踪产物、refs/index/source不变；观察真实子Git而不模拟Git结果的测试核四查询强制选项/隔离及父环境不变。先于实现的K红为六项真实哨兵丢失，另强制query断言红；最初query探针曾因Windows裸路径`--import`失败，改为file URL后重新得到缺强制选项的真实红，不把首轮harness错误算产品缺陷。
+**alias证据纠偏**：K账本原“实际CLI沿junction可预览”过强，原argv/模块realpath入口可导致alias CLI exit0且无输出，不能证明执行过rootguard；本轮只修测试oracle为实际`cleanProject(alias)`返回候选/日志/字节以及删除动作，真实路径CLI另核实际删除输出，不新增alias CLI执行功能。正式独审的真实导出函数alias补测同层级支持rootguard，不证明旧runner两profile为同目录。
+**验证/门槛**：本地clean37/37（保原23项的有效防线并纠正alias证据、加14项）、tsc --noEmit、version --check、diff及相对K的完整生产源码最小差异检查通过，未重跑无关全量；固定本地L/证据见交棒，不push/dispatch/rerun或第三CI，先由小白对新固定SHA定向复核再决定一次准确WindowsCI。I/J Validate失败、原build/Cargo skipped及当前无runner物理identity仍未关闭，主app notice/已知工具/M3/hardlink门槛不减，不ready/合main/release/tag。12树清理已依owner另授权完成，本记录不重开/恢复/删除旧树或M1工具，不改审查TEMP/父env/global配置/凭据，不本地Cargo/frontend/Tauri build/app/客户系统操作。
+
+### 2026-12-25：J准确CI再次失败——根目录身份不能靠两次realpath拼写相等
+**新事实**：Validate51701752470/head61eb6f15已FAILURE，Node505中486过/19失败；新诊断显示root与Git top有不同profile路径拼写，ignoredGitContext=[]。因此上批Git上下文隔离虽有本地红绿，未关闭本Windows现象，不能再报running或把污染认作CI根因。该日志没有两个目录的物理ID，已结束runner的映射本机不能凭用户名/basename证明，未访问转述中的其他用户路径。
+**本地证据/最小候选**：自有TEMP真实junction与目标的Node OS-backed BigInt dev+ino相同且非零，另两个同basename有效repo的ino不同；真实junction的rootguard行为以导出`cleanProject(alias)`补测为证；原alias argv CLI仅exit0且无输出、不证明执行过预览（L阶段证据纠偏），真实路径CLI另证可清理，真异root的本地core.worktree重定向被拒，实际嵌套repo/protected/tracked/link及原GIT污染负例保留。根安全检查改为清理前两边均为目录且非零device+inode精确相同，不对用户名/内容/大小/时间猜同根，不一律lowercase放宽；元数据缺失/异常/零值拒绝，并输出root/top各identity诊断，不读异根目录内容。既有候选link拒绝/白名单/track/预检/删除逻辑不变，J的子进程环境隔离也保留。
+**未验/门槛**：本地clean23/23（保原J20项断言、加3项真实alias/异根/嵌套repo）、tsc/version/diff和原删除core/环境隔离原文检查通过，未重跑无关全集。这仅是安全的本地物理身份核证候选，不声称已证明原CI两条路径相同，更不是J失败已关闭；无法取有效身份就fail-closed。按监督先本地定向/静态审查，不push或第三次盲CI，原I/J失败历史保留，原I build/Cargo skipped不改写。Node stat device+inode不是新产品canonical/file-ID合并策略，不扩大app/系统/权限或清理范围。
+
+### 2026-12-25：综合I准确CI失败——clean的Git仓库上下文隔离
+**准确失败**：PR11 head `d9a938dd` / runner synthetic `1afd31b9`（tree等I）的Validate51699407289在Node499中486过/13失败，13项均main clean fixture被“脚本根目录不是Git工作区根目录”提前遮蔽；不是13个应用业务缺陷。精确jobs API显示npm build与cargo test均skipped，不能说该I已跑Rust。旧日志没有root/top或GIT环境实际值，不能把本地可复现污染写成CI已证唯一根因。
+**已证机制/最小修复**：自有TEMP中原实际CLI继承GIT_WORK_TREE或GIT_DIR/WORK_TREE会让`git -C root`报告另一个root，继承GIT_INDEX_FILE可隐去本仓保护索引；新真实CLI反例在原I四项失败。仅Git元数据子进程剔除仓库/worktree/index/object/ref选择及命令注入GIT_CONFIG_COUNT/KEY/VALUE/PARAMETERS等上下文，不改process.env/HOME/PATH、正常Git配置文件/凭据或系统safe.directory。仍严格realpath后根相等/项目名/索引+HEAD/受保护名/link/全预检，绝不放宽路径字符串；错误补root/reportedTop/top和被忽略键名，不输出环境值。
+**测试**：原14项所有安全断言保留，仅fixture自身Git setup用隔离子环境防外部index写入；新增6项含真实复制CLI从外cwd运行的污染repo/inline-config、alternate-index保护、nested/wrong-project、protected/junction、正常config文件保留及坏配置failclosed、父环境不变。原未修复I在TEMP对新4项CLI回归0过/4失败，新clean定向20/20；这证明具体防线改进，不虚称已取得原runner环境值或已闭CI。
+**关闭门槛**：本批集中全Node505/505（51文件、concurrency=1）、tsc/version/diff与原14测试/完整保护core原文逆校验通过；固定新J/准确新CI另见交接，准确J WindowsCI才确定原现象是否关闭，若仍失败按新增实际路径诊断再定因，不盲rerun/继续猜。不动YAML/依赖/app/Rust/清理白名单，不在真实项目执行clean、旧树清理或M1工具/notice操作。
+
+### 2026-12-24：方案A唯一隔离集成（非合入main）
+**双基线**：累计已验S=`10e91391a23e1e757f690748170ace6d088780e5`，协调者本次实时GitHub refs API核定M=`b9341091a023ed663c1df1bd29417be25f20085f`，merge-base=`00d3627fdd643d8803414dd332e8cb63c6e89ad0`；只在Orca新integration分支一次merge固定M，不逐PR重复merge/cherry-pick，也不改main/旧树。开工Git连接reset与API TLS timeout由协调者正常连接补证M，未迁凭据或改网络。
+**实际冲突**：仅本账本顶部并行新增记录冲突；完整保留S全部M1/A3/A4/C1/A5/copy记录与M两条v0.2.20/清理脚本记录，不选ours/theirs丢历史。代码/布局/公式无冲突；main独有三提交实际仅版本/更新说明、发布文档与clean工具/README，保版本0.2.20和原锁，不运行version:sync或升级依赖。只执行clean的合成TEMP测试，不运行项目clean/删除任何旧树或材料。
+**验证/边界**：一次集中完整Node499/499（51文件、concurrency=1）、tsc/version/diff通过；237份TS/TSX/Rust源码及原50份Node测试逐字等S，main九份新增/版本/说明文件逐字等M，JS/Cargo依赖条目不变；双方账本新增块和共同后缀完整保留。无生产源码格式变化，不重跑/扩散原Rust历史格式差异，不本地Cargo/frontend/Tauri build/app；固定I准确SHA/独审/CI由报告记录，旧分片绿不替I，主app制品notice/M3门禁未满足前不ready、不合main/发布。条件清理旧树须在本I独审/CI接受后另核活跃任务、dirty/独有材料/可恢复引用，只准Orca正规安全删除；M1工具独有提交不可冒认已集成，当前不清理。
+
+### 2026-12-24：Copy自身partial闭环与precommit清理诊断
+**亮点**：不是只沿原save/helper绿；私有具体operation seam让新/已有target真实穿copy编码/verify/token到原safe_replace，TEMP实际改变删/改/replace/hardlink/cleanup后置条件，原helper/wire/权限不重做。成功commit后的清理warning仍成功，失败finally释放不删恢复材料，主operation native_code和辅助cleanup码明确分开。
+**痛点**：原copy precommit失败后let_=remove忽略了清理失败，实际temp仍存但response.recovery空。目标recovery pin原本仅lease级，finally release后新prepare是新snapshot，不能修一点就宣称跨按钮永久禁用；另UI路径虽完整进Error.message，但truncate span无全文hover。
+**闭坑**：只对真正created+仍存file的清理失败转已有recovery_required/自有temp路径，同token拒重放；primary native没有就仍None、cleanup码仅辅助message。服务测试锁release后材料保留/旧token无效/fresh prepare重新冲突-no-clobber-budget、partial缺target不自动恢复source/旧target，实际typed模板→SaveAs catch→span/title不丢主码路径；title只鼠标全文，不冒复制或键盘/原生已验；prior lookup err与后发恢复actionMessage并存时，title合并两个已有全文而不改可视优先级，完整组件红绿验证主码/路径不被旧err遮蔽。无持久索引/新状态或权限改造。
+**验证**：原相关Node40/40；新增Rust13服务TEMP测试本地未编译运行，Node真实hook/UI和静态只补链，最终集中与准确新SHA CI另见报告；无本地Cargo/build/app/客户system操作。监督原A3单卡纠偏同本片必要账本更新，不另派全卡/新writer，copy/hardlink/集成/制品notice/M3真欠项不减。
+
+### 2026-12-24：A5 StateStore runtime六文件有限闭环
+**亮点**：先列真实caller：三command写/flush及lib退出，其他只读snapshot/path不动；AppState唯一StateRuntime与读者共享同Arc<StateStore>，服务只同步mutation/write与writer，host仅一个cancel槽、原200ms/abort/flush锁序照搬，没有通用executor或第二debouncer。实际快捷键/窗口命令其他顺序原文不变。
+**痛点**：只搬spawn到host但保服务另一个cancel槽会产生双owner；反过来全command重构会扩散风险。本片选择六必要文件，保持mutation发生在schedule等待之前、flush持cancel锁同步等writer，不能承诺已进入同步write可物理abort。并发测试用真实Mutex排队/同步门和有限timeout，不用JS模拟或时间猜测谁先排队。
+**闭坑**：原完整源码快照静态比较同步service core与搬出方法，三command/lib逆路由全文相同；原workspace/state断言仅调用API改接host，bootstrap6后缀原文不变。新Rust6项实际Tauri任务/Tokio Mutex/原writer/TEMP覆盖排程/取消/200ms/失败恢复与clone共享；Node静态不冒认Rust运行。退出具名类型与import一起回归，保原19aa失败历史教训。
+**验证**：改前相关Node36/36，最终集中/准确SHA/CI见交棒；state.rs可格式化检查，其他历史格式基线不扩散。无本地Cargo/build/app/客户系统/新依赖权限，完整canonical/hardlink/copy/M3余项保留，不称完整A5或A验收。
+
+### 2026-12-24：A5 metadata_source叶子错误三文件有限边界
+**亮点**：先核全部直接caller与callee签名，JPEG reader仅std I/O、decoder仅String错误，所以leaf可真实移除平台AppError依赖而不改解码器。host在error.rs显式一对一映回原Io/Invalid/NotFound/Other；完整mod只重导出类型、EXIF caller完全不改，原问号和内部and_then链沿原位置转换。
+**痛点**：叶子不需要承担host错误Display/Serialize，若再实现一套格式就会变成重复权威；原native decode失败与JPEG文件I/O/UTF8 invalid前缀不同，不能统一成“metadata error”。首次静态snapshot经读取预览截断导致完整mod对照失败，随即改从精确父Git对象完整捕获并核字节，不把预览当完整oracle。
+**闭坑**：完整父leaf主体除错误类型名/已明确rustfmt闭包块逐token原样且所有字符串保持，原host enum/Serialize逐字不变，mod/exif全文对照锁cache/batch/progress/owner。Rust10项新回归测host Display/JSON原变体/native code、实际TEMP错误/成功/native decoder进度与真实batch空map容错；Node只静态不冒认Rust运行。
+**验证**：原相关Node57/57；最终集中定向/type/version/rustfmt/diff及固定SHA/准确CI见报告，本地无Cargo/真实app/客户系统权限。leaf仍复用父reader/progress/decoder，不谎称独立crate纯化或A5全部完成，runtime/fullcase/hardlink/copy/M3余项保留。
+
+### 2026-12-24：19aa bootstrap P1编译回归——退出flush类型仍需StateStore导入
+**根因**：实施方把启动改成AppState::load_store后误删lib的StateStore import，但完整lib的ExitRequested仍用 `Arc<StateStore>`。准确19aa Windows CI51557383077报E0425、lib/lib-test未编译，六项新Rust未执行；这是本批代码P1构建阻断，不是网络/fixture，也不以旧Node468或fmt抵消。
+**修复**：只恢复原 `use crate::config::{LocaleCatalog, StateStore};`，不删类型注解或退出flush、不改bootstrap/runtime/错误。原静态逆替换曾把import删除列为允许差异，导致即使退出源码原文不变也漏名字作用域；新检查只允许bootstrap call变化并要求完整lib等父，另锁ExitRequested注解/import/flush先于exit授权，删除import的变异必须被该静态检查拒绝。
+**验证**：先新增断言在19aa得到3过/2失败红证据，再恢复import做相关Node、tsc/version/diff定向收敛；具体新SHA/命令及准确新CI回执见报告。静态scope不是通用Rust解析/编译，修复后仍需准确新SHA真实编译及六bootstrap/旧workspace-state测试逐项确认；保19aa失败历史，不rerun旧run。
+**边界**：仅lib一行、必要静态回归及本账本；未本地Cargo/build/app/真实配置或系统操作，不动error叶子/runtime/A5余项、原PR6/main/M1/tool，无依赖/YAML/权限变化。
+
+### 2026-12-24：A5 StateStore bootstrap三文件有限边界
+**亮点**：AppHandle只留既有AppState host wrapper，lib实际调用 `AppState::load_store`，再按原snapshot shortcuts→new/manage顺序初始化唯一store。路径服务已有load_development/load_paths不重做；具体build-mode/manifest/executable/fallback参数让debug/release可用TEMP同一实现验证，不引全局AppPaths或执行器。
+**痛点**：只搬函数若顺手把AppState构造提前到shortcuts snapshot前，会造成不必要启动顺序差异；本片最终保留原顺序。只测试纯路径字符串又覆盖不到真实fallback/migration，所以Rust用实际StateStore TEMP，但不谎称Node静态已运行Rust。baseline state_file/lib本身不满足整文件rustfmt，不能为一小切扩散历史格式化。
+**闭坑**：完整原state_file恢复仅三处允许差异后逐字相同（含debounce/flush/writer/原测试），原路径装配分派只参数化与rustfmt闭包括号差异，lib其余内容不变。新6项Rust覆盖debug/release、preferred/legacy/user、阻塞parent、坏TOML失败/保文件、defaults与共享store；原workspace并发/flush fixtures不改、无cwd/ACL/真用户配置操作。
+**验证**：原相关Node31/31、收敛35/35（新增4项静态不是Rust），集中最终/固定SHA/CI见交棒；新state.rs rustfmt通过，state_file/lib baseline和改后均有原整文件格式差异且不扩散。无本地Cargo/build/app，JoinHandle/200ms runtime及error/metadata等余界明确未完，不称A5全hostfree。
+
+### 2026-12-24：A5首有限片——HiViewer只读source/sequence接纳规则
+**亮点**：只提真正混合的两分支到同目录 `admission.rs`，原connection保Map、原hub保pending，规则只借 `&HashMap`、无平台依赖或新权威。protocol校验已无Tauri、command已薄，不为迁移再拆一层；纯规则通过不伪装业务accepted ACK。
+**痛点**：原sequence是在reserve/emit之前推进；busy/发送失败/timeout以后同sequence仍旧，这是原可观察重试语义，提取时不能“修好”成失败回滚。只测纯返回值也不能证明host真实调用或原owner/timing未变。
+**闭坑**：提取前保存完整原host/协议和原hub tests；源边界回归把新call/import逆替换后与整段原生产host逐字比较，规则仅参数名/格式变化、只读依赖与原两hub断言不变也锁定。Rust新增定值golden及实际hub/oneshot的容量/取消/应用正负ACK/timeout late-completion，不抄第二状态机；post-admission snapshot测试不冒充真实Tauri emit。
+**验证**：原相关Node37/37，收敛Node40/40；它们含前端与静态边界而非Rust运行。最终集中检查/准确SHA和新CI见交棒报告，本地仅rustfmt，不Cargo/build/app/客户文件；Rust7项新回归待精确CI。A5 error/paths/metadata、完整canonical/hardlink、copy及M3余项不删、不称全A完成。
+
+### 2026-12-24：C1-P2 fresh remount误判旧canonical记录（有限修复候选）
+**根因**：原guard把 `key === requested` 一律视为legacy raw split；当显示字符串本来恰等旧可信canonical A、fresh resolve已变B时，保留的A dirty会阻止B加载，而显示为A/./的同过程可通过。这是P2活性/声明路径不对称，不是已发生dirty丢失或误写的P1。
+**修复**：只在旧baseline仍精确绑定其自身key时，把它识别为保留的旧canonical文档而非新target的split证据；baseline指向当前target的任何异key记录照旧拒绝，requested同key但baseline缺失/不匹配自身key仍保守拒绝。mounted reimport拒retarget、open绑定比较、generation/previous与所有历史/lease/预算逻辑均不改，不引入新identity抽象或历史自动合并。
+**验证**：真实store/hook/typed API新增canonical-equal和dot alias两正例、旧A dirty/undo/token完整保留、多reader共享B且mounted A仍拒重定向、legacy/未知/不一致baseline两dirty负例、read期间新增split及resolve/open mismatch拒adopt/释放。改前实测canonical-equal read仍1次，修后恢复2次；相关128/128，原审查者TEMP补充仅替换运行时import指向当前模块重放7/7（不是独审接受），集中全量/类型/版本与固定SHA见交棒报告。
+**边界**：只修C1-P2，不修改Rust/保存语义/权限/依赖或fullcase/hardlink/A5；392原准确CI成功不作为新SHA通过，symlink/case/跨卷UNVERIFIED保持，无本地Cargo或原生操作。
+
+### 2026-12-24：C1 host可证同canonical路径共享首有限片
+**亮点**：现文件服务窄resolve不读正文/占baseline，typed IPC返回真实OS路径；原documentStore在同generation和captured previous session下共享一个在途read，正文/历史/dirty/reader/reservation仍同权威。每reader只持display/canonical轻量绑定，ImagePane真实binding也分离展示与disk/parse身份；同alias保存R时peer接受R+1不误清dirty。
+**痛点**：只在open返回后再rekey不能保证并发alias一次load；仅按path/generation复用Promise又会把peer已替换session后的新请求错误join到旧previous，定向旧finally测试实际发现后补previous identity守卫。旧测试“两个reader必有两次read”已不是新合同，必须改平台门控/异步推进而不能删存活、取消、budget和lease断言。解析虽无正文也须有限接纳，取消不等于native invoke终止。
+**闭坑**：resolve→retain canonical reader→原共享load ticket，open返回canonical不符拒adopt并只释放自己lease；最后reader离开撤票、旧finally不能删除新ticket，原dirty与history不丢。已知raw/canonical分裂记录拒冲突不选winner。旧read/ACK/parse handle、R/R+1、alias reimport/重定向/删源、容量/64 resolution限额与实际ImagePane binding以完整hook/store/typed服务链覆盖；源path写入目标仍由baseline确认，不跟随最后展示alias。
+**验证**：改前Node22相关110/110；最终定向/全量/tsc/version/rustfmt/diff与固定SHA见交棒。新增Rust TEMP只待精确CI，现权限symlink/跨卷relative/case-sensitive分支不可用时明确未验，不修改系统权限或cwd；无本地Cargo/build/app/客户文件。
+**边界**：精确OS canonical路径共享不等于Windows全大小写或hardlink/file-ID统一；不lowercase、不按内容猜、不因atomic replace换file-ID重置逻辑session、不做全链接原位保存。完整别名/host/copy/M3原范围保留，无第二Rust草稿/store/cache框架或新依赖。
+
+### 2026-12-24：A4 后继有限片——保 source index 的排序规则 / loader 边界
+**亮点**：实际 TablePane 直接导入 feature `sortRules.ts` / `sortLoader.ts`，旧 `imageTableSort.ts` 仅 facade；纯 parser/comparator 无 import，loader 只注入现 readBatch、runtime 只依赖 parser。没有全局任务/cache/第二状态权威，原 loader 状态机和页面展示 gate 均原样。
+**痛点**：稳定排序的身份是当前 dataset 原 `i`，不是筛选后位置或路径；同路径新 entries/revision 和同显示列新公式不能借旧 snapshot 背书。方向属于显示，不是字段载入版本；把整个 sortState 放进读取 effect 会重新全表 IPC。仅测迁出函数不能证明页面仍注入同模块或保留门禁。
+**闭坑**：先加载完整原模块捕获 parser/排序 golden；可控 Promise 测完整 loader 的 1024 边界、active+latest、旧结果/旧错误、dataset/revision/source 更替、方向复用及8N预算。页面 scoped 测试由真实 import 解析绑定，执行原 initializer、effect及依赖数组、sortedRows callback/gate；不抄一份“正确版”effect，也不把 scoped 测试声称为整页 DOM/StrictMode 覆盖。编译前后 AST 自审只允许 import/type文档边界变化。
+**验证**：现成绝对路径 Node22、隔离区锁定 npm ci ignore-scripts，改前相关49/49；集中最终结果及固定SHA/远端CI见交棒报告。未本地 Cargo/frontend/Tauri build、未测原生性能/内存下降，未改公式/排序语义/Rust或复查旧42d6 run；新候选不能借旧绿，完整M2/A余项仍在。
+
+### 2026-12-24：A4 首子切片——有界 AST 与旧列设置 adapter
+**亮点**：实际 TablePane / 独立列配置窗口直接接 `features/mtk/isp6s/imageTable/`；tokenizer、编译的 AST、依赖键和 lookup 求值分离，没有页面/store/IPC/localStorage runtime import 或第二缓存/持久化权威。legacy storage 只读 adapter 保留旧 key/schema/异常容错；真正保存继续走原 stateIo queue/host 迁移。旧模块仅薄重导出。
+**痛点**：旧 recognition/显示不是完全同一文法合同：abs/log2 的多参数 recognition 拒绝但历史渲染取首参；算术 dependency 在语法非法时仍词法收集，AEGain 特判与 raw key 又不受公式预算限制。不能为了统一 parser 顺手收紧旧数据。原长度为 trim/去等号后 256 UTF-16 单元、64 token，并非字节或新深度限额。
+**闭坑**：改前实际加载完整模块捕获 golden，覆盖舍入/负零/非有限中间值、缺失、join/list/alias/首次去重及 legacy 异常/失败恢复；固定 seed 的 12,000 输入完整 base 模块差分，未复制公式当 oracle。AST 编译语法失败不调用原无意义的部分 lookup，显示仍 `-`；合法 AST 的 lookup 顺序/重复/缺失短路保持。完整列配置窗口真实 edit/recognition → 原 stateIo save/flush、TablePane 原 renderer 与 import 边界均有测试；不把所选 renderer 声称为整页 DOM 覆盖。
+**验证**：显式现成 Node v22.24.0，隔离区按锁 npm ci --ignore-scripts --no-audit --no-fund；原定向 40/40。集中全量/类型/版本与准确 SHA/CI 见交接报告；无本地 Cargo/frontend/Tauri build、新依赖/锁变更、客户文件或系统操作。排序规则/调度、canonical/A5 与原生桌面仍未交付，不称 A4 全完。
+
+### 2026-12-24：A3 NS Probability 单卡纵切（代码候选，未独审/原生）
+**亮点**：生产 `ChartMapMode` 的 `nsProb` 已调用独立 `NsProbabilityCard.tsx` / `useNsProbabilityController.ts`；`nsProbabilityProjection.ts` 复用既有 AE 纯计算，输出数值概率/轴，不把 SVG/命中/视口塞入领域数据。共享数值格与样式只移出一份继续复用，未建第二 store/trait/依赖框架。
+**痛点**：旧卡以 `sourceDraftTextRef.current` 和局部 ordinal 替换全文，字段投影本身缺少 session/revision 来源；重复 token、旧异步结果与新 render 之间必须显式区分。原数值算法的 `100 * .14` 实为 `14.000000000000002`，一位显示可为 `-0.0`；等价提取不能按“更好看”改 golden 或舍入。
+**闭坑**：查询前捕获并保留原正文/版本，只有路径/版本对齐的来源可编辑；`nsProbabilityPatch` 验证 UTF-8 范围与 expectedText 后把完整事务交原 onPatch/store，全批拒旧、一次 undo，不把旧投影按最新正文重定位。输入格原严格 ACK/冻结 callback/IME/Enter-blur/Escape/action receipt 状态机未改，完整模块测试从真实 View 逐层取实际事件到同一 store；未复制一个“正确版” controller。CRLF 测试分别验证原始 patch 不变换行与既有 DocumentSession 的 LF 草稿/CRLF 序列化，不能错误要求 draft 直接存 CRLF。
+**验证**：eab52895ff91bac863208669ed530621c13f9dac 隔离区先跑相关现存 150/150；新增 golden/patch/真实控件链与集中全量、类型、版本结果及固定 SHA 见交接报告。AST 对照有 98 个移出声明忽略 export/空白后完全相同；六个变化声明为卡装配/回调类型、数值 chart-data 调用、来源类型和查询 origin，非算法重写。远端 gh 首次 DNS 失败，token 真伪未定；协调者接手精确候选 CI，未 push/dispatch/改 YAML/登录或系统配置。Windows CI、实际 React DOM/StrictMode/WebView2 IME、视觉/退出/安装原生均未执行；本地未 Cargo/frontend/Tauri build，客户文件/主线/M1/工具分支未触碰。
+
+### 2026-12-24：独立审查 R4——SaveAs 完整 operation 纳入退出所有权
+**亮点**：Save/SaveAs在第一个await前同步登记operation，覆盖flush/capture、prepare、内部队列、ACK/cache及目标lease收尾，32项/估算载荷64MiB有界；drain等待operation和底层queue，operation内部只等自己的工作、不调用drain等自身。最终fence后原子封存operation及queue接纳，host失败才恢复，已发起prepare不可能在授权后新启动copy。
+**痛点**：c14原383通过与Windows编译绿不覆盖prepare之前没有queue计数的窗口；小白同registry完整hook与quit/restart/install的clean/dirty六组合证实host可先获准，root.inert/epoch单点并非后台Promise取消。
+**闭坑**：真实三入口六组合等待prepare、copy、finally lease收尾；新增普通Save等待post-ACK清理、prepare/copy失败与重试、取消/host失败恢复、新operation在settings期间完成或仍pending均撤销旧fence、嵌套path队列无自等、接纳容量/最终封存拒新。R2 capture前复验及在途R+1不变；SaveAs文件选择dialog尚未调用hook时不算磁盘operation，但迟到返回调用hook也会在封存接纳处拒绝，不能启动prepare。
+**验证**：同一registry/store/queue生产模块定向及固定SHA CI由阶段报告记录，预算WIP不混入本修复；无原生退出/安装或客户文件损坏复现，不自行关闭R4。
+
+### 2026-12-24：编辑闭环总逻辑文本预算（独立小切片，canonical未动）
+**亮点**：唯一生产documentStore对open/edit/patch/travel/save发布统一接64MiB逻辑UTF16去重载荷与32MiB单文本上限，覆盖current/saved/initial/past/future及在途load/parse/save快照引用；同值primitive字符串只计一次，不将持有者数量当重复正文。拒绝不发布候选状态，仅成功接纳时淘汰clean未挂载且无lease的会话，并由统一baseline回收适配释放token。
+**痛点**：只限制每会话history不能限制16个会话的总保留文本；只看当前store又会漏算取消后仍在途的解析/读请求、已清redo但仍保存的snapshot。异步owner lease须等真正settle，而不是卸载就提前清账；保存R的text已预留，ACK不会为新增savedText突然超额拒绝或误清R+1。
+**闭坑**：字段patch拼接前核结果长度，过大全文在差分adapter前拒绝；所有预算拒绝返回实际capacity而非ACK或伪装stale，保原dirty/history及控件未接受文本。临时reservation最多64，加载ticket、parse timer/active/latest、save/SaveAs成功失败与取消各有释放路径；测试通过小限额的同一store工厂避免制造大内存压力，生产仍只有一个默认store。
+**边界**：这是按内容去重的逻辑载荷，不是JS/WebView硬heap上限；JS无法证明相等字符串物理共享，rope/编码副本、React旧闭包、控件未接受大输入及Rust独立cache/磁盘baseline另有生命周期，不能声称都被64MiB物理限额覆盖。canonical/大小写/链接身份本轮完全未改，按协调收敛指令留原范围待后续，不暗称别名统一。
+**验证**：真实预算store及hook/load/parse/save定向43/43；最终一次生产全量/类型/版本及准确SHA CI由阶段报告记录，无本地Cargo/frontend/Tauri build、客户文件或原生验收。
+
+### 2026-12-24：独立审查 R3——ACK 与迟到 UI 动作的权限分离
+**亮点**：input buffer增加动作凭据，捕获输入generation与渲染source/field/callback投影；四类右键在真正jump/preview前复验，卸载、Escape/新输入、props或callback换代均撤销，即使flush是clean/no-op已resolved true。Tone在preview后、jump前再验，不给旧submitted换最新callback背书。
+**痛点**：原R1/R2已由小白固定独审关闭，但ba20引入的异步then未覆盖clean快路径；仅提交ACK的generation检查不能撤销已resolved true后的迟到jump，不能用400绿CI抵消该新P2。
+**闭坑**：四类各测clean右键后立即unmount/value换代/callback换代，旧jump与Tone preview均0；有效双右键正常各jump且无虚构commit。新增纯动作票据回归，保原R1/R2、IME/Escape/void与真实hook/patch/save回归；本修复独立于预算WIP。
+**验证**：定向实际控件/旧Tone harness36/36；完整生产树、类型/版本及固定SHA CI另报，原生DOM/IME未验证。
+
+### 2026-12-24：真实导航与受控退出入口屏障（待独审/原生验收）
+**亮点**：沿现MemoryRouter实际useNavigate调用方及SideNav链接守卫，不引入不支持的useBlocker或更换router；MTK ISP/tab/file、AE/Tone tab、source模式/跳转走同一输入屏障。external sync同步ACK入口在任何路由/选择mutation前拒绝未接受输入。Shell click capture保护非法输入不被折叠卸载，明确标识的实际Save按钮仍交各自hook flush，不能把按钮屏障变成无法保存。
+**痛点**：只在quit helper加检查覆盖不了Rust tray直接exit/restart；现tray只restore+emit，主WebView确认后才调用受控quit_app/restart_app。关闭、快捷键、tray、更新install接实际入口；下载完成不代表仍可安装，install前重新核屏障。
+**闭坑**：退出先flush、drain所有观察到的文档写，再核input epoch/pending、不可变draft身份和write epoch；异步dirty放弃确认/settings flush后再核，任何新输入（即使恢复clean）、新save或revision变更均拒绝。SaveAs副本不清原dirty。最终host动作开始令主root inert，成功后保持到退出，IPC失败恢复交互；不自动保存/丢历史或删除恢复副本。写drain失败先等待其他队列settle，再保留原恢复诊断拒绝退出。
+**验证**：新增真实入口矩阵覆盖MemoryRouter调用/SideNav、ISP/tab/file、mode/source/card tab、external sync、close/shortcut/tray quit/restart、真实updater、异步确认/settings/写等待窗口及最终host失败恢复；Rust tray无直接exit/restart静态断言、close_cmds rustfmt通过。固定SHA WindowsCI、原生窗口/IME/updater与独立审查另报，不能从Node绿推断完整A完成。
+
+### 2026-12-24：独立审查 R2——flush 凭据在 snapshot/IPC 前同步复验
+**亮点**：保存flush记录input epoch；await返回后立即同步检查epoch与全体settled，再捕获snapshot。原文件/副本实际IPC开始前再次检查；SaveAs准备目标期间新输入阻止copy且finally释放目标lease。
+**痛点**：2e37160只在flush函数内部检查，返回到hook snapshot之间可由queueMicrotask注册新IME，已接受正文仍可送入save/prepare。多加await不能消除TOCTOU，必须在真正使用凭据处同步核验。
+**闭坑**：真实hook/registry回归覆盖Save与SaveAs在微任务中新增IME、变化后又恢复settled、SaveAs prepare期间输入；均无越权服务调用/保原历史dirty。已经开始IPC的R不再复验旧epoch：其后真实注册控件接受R+1，R的ACK仍成功且只推进R的savedText，R+1保持dirty。
+**验证**：本地显式Node22真实hook专项和完整生产树结果由阶段报告记录；不做原生微任务时序外推，不将本修复称完整导航/退出或A验收。
+
+### 2026-12-24：独立审查 R1——右键不能给旧输入重新授权
+**亮点**：四类数值控件的右键提交与Enter/blur统一调用冻结来源的buffer.flush，并等待严格ACK后才源码跳转；拒绝时不回退、不跳转、不改peer正文。Para保存去掉pendingCommitRef直接commit旁路，始终调用实际hook保存，非法输入走既有五语言错误。
+**痛点**：2e37160原360通过仍遗漏四个右键旁路；独审实际复现保留旧3、peer改4后新render的commit让4变3，甚至真实patch/save IPC后clean。保留input不等于保留来源，必须覆盖所有提交入口。
+**闭坑**：新增四类peer更新后右键拒绝/保输入/不跳转、Escape后可恢复跳转；完整Para模块+真实useSourceDraft/store/patch/save链确认拒绝保存旧3，显式取消后只保存peer4。R2保存flush→snapshot微任务窗口另修，不用本修复覆盖其未关闭状态。
+**验证**：显式Node22生产树定向及完整结果在阶段报告；原生焦点/IME未验证，导航/退出WIP不混入本修复。
+
+### 2026-12-24：真实控件 ACK 与保存快照前输入屏障
+**亮点**：Mtwv、通用数值、ParaCheck、Tone独立数值格和SourceCodeView接入真实输入hook；onCommit/onTextChange必须返回实际boolean接受，void不再视为ACK。首个未接受输入固定其来源commit回调，新投影不能给旧输入重新背书；拒绝保留input，Escape显式取消，Enter/blur共享ACK。Source compositionEnd只有实际接受后才清本地文本。
+**痛点**：原Mtwv未编辑值不能跟随props，Tone旧effect会覆盖焦点中输入；旧Chart/Tone父回调在失败时仍更新局部投影并返回成功。现previous-value guard与接受后才更新局部投影同时修正，不能只换一个底层helper。
+**闭坑**：保存/另存先flush再取snapshot，undo/redo/restore对未接受输入或IME安全拒绝并提示Enter/Escape；保存失败历史/dirty合同保持。旧AST测试注入真实hook/状态机，新增五类控件实际事件、stale rejection、IME与清理测试及真实useSourceDraft保存/历史回归，不用空mock或archive绿覆盖生产树失败。
+**验证**：Node22定向结果与完整生产树结果由阶段报告记录；导航/退出/更新入口仍另一个切片，原生React/IME/桌面未验，不称完整A已完成。
+
+### 2026-12-24：Windows TEMP fixture 同时钟刻度碰撞
+**亮点**：`image_prepared_reads.rs` 使用进程内原子序号加时间命名，并以 `create_dir` 实际保留命名；只有 AlreadyExists 有界换名，不删除已有目录或重试业务测试。
+**痛点**：98479d2 精确 Validate 51481640664 在 fixture 创建行出现 Os183；并行测试同 PID，仅使用 SystemTime 纳秒显示值并不保证 Windows 时钟分辨率或唯一性，尚未开始图片业务就发生碰撞。
+**闭坑**：新增同 nonce 的16线程 fixture 测试，预建首候选并重置计数器，确认所有新目录唯一且原 sentinel 保留；原业务断言不删改。该行为待新 SHA Windows CI，未本地 Cargo。
+**验证**：受影响文件 `rustfmt --check --edition 2021` 通过；无新增依赖、生产算法或客户数据改动。
+
+### 2026-12-22：输入屏障第一小切片——瞬态注册与异步ACK状态机
+**亮点**：`inputBuffers.ts`仅注册控件flush回调，不创建第二文档store；全局预检任何IME composition即拒绝整道屏障。单控件Enter/blur/屏障复用一个in-flight ACK，输入代次变化、Escape或卸载使迟到ACK失效；同步调用commit，避免微任务前正文被新输入替换。
+**痛点**：仅检查session clean无法发现未提交控件文本；仅按字符串去重不能隔离异步ACK。必须同时保留输入、等待ACK、检测注册/输入代次变化，不能导航后才发现未提交。
+**闭坑**：纯状态机8项行为测试覆盖clean会话未提交输入、全局IME预检、双触发、Escape、修改/卸载期间ACK、非法/抛错/拒绝、异步期间新注册、undo后再次编辑；真实控件/保存/路由/关闭/更新接线仍为下一独立切片，不能称输入屏障已交付。
+**验证**：现成Node22.24.0定向8/8通过；不运行本地Cargo或前端打包。原控件接入WIP保留未混入本提交，原生IME/桌面未验收。
+
+### 2026-12-22：F10 CI闭坑——异步State命令的Result与结构化DTO分层
+**亮点**：`parse_source_snapshot`返回`AppResult<SourceSnapshotResponse>`满足Tauri异步State借用合同；busy/capacity/parse/task仍放在`Ok`内解析后的DTO，前端既有status解包和有限重试保持不变。
+**痛点**：876f369的Windows Validate 51051144956真实失败为E0277/E0597，Node340/340与build成功不能证明Rust命令宏可编译；不是环境故障，不直接rerun旧提交。
+**闭坑**：新增Rust resolved DTO序列化回归覆盖busy/capacity/ok身份，保留前端真实IPC适配测试；修复独立提交，不混入输入屏障WIP。准确新SHA的Rust编译及快照行为测试仍须CI。
+**验证**：显式现成Node22.24.0定向4/4、typecheck/version、受影响Rust rustfmt与diff-check通过；保留输入屏障WIP的完整工作树338/340，失败两项均为旧AST提取控件测试未注入WIP新增的useSourceInputBuffer，不能声称完整工作树全绿。独立修复SHA由CI验证，无本地Cargo、前端打包、原生桌面或客户参数验证。
+
+### 2026-12-22：F10——服务端写前有界解析接纳与有限重试
+**亮点**：完整String到达command后、任何await前先验证16MiB上限并try_admit，无全正文Semaphore等待队列；全局仅一个accepted任务，permit移动到blocking worker，IPC future取消不提前释放。响应明确ok/busy/error，busy携120ms建议；前端每owner仍一active一latest pending，busy最多两次有界延迟重试，过期任务不重试/不覆盖新结果。
+**痛点**：原缓存32项/估算32MiB只限制已解析驻留，per-view限流不能防反复挂卸跨owner排队；在await acquire之前已接收正文需独立接纳治理。不能声称Tauri反序列化前就没有瞬时分配，本实现保证服务端不保留无限待处理正文。
+**闭坑**：Rust单测超限先拒、128跨owner拥塞快速busy且bytes不增、worker持permit直到完成、drop后容量恢复；Node测结构化busy/capacity/身份DTO、最多两次重试与最新pending、取消释放。非实际MB压力测量；输入屏障WIP不混入固定修复提交。
+**验证**：显式Node22固定树完整回归/typecheck与Rust静态结果由阶段报告记录；Windows新SHA CI另报，未本地Cargo/Tauri构建。F9精确93d99b6 CI51049384640已success且pin测试ok，不重跑旧CI。
+
+### 2026-12-22：F9——原子pin内存source/AST pair
+**亮点**：parser cache提供一次锁内pin，返回source与parsed的Arc不可变pair；card_source命令在同一个blocking任务内pin后resolve，owner release只撤销新lookup，不让正在定位的pair失效。
+**痛点**：先await get(parsed)、再await source(handle)之间可被view cleanup释放handle，导致同一请求读到一半过期。必须固定一对同snapshot对象，而不是延后释放或建立第二草稿权威。
+**闭坑**：Rust回归pin后release，确认新lookup失败但已pin pair仍可完成关键词定位；Node/静态不代替对应SHA Windows行为测试。输入屏障WIP独立不混入修复。
+**验证**：相关Rust静态及固定CI结果另报；未本地Cargo/Tauri构建、未做原生所有时序证明。
+
+### 2026-12-22：F8——UTF-8范围转换保留FEFF字符语义
+**亮点**：事务patch的fatal UTF8解码使用ignoreBOM=true，保留源文本前导/中段FEFF，不让prefix/token/suffix解码各自把FEFF当传输BOM吞掉。完整文本adapter保证apply结果与调用者after逐字符相等，不仅给prefix长度补1。
+**痛点**：独立审查用真实hook复现前导FEFF后数字编辑位置偏移，错误内容仍可走保存ACK；这属于已确认编辑正确性P1，不是用绿CI即可抵消。BOM文件层编码与文档内FEFF字符必须分开。
+**闭坑**：新增前导/中段/恰含FEFF范围、中文emoji/CRLF、插入删除FEFF的纯模块回归，以及真实hook编辑/保存内容/ACK clean回归。固定提交独立于输入屏障WIP；不将修复称为完整A1/全Unicode证明。
+**验证**：显式Node22定向21/21通过，固定SHA完整回归及CI另报；不对客户参数试验，不本地Cargo/Tauri构建。
+
+### 2026-12-22：A1——内存源码快照与来源版本事务patch
+**亮点**：实际useSourceDraft不再写明文临时解析文件，parse_source_snapshot复用parser::parse_source返回document/session/revision+不可变handle，所有既有cpp查询与card_source可读内存快照；前端120ms合并、每owner一active一latest pending，Rust单任务和32项/估算32MiB预算，取消/旧结果明确release。sourcePatches纯模块先验证整批UTF8 range/expectedText/来源session+revision后事务提交，通用输入/字段adapter与ParaCheckMode显式来源投影均接真实store，不新建第二草稿权威。
+**痛点**：仅将临时文件改成String仍会让card_source继续磁盘read，故将解析与source读取一致适配；只debounce不能阻止慢invoke积压，增加latest-only调度并回收迟到句柄。DOM UTF16差分不能切断代理对，patch必须校验UTF8字符边界且stale时整批拒绝。原cpp adapter受影响文件rustfmt仅格式化、不变算法。
+**闭坑**：真实hook+fake timer测试合并/取消/失败恢复/旧handle释放，纯patch测试批量全成全拒/范围重叠/expectedText/emoji；其他卡片内部字段来源仍需A3逐卡审计，通用差分adapter不等于全部业务位置已证明。旧write_temp_text_file兼容API未删但src生产调用已无；不触历史临时文件。IME/输入关闭屏障/总草稿预算/canonical alias及copy自身partial故障矩阵仍未完成。
+**验证**：显式Node22.24.0 typecheck/version与336/336通过，相关Rust rustfmt静态通过；新增Rust snapshot测试由对应SHA WindowsCI执行，本地无Cargo/Tauri构建。已核d7d9caf两个CI success：Validate51042444297（lib126passed/2ignored，lease/SaveAs各命名用例ok）、插件51042444323；它们不代本内存解析新代码CI或原生StrictMode/IME/桌面验收。
+
+### 2026-12-22：CI闭坑——结构化错误DTO的所有构造分支必须同步
+**亮点**：Windows CI在271afd3发现text_cmds.rs两个task错误构造缺native_code/recovery，按CI精确行号补齐，不运行本地Cargo或改依赖绕过。
+**痛点**：F4曾在独立暂存内容补字段，但lease/SaveAs工作树仍保留两处旧构造；随后独立提交时重新带回，Node与rustfmt均不能检查Rust类型完整性。后续不得将部分暂存后的工作树误认成完全承接已提交更改。
+**闭坑**：新增结构化错误后审计所有DocumentResponse::Error构造；完整Rust编译与测试以修复SHA对应Windows CI为准，不能用旧F4绿灯。271afd3 CI失败链接51040783752保留，不隐瞒失败或声称环境问题。
+**验证**：相关Rust静态通过，修复后CI另报；没有本地Cargo/Tauri构建、系统修复或新增依赖。
+
+### 2026-12-22：SaveAs不得绕过另一个已打开文档的基线
+**亮点**：文件服务在SaveAs实际提交前拒绝具有活动磁盘baseline的目标（same-source另有明确错误），避免把另一文档已打开/已编辑的文件当普通覆盖目标。用户切到该文档保存或选新名字；不暗中retarget当前session，原undo/dirty不变。
+**痛点**：仅校验SaveAs目标磁盘快照仍可能绕过应用内另一session的保存基线。当前canonical路径可识别的活动目标保守拒绝，尚未把hardlink别名认作同身份；该剩余边界不冒称已解决。
+**闭坑**：Windows TEMP测试打开源和另一目标，SaveAs拒绝且目标字节不变，目标原token仍能正常保存。错误补齐既有五语言；禁止以“副本”名义写入同路径或已打开目标。完整canonical alias/输入屏障/内存parse仍后续A1工作。
+**验证**：本地Node22完整回归与Rust静态检查见阶段报告；Rust新增行为等后续Windows CI，不运行本地Cargo/Tauri。
+
+### 2026-12-22：A2——独立文件lease与安全SaveAs副本
+**亮点**：每个open独立磁盘token，取消/输家/容量拒绝回包在finally释放自己未采用lease，重载淘汰只释放旧token，旧release不伤新保存ACK。`prepare_document_copy/save_document_copy`接入真实另存入口，不再直接write_text_file；已有目标按快照复核+安全替换，新目标同目录hard-link no-clobber，目标token始终finally释放。沿用“另存副本”语义：原session路径、ID、undo、dirty不变，非暗中rename。
+**痛点**：按路径共享单token会让取消读取伤到另一个reader的有效基线；另存提示不能继续绕回旧直写API。新目标发布必须防检查后出现的覆盖竞态，不支持hard-link的文件系统只能failclosed。已有目标security descriptor不同于源则保守拒绝，不能为成功而扩大权限；新目标默认UTF8，已有目标保持其编码，混合换行复制策略见进度文档。
+**闭坑**：Node新增lease取消/输家/淘汰与容量拒绝释放、SaveAs成功/冲突均不清dirty/retarget；Rust TEMP新增独立lease/旧release、64次取消释放、已有目标冲突/新目标出现/same-source/UTF16目标/混合换行副本。真实IPC响应遗失仍可能留下有界lease，完整断线回收未做；内存parse/patch、输入屏障、总草稿预算/canonical alias与A3-A6仍待完成，客户参数禁用不因本切片解除。
+**验证**：显式Node v22.24.0类型/版本与328/328测试通过、受影响Rust rustfmt通过；本地未执行Cargo/Tauri构建。F4固定fba4f91 Windows CI 51033414854通过；F5固定430889a CI 51037215097通过DACL/保护位/普通native错误及EFS属性策略，但未测非owner/NULL空DACL/真实EFS。最新lease/SaveAs的固定SHA CI结果在阶段报告单列，不用旧绿灯代替。
+
+### 2026-12-22：F6补充——恢复token身份绑定与写前总artifact预算
+**亮点**：恢复查询先绑定token到已知canonical身份；目标消失仍可用其已知路径重试获取诊断，不同文件/任意缺失路径/unknown token均conflict且不泄露其他文件恢复路径。保存写replacement前按new temp+old backup预检，统计同目录全部`.luxe-*.tmp/.bak`的16项/64MiB上限，commit前再核预算，不自动删唯一副本。
+**痛点**：先前仅按token找recovery而没核请求path；备份预算不含replacement且在写后执行，显式reload后重复失败可累积temp。预算须在任何新敏感字节写入前保留本次空间，而不是仅限制cache或bak。
+**闭坑**：TEMP正负例覆盖A缺失重试保原码/资料、B-tokenA、A-tokenB、unknown无资料；16个bak满额后20次open/save不新增文件，64MiB tmp满额拒写，旧副本不删。当前全服务锁只给同进程串行预留，跨进程目录竞争不构成原子全局quota，明确残余限制；半写/sync失败未覆盖不称已测。
+**验证**：固定提交Rust格式与Windows CI结果由阶段报告记录，未运行本地Cargo/Tauri构建，不扩展客户数据使用许可。
+
+### 2026-12-22：F5——敏感临时文件写入前复制源安全描述符
+**亮点**：`protected_file.rs` 在Windows用源owner/group/DACL构造SECURITY_ATTRIBUTES，内存中设置DACL_PROTECTED后CREATE_NEW，任何字节写入前阻止父目录追加宽松继承；恢复备份与原文件替换temp共用入口。不改源文件ACL或系统策略、不新增依赖；EFS属性明确拒绝，不将加密源透明解密到普通明文副本。保存失败副本仍保留，不因权限修复破坏F4。
+**痛点**：普通OpenOptions创建相邻文件继承目录ACL，可能宽于被保护源DACL；写完再收权限存在暴露窗口，不能接受。原恢复测试collision命名实际只测missing-parent，现纠正名称；恢复是可定位副本/人工no-clobber操作，不冒称已有生产自动恢复API。
+**闭坑**：Windows TEMP fixture在创建时设置受保护DACL，检查派生文件尚为0字节时DACL相同且保护位已设；重复CREATE_NEW验证真实普通Win32错误码。EFS拒绝策略以属性单测验证，未启用EFS/生成证书/改系统策略，实际EFS文件来源验收仍未完成。目录保留恢复备份有16项/64MiB阻断预算，绝不LRU删除唯一副本；用户须核对恢复后手工确认清理。旧临时解析路径尚待A1内存解析替换，不称整条A安全验收完成，禁止客户参数使用。
+**验证**：固定F5提交的Rust静态/Windows CI与Node结果由阶段报告记录；没有本地Cargo/Tauri构建，没有读取其他用户或客户受限文件。
+
+### 2026-12-22：F6——目标消失后仍返回已有恢复诊断
+**亮点**：文件保存先按已知 disk token 查询 recovery 状态，再尝试 canonicalize 目标；部分替换已删除目标时，再点保存仍保留 recovery_required/native_code/旧新副本路径，不降级为普通找不到文件，也不创建或覆盖目标。
+**痛点**：F4 的恢复状态检查位于 canonicalize 之后，1176/1177 模拟移走目标后会提前返回 I/O 错误，掩盖恢复入口。恢复状态是 token 已知事实，不应依赖目标仍存在。
+**闭坑**：新增真实 TEMP 后置条件测试：commit 删除目标再返回1176，第二次 save 仍返回同码和相同恢复路径，原/新副本可读，目标仍不存在。仅模拟该错误后置条件，不宣称已诱发原生1176；权限与EFS是F5独立整改，不能混称完成。
+**验证**：F6固定提交静态与Windows CI结果在阶段报告回传；没有本地Cargo/Tauri构建或客户文件使用。
+
+### 2026-12-22：F4——Windows 部分替换失败保留恢复副本
+**亮点**：`safe_replace.rs` 在调用 native replace 前用唯一 create_new 文件独立写入并 sync 旧字节，失败保留旧备份和仍可定位的新临时文件，结构化返回 native_code/recovery；不把 ReplaceFileW 错误假定成“目标未变”。1175/1176/1177 和权限/共享冲突保留 Win32 码，同基线失败后阻止盲重试，前端不推进 savedText/dirty。备份清理失败仅日志保留，不把已提交的新文件谎报成未保存。
+**痛点**：独立审查依据微软 API 合同指出 ReplaceFileW 在1176/1177时可能已移走目标；原无条件清理 temp 会删除重要恢复副本。修复不能仅将 backup=NULL 改固定名，也不能把错误吞成成功。本方案提供可定位副本和人工恢复入口，不自动覆盖外部新写者；sync/replace仍不是对不合作写者的OS CAS或断电持久证明。
+**闭坑**：TEMP故障模拟真实删除/改名目标再返回1176/1177，核对旧/新字节保留；覆盖恢复准备失败、人工no-clobber恢复失败、成功后备份清理失败，区分模拟后置条件与真正原生错误触发。恢复副本不得自动清理或部署到客户数据目录试验；Draft PR未ready，完整A1/A2及A3-A6仍未完成。
+**验证**：F4固定提交的Node/Rust静态与Windows CI结果见阶段报告；没有本地Cargo/Tauri构建，没有真实客户文件或原生1176触发验收。原b3f21fb的Windows绿CI只证明原测试范围，不抵消本缺陷。
+
+### 2026-12-22：A2 首切片——磁盘基线与安全覆盖服务
+**亮点**：`document_files.rs` 保留有界原磁盘字节而非草稿，新增 open/save/release DTO 与类型化 IPC，复用原 source_text 编解码；严格预编码、同目录 create_new/temp/sync、二次原字节冲突复核与 Windows ReplaceFileW，错误前端映射现五语言。`documentWrites.ts` 按 canonical 路径串行，限制队列条目与估算文本载荷；sessionId/loadVersion 阻止淘汰重开旧 ACK，回调按渲染 revision 拒绝旧全文覆盖。
+**痛点**：保存队列必须在执行时读取最新已确认 disk token，而非入队时捕获旧 token；保存 R 不能把 R+1 标 clean。混合换行无法凭单一 lineEnding 无损增删行，本切片逐行保留且增删行拒绝，不能静默规范化。Rust token 只是原字节 lease，不新造密码摘要或第二会话权威；检查/replace 仍非对外部写者的 OS CAS。
+**闭坑**：新增 Node IPC/队列预算/连续保存/旧 session incarnation/旧渲染回调测试；Rust TEMP fixtures 覆盖字节冲突、编码/BOM、失败 replace 清理重试，Windows 实际语义交 CI。磁盘基线 32 项/64 MiB、单图文档16 MiB上限；取消读取的基线清理仅有容量上限，完整 lease 生命周期后续完善。SaveAs 旧服务、内存 parse/patch、IME/关闭/更新屏障、全局草稿预算和路径别名统一未完成，不宣称完整 A1/A2 或 A。
+**验证**：显式 Node v22.24.0 下类型/版本检查与完整 322/322 Node 测试通过，`rustfmt --check --edition 2021` 对 document_files.rs/source_text.rs/text_cmds.rs 通过；lib.rs 基线本就未满足整体 rustfmt，本轮仅注册模块/命令不扩散格式化。未运行本地 Cargo/Tauri 编译/测试；Rust TEMP行为、原生桌面与截图未验证，CI/PR结果另报。未增加或升级依赖、未改 manifest/lock、语言列表、算法/UI布局或发行机制。
+
+### 2026-12-22：独立审查修复——加载 lease 的路径级回收
+**亮点**：最后 reader 的幂等 release 按路径撤销当前 lease，不依赖该 reader 是否持有当前 ticket；请求的 settle 与 reader 离开分离，只有同代最后请求结束才回收 lease，旧 finally 不能清掉新代次。只读计数仅暴露 readers/loads 数量，不泄露正文。
+**痛点**：F2 修复只让持 ticket 的 reader 取消；无读取的最后 reader 或旧基线 reader 退出时无法清除新 ticket，`loads.previous` 长期引用已淘汰会话。安全、活性和回收必须分别建状态转换测试，不能只补某个竞态。
+**闭坑**：真实 hook 模拟覆盖无请求幸存者、不同基线最后退出、旧 finally 后 fresh 请求、64 路径后 readers/loads 均为 0 且 clean sessions 为 16；保留 F1/F2、no-op edit 和 session 替换测试。模拟不是原生 React StrictMode/IME 验收；并行 reader 的本地旧 error 恢复仍是 A1 后续，不宣称已修。
+**验证**：F3 固定提交的专项与生命周期矩阵由阶段报告记录；未执行本地 Cargo/Tauri 编译或原生内存 MB 测量，不把 lease 引用问题夸大为已发生磁盘损坏。
+
+### 2026-12-22：独立审查修复——共享 reader 的加载活性
+**亮点**：同一路径且同一不可变 session 基线的 reader 共享 publication ticket；只有最后一个 reader 离开才可取消其 ticket，挂载/卸载不再把稳定 reader 的待处理读取作废。真实读取仍可分别进行，先成功发布者推进 session 后，其他旧结果仍因身份不匹配被拒绝。
+**痛点**：F1 的“每次 beginLoad 覆盖最新 generation”防回滚但损害活性：短命 reader 卸载后，稳定 reader 的旧 ticket 无法发布，且同参数 effect 不自动重跑。不能通过无条件恢复旧 ticket 重新引入 F1。
+**闭坑**：新增双 hook 取消、三个短命 reader、重挂 fresh 读取、no-op edit 可重载与 session 替换拒旧结果测试；继续保留 revision 900/1 和 edit/undo/save clean 后旧结果拒绝。useCallback 的模拟不能替代真实 React StrictMode/空闲收敛和原生输入验收。
+**验证**：显式 Node 22.24.0 下新 reader 测试 3/3，通过真实 hook 模拟与当前会话专项回归；类型检查通过。F2 独立提交不包含正在开发的 A2 文件服务/DTO；完整方案 A、Windows 保存与原生验收仍未完成。
+
+### 2026-12-22：独立审查修复——多 reader 旧读取不能回滚 clean 会话
+**亮点**：`documentStore.ts` 分配共享加载 generation 并捕获发起时不可变 session 身份；`useSourceDraft.ts` 只通过该 ticket 发布读取结果，结束/卸载只清理自己的 ticket。不同 consumer 的 importRevision 不再被当作全局时间；期间 edit/undo/save 即使回到 clean，也会使旧读取失效。
+**痛点**：首切片只防 dirty 或相同 importRevision；独立审查给出两个 hook 同路径乱序读取，新 reader 保存 clean 后旧 reader 回包可回滚文本/基线/历史。importRevision 属各 consumer，比较数值大小不是修复。
+**闭坑**：真实 hook 代码的双实例模拟测试用旧 consumer revision 900、新 consumer 1，验证新 reader 编辑保存后旧回包不能改同一 session；另测 read 期间 edit/undo 回 clean 仍拒绝旧结果。模拟 useCallback 不等于真实 React memo/StrictMode 或原生 IME 验收；stale field 投影、session incarnation、同文件保存队列、磁盘安全与关闭输入屏障仍在后续 A1/A2 范围。
+**验证**：显式 Node v22.24.0 下当前 integration 7/7、类型检查通过；完整 Node 回归结果在阶段报告记录。本修复不涉及磁盘写故障，不将 UI 会话回滚夸大为已发生磁盘丢失。未执行本地 Rust/Tauri 编译、CI 或原生桌面验收。
+
+### 2026-12-22：方案 A 首切片——主 WebView 文档会话
+**亮点**：`features/source/documentSession.ts` 提供纯状态变换，`stores/documentStore.ts` 唯一持有已接受的源码草稿；`hooks/useSourceDraft.ts` 接入原 `ImagePane` 源码与字段编辑绑定，路由卸载保留 dirty 草稿和历史，undo/redo 单调递增 revision、undo 回保存内容可 clean，保存回执仅推进实际写入 snapshot 的基线。最多 16 个会话，未挂载 clean 会话可淘汰，dirty/reader 受保护；每个 undo/redo 历史最多 100 步和 8 MiB 估算载荷。完整 A0–A6 与缺口见 `PLAN_A_PROGRESS.md`。
+**痛点**：原草稿和 undo 归组件实例，不能通过仅保留初次读取文本恢复编辑历史；store 不能反向导入视图内 `SourceCodeDraft`，所以把类型与原规范化函数迁入 feature，并由原视图重导出保持调用兼容。隔离工作区无依赖，获准按原锁安装；Node 22 虽已在 npm 缓存，Git Bash PATH 调整未生效，早期命令仍是 Node 24，发现后显式调用 Node 22 重跑，不将早期结果冒充规范基线。新 hook 从 CRLF 视图提取时混入 LF/CRLF，暂存区检查将 CR 识别为尾随空白；统一该新文件为 LF 后重新暂存检查。
+**闭坑**：集成测试加载真实 hook/store 并用既有字段替换器验证跨页/文件/重导入、保存期间编辑、失败 dirty、旧读取丢弃、reader/容量保护和中文/emoji UTF-8 列。当前历史仍是有界全文 snapshot，不是增量 patch 引擎；安全磁盘 token/原子保存、内存 parse、完整 stale patch、未提交 IME/控件关闭屏障、全局文本字节预算和退出确认均未完成，不能把本切片称为完整 A1/A2 或完整方案 A。
+**验证**：`npm ci --ignore-scripts --no-audit --no-fund` 安装既有 247 包，未改 manifest/lock、未运行安装脚本；该安装进程为 Node 24。随后显式以现成 `node.exe` v22.24.0 运行 `scripts/run-tests.mjs --list`、`node_modules/typescript/bin/tsc --noEmit`、`scripts/sync-version.mjs --check`、`scripts/run-tests.mjs`：原基线 297/297，修改后 306/306 通过，类型/版本检查通过；新增定向 9/9 通过；`git diff --check` 通过。未改 Rust，未本地运行 Cargo/Tauri 构建或测试；未推送/开 PR/触发 CI，未进行真实桌面、截图或磁盘故障验收。
+
 ### 2026-12-24：白名单统一清理与删除前安全检查
 **亮点**：`scripts/clean.mjs` 提供集中 `BUILD_DIRS`、默认构建产物清理、`--all` 根目录临时材料清理与 `--dry-run`；`package.json` 注册 `npm run clean`，README 替换原分散手工删除命令。项目根由脚本位置定位并验证 Git 顶层和项目名称，所有候选先统一预检查，再逐项复查删除；Git 索引与 HEAD 两端保护已跟踪文件，包括已暂存删除但磁盘仍保留的副本。路径自身、父级和内部链接/Windows junction、受保护密钥/状态/配置/依赖/清单名称均会阻止清理。
 **痛点**：`.gitignore` 同时忽略产物与密钥、状态等不可丢弃内容，不能当作删除清单；根目录 `.tmp-*` 中含无法从 Git 恢复的验证证据，故必须显式 `--all`。Node 文件系统检查与递归删除不是原子操作，不能保证并发替换路径时的安全，也不回滚已删除内容；必须先停止相关进程。权限、占用等删除错误返回失败，不增加强制绕过开关。系统临时目录无法可靠区分其他工作区活跃测试，故不纳入清理；自定义外部 target 及 `src-tauri/gen` 也不自动处理。

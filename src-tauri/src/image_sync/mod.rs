@@ -10,6 +10,10 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
 use tokio::sync::{broadcast, oneshot};
 
+#[cfg(any(windows, test))]
+mod admission;
+#[cfg(any(windows, test))]
+use admission::selection_rejection;
 pub mod protocol;
 #[cfg(windows)]
 mod security;
@@ -200,11 +204,12 @@ async fn run_pipe_server(app: AppHandle, hub: ImageSyncHub) {
                             Err(reason) => { tracing::debug!(reason, "invalid image sync message"); continue; }
                         };
                         if message.kind != "selection" || message.source_instance.starts_with("luxe-") { continue; }
-                        let rejection = if !last_sequence.contains_key(&message.source_instance) && last_sequence.len() >= MAX_CLIENTS_PER_PROCESS {
-                            Some("too-many-sources")
-                        } else if last_sequence.get(&message.source_instance).is_some_and(|last| message.sequence <= *last) {
-                            Some("stale-sequence")
-                        } else { None };
+                        let rejection = selection_rejection(
+                            &last_sequence,
+                            &message.source_instance,
+                            message.sequence,
+                            MAX_CLIENTS_PER_PROCESS,
+                        );
                         if let Some(reason) = rejection {
                             Some(SyncEnvelope::ack(message.sequence, SelectionResult::rejected(reason)))
                         } else {
@@ -260,6 +265,166 @@ async fn run_pipe_server(app: AppHandle, hub: ImageSyncHub) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn invalid_wire_fixtures_still_stop_at_the_existing_protocol_validator() {
+        let valid = serde_json::json!({
+            "protocolVersion": 1, "kind": "selection", "sourceInstance": "viewer",
+            "sequence": 1, "imagePath": "C:/public/image.jpg"
+        });
+        let golden = [
+            (
+                "sourceInstance",
+                serde_json::json!(""),
+                "invalid-source-instance",
+            ),
+            (
+                "sourceInstance",
+                serde_json::json!("v".repeat(129)),
+                "invalid-source-instance",
+            ),
+            ("sequence", serde_json::json!(0), "invalid-sequence"),
+            (
+                "sequence",
+                serde_json::json!(9_007_199_254_740_992u64),
+                "invalid-sequence",
+            ),
+            (
+                "protocolVersion",
+                serde_json::json!(2),
+                "unsupported-version",
+            ),
+            ("kind", serde_json::json!("unknown"), "invalid-kind"),
+            (
+                "imagePath",
+                serde_json::json!("relative.jpg"),
+                "invalid-image-path",
+            ),
+        ];
+        let history = HashMap::new();
+        for (field, value, reason) in golden {
+            let mut input = valid.clone();
+            input[field] = value;
+            assert_eq!(parse_message(&input.to_string()), Err(reason));
+            assert!(history.is_empty());
+        }
+        assert_eq!(parse_message("{"), Err("invalid-json"));
+        assert_eq!(
+            parse_message(&" ".repeat(MAX_MESSAGE_BYTES + 1)),
+            Err("message-too-large")
+        );
+        let message = parse_message(&valid.to_string()).unwrap();
+        assert_eq!(
+            selection_rejection(
+                &history,
+                &message.source_instance,
+                message.sequence,
+                MAX_CLIENTS_PER_PROCESS
+            ),
+            None
+        );
+    }
+
+    #[tokio::test]
+    async fn busy_or_unavailable_delivery_cannot_rewind_an_already_admitted_sequence() {
+        // Snapshot after the unchanged host insertion, before reserve/emit.
+        // The production call ordering is separately source-checked against base.
+        let history = HashMap::from([("viewer".to_owned(), 11)]);
+        let hub = ImageSyncHub::default();
+        let reservations = (0..MAX_PENDING_DELIVERIES)
+            .map(|_| hub.reserve().unwrap())
+            .collect::<Vec<_>>();
+        assert!(hub.reserve().is_none());
+        assert_eq!(
+            selection_rejection(&history, "viewer", 11, MAX_CLIENTS_PER_PROCESS),
+            Some("stale-sequence")
+        );
+        drop(reservations);
+        let (guard, receiver) = hub.reserve().unwrap();
+        let id = guard.id.clone();
+        // Failed emit/disconnect cancels this reservation rather than fabricating
+        // a positive application ACK or permitting the same sequence again.
+        drop(guard);
+        assert!(receiver.await.is_err());
+        hub.complete(
+            &id,
+            SelectionResult {
+                accepted: true,
+                reason: None,
+            },
+        );
+        assert!(hub.pending.lock().unwrap().is_empty());
+        assert_eq!(
+            selection_rejection(&history, "viewer", 11, MAX_CLIENTS_PER_PROCESS),
+            Some("stale-sequence")
+        );
+        assert_eq!(
+            selection_rejection(&history, "viewer", 12, MAX_CLIENTS_PER_PROCESS),
+            None
+        );
+    }
+
+    #[tokio::test]
+    async fn admission_is_not_an_ack_and_only_application_completion_sets_accepted() {
+        let history = HashMap::from([("viewer".to_owned(), 4)]);
+        assert_eq!(
+            selection_rejection(&history, "viewer", 5, MAX_CLIENTS_PER_PROCESS),
+            None
+        );
+        let hub = ImageSyncHub::default();
+        for accepted in [false, true] {
+            let (guard, mut receiver) = hub.reserve().unwrap();
+            assert!(matches!(
+                receiver.try_recv(),
+                Err(oneshot::error::TryRecvError::Empty)
+            ));
+            let reason = (!accepted).then(|| "local-selection".to_owned());
+            hub.complete(
+                &guard.id,
+                SelectionResult {
+                    accepted,
+                    reason: reason.clone(),
+                },
+            );
+            let ack = SyncEnvelope::ack(5, receiver.await.unwrap());
+            assert_eq!(ack.sequence, 5);
+            assert_eq!(ack.accepted, Some(accepted));
+            assert_eq!(ack.reason, reason);
+            drop(guard);
+        }
+        assert!(hub.pending.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn timeout_then_late_completion_releases_only_its_delivery_and_keeps_sequence() {
+        let history = HashMap::from([("viewer".to_owned(), 8)]);
+        let hub = ImageSyncHub::default();
+        let (guard, receiver) = hub.reserve().unwrap();
+        let id = guard.id.clone();
+        assert!(tokio::time::timeout(std::time::Duration::ZERO, receiver)
+            .await
+            .is_err());
+        drop(guard);
+        let (fresh, receiver) = hub.reserve().unwrap();
+        hub.complete(
+            &id,
+            SelectionResult {
+                accepted: true,
+                reason: None,
+            },
+        );
+        assert_eq!(hub.pending.lock().unwrap().len(), 1);
+        hub.complete(&fresh.id, SelectionResult::rejected("image-not-indexed"));
+        let ack = SyncEnvelope::ack(9, receiver.await.unwrap());
+        assert_eq!(ack.accepted, Some(false));
+        assert_eq!(ack.reason.as_deref(), Some("image-not-indexed"));
+        assert_eq!(
+            selection_rejection(&history, "viewer", 8, MAX_CLIENTS_PER_PROCESS),
+            Some("stale-sequence")
+        );
+        drop(fresh);
+        assert!(hub.pending.lock().unwrap().is_empty());
+    }
 
     #[tokio::test]
     async fn confirmation_is_application_result_and_late_completion_is_ignored() {

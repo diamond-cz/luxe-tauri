@@ -69,19 +69,11 @@ fn restore_main_window(app: &AppHandle) {
 }
 
 fn handle_tray_action(app: &AppHandle, kind: &str) {
-    if kind == ID_RESTART {
-        // Tauri's real restart cannot be prevented; release WebViews first.
-        crate::webview_lifecycle::request_restart(app);
-        return;
-    }
-    if kind == ID_QUIT {
-        // Tell the frontend (best-effort, may not arrive before exit) and quit.
-        let _ = app.emit(TRAY_ACTION, serde_json::json!({ "kind": kind }));
-        app.exit(0);
-        return;
-    }
-    // For show / settings / refresh_poetry — pop the window first so the
-    // user sees what happens. Frontend then handles the routing / refresh.
+    // Quit/restart are requests, not permission to destroy a WebView. Restore
+    // main first so its input/dirty confirmation is visible, then wait for the
+    // frontend to invoke guarded quit_app/restart_app. Missing listener fails closed.
+    // Pop the window first so navigation and controlled quit/restart dialogs
+    // are visible. Frontend handles the requested action after its input barrier.
     restore_main_window(app);
     let _ = app.emit(TRAY_ACTION, serde_json::json!({ "kind": kind }));
 }

@@ -1,15 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
-import ts from "typescript";
+import { tsModuleRuntime } from "../../../../../tests/helpers/ts-module-runtime.mjs";
 
-const source = readFileSync(new URL("./imageTableColumnSettings.ts", import.meta.url), "utf8");
-const compiled = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-}).outputText;
-const { collectImageTableCustomColumns, columnScopeForThumbnail, normalizeColorThresholds, normalizeColumnMode, orderedSettingsRows, readLegacyColumnMode, stepThresholdDraft } = await import(
-  `data:text/javascript;base64,${Buffer.from(compiled).toString("base64")}`
-);
+const { collectImageTableCustomColumns, columnScopeForThumbnail, normalizeColorThresholds, normalizeColumnMode, orderedSettingsRows, readLegacyColumnMode, stepThresholdDraft } = tsModuleRuntime()("src/views/mtk/isp6s/TablePane/imageTableColumnSettings.ts");
 
 test("settings opens on the visible thumbnail mode", () => {
   assert.equal(columnScopeForThumbnail("mixed"), "all");

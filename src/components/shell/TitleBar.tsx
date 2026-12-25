@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useSourceNavigate } from "@/hooks/useSourceNavigate";
 import { Button } from "@fluentui/react-components";
 import { useTranslation } from "react-i18next";
 import {
@@ -36,7 +36,7 @@ interface TitleBarProps {
 }
 
 export function TitleBar({ sideNavVisible, onToggleSideNav }: TitleBarProps) {
-  const navigate = useNavigate();
+  const navigate = useSourceNavigate();
   const { t } = useTranslation();
   const poetry = usePoetryStore((s) => s.line);
 

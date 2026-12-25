@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import ts from 'typescript';
+import { loadSourceInputRuntime } from '../tests/helpers/source-input-runtime.mjs';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -447,7 +448,7 @@ test('Target owns its calculation row, Ratio, LVTarget and Prob without nesting 
   assert.deepEqual(visualStore.getState().visual, savedVisual);
 });
 
-test('LVTarget input previews interpolation before commit and cancels without changing source', () => {
+test('LVTarget input previews interpolation before commit and cancels without changing source', async () => {
   const path = '../src/views/mtk/isp6s/ImagePane/ToneChartMapMode.tsx';
   const { axisBracket } = load(path, {}, 'axisBracket');
   const { indexedBracket } = load(path, { axisBracket }, 'indexedBracket');
@@ -455,9 +456,16 @@ test('LVTarget input previews interpolation before commit and cancels without ch
   const { isToneNumberText } = load(path, {}, 'isToneNumberText');
   const stateHost = () => {
     let cursor = 0;
-    const values = [];
+    const values = [], effectDeps = [], cleanups = [];
     return {
       reset: () => { cursor = 0; },
+      useEffect(fn, deps) {
+        const at = cursor++;
+        if (!effectDeps[at] || deps.some((value, i) => !Object.is(value, effectDeps[at][i]))) {
+          cleanups[at]?.(); effectDeps[at] = deps; cleanups[at] = fn();
+        }
+      },
+      dispose: () => cleanups.forEach(fn => fn?.()),
       useState: initial => {
         const index = cursor++;
         if (!(index in values)) values[index] = initial;
@@ -477,8 +485,9 @@ test('LVTarget input previews interpolation before commit and cancels without ch
     calculateLceTarget, lceCardStyle: {}, lceHeaderStyle: {},
     ToneLceValueGrid: 'ToneLceValueGrid', ToneLceCalCard: 'ToneLceCalCard', ToneLceProbCard: 'ToneLceProbCard',
   }, 'ToneLceTargetCard');
+  const { useSourceInputBuffer } = loadSourceInputRuntime(cellState);
   const { ToneNumberCell } = load(path, {
-    useState: cellState.useState, useRef: cellState.useRef, useEffect: () => {},
+    useState: cellState.useState, useRef: cellState.useRef, useEffect: cellState.useEffect, useSourceInputBuffer,
     fieldChangeColor: () => undefined, lceGridColor: '',
   }, 'ToneNumberCell');
   const first = { path: 'LVTarget[0]', value: '1000' };
@@ -503,7 +512,7 @@ test('LVTarget input previews interpolation before commit and cancels without ch
     return input;
   };
   const change = value => { renderInput().onChange({ target: { value } }); renderInput(); };
-  const key = name => renderInput().onKeyDown({ key: name, preventDefault: () => {}, currentTarget: { blur: () => renderInput().onBlur() } });
+  const key = name => renderInput().onKeyDown({ key: name, nativeEvent: { isComposing: false }, preventDefault: () => {}, currentTarget: { blur: () => renderInput().onBlur() } });
   assert.equal(calculation().parameterLvTarget, 1250);
   change('1400');
   assert.equal(calculation().parameterLvTarget, 1550);
@@ -522,14 +531,18 @@ test('LVTarget input previews interpolation before commit and cancels without ch
   assert.deepEqual(commits, []);
   change('1400');
   key('Enter');
+  renderInput().onBlur();
+  for (let i = 0; i < 8; i++) await Promise.resolve();
   assert.deepEqual(commits, ['1400'], 'Enter followed by blur commits only once');
   assert.equal(calculation().parameterLvTarget, 1550);
   change('0');
   assert.equal(calculation().parameterLvTarget, 500, 'zero previews as a valid number');
   renderInput().onBlur();
+  for (let i = 0; i < 8; i++) await Promise.resolve();
   assert.deepEqual(commits, ['1400', '0']);
   change('1600');
   renderInput().onContextMenu({ preventDefault: () => {} });
+  for (let i = 0; i < 8; i++) await Promise.resolve();
   assert.equal(jumps[0][2], '1600');
   assert.deepEqual(commits, ['1400', '0', '1600']);
   change('1800');
@@ -539,6 +552,7 @@ test('LVTarget input previews interpolation before commit and cancels without ch
   renderInput().onBlur();
   assert.equal(calculation().parameterLvTarget, 2000);
   assert.deepEqual(commits, ['1400', '0', '1600'], 'invalid blur must not commit partial text');
+  cellState.dispose();
 });
 
 test('LCE chart divider restores, validates and remembers proportions in the visual store', () => {

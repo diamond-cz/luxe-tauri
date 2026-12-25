@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import ts from 'typescript';
+import { sourceTransitionRuntime } from '../tests/helpers/source-transition-runtime.mjs';
 
 // Execute the real TypeScript modules with only the IPC boundary replaced.
 function loadModule(relativePath, mocks = {}) {
@@ -150,7 +151,9 @@ test('shell queues visual changes before immediate close, restores them on resta
       if (command === 'resolve_close_decision') return 'quit';
     } };
     const io = loadModule('../src/ipc/stateIo.ts', { './client': client });
-    const shell = loadModule('../src/ipc/shell.ts', { '@/ipc/client': client, './stateIo': io });
+    const runtime = sourceTransitionRuntime();
+    const shell = loadModule('../src/ipc/shell.ts', { '@/ipc/client': client, './stateIo': io,
+      '@/services/sourceTransitions': runtime.transitions, '@/features/source/inputBuffers': runtime.input });
     let effect, close;
     const noop = () => {};
     const silentStore = selector => selector(new Proxy({}, { get: () => noop }));
@@ -214,6 +217,7 @@ test('shell queues visual changes before immediate close, restores them on resta
 
 // Execute the actual restore/import callbacks while leaving UI and Tauri outside.
 function mtkCallback(marker, globals) {
+  globals = { ...sourceTransitionRuntime().transitions, ...globals };
   const relative = '../src/views/mtk/MtkView.tsx';
   const source = ts.createSourceFile(relative, readFileSync(new URL(relative, import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let callback;

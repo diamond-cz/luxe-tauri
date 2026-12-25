@@ -3,12 +3,26 @@ import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import ts from 'typescript';
+import { loadSourceInputRuntime } from '../tests/helpers/source-input-runtime.mjs';
+import { sourceTransitionRuntime } from '../tests/helpers/source-transition-runtime.mjs';
 import { loadPureTsModule } from '../tests/helpers/load-pure-ts.mjs';
 
+const sourcePatches = await loadPureTsModule(new URL('../src/features/source/sourcePatches.ts', import.meta.url));
 const aeCalculations = await loadPureTsModule(new URL('../src/features/mtk/isp6s/ae/targetCalculations.ts', import.meta.url));
 
 const chartPath = '../src/views/mtk/isp6s/ImagePane/ChartMapMode.tsx';
 const tablePath = '../src/views/mtk/isp6s/TablePane/FaceTable.tsx';
+// Legacy declaration tests now follow the real extracted UI/source modules.
+// New A3 tests load complete modules and exercise the actual View/controller chain.
+const chartModules = [
+  '../src/views/mtk/isp6s/ImagePane/NsProbabilityCard.tsx',
+  '../src/views/mtk/isp6s/ImagePane/useNsProbabilityController.ts',
+  '../src/views/mtk/isp6s/ImagePane/nsProbabilitySource.ts',
+  '../src/views/mtk/isp6s/ImagePane/chartSourceFields.ts',
+  '../src/views/mtk/isp6s/ImagePane/chartNumberCell.tsx',
+  '../src/features/mtk/isp6s/ae/nsProbabilityProjection.ts', chartPath,
+];
+const chartDeclarations = () => chartModules.map(path => readFileSync(new URL(path, import.meta.url), 'utf8')).join('\n');
 
 test('HS and NS live calculations belong to the committed EXIF snapshot, not just the parameter file', () => {
   const text = readFileSync(new URL(chartPath, import.meta.url), 'utf8');
@@ -62,7 +76,7 @@ function loadSelected(relative, names, globals = {}) {
   // as a complete real module, not re-extracted or duplicated in this harness.
   if (relative === chartPath) globals = { ...aeCalculations, ...globals };
   const url = new URL(relative, import.meta.url);
-  const source = ts.createSourceFile(relative, readFileSync(url, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const source = ts.createSourceFile(relative, relative === chartPath ? chartDeclarations() : readFileSync(url, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const declarations = new Map();
   for (const statement of source.statements) {
     if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name) {
@@ -588,7 +602,7 @@ test('monospaced tooltip styling is opt-in and leaves ordinary tooltips unchange
   assert.match(ordinary.props.className, /text-\[11px\] leading-4/);
 });
 
-test('both parameter hyperlinks switch to parameter mapping with the exact path and draft token', () => {
+test('both parameter hyperlinks switch to parameter mapping with the exact path and draft token', async () => {
   const panePath = '../src/views/mtk/isp6s/ImagePane/ImagePane.tsx';
   const parsed = ts.createSourceFile(panePath, readFileSync(new URL(panePath, import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let handler;
@@ -597,7 +611,8 @@ test('both parameter hyperlinks switch to parameter mapping with the exact path 
     ts.forEachChild(node, visit);
   };
   visit(parsed); assert.ok(handler);
-  const events = [], globals = { activeFilePath: 'C:/tuning/AE.cpp', useCallback: callback => callback,
+  const events = [], globals = { runSourceNavigation: sourceTransitionRuntime().transitions.runSourceNavigation,
+    activeFilePath: 'C:/tuning/AE.cpp', useCallback: callback => callback,
     setSourceOverride: value => events.push(['selection', value]), onMode: value => events.push(['mode', value]) };
   const module = { exports: {} };
   const { outputText } = ts.transpileModule(`const ${handler.getText(parsed)}; module.exports = handleSourceJump;`, {
@@ -613,6 +628,7 @@ test('both parameter hyperlinks switch to parameter mapping with the exact path 
   assert.ok(links.every(link => link.props.as === 'button' && !link.props.disabled));
   assert.deepEqual(links.map(link => visibleText(link)), ['95', '8800'], 'the displayed coefficient itself is the jump control');
   links[0].props.onClick(); links[1].props.onClick();
+  for (let i = 0; i < 8; i++) await Promise.resolve();
   assert.deepEqual(events.filter(([kind]) => kind === 'mode'), [['mode', 'param_map'], ['mode', 'param_map']]);
   const selections = events.filter(([kind]) => kind === 'selection').map(([, value]) => value);
   assert.deepEqual(selections.map(value => value.spec), [
@@ -1210,7 +1226,7 @@ test('HS and NS keep source identity across temporary draft revisions but isolat
   };
   visit(parsed);
   assert.ok(callback);
-  const identity = new Function('filePath', 'sourceBasePath', 'sourceRevision', 'tab', 'isFaceTab', `return (${callback.getText(parsed)})();`);
+  const identity = new Function('filePath', 'sourceBasePath', 'sourceRevision', 'tab', 'isFaceTab', 'sourceEditor', `return (${callback.getText(parsed)})();`);
   const original = identity('AE.cpp', 'AE.cpp', 0, 'HS', false);
   assert.equal(identity('temp.cpp', 'AE.cpp', 1, 'HS', false), original);
   assert.equal(identity('temp.cpp', 'AE.cpp', 0, 'HS', false), original, 'pending temp write must preserve HS state too');
@@ -1269,8 +1285,8 @@ test('HS Weight save tracks all axes/channels, focused previews, committed edits
 });
 
 function nsFixture() {
-  const text = readFileSync(new URL(chartPath, import.meta.url), 'utf8');
-  const names = [...text.matchAll(/^const (NS_\w+_PATH) =/gm)].map(match => match[1]);
+  const text = chartDeclarations();
+  const names = [...text.matchAll(/^(?:export )?const (NS_\w+_PATH) =/gm)].map(match => match[1]);
   const paths = loadSelected(chartPath, names);
   const groups = new Map(), fields = [], lines = [];
   for (const name of names) {
@@ -1286,8 +1302,8 @@ function nsFixture() {
     const entries = values.map((value, index) => ({
       path: values.length > 1 ? `${path}.${index}` : path,
       value: String(value), line, index: fields.length + index,
-      column_start: values.slice(0, index).join(', ').length + (index ? 3 : 1),
-      column_end: values.slice(0, index).join(', ').length + (index ? 3 : 1) + String(value).length,
+      column_start: values.slice(0, index).join(', ').length + (index ? 2 : 0),
+      column_end: values.slice(0, index).join(', ').length + (index ? 2 : 0) + String(value).length,
     }));
     groups.set(path, entries); fields.push(...entries); lines.push(values.join(', ') + ',');
   }
@@ -1493,7 +1509,7 @@ test('NS EVD Darkest reads/edits/jumps to scalar .33 and Brightest to .32, prese
   const jumps = [];
   const render = nsDtHarness('NsNorTAreaCard');
   const props = { source, bvValue: '5', nsEvdValue: '5', nsNormalFinalThdValue: '120', sourceDraftText: draft,
-    onSourceDraftTextChange: value => { draft = value; }, onSourceJump: (...args) => jumps.push(args) };
+    onSourceDraftTextChange: value => { draft = value; return true; }, onSourceJump: (...args) => jumps.push(args) };
   const cells = () => nodesOfType(api.NsNorTEvdDefineTable(nodesOfType(render(props), 'EvdDefine')[0].props), 'Cell');
   for (const cell of cells()) {
     assert.equal(cell.props.frameStyle({focused:false}).background,'transparent');
@@ -1977,7 +1993,10 @@ function nsDtHarness(componentName = 'NsDtAreaCard') {
       }
     },
   };
-  const component = loadSelected(chartPath, [componentName], { ...hooks,
+  const { useSourceInputBuffer } = loadSourceInputRuntime(hooks);
+  const hasUnsavedChanges = componentName === 'NsProbabilityCard'
+    ? loadSelected(chartPath, ['nsTableHasUnsavedChanges']).nsTableHasUnsavedChanges : undefined;
+  const component = loadSelected(chartPath, [componentName], { ...hooks, useSourceInputBuffer,
     useMemo: fn => fn(),
     useTranslation: () => ({ t }), FormulaHelpPopover: 'FormulaHelpPopover', NsAreaFormulaDetails: 'NsAreaFormulaDetails',
     NsProbabilityFormulaDetails: 'NsProbabilityFormulaDetails',
@@ -1991,7 +2010,8 @@ function nsDtHarness(componentName = 'NsDtAreaCard') {
   return props => {
     let tree;
     for (let turns = 0; turns < 10; turns++) {
-      index = 0; dirty = false; effects = []; tree = component(props);
+      index = 0; dirty = false; effects = []; tree = component(componentName === 'NsProbabilityCard'
+        ? { ...props, hasUnsavedChanges } : props);
       effects.forEach(effect => effect());
       if (!dirty) return tree;
     }
@@ -2003,7 +2023,7 @@ test('Escape restores numeric preview without blur committing the cancelled valu
   const render = nsDtHarness('EditableNumberTableCell');
   const previews = [], commits = [];
   const props = { value: '160', editable: true, ariaLabel: 'Dark THD', frameStyle: () => ({}), inputStyle: () => ({}),
-    onPreview: value => previews.push(value), onCommit: value => commits.push(value), commitPreviewedValue: true };
+    onPreview: value => previews.push(value), onCommit: value => { commits.push(value); return true; }, commitPreviewedValue: true };
   const input = () => nodesOfType(render(props), 'input')[0].props;
   input().onChange({ target: { value: '16' } });
   const editing = input();
@@ -2026,7 +2046,7 @@ test('DT callbacks propagate focused preview, commit, cancel and parser refresh 
   const render = nsDtHarness();
   let bounds, draft = fixture.draft;
   const props = { source, sourceDraftText: draft, imageThdValue: '160', imageLimitValue: '280',
-    onBoundsChange: value => { bounds = value; }, onSourceDraftTextChange: value => { draft = value; } };
+    onBoundsChange: value => { bounds = value; }, onSourceDraftTextChange: value => { draft = value; return true; } };
   const cell = (props, label) => nodesOfType(render(props), 'Param').find(node => node.props.label === label).props;
   cell(props, 'Dark THD').onPreview('16');
   render(props);
@@ -2063,10 +2083,10 @@ test('NS save covers probability curves and both area tables, including focused 
     'loadNsProbabilityCurveSource', 'loadNsNorTSource', 'loadNsBTSource', 'nsTableHasUnsavedChanges',
     'previewNsProbabilitySourceTarget', 'previewNsNorTSourceTarget',
     'getNsProbabilityTargetField', 'getNsNorTTargetField',
-    'replaceNsProbabilityCellInSourceText', 'replaceNsNorTCellInSourceText',
+    'nsProbabilityPatch', 'replaceNsNorTCellInSourceText',
     'updateNsProbabilitySourceField', 'updateNsNorTSourceTarget',
   ], { cppGetFieldsAtPath: async (_, path) => fixture.groups.get(path) ?? [] });
-  const probability = await api.loadNsProbabilityCurveSource('AE.cpp');
+  const probability = await api.loadNsProbabilityCurveSource('AE.cpp', { sessionId: 1, revision: 0, text: fixture.draft });
   const normalArea = await api.loadNsNorTSource('AE.cpp');
   const btArea = await api.loadNsBTSource('AE.cpp');
   const saved = fixture.draft;
@@ -2079,7 +2099,11 @@ test('NS save covers probability curves and both area tables, including focused 
     ...(source.skyProb ? ['x0', 'x1', 'y0', 'y1'].map(fieldId => ({ kind: 'skyProb', fieldId })) : []),
   ];
   for (const [source, targets, preview, getField, replace, update] of [
-    [probability, curveTargets, api.previewNsProbabilitySourceTarget, api.getNsProbabilityTargetField, api.replaceNsProbabilityCellInSourceText,
+    [probability, curveTargets, api.previewNsProbabilitySourceTarget, api.getNsProbabilityTargetField, (text, source, field, value) => {
+      const target = curveTargets.find(target => api.getNsProbabilityTargetField(source, target) === field);
+      const transaction = api.nsProbabilityPatch(source, [{ target, value }]);
+      return transaction ? sourcePatches.applySourcePatches(text, transaction, transaction.sessionId, transaction.revision) : null;
+    },
       (src, target, field, value) => api.updateNsProbabilitySourceField(src, field, value)],
     ...[normalArea, btArea].map(source => [source, areaTargets(source), api.previewNsNorTSourceTarget,
       api.getNsNorTTargetField, api.replaceNsNorTCellInSourceText, api.updateNsNorTSourceTarget]),
@@ -2118,7 +2142,7 @@ test('NS background parse updates preserve the current input preview and clear i
   const api = loadSelected(chartPath, [
     'loadNsProbabilityCurveSource', 'loadNsNorTSource', 'previewNsProbabilitySourceTarget', 'previewNsNorTSourceTarget',
   ], { cppGetFieldsAtPath: async (_, path) => fixture.groups.get(path) ?? [] });
-  const parsed = ts.createSourceFile(chartPath, readFileSync(new URL(chartPath, import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const parsed = ts.createSourceFile(chartPath, chartDeclarations(), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const syncSource = (name, globals) => {
     const declaration = parsed.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === name);
     let callback;
@@ -2133,7 +2157,7 @@ test('NS background parse updates preserve the current input preview and clear i
     return new Function(...Object.keys(globals), code)(...Object.values(globals));
   };
   for (const [name, source, target, readValue] of [
-    ['NsProbabilityCard', await api.loadNsProbabilityCurveSource('AE.cpp'), { curveId: 'cdf', fieldId: 'y1' }, source => source.cdf.y1],
+    ['useNsProbabilityController', await api.loadNsProbabilityCurveSource('AE.cpp'), { curveId: 'cdf', fieldId: 'y1' }, source => source.cdf.y1],
     ['NsNorTAreaCard', await api.loadNsNorTSource('AE.cpp'), { kind: 'flatSetting', id: 'nsPcnt' }, source => source.flatSettings.nsPcnt.value],
   ]) {
     let current;

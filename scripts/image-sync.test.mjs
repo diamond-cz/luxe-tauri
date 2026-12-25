@@ -4,6 +4,7 @@ import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import ts from 'typescript';
+import { sourceTransitionRuntime } from '../tests/helpers/source-transition-runtime.mjs';
 
 function loadModule(relativePath, mocks = {}) {
   const url = new URL(relativePath, import.meta.url);
@@ -101,7 +102,9 @@ function serviceHarness({ failRegistration = false } = {}) {
     const stop = subscribe(...args);
     return () => { activeSubscriptions--; stop(); };
   };
+  const sourceRuntime = sourceTransitionRuntime();
   const service = loadModule('../src/services/imageSyncService.ts', {
+    './sourceTransitions': sourceRuntime.transitions,
     '@/ipc/imageSync': {
       listenForSelection: async (callback) => { if (failRegistration) throw new Error('unavailable'); receive = callback; return () => { receive = null; }; },
       completeSelection: async (id, result) => completions.push({ id, ...result }),
@@ -114,9 +117,29 @@ function serviceHarness({ failRegistration = false } = {}) {
     './imageSyncMatching': matching,
     './imageSyncReceiver': receiverModule,
   });
-  return { ...service, useMtkStore, completions, loads, published,
+  return { ...service, sourceRuntime, useMtkStore, completions, loads, published,
     receive: (message) => receive(message), subscriptions: () => activeSubscriptions };
 }
+
+test('external sync rejects before route or selection mutation while local input is unaccepted', async () => {
+  const h = serviceHarness(); const store = h.useMtkStore.getState();
+  store.setImageDir('ISP46', 0, { dir: 'C:/images', entries: [entry('a')], status: 'done' });
+  const stop = await h.startImageSyncListener();
+  let pending = true;
+  const buffer = h.sourceRuntime.input.createSourceInputBuffer(() => ({ value: () => 'unaccepted', pending: () => pending, commit: () => false }));
+  try {
+    buffer.compositionStart(); const before = h.useMtkStore.getState();
+    h.receive(delivery(1)); await tick();
+    assert.equal(h.completions.at(-1).accepted, false);
+    assert.equal(h.completions.at(-1).reason, 'local-selection');
+    assert.equal(h.useMtkStore.getState(), before); assert.equal(h.loads.length, 0);
+    assert.ok(h.sourceRuntime.notices.includes('document.error.input_pending'));
+    buffer.compositionEnd(); h.receive(delivery(2)); await tick();
+    assert.equal(h.completions.at(-1).accepted, false); assert.equal(h.useMtkStore.getState(), before);
+    pending = false; buffer.reset(); h.receive(delivery(3)); await tick();
+    assert.equal(h.completions.at(-1).accepted, true); assert.equal(h.loads.length, 1);
+  } finally { buffer.dispose(); stop(); }
+});
 
 test('service ACK reports actual mutation, retains ToneMap route and never echoes remote input', async () => {
   const h = serviceHarness();

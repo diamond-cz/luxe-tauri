@@ -1,13 +1,8 @@
-import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import ts from 'typescript';
+import { tsModuleRuntime } from '../tests/helpers/ts-module-runtime.mjs';
 
-const source = readFileSync(new URL('../src/views/mtk/isp6s/TablePane/imageTableSort.ts', import.meta.url), 'utf8');
-const module = { exports: {} };
-const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-new Function('exports', code)(module.exports);
-const { parseImageSortNumber, sortImageRows, createImageTableSortLoader, IMAGE_SORT_BATCH_SIZE } = module.exports;
+const { parseImageSortNumber, sortImageRows, createImageTableSortLoader, IMAGE_SORT_BATCH_SIZE } = tsModuleRuntime()('src/views/mtk/isp6s/TablePane/imageTableSort.ts');
 const entries = count => Array.from({ length: count }, (_, i) => ({ name: `${i}.jpg`, jpg_path: `D:/images/${i}.jpg`, toml_path: `D:/images/${i}.toml` }));
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
