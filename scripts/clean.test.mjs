@@ -7,10 +7,14 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { BUILD_DIRS, cleanProject, parseArgs } from "./clean.mjs";
 
+// Fixture setup must never stage/commit through a caller's external Git index.
+// This only supplies child-process env; it does not change the test process env.
+const fixtureGitEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^GIT_/i.test(name)));
+
 function fixture(t) {
   const root = mkdtempSync(path.join(os.tmpdir(), "luxe-clean-test-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  execFileSync("git", ["init", root], { stdio: "ignore" });
+  execFileSync("git", ["init", root], { stdio: "ignore", env: fixtureGitEnv });
   put(root, "package.json", JSON.stringify({ name: "luxe-tauri" }));
   return root;
 }
@@ -50,7 +54,7 @@ test("Git tracked scratch files abort the whole plan, even during dry run", (t) 
   const root = fixture(t);
   put(root, "dist/output");
   put(root, ".tmp-proof/keep");
-  execFileSync("git", ["-C", root, "add", ".tmp-proof/keep"]);
+  execFileSync("git", ["-C", root, "add", ".tmp-proof/keep"], { env: fixtureGitEnv });
   for (const dryRun of [true, false]) {
     assert.throws(() => cleanProject(root, { ...quiet, all: true, dryRun }), /Git 跟踪/);
     assert.equal(existsSync(path.join(root, "dist/output")), true);
@@ -60,10 +64,10 @@ test("Git tracked scratch files abort the whole plan, even during dry run", (t) 
 test("files staged for deletion retain HEAD protection", (t) => {
   const root = fixture(t);
   put(root, ".tmp-proof/keep.txt");
-  execFileSync("git", ["-C", root, "add", ".tmp-proof/keep.txt"]);
+  execFileSync("git", ["-C", root, "add", ".tmp-proof/keep.txt"], { env: fixtureGitEnv });
   execFileSync("git", ["-C", root, "-c", "user.name=Clean Test", "-c", "user.email=clean@example.invalid",
-    "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-m", "fixture"], { stdio: "ignore" });
-  execFileSync("git", ["-C", root, "rm", "--cached", ".tmp-proof/keep.txt"]);
+    "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-m", "fixture"], { stdio: "ignore", env: fixtureGitEnv });
+  execFileSync("git", ["-C", root, "rm", "--cached", ".tmp-proof/keep.txt"], { env: fixtureGitEnv });
   assert.throws(() => cleanProject(root, { ...quiet, all: true }), /Git 跟踪/);
   assert.equal(existsSync(path.join(root, ".tmp-proof/keep.txt")), true);
 });
@@ -143,4 +147,97 @@ test("rejects custom paths/unknown options and CLI reports failure without delet
   assert.equal(result.status, 1);
   assert.match(result.stderr, /清理失败/);
   assert.equal(existsSync(path.join(root, "dist/output")), true);
+});
+
+function cliFixture(t, directory) {
+  const root = directory ?? fixture(t);
+  put(root, "scripts/clean.mjs", readFileSync(new URL("./clean.mjs", import.meta.url), "utf8"));
+  return { root, script: path.join(root, "scripts/clean.mjs") };
+}
+function poisonedGitContext(other) {
+  return {
+    GIT_DIR: path.join(other, ".git"), GIT_WORK_TREE: other, GIT_COMMON_DIR: path.join(other, ".git"),
+    GIT_INDEX_FILE: path.join(other, ".git", "alternate-index"),
+    GIT_OBJECT_DIRECTORY: path.join(other, ".git", "objects"),
+    GIT_ALTERNATE_OBJECT_DIRECTORIES: path.join(other, ".git", "objects"),
+    GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "core.worktree", GIT_CONFIG_VALUE_0: other,
+  };
+}
+function runCleanCli(script, args, cwd, gitEnv = {}) {
+  return spawnSync(process.execPath, [script, ...args], { cwd, env: { ...fixtureGitEnv, ...gitEnv }, encoding: "utf8" });
+}
+
+test("actual CLI ignores external repository/worktree and command-config selectors without cleaning the other repository", t => {
+  for (const kind of ["worktree", "gitdir", "inline-config", "config-parameters", "all"]) {
+    const { root, script } = cliFixture(t), other = fixture(t);
+    put(root, "dist/own-output"); put(other, "dist/external-sentinel");
+    const all = poisonedGitContext(other);
+    const injected = kind === "worktree" ? { GIT_WORK_TREE: other }
+      : kind === "gitdir" ? { GIT_DIR: all.GIT_DIR, GIT_WORK_TREE: other }
+        : kind === "inline-config" ? { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "core.worktree", GIT_CONFIG_VALUE_0: other }
+          : kind === "config-parameters" ? { GIT_CONFIG_PARAMETERS: `'core.worktree'='${other.replaceAll("\\", "/")}'` } : all;
+    const result = runCleanCli(script, [], other, injected);
+    assert.equal(result.status, 0, `${kind}: ${result.stderr}`);
+    assert.equal(existsSync(path.join(root, "dist")), false, `${kind}: script-owned TEMP output should be removed`);
+    assert.equal(readFileSync(path.join(other, "dist/external-sentinel"), "utf8"), "sentinel");
+  }
+});
+
+test("actual CLI cannot hide tracked source with an inherited alternate index or object/config selectors", t => {
+  for (const kind of ["index", "all"]) {
+    const { root, script } = cliFixture(t), other = fixture(t);
+    put(root, "dist/keep-tracked"); put(root, "target-codex/keep-before-failure");
+    execFileSync("git", ["-C", root, "add", "dist/keep-tracked"], { env: fixtureGitEnv });
+    const env = kind === "index" ? { GIT_INDEX_FILE: path.join(other, ".git", "alternate-index") } : poisonedGitContext(other);
+    const result = runCleanCli(script, [], other, env);
+    assert.equal(result.status, 1); assert.match(result.stderr, /Git 跟踪/);
+    assert.equal(existsSync(path.join(root, "dist/keep-tracked")), true);
+    assert.equal(existsSync(path.join(root, "target-codex/keep-before-failure")), true);
+    assert.equal(existsSync(path.join(other, ".git/alternate-index")), false, "safety queries must not create an external index");
+  }
+});
+
+test("actual CLI still rejects nested roots and wrong project identity despite an environment claiming that root", t => {
+  const parent = fixture(t), nested = path.join(parent, "nested"), other = fixture(t);
+  put(parent, "nested/package.json", JSON.stringify({ name: "luxe-tauri" }));
+  put(parent, "nested/dist/keep"); const { script } = cliFixture(t, nested);
+  const result = runCleanCli(script, [], other, { GIT_WORK_TREE: nested, GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "core.worktree", GIT_CONFIG_VALUE_0: nested });
+  assert.equal(result.status, 1); assert.match(result.stderr, /不是 Git 工作区根目录/);
+  assert.ok(result.stderr.includes('"root":')); assert.ok(result.stderr.includes('"reportedTop":'));
+  assert.ok(result.stderr.includes('"ignoredGitContext":')); assert.equal(existsSync(path.join(nested, "dist/keep")), true);
+  const wrong = cliFixture(t); put(wrong.root, "package.json", JSON.stringify({ name: "not-luxe" })); put(wrong.root, "dist/keep");
+  const rejected = runCleanCli(wrong.script, [], other, poisonedGitContext(other));
+  assert.equal(rejected.status, 1); assert.match(rejected.stderr, /不是 LUXE/); assert.equal(existsSync(path.join(wrong.root, "dist/keep")), true);
+});
+
+test("actual CLI preserves protected files and junction sentinels under polluted Git context", t => {
+  for (const kind of ["protected", "junction"]) {
+    const { root, script } = cliFixture(t), other = fixture(t);
+    put(root, "target-codex/output"); put(other, "external-sentinel");
+    if (kind === "protected") put(root, "dist/state.toml.backup");
+    else symlinkSync(other, path.join(root, "dist"), process.platform === "win32" ? "junction" : "dir");
+    const result = runCleanCli(script, [], other, poisonedGitContext(other));
+    assert.equal(result.status, 1); assert.match(result.stderr, kind === "protected" ? /受保护/ : /链接|重定向/);
+    assert.equal(existsSync(path.join(root, "target-codex/output")), true);
+    assert.equal(readFileSync(path.join(other, "external-sentinel"), "utf8"), "sentinel");
+  }
+});
+
+test("normal Git config-file settings are preserved and invalid configuration fails closed", t => {
+  const { root, script } = cliFixture(t), other = fixture(t);
+  put(root, "dist/keep");
+  const config = path.join(other, "normal.gitconfig");
+  writeFileSync(config, "[core]\n\tquotePath = false\n");
+  const ordinary = runCleanCli(script, ["--dry-run"], other, { GIT_CONFIG_GLOBAL: config });
+  assert.equal(ordinary.status, 0, ordinary.stderr); assert.equal(existsSync(path.join(root, "dist/keep")), true);
+  writeFileSync(config, "[core]\n\tquotePath = not-a-boolean\n");
+  const rejected = runCleanCli(script, [], other, { GIT_CONFIG_GLOBAL: config });
+  assert.equal(rejected.status, 1); assert.match(rejected.stderr, /bad boolean|bad config|invalid boolean/i);
+  assert.equal(existsSync(path.join(root, "dist/keep")), true, "normal configuration is preserved, not silently replaced to make cleanup pass");
+});
+
+test("Git query isolation leaves the caller process environment unchanged", t => {
+  const root = fixture(t), before = { ...process.env };
+  cleanProject(root, { ...quiet, dryRun: true });
+  assert.deepEqual({ ...process.env }, before);
 });

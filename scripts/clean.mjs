@@ -28,8 +28,15 @@ function protectedName(name) {
   return protectedNames.has(lower) || lower === ".env" || lower.startsWith(".env.") ||
     lower.startsWith(".tauri-updater.") || lower === "state.toml.tmp" || lower.startsWith("state.toml.");
 }
+// Repository/worktree/index/object selectors and command-injected config can
+// override -C. Preserve normal HOME, PATH, Git's config files and auth settings.
+const gitContextKey = /^(?:GIT_(?:DIR|WORK_TREE|COMMON_DIR|INDEX_FILE|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|IMPLICIT_WORK_TREE|PREFIX|SHALLOW_FILE|GRAFT_FILE|REPLACE_REF_BASE|NO_REPLACE_OBJECTS|NAMESPACE|CONFIG)|GIT_CONFIG_(?:COUNT|PARAMETERS|KEY_\d+|VALUE_\d+))$/i;
 function git(root, args) {
-  return execFileSync("git", ["-C", root, ...args], { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
+  // These are local safety/ownership queries, never a caller-selected repository
+  // or index. -C alone does not override inherited GIT_WORK_TREE/GIT_DIR, and an
+  // alternate GIT_INDEX_FILE could hide this project's tracked files.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !gitContextKey.test(name)));
+  return execFileSync("git", ["-C", root, ...args], { encoding: "utf8", maxBuffer: 32 * 1024 * 1024, env });
 }
 
 export function parseArgs(args) {
@@ -42,8 +49,12 @@ export function parseArgs(args) {
 // Exported only for isolated fixture tests; the CLI always uses its own script location.
 export function cleanProject(projectRoot, { all = false, dryRun = false, log = console.log } = {}) {
   const root = realpathSync(projectRoot);
-  const top = realpathSync(git(root, ["rev-parse", "--show-toplevel"]).trim());
-  if (key(root) !== key(top)) throw new Error("拒绝清理：脚本根目录不是 Git 工作区根目录。");
+  const reportedTop = git(root, ["rev-parse", "--show-toplevel"]).trim();
+  const top = realpathSync(reportedTop);
+  if (key(root) !== key(top)) {
+    const ignoredGitContext = Object.keys(process.env).filter((name) => gitContextKey.test(name));
+    throw new Error(`拒绝清理：脚本根目录不是 Git 工作区根目录。${JSON.stringify({ root, reportedTop, top, ignoredGitContext })}`);
+  }
   if (JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).name !== "luxe-tauri") {
     throw new Error("拒绝清理：不是 LUXE 项目。");
   }

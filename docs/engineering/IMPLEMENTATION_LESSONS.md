@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-25：综合I准确CI失败——clean的Git仓库上下文隔离
+**准确失败**：PR11 head `d9a938dd` / runner synthetic `1afd31b9`（tree等I）的Validate51699407289在Node499中486过/13失败，13项均main clean fixture被“脚本根目录不是Git工作区根目录”提前遮蔽；不是13个应用业务缺陷。精确jobs API显示npm build与cargo test均skipped，不能说该I已跑Rust。旧日志没有root/top或GIT环境实际值，不能把本地可复现污染写成CI已证唯一根因。
+**已证机制/最小修复**：自有TEMP中原实际CLI继承GIT_WORK_TREE或GIT_DIR/WORK_TREE会让`git -C root`报告另一个root，继承GIT_INDEX_FILE可隐去本仓保护索引；新真实CLI反例在原I四项失败。仅Git元数据子进程剔除仓库/worktree/index/object/ref选择及命令注入GIT_CONFIG_COUNT/KEY/VALUE/PARAMETERS等上下文，不改process.env/HOME/PATH、正常Git配置文件/凭据或系统safe.directory。仍严格realpath后根相等/项目名/索引+HEAD/受保护名/link/全预检，绝不放宽路径字符串；错误补root/reportedTop/top和被忽略键名，不输出环境值。
+**测试**：原14项所有安全断言保留，仅fixture自身Git setup用隔离子环境防外部index写入；新增6项含真实复制CLI从外cwd运行的污染repo/inline-config、alternate-index保护、nested/wrong-project、protected/junction、正常config文件保留及坏配置failclosed、父环境不变。原未修复I在TEMP对新4项CLI回归0过/4失败，新clean定向20/20；这证明具体防线改进，不虚称已取得原runner环境值或已闭CI。
+**关闭门槛**：本批集中全Node505/505（51文件、concurrency=1）、tsc/version/diff与原14测试/完整保护core原文逆校验通过；固定新J/准确新CI另见交接，准确J WindowsCI才确定原现象是否关闭，若仍失败按新增实际路径诊断再定因，不盲rerun/继续猜。不动YAML/依赖/app/Rust/清理白名单，不在真实项目执行clean、旧树清理或M1工具/notice操作。
+
 ### 2026-12-24：方案A唯一隔离集成（非合入main）
 **双基线**：累计已验S=`10e91391a23e1e757f690748170ace6d088780e5`，协调者本次实时GitHub refs API核定M=`b9341091a023ed663c1df1bd29417be25f20085f`，merge-base=`00d3627fdd643d8803414dd332e8cb63c6e89ad0`；只在Orca新integration分支一次merge固定M，不逐PR重复merge/cherry-pick，也不改main/旧树。开工Git连接reset与API TLS timeout由协调者正常连接补证M，未迁凭据或改网络。
 **实际冲突**：仅本账本顶部并行新增记录冲突；完整保留S全部M1/A3/A4/C1/A5/copy记录与M两条v0.2.20/清理脚本记录，不选ours/theirs丢历史。代码/布局/公式无冲突；main独有三提交实际仅版本/更新说明、发布文档与clean工具/README，保版本0.2.20和原锁，不运行version:sync或升级依赖。只执行clean的合成TEMP测试，不运行项目clean/删除任何旧树或材料。
