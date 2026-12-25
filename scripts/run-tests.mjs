@@ -2,6 +2,7 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import { TEST_SUITES } from "./test-suites.mjs";
 
 export const TEST_ROOTS = ["scripts", "src", "tests"];
 
@@ -21,8 +22,21 @@ export function discoverTests(root, roots = TEST_ROOTS) {
   return files.sort();
 }
 
-export function runTests(root, roots = TEST_ROOTS) {
+export function selectTests(root, roots = TEST_ROOTS, suite) {
   const files = discoverTests(root, roots);
+  if (suite === undefined) return files;
+  if (!Object.hasOwn(TEST_SUITES, suite)) throw new Error(`Unknown test suite: ${suite}`);
+  const requested = TEST_SUITES[suite].files;
+  if (!requested.length || new Set(requested).size !== requested.length) throw new Error(`Empty or duplicate suite: ${suite}`);
+  const available = new Set(files);
+  for (const file of requested) {
+    if (!available.has(file)) throw new Error(`${suite}: test is missing or outside discovery: ${file}`);
+  }
+  return [...requested]; // Preserve the existing fast-command order, never a second test implementation.
+}
+
+export function runTests(root, roots = TEST_ROOTS, suite) {
+  const files = selectTests(root, roots, suite);
   if (!files.length) throw new Error("No Node tests found");
   // No shell/glob expansion: identical discovery and exit status on Windows and CI.
   const env = { ...process.env };
@@ -37,9 +51,24 @@ export function runTests(root, roots = TEST_ROOTS) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = fileURLToPath(new URL("../", import.meta.url));
   const args = process.argv.slice(2);
-  if (args.length === 1 && args[0] === "--list") console.log(discoverTests(root).join("\n"));
-  else if (args.length) {
-    console.error("Usage: node scripts/run-tests.mjs [--list]");
+  try {
+    let list = false, suites = false, suite;
+    for (let i = 0; i < args.length; i++) {
+      if (args[i] === "--list" && !list) list = true;
+      else if (args[i] === "--suites" && !suites) suites = true;
+      else if (args[i] === "--suite" && suite === undefined && args[i + 1] && !args[i + 1].startsWith("--")) suite = args[++i];
+      else throw new Error("Usage: node scripts/run-tests.mjs [--list] [--suite <name>] | --suites");
+    }
+    if (suites) {
+      if (list || suite !== undefined) throw new Error("--suites cannot be combined with --list or --suite");
+      // Listing must also detect stale subset paths, rather than print misleading counts.
+      for (const [name, definition] of Object.entries(TEST_SUITES)) {
+        console.log(`${name}\t${selectTests(root, TEST_ROOTS, name).length} files\t${definition.description}`);
+      }
+    } else if (list) console.log(selectTests(root, TEST_ROOTS, suite).join("\n"));
+    else process.exitCode = runTests(root, TEST_ROOTS, suite);
+  } catch (error) {
+    console.error(error.message);
     process.exitCode = 1;
-  } else process.exitCode = runTests(root);
+  }
 }

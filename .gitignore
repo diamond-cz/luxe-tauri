@@ -7,6 +7,14 @@ src-tauri/target-codex/
 plugins/luxe-image-sync/native/target/
 /plugins/luxe-image-sync/bin/
 src-tauri/gen/
+# Plugin legacy schema snapshots stay tracked; all other generated output is ignored.
+/plugins/luxe-image-sync/native/gen/*
+!/plugins/luxe-image-sync/native/gen/schemas/
+/plugins/luxe-image-sync/native/gen/schemas/*
+!/plugins/luxe-image-sync/native/gen/schemas/acl-manifests.json
+!/plugins/luxe-image-sync/native/gen/schemas/capabilities.json
+!/plugins/luxe-image-sync/native/gen/schemas/desktop-schema.json
+!/plugins/luxe-image-sync/native/gen/schemas/windows-schema.json
 .pnpm-store/
 *.log
 

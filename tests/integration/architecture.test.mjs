@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 import ts from "typescript";
 import { moduleReferences, runtimeReferences, dependencyCycles, runtimeBudget } from "../helpers/architecture-boundaries.mjs";
+import { ledgerHeadings } from "../../scripts/index-lessons.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 function files(relative, extension) {
@@ -142,6 +143,7 @@ test("chart-local shared UI never reads card/controller implementations or owns 
 
 test("maintained documentation and migrated host references have no missing local file links", () => {
   const documents = ["README.md", "CONTRIBUTING.md", "docs/README.md", "docs/engineering/ARCHITECTURE.md", "plugins/README.md",
+    "docs/engineering/MAINTENANCE.md", "docs/engineering/LESSONS_INDEX.md", "docs/engineering/TOOLCHAIN.md",
     ...files("docs/integrations/hiviewer", ".md")];
   for (const file of documents) {
     const text = readFileSync(path.join(root, file), "utf8");
@@ -149,6 +151,18 @@ test("maintained documentation and migrated host references have no missing loca
       const target = match[1].split("#")[0];
       if (!target || /^[a-z]+:/i.test(target)) continue;
       assert.ok(existsSync(path.resolve(root, path.dirname(file), target)), `${file}: missing ${target}`);
+    }
+  }
+});
+
+test("architecture and maintenance navigation point at existing local heading fragments", () => {
+  for (const file of ["docs/engineering/ARCHITECTURE.md", "docs/engineering/MAINTENANCE.md", "plugins/README.md"]) {
+    const source = readFileSync(path.join(root, file), "utf8");
+    for (const match of source.matchAll(/\[[^\]]*\]\(([^)]+)#([^)]+)\)|\[[^\]]*\]\(#([^)]+)\)/g)) {
+      const target = match[1] ? path.resolve(root, path.dirname(file), match[1]) : path.join(root, file);
+      const fragment = match[2] ?? match[3];
+      const anchors = new Set(ledgerHeadings(readFileSync(target, "utf8")).map(item => item.slug));
+      assert.ok(anchors.has(fragment), `${file}: missing fragment ${fragment}`);
     }
   }
 });

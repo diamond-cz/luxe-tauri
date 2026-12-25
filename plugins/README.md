@@ -25,4 +25,4 @@ npm run plugin:test
 
 原先混放在这里的 HiViewer 通用文档已迁至 [HiViewer 接入与参考](../docs/integrations/hiviewer/README.md)。其中的 `plugins/sdk/`、`plugins/examples/`、`src/hiviewer/plugins/` 等路径属于外部宿主，不是 LUXE 缺失的目录；宿主工具链也不能替代 LUXE 的工具链。
 
-插件的 `native/gen/schemas/` 本轮保留，未改变构建与发布输入。调整生成文件跟踪策略之前，应先核对 Tauri Schema 生成、编辑器引用和 CI 打包。
+插件的 `native/gen/schemas/` 四份历史快照继续跟踪，仅作兼容/编辑器参考；其他 gen 输出由明确的忽略规则排除。权限维护入口仍为 `native/capabilities/`、配置和锁文件，不手改生成快照扩权。本轮不删除快照或改打包输入；来源、后续移除门槛和测试入口见 [测试与仓库维护](../docs/engineering/MAINTENANCE.md#生成文件跟踪策略)。

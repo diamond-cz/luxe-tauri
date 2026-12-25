@@ -1,0 +1,19 @@
+{
+  "base": "7f18155",
+  "moves": [
+    {
+      "from": "scripts/update-check.test.mjs",
+      "to": "tests/integration/update-check.test.mjs",
+      "oldUrl": "../src/services/updateCheck.ts",
+      "newUrl": "../../src/services/updateCheck.ts",
+      "sha256": "fdf6352670a1d11f47f0a2b09231cc2ee16c4a7567e01735626704c9175a9c32"
+    },
+    {
+      "from": "scripts/image-table-mapping.test.mjs",
+      "to": "src/views/mtk/isp6s/TablePane/imageTableMapping.test.mjs",
+      "oldUrl": "../src/views/mtk/isp6s/TablePane/imageTableMapping.ts",
+      "newUrl": "./imageTableMapping.ts",
+      "sha256": "b31396a65ce2d067d27672014684585bd38d743a77b70569f30e90c9af84e8f4"
+    }
+  ]
+}

@@ -1,5 +1,14 @@
 # 架构与渐进重构
 
+## 导航
+
+- 当前边界：[当前方案](#当前方案) · [依赖规则](#依赖规则)
+- 分批优化：[P1](#p1应用生命周期编辑合同与存量热点约束) · [P2](#p2图表局部共享-ui-与缩略图解码有限拆分) · [P3](#p3测试归属生成文件例外与文档导航)
+- 验证入口：[测试入口](#测试入口) · [已完成与后续边界](#已完成与后续边界)
+- 实施细节：[NS Probability](#a3-首个有限纵切ns-probability) · [列设置](#a4-首子切片自定义列存储与表达式) · [排序](#a4-排序有限片纯规则与有界-loader)
+- 专项边界：[canonical session](#c1-首有限片host-可证相同-canonical-路径的共享-session) · [图片同步接纳](#a5-首有限片hiviewer-source--sequence-接纳规则) · [Copy 恢复](#copy确定性partial服务链与恢复诊断)
+- 日常维护：[测试与仓库维护](MAINTENANCE.md) · [经验导航](LESSONS_INDEX.md)
+
 ## 当前方案
 
 LUXE 保留标准的 `src/` + `src-tauri/` Tauri 单仓库骨架，逐步采用“业务模块 + 共享基础设施”，不引入多包 monorepo 或完整 DDD/FSD。目录迁移不是目标，明确计算、数据访问、状态和 UI 的依赖边界才是目标。
@@ -77,13 +86,20 @@ Node/npm 的固定版本、双源码审计的版本文件位置和包管理器�
 
 Node 仅比较原完整 parent 去掉精确迁移块后的原文，及迁出解码块（忽略 rustfmt 空白/末尾分隔符/导入成员排序，逐字比较全部字符串）；不能替代 Rust 执行。新增三个真实 Rust 单测覆盖 PNG 尺寸与源文件不变、TurboJPEG 方向、大小端 EXIF/截断/越界，须由新 SHA 的 Windows CI 编译运行。新叶子可独立 rustfmt；parent 存量格式差异不随本批扩散。真实 COM/平台缩略图和整应用缓存生命周期仍需适用原生验收。
 
+## P3：测试归属、生成文件例外与文档导航
+
+- 历史更新元数据测试迁至 `tests/integration/update-check.test.mjs`；图片表格映射测试迁至同模块 `TablePane/imageTableMapping.test.mjs`。仅修改源码加载 URL，原断言/适配保留，无旧 `.test.mjs` 转发壳；更大的跨模块/AST 历史测试留待建立完整边界后再迁。
+- `scripts/test-suites.mjs` 是 release/sync/plugin 快速子集唯一清单，原 npm 命令全部复用 `run-tests.mjs --suite`。全量仍自动发现；子集缺失、拼写错误、空清单或重复条目明确失败，`test:suites` 与 `test:list -- --suite` 用于核对，而不是执行结果。
+- 插件四份既有 `native/gen/schemas/` 快照暂留作兼容/编辑器参考；忽略其他新 gen 输出。权限/版本权威在 capability/config/锁文件，不手改 schema 扩权；本轮不删除输入、不改 Rust，插件工作流仅补 runner/catalog 的 push/PR 路径过滤器，不改执行或发布步骤。静态生成链路与后续移除门槛见 [维护说明](MAINTENANCE.md)。
+- 长账本正文与历史标题不迁移，用 `scripts/index-lessons.mjs` 生成 [经验导航](LESSONS_INDEX.md)，完整测试检测陈旧。新增记录后运行 `npm run docs:index`，不把旧候选、旧 CI 或旧工具链记录改写为新验收。
+
 ## 测试入口
 
 `npm test` 和主 CI 均调用 `scripts/run-tests.mjs`。它从 `scripts/`、`src/`、`tests/` 递归收集 `.test.mjs`，跳过符号链接、隐藏目录和依赖/产物目录，排序后以当前 Node 进程版本启动 `node --test`；无测试、发现目录错误、启动失败或测试失败均不得返回成功。`npm run test:list` 可核对清单。
 
 - 纯计算通过 `tests/helpers/load-pure-ts.mjs` 使用锁定 TypeScript 转译并导入完整模块，不提取函数片段，也不挂载 UI。
 - 现有 `scripts/face-link-target.test.mjs` 继续覆盖 UI、加载与编辑链；其历史 AST 选择器在需要公式时使用真实业务模块的导出。仍存在 UI 内部声明提取，不能视为全部测试边界已治理。
-- `release:test`、`sync:test`、`plugin:test` 仅是兼容旧命令的子集。
+- `release:test`、`sync:test`、`plugin:test` 仅是兼容旧命令的子集，精确路径统一在 `scripts/test-suites.mjs`，不再分散硬编码在 npm 命令中。
 - `.test.ps1` 不由 Node 发现器直接执行；已有 Node 包装测试和插件 CI 继续管理它们的平台及原生产物条件。Rust 测试仍由主 CI 执行。
 
 ## 已完成与后续边界
@@ -101,7 +117,7 @@ Node 仅比较原完整 parent 去掉精确迁移块后的原文，及迁出解�
 - `ChartMapMode.tsx` 仍很大。NS Probability 的首个 A3 有限纵切见下节；其余 NS/HS 卡片、整页加载/布局/热力图协调仍未拆分，不能将单卡提取视为全 Chart 迁移。
 - `TablePane.tsx` 的渲染、选择、排序和元数据协调需分别建立边界；图片工作区与图片同步的内聚应继续复用原 store、共享任务与缓存清理。
 - Rust `image_scan/mod.rs` 的解码叶子已有限迁出（见 P2），扫描、prepared 读取与缓存的其余拆分仍需按 owner 分批处理；公共 API 与清理代次保持稳定，编译/行为测试由 CI 验证。
-- `native/gen/schemas/` 跟踪策略尚未改变；应用/插件安装与桌面交互需要 CI 产物实测。
+- 插件 `native/gen/schemas/` 当前采用四份历史快照例外，其余输出忽略；删除例外仍待干净检出/CI 生成与编辑器处置验证，应用/插件安装与桌面交互仍需 CI 产物实测。
 
 ## A3 首个有限纵切：NS Probability
 

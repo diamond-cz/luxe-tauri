@@ -24,11 +24,11 @@
    git diff --check
    ```
 
-   `npm test` 递归发现 `scripts/`、`src/` 和 `tests/` 中的 `.test.mjs`，与主 CI 共用入口；`npm run test:list` 查看清单。新业务纯逻辑测试尽量随模块维护，跨模块边界测试放在 `tests/integration/`。现有 `release:test`、`sync:test`、`plugin:test` 保留为快速子集，不代表全部测试。
+   `npm test` 递归发现 `scripts/`、`src/` 和 `tests/` 中的 `.test.mjs`，与主 CI 共用入口；`npm run test:list` 查看清单。新业务纯逻辑测试尽量随模块维护，跨模块边界测试放在 `tests/integration/`。`release:test`、`sync:test`、`plugin:test` 保留为快速子集，清单统一在 `scripts/test-suites.mjs`；`npm run test:suites` 查看用途，`npm run test:list -- --suite release` 查看精确目标。子集不代表全部测试，缺失目标必须报错。测试归属、历史迁移及生成文件例外见 [测试与仓库维护](docs/engineering/MAINTENANCE.md)。
 
 4. Rust 修改只对受影响文件运行 `rustfmt --check --edition 2021 <file.rs>` 等不触发编译的检查；编译和行为测试等待 CI。PowerShell 桌面/原生生命周期测试有独立运行条件，不能由 Node 文件发现器自动执行。
 5. 窗口、主题、拖拽、多显示器、插件安装及更新等交互，使用 CI 产物或现成可运行版本实测并附截图。类型检查、脚本测试和编译结果不能代替桌面验收。
-6. 更新 [实现亮点与痛点账本](docs/engineering/IMPLEMENTATION_LESSONS.md)，记录实际亮点、根因、闭坑条件和已执行/未执行验证；新增专题文档同步更新索引。
+6. 更新 [实现亮点与痛点账本](docs/engineering/IMPLEMENTATION_LESSONS.md)，记录实际亮点、根因、闭坑条件和已执行/未执行验证；运行 `npm run docs:index` 同步 [经验导航](docs/engineering/LESSONS_INDEX.md)，`npm run docs:check` 校验。新增专题文档同步更新索引。
 
 ## 不可破坏的契约
 

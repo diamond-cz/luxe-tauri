@@ -4,6 +4,18 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+快速定位：[按月经验导航](LESSONS_INDEX.md) · [当前架构](ARCHITECTURE.md) · [测试与仓库维护](MAINTENANCE.md) · [记录模板](#记录模板)。本页保留历史记录原貌，候选/计划/未验证项不自动升级为当前结论；新增日期记录后运行 `npm run docs:index` 同步导航。
+
+### 2026-12-25：P3 有限整理——测试归属、生成文件例外与长账本导航
+
+- **亮点**：两份小型业务测试从 scripts 归位：更新元数据进入 `tests/integration/update-check.test.mjs`，图片列映射随 `TablePane/imageTableMapping.test.mjs` 维护；只改源码 URL，原断言与 harness 用固定 7f18155 文本摘要校验。旧路径不留重复发现的转发壳，大型 AST/跨模块历史测试按维护说明暂留。
+- **亮点**：`scripts/test-suites.mjs` 统一 release/sync/plugin 原快速清单，三个 npm 命令均复用原自动发现器与 process.execPath 执行链；完整 npm test 不改成手工清单；插件 push/PR 过滤器同步补入 runner/catalog 与 runner 测试，防止清单迁出 package.json 后漏触发原验证链，执行步骤/权限/发布合同不改。新增 `test:suites`、`test:list -- --suite` 可核精确目标，未知名字、缺失/空/重复/发现范围外目标明确失败；TEMP 真子进程验证选择、失败传播与不运行无关测试。
+- **亮点**：插件四份 gen/schemas 历史快照保持原字节和跟踪，`.gitignore` 仅放行这四份并忽略其他插件 gen 输出；主应用 gen 策略不变。核对插件 capability 的 editor schema 引用、build.rs、锁定 tauri-build 2.7.3 本地 ACL 生成源码及打包器排除 native；独立 TEMP Git 仓验证 ignore/例外/源码/密钥策略，不删除实际文件、扩权或改 clean。生成链路仅静态核对，不冒称新 CI 已验。
+- **亮点**：新增 `MAINTENANCE.md` 统一测试 owner、快速子集、生成文件权威与后续删除门槛；ARCHITECTURE/账本增加导航，`index-lessons.mjs` 生成按月经验索引，不搬动/改写历史正文。新增 `docs:index`/`docs:check`，覆盖围栏模板、中文/行内代码/重复标题、无记录错误和真实 CLI 陈旧拒绝/定点生成/不改账本。完整测试检查索引同步和维护导航目标。
+- **痛点/闭坑**：目录归位需同时维护 release 快速入口，否则全量绿也可能让子集失效；保留的是 npm 命令兼容，不是旧直接文件路径。四份 schema 仍是有意保留的历史例外，不是已经完成全生成目录取消跟踪；后续移除须另证干净检出生成/编辑器引用/插件打包。导航生成器只面向当前纯文本/行内代码标题，计算型 Markdown/HTML 渲染不在验证范围；每次新增账本记录须重新 docs:index，不能手改生成索引绕过检查。
+- **验证**：P3 定向 29/29 通过，含测试迁移原文摘要、发现/子集/CLI、TEMP ignore、文档生成及链接/锚点。Node 24.15.0/npm 11.12.1 下完整 `npm test` **680/680 通过**；原命令 `release:test` **24/24**、`sync:test` **217/217**、`plugin:test` **9/9** 均通过。`toolchain:check`、`typecheck`、`version:check`、`docs:check`、`test:suites` 和 release 精确清单通过（实际继续用正确 Node 显式执行全局 npm CLI）；`git diff --check` 通过，仅已有 LF/CRLF 提示。统一发现 59→62 份 Node 文件（迁移两份净零、新增三份），无跳过；插件过滤器补齐后再次完整回归仍 680/680，通过 Python/PyYAML 解析四份工作流。未运行 Rust/Tauri/前端打包、CI、桌面验收。
+- **边界**：不改应用生产 TS/Rust、依赖/锁文件、capability 或生成 schema 内容；plugin workflow 仅补上述路径过滤器，不改构建/发布步骤或权限。未结束用户进程、改全局环境、提交或推送。历史账本的候选与未验条目保持原样，不将旧 P2 的 Rust 待 CI 状态写成已关闭。
+
 ### 2026-12-25：P2 有限拆分——图表局部共享、运行时依赖图与缩略图解码叶子
 
 - **亮点**：`ImagePane/chart/` 接管原 NS Card 的曲线/覆盖编辑网格、概率表单元格、共享保存按钮和样式；ChartMapMode 与 NS Card 直接消费这些模块，不再把 Card 当共享 barrel。`NsProbabilityCard.tsx` 约 1098→222 行，保留两项布局/组合职责，64 个原声明各有唯一 owner；从固定 69f03bd 原模块生成发射代码指纹，完整回归确认实现未变。保留原导出名称、数值精度、屏幕裁剪、dirty/save/输入 ACK/IME 与 observer 生命周期；新增缩小后 Card 的 1257 节点预算，不提高 P1 两项预算。

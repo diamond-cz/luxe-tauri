@@ -34,6 +34,8 @@ HiViewer 图片联动插件的功能边界、GitHub Actions 构建产物和手�
 | `npm run typecheck`    | TypeScript 类型检查               |
 | `npm test`             | 全部 Node 脚本、同目录业务和集成测试（主 CI 同入口） |
 | `npm run test:list`     | 查看自动发现的 Node 测试文件清单 |
+| `npm run test:suites`   | 查看快速子集；`test:list -- --suite release` 列出其精确目标 |
+| `npm run docs:check`    | 检查经验导航；新增账本记录后用 `docs:index` 更新 |
 | `npm run build`        | 类型检查并生成前端`dist/`，由 CI 执行 |
 | `npm run rust:test`    | Rust 测试，由 GitHub Actions 执行 |
 | `npm run release:test` | 版本同步与发布清单脚本测试        |

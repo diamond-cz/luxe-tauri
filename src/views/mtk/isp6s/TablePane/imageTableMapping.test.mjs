@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import ts from 'typescript';
 
-const source = readFileSync(new URL('../src/views/mtk/isp6s/TablePane/imageTableMapping.ts', import.meta.url), 'utf8');
+const source = readFileSync(new URL('./imageTableMapping.ts', import.meta.url), 'utf8');
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
 const { imageTableExtraColumns, isImageTableColumnMapped } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
 
