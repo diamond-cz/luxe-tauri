@@ -1,3 +1,5 @@
+import { rejectCancelledAuditExecution } from "./tool-policy.mjs";
+// Historical preload draft. Activation is rejected before argv or file access.
 // Node preload inherited by npm/tsc/Vite, without modifying any tracked L file.
 // Only the exact real Vite bin and the original flag-free `vite build` are wrapped.
 import { readFileSync, realpathSync } from "node:fs";
@@ -17,6 +19,7 @@ export function prepareViteArgv(argv, sourceRoot, realpath = realpathSync) {
 }
 
 if (process.env.LUXE_AUDIT_SOURCE_ROOT && process.env.LUXE_AUDIT_REPORT) {
+  rejectCancelledAuditExecution();
   const root = realpathSync(process.env.LUXE_AUDIT_SOURCE_ROOT);
   if (prepareViteArgv(process.argv, root)) {
     process.on("exit", code => {

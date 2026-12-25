@@ -1,10 +1,12 @@
-// Executed ONLY in a separately approved CI frontend audit, never by unit tests.
+import { rejectCancelledAuditExecution } from "./tool-policy.mjs";
+// 历史config草稿：取消门禁先于任何Vite加载；没有可激活的运行入口。
 import { readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { createFrontendObserver } from "./vite-observer.mjs";
 
 export default async function auditConfig(environment) {
+  rejectCancelledAuditExecution();
   const root = realpathSync(process.env.LUXE_AUDIT_SOURCE_ROOT);
   if (realpathSync(process.cwd()) !== root || environment.command !== "build" || environment.mode !== "production") throw new Error("Only original production build in exact source cwd is supported");
   const viteRoot = path.join(root, "node_modules/vite");

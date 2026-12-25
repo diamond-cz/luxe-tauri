@@ -1,98 +1,114 @@
-// Read-only Rollup output observer. Does not resolve/load/transform/render code,
-// emit assets, rewrite maps, mutate bundle/options/config, or enable sourcemaps.
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { rejectCancelledAuditExecution } from "./tool-policy.mjs";
+// Observer draft retained as cancelled-source evidence, not an executable tool.
+// Observer only: no transform/resolve/load/emit or output mutation hooks.
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { SOURCE_L, SOURCE_TREE, TARGET_SRI, digest, identifyFile, diskInventory, classifyAudit } from "./frontend-audit.mjs";
-import { verifyInstalledIdentity, sourceSnapshot } from "./source-guard.mjs";
+import { SOURCE_L, SOURCE_TREE, digest, identifyFile, diskInventory, classifyAudit } from "./frontend-audit.mjs";
+import { sourceSnapshot, verifyInstalledIdentity } from "./source-guard.mjs";
+import { verifyImplementation, verifyResolved, resolveObservedId } from "./locked-contract.mjs";
 
 export function createFrontendObserver({ root, reportPath, originalConfig, resolvedFrom }) {
-  const beforeSource = sourceSnapshot(root);
-  const targetRoot = path.join(root, "node_modules/html-parse-stringify");
-  const lock = JSON.parse(readFileSync(path.join(root, "package-lock.json"), "utf8"));
-  const target = JSON.parse(readFileSync(path.join(targetRoot, "package.json"), "utf8"));
-  const expected = lock.packages["node_modules/html-parse-stringify"];
-  if (target.name !== "html-parse-stringify" || target.version !== "3.0.1" || expected.version !== "3.0.1" || expected.integrity !== TARGET_SRI) throw new Error("Wrong exact target package/lock");
-  let config, observed, graphCount = 0, configPreserved = false, snapshots = 0;
-  const inspect = id => identifyFile(id, targetRoot);
-  const data = { schema: 1, applicationSource: SOURCE_L, applicationTree: SOURCE_TREE, target: {
-    name: target.name, version: target.version, sri: expected.integrity, physicalRoot: realpathSync(targetRoot),
-    packageJsonSha256: digest(readFileSync(path.join(targetRoot, "package.json"))),
-  }, targetIdentityVerified: false, configPreserved: false, moduleGraphComplete: false, finalHooksComplete: false,
-  modules: [], outputs: [], diskFiles: [], limitations: [
-    "Rollup public output metadata is not a complete final-byte attribution certificate.",
-    "Virtual/concatenated/generated/minified outputs and unproven asset/map origins remain indeterminate.",
-    "A target module loaded then removed is not proved absent from every output by renderedLength=0 or absence from modules.",
-    "No Rust or packaging is authorized by this diagnostic-only W, even on an excluded result.",
-  ] };
-  function save() { mkdirSync(path.dirname(reportPath), { recursive: true }); writeFileSync(reportPath, `${JSON.stringify(data, null, 2)}\n`); }
+  rejectCancelledAuditExecution();
+  const beforeSource = sourceSnapshot(root), implementation = verifyImplementation(root), targetRoot = path.join(root, "node_modules/html-parse-stringify");
+  const targetIdentity = verifyInstalledIdentity(root), targetMembers = JSON.parse(readFileSync(new URL("./html-package-identity.json", import.meta.url), "utf8"));
+  const targetHashes = new Set(targetMembers.members.map(x => x.sha256));
+  let config, snapshots = 0, contractRecord;
+  const data = { schema: 2, applicationSource: SOURCE_L, applicationTree: SOURCE_TREE, target: targetIdentity,
+    targetIdentityVerified: true, applicationSourceVerified: false, contractVerified: false,
+    configPreserved: false, moduleGraphComplete: false, finalHooksComplete: false, derivedClosureVerified: false, channelsVerified: false,
+    modules: [], outputs: [], diskFiles: [], actualBeforeBuildOnly: true };
+  const inspect = id => resolveObservedId(id, root, targetRoot, identifyFile, data.contractVerified);
+  const save = () => { mkdirSync(path.dirname(reportPath), { recursive: true }); writeFileSync(reportPath, `${JSON.stringify(data, null, 2)}\n`); };
   return {
     name: "luxe-fixed-L-read-only-attribution", enforce: "post",
     configResolved(resolved) {
       config = resolved;
-      configPreserved = realpathSync(resolved.root) === realpathSync(root)
-        && resolved.command === "build" && resolved.mode === "production"
-        && resolved.build.minify === originalConfig.build.minify
-        && resolved.build.sourcemap === originalConfig.build.sourcemap
-        && resolved.build.target === originalConfig.build.target
-        && resolved.build.rollupOptions.output.manualChunks === originalConfig.build.rollupOptions.output.manualChunks;
-      if (!configPreserved) throw new Error("Resolved Vite build semantics differ from original L config");
-      data.config = { originalConfigFile: resolvedFrom, wrapperConfigFile: resolved.configFile,
-        mode: resolved.mode, target: resolved.build.target, minify: resolved.build.minify,
-        sourcemap: resolved.build.sourcemap, outDir: resolved.build.outDir,
-        originalPluginNames: originalConfig.plugins.flat(Infinity).filter(Boolean).map(item => item.name),
-        resolvedPluginNames: resolved.plugins.map(item => item.name), argv: [...process.argv],
-        originalConfigSha256: digest(readFileSync(resolvedFrom)) };
+      contractRecord = verifyResolved(resolved, root, originalConfig, implementation);
+      data.contractVerified = true; data.configPreserved = true;
+      data.config = { ...contractRecord, originalFile: resolvedFrom, wrapperFile: resolved.configFile, argv: [...process.argv] };
     },
     generateBundle: { order: "post", sequential: true, handler(options, bundle) {
       snapshots++;
-      const ids = [...this.getModuleIds()]; graphCount = ids.length;
-      data.modules = ids.map(id => {
-        const info = this.getModuleInfo(id);
-        return { id, identity: inspect(id), external: !info || info.isExternal,
-          imports: info?.importedIds ?? [], dynamicImports: info?.dynamicallyImportedIds ?? [],
-          transformedCodeSha256: typeof info?.code === "string" ? digest(info.code) : null };
-      });
-      data.outputs = Object.entries(bundle).map(([name, output]) => {
-        const bytes = output.type === "chunk" ? Buffer.from(output.code) : typeof output.source === "string" ? Buffer.from(output.source) : Buffer.from(output.source);
-        const origins = output.type === "chunk" ? Object.keys(output.modules).map(inspect)
-          : (output.originalFileNames ?? []).map(inspect);
-        // Distributed maps are outputs too; follow every source ID if resolvable.
-        // Inline maps/data URLs have no trustworthy physical identity here.
-        if (name.endsWith(".map")) {
-          try { const map = JSON.parse(bytes.toString("utf8"));
-            for (const id of map.sources ?? []) origins.push(inspect(path.isAbsolute(id) ? id : path.resolve(config.build.outDir, path.dirname(name), id)));
-            if (!Array.isArray(map.sources) || !Array.isArray(map.sourcesContent)) origins.push({ id: "map-missing-content-or-sources", kind: "unknown" });
-          } catch { origins.push({ id: "unparsed-map", kind: "unknown" }); }
+      // Environment plugins are checked before Vite wraps their hooks; reject
+      // unknown factory replacements/options, not only unfamiliar names.
+      data.environmentContract = verifyResolved(config, root, originalConfig, implementation, this.environment.plugins);
+      const ids = [...this.getModuleIds()], infos = new Map(ids.map(id => [id, this.getModuleInfo(id)]));
+      const identities = new Map(ids.map(id => [id, inspect(id)]));
+      const targetIds = new Set(ids.filter(id => ["target", "derived"].includes(identities.get(id).kind)));
+      const namespaceEscapes = new Set();
+      for (const [id, info] of infos) {
+        for (const node of info?.ast?.body ?? []) {
+          if (node.type === "ImportDeclaration" && node.specifiers.some(s => s.type === "ImportNamespaceSpecifier")) {
+            for (const dep of info.importedIds) if (targetIds.has(dep)) namespaceEscapes.add(dep);
+          }
+          if (info?.isIncluded === true && ["ExportAllDeclaration", "ExportNamedDeclaration"].includes(node.type) && node.source) {
+            for (const dep of info.importedIds) if (targetIds.has(dep)) namespaceEscapes.add(dep);
+          }
         }
-        if (output.type === "chunk" && output.map) for (const id of output.map.sources) origins.push(inspect(id));
-        return { type: output.type, fileName: name, bytes: bytes.length, sha256: digest(bytes), origins,
-          ...(output.type === "chunk" ? { moduleIds: [...output.moduleIds], imports: [...output.imports],
-            dynamicImports: [...output.dynamicImports], contributions: Object.entries(output.modules).map(([id, m]) => ({
-              id, originalLength: m.originalLength, renderedLength: m.renderedLength,
-              renderedExports: m.renderedExports, removedExports: m.removedExports,
-              renderedCodeSha256: typeof m.code === "string" ? digest(m.code) : null,
-            })) } : {}) };
+      }
+      data.modules = ids.map(id => {
+        const info = infos.get(id), identity = identities.get(id);
+        let transformPreserved = true;
+        if (["target", "derived"].includes(identity.kind)) {
+          // Ordinary exact package ESM is not passed through arbitrary transforms.
+          // Rollup removes only the exact sourceMappingURL line before ModuleInfo.
+          // A CommonJS-derived target is retained in the closure but cannot be
+          // trusted as ordinary ESM without a specific derivation proof: deny.
+          if (identity.kind === "derived") transformPreserved = false;
+          else {
+            const raw = readFileSync(identity.physical, "utf8");
+            const withoutMap = raw.replace(/^\/\/# sourceMappingURL=[^\r\n]*(?:\r?\n|$)/gm, "");
+            transformPreserved = typeof info?.code === "string" && [raw, withoutMap].some(value => value.trim() === info.code.trim());
+          }
+        }
+        return { id, identity, external: !info || info.isExternal, isIncluded: info?.isIncluded ?? null,
+          isEntry: info?.isEntry ?? null, syntheticNamedExports: info?.syntheticNamedExports ?? null,
+          dynamicImporters: info?.dynamicImporters ?? null, implicitBefore: info?.implicitlyLoadedBefore ?? null,
+          implicitAfter: info?.implicitlyLoadedAfterOneOf ?? null, namespaceEscape: namespaceEscapes.has(id), transformPreserved,
+          imports: info?.importedIds ?? [], dynamicImports: info?.dynamicallyImportedIds ?? [],
+          exportedBindings: info?.exportedBindings ?? null,
+          retainedTargetBinding: info?.isIncluded === true && info.importedIds.some(dep => targetIds.has(dep)) && namespaceEscapes.size > 0,
+          transformedSha256: typeof info?.code === "string" ? digest(info.code) : null };
       });
-      observed = true;
-      data.outputOptions = { format: options.format, sourcemap: options.sourcemap };
+      data.derivedClosureVerified = data.modules.every(m => m.identity.kind !== "unknown" && m.identity.kind !== "derived");
+      data.moduleGraphComplete = ids.length > 0 && ids.every(id => infos.get(id));
+      data.outputs = Object.entries(bundle).map(([name, output]) => {
+        const bytes = output.type === "chunk" ? Buffer.from(output.code) : Buffer.from(output.source);
+        const originals = output.type === "asset" ? (output.originalFileNames ?? []).map(id => {
+          const absolute = path.isAbsolute(id) ? id : path.resolve(root, id); return inspect(absolute);
+        }) : [];
+        let channelVerified = data.contractVerified && options.sourcemap === false;
+        if (output.type === "asset") {
+          const html = ["index.html", "column-settings.html"].includes(name) && originals.length === 1
+            && ["index.html", "column-settings.html"].some(file => originals[0].physical === path.join(root, file));
+          const css = name.endsWith(".css") && originals.every(id => id.kind === "file" && id.physical.endsWith(".css"));
+          const trackedAsset = originals.length > 0 && originals.every(id => id.kind === "file" && id.physical.startsWith(path.join(root, "src") + path.sep)
+            && /\.(png|svg|jpg|jpeg|webp|woff2?)$/.test(id.physical));
+          channelVerified &&= html || css || trackedAsset;
+        }
+        const targetMap = name.endsWith(".map") || (output.type === "chunk" && Boolean(output.map));
+        const item = { type: output.type, fileName: name, bytes: bytes.length, sha256: digest(bytes),
+          origins: originals, channelVerified: Boolean(channelVerified && !targetMap), targetMap,
+          targetCopied: targetHashes.has(digest(bytes)) || originals.some(x => ["target", "derived"].includes(x.kind)) };
+        if (output.type === "chunk") Object.assign(item, { moduleIds: [...output.moduleIds], imports: [...output.imports], dynamicImports: [...output.dynamicImports],
+          facadeModuleId: output.facadeModuleId, isEntry: output.isEntry, isDynamicEntry: output.isDynamicEntry,
+          retainedBindingIds: Object.keys(output.importedBindings).filter(id => output.importedBindings[id].length),
+          contributions: Object.entries(output.modules).map(([id, m]) => ({ id, originalLength: m.originalLength,
+            renderedLength: m.renderedLength, renderedExports: m.renderedExports, removedExports: m.removedExports,
+            renderedCodeSha256: typeof m.code === "string" ? digest(m.code) : null })) });
+        return item;
+      });
+      data.channelsVerified = data.outputs.every(o => o.channelVerified);
+      data.finalHooksComplete = snapshots === 1;
     } },
     closeBundle: { order: "post", sequential: true, handler() {
-      data.configPreserved = configPreserved;
-      data.moduleGraphComplete = Boolean(observed && graphCount && snapshots === 1);
-      data.finalHooksComplete = Boolean(observed && snapshots === 1);
-      // Immutable package identity is checked against the exact archive member
-      // hashes fixed in W, not merely a matching package.json/version string.
       try {
-        data.exactInstalledTarget = verifyInstalledIdentity(root);
-        data.targetIdentityVerified = true;
-        const afterSource = sourceSnapshot(root);
-        data.applicationSourceVerified = JSON.stringify(beforeSource) === JSON.stringify(afterSource);
+        verifyInstalledIdentity(root); verifyImplementation(root);
+        data.applicationSourceVerified = JSON.stringify(beforeSource) === JSON.stringify(sourceSnapshot(root));
         data.diskFiles = diskInventory(path.resolve(root, config.build.outDir));
-      } catch (error) { data.captureError = error.code ?? error.message; }
-      data.decision = classifyAudit(data);
-      data.rustAuthorized = false; // Qualification W only; no package workflow yet.
-      save();
-      if (data.decision.state !== "excluded") this.error(`Frontend attribution ${data.decision.state}; Rust/ZIP forbidden. See attribution diagnostic ${reportPath}`);
+        data.decision = classifyAudit(data); save();
+        if (data.decision.state !== "excluded") this.error(`Target attribution ${data.decision.state}; beforeBuild must stop before Rust. ${reportPath}`);
+      } catch (error) { data.failure = error.code ?? error.message; data.decision ??= { state: "indeterminate", reasons: ["capture-failure"] }; save(); throw error; }
     } },
   };
 }
