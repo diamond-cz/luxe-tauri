@@ -40,7 +40,7 @@ scripts/                                     开发/发布工具和历史测试
 - 参数加载和源码编辑仍由既有页面与 IPC 管理；没有新增并行 repository、store 或缓存。共享常量只有一个定义，页面与计算模块共同消费。
 - 按需创建目录，不为简单组件生成全套空分层；暂不搬动未建立边界的图片工作区服务。
 
-以上依赖由 `tests/integration/architecture.test.mjs` 检查，包含静态 import 与 re-export（含类型）。其检查范围是明确的导入边界与文档目标存在性，不覆盖所有动态加载、不等于完整循环依赖分析或桌面行为验收。
+以上依赖由 `tests/integration/architecture.test.mjs` 检查，覆盖 import、re-export、类型查询及字面量 `import()`。运行时循环检查先由锁定 TypeScript 擦除类型，再使用项目 tsconfig 的官方模块解析构建本地 TS/TSX 图，因此不会把纯类型引用环误报为运行时环；声明文件无执行节点。该图不覆盖计算生成的动态路径、第三方包内部图或跨进程运行行为，也不是桌面验收。
 
 ## P1：应用生命周期、编辑合同与存量热点约束
 
@@ -53,6 +53,29 @@ scripts/                                     开发/发布工具和历史测试
 行为回归执行真实 appLifecycle → 原 IPC adapter → native call 替身、source barrier/store/write queue，覆盖隐藏 flush/迟到输入/失败重试及退出重启的原 operation 链。复制边界回归保留原 fixture，只将 ParamMapMode 的比较切到完整发射运行时代码，以允许类型合同迁出且继续禁止 UI/保存运行时变化；并非更新 golden 掩盖差异。
 
 Node/npm 的固定版本、双源码审计的版本文件位置和包管理器决策见 [工具链与包管理器](TOOLCHAIN.md)。
+
+## P2：图表局部共享 UI 与缩略图解码有限拆分
+
+### 图表局部共享边界
+
+`ImagePane/chart/` 只服务现有 AE 图表，不上提到应用级 `components/common/`：
+
+- `ProbabilityCurveChart.tsx`：原概率曲线 SVG、坐标测量、标签避让及覆盖编辑网格；保留屏幕裁剪与数值计算的区分，ResizeObserver 安装/变化比较/卸载清理原样迁移。
+- `ProbabilityTableCells.tsx`：原概率表活动列与数值单元格适配；仍进入既有 `chartNumberCell.tsx` 的严格 ACK/IME/输入屏障，不建立第二份输入或文档状态。跳转类型只读 contracts，不依赖卡片 controller。
+- `SourceTableSaveButton.tsx`：原共享保存按钮（沿用 `FaceTableSaveButton` 导出名，避免同时改变调用合同），保持 dirty/pending/error/retry 与输入屏障属性。
+- `styles.ts`：原卡片/数值网格/曲线的局部样式和语义变量；无运行时导入。历史固定曲线配色仅等价迁移，不混入主题外观改造。
+
+`NsProbabilityCard.tsx` 从 1098 行缩为约 222 行，只保留卡片组合和插值表布局；`ChartMapMode.tsx` 直接引用共享模块，不通过 Card 做 barrel。`chartNumberCell`/`chartSourceFields` 等既有窄共享入口仍保留位置，不为新目录重复搬迁全部代码。P1 的两个预算不提高，并为缩小后的 NS Card 增加 1257 运行时 AST 节点预算。
+
+迁移基线 `tests/fixtures/chart-shared-declarations.json` 从 69f03bd 原完整模块记录 64 个声明的发射代码指纹与新 owner，测试拒绝丢失、重复或实现变更，不把重新生成 fixture 当作验证。实际完整模块回归继续覆盖 NS 编辑/保存/跳转；补充共享保存失败重试和测量变化/observer cleanup 测试。现有历史 AST 选择测试只扩展到真实迁出模块清单，不复制实现。测量/React 调度仍是窄适配，不代表真实 DOM/WebView2 已验。
+
+### Rust 解码边界
+
+`image_scan/thumbnail_decode.rs` 接收原路径、尺寸与 fallback flags，迁出原约 429 行 embedded JPEG/平台缩略图/TurboJPEG/通用 image decoder/PNG 编码/TIFF helper；只以 `pub(super)` 暴露三个原 parent 调用入口。原 `EncodedThumbnail` 与解码预算仍由 parent 定义，公共 image_scan API、错误文字、方向处理与回退顺序不变。
+
+`image_scan/mod.rs` 从 2158 行降为约 1733 行。缓存与预算、CACHE_GENERATION/写锁、线程池、磁盘发布与淘汰、跨目录清理、prepared metadata/source 选择都仍在原 owner；不在解码叶子添加缓存、后台任务、服务或权限。该叶子仍使用原 host AppError，不宣称整个 image_scan 已 domain-pure 或拆分完成。
+
+Node 仅比较原完整 parent 去掉精确迁移块后的原文，及迁出解码块（忽略 rustfmt 空白/末尾分隔符/导入成员排序，逐字比较全部字符串）；不能替代 Rust 执行。新增三个真实 Rust 单测覆盖 PNG 尺寸与源文件不变、TurboJPEG 方向、大小端 EXIF/截断/越界，须由新 SHA 的 Windows CI 编译运行。新叶子可独立 rustfmt；parent 存量格式差异不随本批扩散。真实 COM/平台缩略图和整应用缓存生命周期仍需适用原生验收。
 
 ## 测试入口
 
@@ -77,14 +100,14 @@ Node/npm 的固定版本、双源码审计的版本文件位置和包管理器�
 
 - `ChartMapMode.tsx` 仍很大。NS Probability 的首个 A3 有限纵切见下节；其余 NS/HS 卡片、整页加载/布局/热力图协调仍未拆分，不能将单卡提取视为全 Chart 迁移。
 - `TablePane.tsx` 的渲染、选择、排序和元数据协调需分别建立边界；图片工作区与图片同步的内聚应继续复用原 store、共享任务与缓存清理。
-- Rust `image_scan/mod.rs` 后续再按扫描、预览/缩略图、准备后读取、缓存拆分；公共重导出和清理代次保持稳定，编译/行为测试由 CI 验证。本轮未改 Rust。
+- Rust `image_scan/mod.rs` 的解码叶子已有限迁出（见 P2），扫描、prepared 读取与缓存的其余拆分仍需按 owner 分批处理；公共 API 与清理代次保持稳定，编译/行为测试由 CI 验证。
 - `native/gen/schemas/` 跟踪策略尚未改变；应用/插件安装与桌面交互需要 CI 产物实测。
 
 ## A3 首个有限纵切：NS Probability
 
 生产入口仍是 `ImagePane.tsx → ChartMapMode.tsx` 的 `nsProb` 卡，不增加路由或第二份文档状态：
 
-- `NsProbabilityCard.tsx`：原卡 DOM、表格、SVG、Fluent 样式与屏幕坐标/标签避让；其无业务副作用的既有曲线 renderer、单元格及样式继续供旧卡复用。`ResizeObserver` 仍只随图表挂载并在卸载断开。
+- `NsProbabilityCard.tsx`：原卡组合与插值表布局；原曲线 renderer、单元格及样式在后续 P2 迁入局部 `chart/`，供本卡与旧卡直接复用。`ResizeObserver` 仍只随图表挂载并在卸载断开。
 - `useNsProbabilityController.ts`：展开、局部数值预览、计算回传与提交协调；编辑合同是既有 `SourceEditorBinding` 的窄 `Pick`，不是平行 store。预览不写文档，严格 `onPatch(...) === true` 后才清本地待提交标记。
 - `features/mtk/isp6s/ae/nsProbabilityProjection.ts`：复用 `targetCalculations.ts` 的 BV/CDF 插值与端点；输出概率及数值轴边界，不持有 DOM、视口、源码字段、命中区域或缓存。保留降轴、等轴无效、NaN、原浮点 padding 与未舍入的 `BV_Prob × CDF_Prob / 1024`；数值不新增 0–1024 clamp，只有旧 View 继续做屏幕裁剪。
 - `nsProbabilitySource.ts`：原八字段路径加载、数值预览映射及精确 patch。异步查询前捕获 `{sessionId, revision, text}`，只有查询路径/版本与 editor 一致才附来源；缺来源只读。提交验证该来源正文中的解码 UTF-8 `column_start/column_end`、完整 token 与 `expectedText`，不以重复数字搜索或最新 revision 重定位。事务进入既有 `onPatch → documentStore.patch`，拒旧、全批拒绝与一次 undo 仍由同一 DocumentSession 合同执行。
@@ -92,7 +115,7 @@ Node/npm 的固定版本、双源码审计的版本文件位置和包管理器�
 
 数据仍来自当前图片 TOML 的 `AE_TAG_NS_PROB`、`AE_TAG_NS_STS_BVPROB`、`AE_TAG_NS_STS_CDFPROB`、`AE_TAG_NS_STS_CDF` 及既有 BV 字段；参数为 BV `.38/.39/.40/.41`、CDF `[12].0/.1` 与 `[13].0/.1`（均在 `[0][3][1]` 下）。`ChartMapMode` 继续拥有批量加载的取消/identity 隔离、图片来源 identity、布局/排序和 live probability 回传。snapshot handle/pin/release、解析排队及逻辑文本预算仍由 M1 原 owner 管理，本卡不新建 lease/cache 或改变 Save/SaveAs/退出 operation/fence。
 
-**剩余耦合**：卡 dirty 星标继续调用父页注入的既有 `nsTableHasUnsavedChanges`；共享 renderer/样式及通用 path reader 仅等价移出，其他卡仍依赖它们。NorT/BT/DT、Face 与批量公式读取器没有获得新的 controller/patch 来源合同；canonical、A4/A5 及完整 A/M3 原生验收不在本切片内。
+**剩余耦合**：卡 dirty 星标继续调用父页注入的既有 `nsTableHasUnsavedChanges`；共享 renderer/样式已在 P2 归到局部 `chart/`，但通用 path reader 及其他卡的加载/编辑协调仍有后续边界。NorT/BT/DT、Face 与批量公式读取器没有获得新的 controller/patch 来源合同；canonical、A4/A5 及完整 A/M3 原生验收不在本切片内。
 
 测试新增完整模块加载的 projection golden，以及真实 View → controller → 输入 buffer → patch → store 事件链；平台 IPC、React 调度与帮助弹层展示为测试适配，不复制接受状态机。它们不等于真实 React DOM/StrictMode/WebView2 IME 或桌面视觉验收。
 

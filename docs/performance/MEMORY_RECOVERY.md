@@ -10,6 +10,7 @@ Windows 进程生命周期由 `src-tauri/src/webview_lifecycle.rs` 统一处理�
 | IPC 限流 | `src/ipc/memory.ts` | `trimMemory(clearCaches)` 合并并发请求；普通回收至少间隔 30 秒，清缓存至少间隔 5 秒 |
 | Rust 回收 | `src-tauri/src/memory_trim.rs` | 后台线程按 `clearCaches` 决定是否清理图片和 C++ 解析缓存，再调用 `mi_collect(true)`；Windows 上临时将 WebView2 内存目标设为 LOW，1.5 秒后恢复 NORMAL |
 | 图片缓存 | `src-tauri/src/image_scan/mod.rs` | 按既有预算限制缓存；清理时淘汰缓存并隔离旧任务结果 |
+| 图片解码 | `src-tauri/src/image_scan/thumbnail_decode.rs` | 原 embedded/platform/TurboJPEG/image 解码与编码叶子；复用通用 decoder 的原分配上限，不持有缓存、线程池或清理代次 |
 
 ## 新功能接入规则
 
@@ -47,6 +48,8 @@ native reader 64 KiB BufReader 在 SOS/EOI 停止，seek跳过非APP5/6/7标准E
 图片列表排序规则/有界读取分别使用 `features/mtk/isp6s/imageTable/sortRules.ts` / `sortLoader.ts`（旧 `TablePane/imageTableSort.ts` 为兼容 facade）：仅保留当前排序列的8N字节数值数组，升/降序复用；同表最多一个1024行字段分块在途及一个最新待处理任务，切列或卸载取消剩余批次，当前Tauri invoke结束后释放。排序快照按entries/revision/key隔离，不缓存全目录字段Map或多个完成列；数值在加载时解析一次，比较器只比较标量。内存结论、基准及首次大目录排序的等待取舍见[排序检查](IMAGE_TABLE_SORT_AUDIT.md)，不能用隔离浏览器堆结果代替Tauri/WebView2/GPU实测。
 
 `WorkspaceColumns.tsx` 管理 AE Basic 和 ToneMap 的横向折叠：拖到边缘或点击标题栏图标隐藏对应列，边缘图标恢复最后的展开比例。左列包含图片列表与详情/LCE 区，隐藏时整列收起；详情区自身的纵向比例仍独立保留。横向隐藏用 `hidden` 保留两个组件实例，以免丢失源码草稿、撤销记录、Apply 结果和热力图选择；不会复制额外的图片或解析缓存，仍沿用现有预算和离开页面时的清理入口。折叠方向记录在各自 `workspaceSession` 中，切换标签后可恢复，本次不新增 TOML 字段。布局保存仅接收两侧都展开的比例，不能用 0/100 覆盖恢复值；分割器隐藏时不更新顶部参数路径栏的对齐位置。
+
+`ImagePane/chart/ProbabilityCurveChart.tsx` 承接原 NS Card 内跨卡片共享的曲线 renderer，ResizeObserver 只在 fitContainer 时安装、尺寸/对齐值变化才发布状态、卸载断开；局部 styles 与数值单元格不创建新缓存或输入 owner。源数值投影仍在既有 feature，屏幕 clamp 不回写参数。共享保存按钮仍调用注入的同一文档保存回调。模块迁移和静态指纹/测量适配测试不能证明真实 renderer/GPU 内存或 FPS 改善。
 
 本次 Isp6s 优化的直接教训是：虚拟列表不能修复渲染反馈循环；应先用 DevTools 的 React/Performance 记录确认空闲时是否仍在提交、布局或绘制，再决定是否增加虚拟化。
 

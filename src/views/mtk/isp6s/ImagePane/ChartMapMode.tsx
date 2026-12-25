@@ -1,11 +1,9 @@
 import { beginBindingRequest, bindingRequestCurrent, cancelBindingRequest, bindPublishedProjectionWrite, captureSourceProjection, type PublishedSourceProjection, type ProjectionWriteState } from "./sourceProjection";
+import { NsProbabilityCard } from "./NsProbabilityCard";
+import { NsProbabilityCurveChart } from "@/views/mtk/isp6s/ImagePane/chart/ProbabilityCurveChart";
+import { type NsProbabilityTableEditProps, nsProbabilityTableActiveIndexes, NsProbabilityTableValueCell } from "@/views/mtk/isp6s/ImagePane/chart/ProbabilityTableCells";
+import { FaceTableSaveButton } from "@/views/mtk/isp6s/ImagePane/chart/SourceTableSaveButton";
 import {
-  NsProbabilityCard,
-  NsProbabilityCurveChart,
-  type NsProbabilityTableEditProps,
-  nsProbabilityTableActiveIndexes,
-  NsProbabilityTableValueCell,
-  FaceTableSaveButton,
   thresholdCardStyle,
   nsSectionHeaderStyle,
   thresholdHeaderStyle,
@@ -42,7 +40,7 @@ import {
   nsNorTGroupedValueCellFrameStyle,
   nsNorTParamValueCellFrameStyle,
   nsNorTParamValueCellInputStyle,
-} from "./NsProbabilityCard";
+} from "@/views/mtk/isp6s/ImagePane/chart/styles";
 import {
   EditableNumberTableCell,
 } from "./chartNumberCell";

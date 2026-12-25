@@ -6,5 +6,9 @@
   "src/views/mtk/isp6s/TablePane/TablePane.tsx": {
     "nodes": 21807,
     "functions": { "ImageTab": 12382 }
+  },
+  "src/views/mtk/isp6s/ImagePane/NsProbabilityCard.tsx": {
+    "nodes": 1257,
+    "functions": { "NsProbabilityCard": 818, "NsProbabilityInterpolationTable": 439 }
   }
 }

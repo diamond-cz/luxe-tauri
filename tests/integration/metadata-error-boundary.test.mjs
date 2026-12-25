@@ -53,7 +53,14 @@ test("static domain error direction and real callee signatures do not require ho
 });
 
 test("static full callers preserve direct question-mark conversion, source selection, batch tolerance and cache owners", () => {
-  assert.equal(host.replace("pub(crate) use self::metadata_source::MetadataSourceError;\n", ""), fixture[modPath]);
+  const previous = fixture[modPath];
+  const moved = previous.slice(previous.indexOf("fn generate_image_thumbnail("), previous.indexOf("pub fn load_image_toml_sections("));
+  assert.ok(moved.length > 0);
+  const restored = host.replace("pub(crate) use self::metadata_source::MetadataSourceError;\n", "")
+    .replace("mod thumbnail_decode;\n", "")
+    .replace("use self::thumbnail_decode::{\n    embedded_thumbnail_data_url_from_jpeg_file, generate_image_thumbnail,\n    platform_thumbnail_data_url,\n};\n", "")
+    .replace("use once_cell::sync::Lazy;", "use image::{metadata::Orientation, DynamicImage, ImageDecoder, ImageEncoder, Limits};\nuse once_cell::sync::Lazy;");
+  assert.equal(restored, previous.replace(moved, ""), "only private thumbnail decoder relocation changes the original host; cache/task/source owners stay byte-identical");
   assert.equal(exif, fixture[exifPath]);
   assert.ok(host.includes("let text = source.read_text_with_progress(&mut on_progress)?;"));
   assert.ok(exif.includes("let text = source.read_text_with_progress(&mut on_progress)?;"));

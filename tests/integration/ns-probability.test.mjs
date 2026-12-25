@@ -28,7 +28,10 @@ function harness() {
     "./FormulaHeader": { FormulaHelpPopover: "Help" }, "./NsProbabilityFormulaDetails": { NsProbabilityFormulaDetails: "Formula" },
     "@/ipc/cppParser": { cppGetFieldsAtPath: async (_, path) => groups.get(path) ?? [] },
   });
-  const source = load(pane + "nsProbabilitySource.ts"), view = load(pane + "NsProbabilityCard.tsx");
+  const source = load(pane + "nsProbabilitySource.ts");
+  // Test-only collection of the real module exports; the production card no longer re-exports shared UI.
+  const view = { ...load(pane + "chart/ProbabilityCurveChart.tsx"), ...load(pane + "chart/ProbabilityTableCells.tsx"),
+    ...load(pane + "chart/SourceTableSaveButton.tsx"), ...load(pane + "NsProbabilityCard.tsx") };
   const input = load("src/features/source/inputBuffers.ts");
   const { useDocumentStore: store } = load("src/stores/documentStore.ts").createDocumentStore();
   const text = "/* 中文😀 */ { 0, 0, 100, 1024, 0, 100, 0, 1024 };\r\n// 公开 fixture\r\n";

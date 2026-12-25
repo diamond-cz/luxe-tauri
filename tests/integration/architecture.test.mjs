@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import ts from "typescript";
-import { moduleReferences, runtimeBudget } from "../helpers/architecture-boundaries.mjs";
+import { moduleReferences, runtimeReferences, dependencyCycles, runtimeBudget } from "../helpers/architecture-boundaries.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 function files(relative, extension) {
@@ -82,7 +82,7 @@ test("shared ImagePane contracts have no runtime dependencies or component-owned
   }
 });
 
-test("legacy ChartMapMode and ImageTab implementations cannot grow without an explicit boundary review", () => {
+test("legacy view implementations cannot grow without an explicit boundary review", () => {
   const budgets = JSON.parse(readFileSync(path.join(root, "tests/fixtures/legacy-view-budgets.json"), "utf8"));
   for (const [file, cap] of Object.entries(budgets)) {
     const actual = runtimeBudget(readFileSync(path.join(root, file), "utf8"));
@@ -105,6 +105,38 @@ test("NS Probability numerical projection depends only on the existing AE domain
   const file = "src/features/mtk/isp6s/ae/nsProbabilityProjection.ts";
   for (const declaration of imports(file)) {
     assert.ok(["./model", "./targetCalculations"].includes(declaration.moduleSpecifier.text), `${file} gained a non-domain dependency`);
+  }
+});
+
+test("local frontend runtime imports, re-exports and literal lazy imports stay acyclic after TS type erasure", () => {
+  const configuration = ts.readConfigFile(path.join(root, "tsconfig.json"), ts.sys.readFile);
+  assert.equal(configuration.error, undefined);
+  const parsed = ts.parseJsonConfigFileContent(configuration.config, ts.sys, root);
+  assert.equal(parsed.errors.length, 0);
+  const cache = ts.createModuleResolutionCache(root, name => name, parsed.options);
+  const graph = new Map([...files("src", ".ts"), ...files("src", ".tsx")].map(file => [file, []]));
+  for (const [file, targets] of graph) {
+    for (const { id } of runtimeReferences(file, readFileSync(path.join(root, file), "utf8"))) {
+      const resolved = ts.resolveModuleName(id, path.join(root, file), parsed.options, ts.sys, cache).resolvedModule;
+      if (!resolved) continue; // Assets/external or computed imports are not local TS graph nodes.
+      const target = path.relative(root, resolved.resolvedFileName).replaceAll("\\", "/");
+      if (graph.has(target)) targets.push(target);
+    }
+  }
+  assert.deepEqual(dependencyCycles(graph), [], "extract a leaf or shared contract instead of adding a runtime cycle");
+});
+
+test("chart-local shared UI never reads card/controller implementations or owns services, stores or IPC", () => {
+  for (const file of [...files("src/views/mtk/isp6s/ImagePane/chart", ".ts"), ...files("src/views/mtk/isp6s/ImagePane/chart", ".tsx")]) {
+    for (const { id } of runtimeReferences(file, readFileSync(path.join(root, file), "utf8"))) {
+      assert.doesNotMatch(id, /(?:NsProbabilityCard|ChartMapMode|useNsProbabilityController|@\/(?:services|stores|ipc)\/)/, `${file}: ${id}`);
+    }
+  }
+  const styles = "src/views/mtk/isp6s/ImagePane/chart/styles.ts";
+  assert.deepEqual(runtimeReferences(styles, readFileSync(path.join(root, styles), "utf8")), []);
+  for (const declaration of imports("src/views/mtk/isp6s/ImagePane/ChartMapMode.tsx")) {
+    if (declaration.moduleSpecifier.text !== "./NsProbabilityCard") continue;
+    assert.deepEqual(declaration.importClause.namedBindings.elements.map(node => node.name.text), ["NsProbabilityCard"], "consume shared UI directly, not through a card barrel");
   }
 });
 

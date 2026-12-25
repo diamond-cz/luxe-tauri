@@ -16,6 +16,10 @@ const tablePath = '../src/views/mtk/isp6s/TablePane/FaceTable.tsx';
 // New A3 tests load complete modules and exercise the actual View/controller chain.
 const chartModules = [
   '../src/views/mtk/isp6s/ImagePane/NsProbabilityCard.tsx',
+  '../src/views/mtk/isp6s/ImagePane/chart/ProbabilityCurveChart.tsx',
+  '../src/views/mtk/isp6s/ImagePane/chart/ProbabilityTableCells.tsx',
+  '../src/views/mtk/isp6s/ImagePane/chart/SourceTableSaveButton.tsx',
+  '../src/views/mtk/isp6s/ImagePane/chart/styles.ts',
   '../src/views/mtk/isp6s/ImagePane/useNsProbabilityController.ts',
   '../src/views/mtk/isp6s/ImagePane/nsProbabilitySource.ts',
   '../src/views/mtk/isp6s/ImagePane/chartSourceFields.ts',

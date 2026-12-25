@@ -4,6 +4,16 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-25：P2 有限拆分——图表局部共享、运行时依赖图与缩略图解码叶子
+
+- **亮点**：`ImagePane/chart/` 接管原 NS Card 的曲线/覆盖编辑网格、概率表单元格、共享保存按钮和样式；ChartMapMode 与 NS Card 直接消费这些模块，不再把 Card 当共享 barrel。`NsProbabilityCard.tsx` 约 1098→222 行，保留两项布局/组合职责，64 个原声明各有唯一 owner；从固定 69f03bd 原模块生成发射代码指纹，完整回归确认实现未变。保留原导出名称、数值精度、屏幕裁剪、dirty/save/输入 ACK/IME 与 observer 生命周期；新增缩小后 Card 的 1257 节点预算，不提高 P1 两项预算。
+- **亮点**：`architecture-boundaries.mjs` 扩展静态重导出、inline type export、类型查询与字面量 import() 识别；本地运行时图先按真实 TS/TSX 文件名擦除类型，复用 tsconfig 的官方解析，再做强连通分量检查（含自环）。有类型擦除、generic TS、barrel/self cycle、共享叶子及坏语法负例，计算型动态路径/第三方内部图不冒称覆盖。共享 chart runtime 不能读 Card/controller、service/store/IPC，样式模块无运行时依赖。
+- **亮点**：`image_scan/thumbnail_decode.rs` 原样迁出约 429 行解码/方向/EXIF/TIFF/COM/PNG 流程，仅暴露三个 pub(super) parent ports，`mod.rs` 约 2158→1733 行。原公共 API、EncodedThumbnail、预算、缓存与清理代次/锁/线程池/文件发布和 prepared metadata owner 保留；不新增依赖、权限、cache 或 executor。新叶子单独格式化，Node 对整个迁出块及未迁移 parent 做静态原文/字符串对照；新增 PNG、TurboJPEG 方向、大小端 EXIF/截断/越界三项 Rust 单测等待 CI。
+- **痛点**：首次使用真实文件名做 TS 擦除时，`.d.ts` 无可发射输出导致 transpile Debug Failure，已将声明文件明确视为无运行时模块，并补回归，未将错误静默当成无环。Rust 静态等价首次被 rustfmt 的 use 成员排序触发；现仅独立规范化导入成员顺序/末尾分隔符并继续逐字比较所有字符串，不能顺手改算法、错误文本或 fallback。原 parent 的格式检查不通过，TEMP 中修改前同文件也 exit 1、有 98 处格式差异，未扩散整文件格式重写；stdin 方式只输出 diff 却返回 0，最终以真实 TEMP 文件复核基线，不拿错误退出码当通过。
+- **闭坑**：局部共享模块不能重新依赖卡片实现或引入平行状态；指纹 fixture 不得为消除失败直接刷新，合法行为修改需明确审查。解码叶子不得访问缓存、代次、任务或文件发布；扫描/prepared/缓存其余拆分仍应沿实际 owner。Node 静态对照不是 Rust 执行，窄 React/测量适配不是 DOM/WebView2 验收；不将缩行数描述为已测 CPU/FPS/内存改善。
+- **验证**：Node 24.15.0/npm 11.12.1 的完整 `npm test` **668/668 通过**（实际仍用正确 Node 显式运行全局 npm CLI）；`toolchain:check`、`typecheck`、`version:check` 通过。首轮前端定向 123/123、修正格式对照后的 Rust 边界静态 6/6 通过；新 `thumbnail_decode.rs` 的 `rustfmt --check --edition 2021 --config skip_children=true` 通过。`mod.rs` 相同检查未通过，历史基线差异如上；`git diff --check` 通过，仅既有 LF/CRLF 提示。
+- **未验证**：未运行本地 Cargo/Tauri/前端打包，未执行新 SHA 的 CI、真实 COM/平台缩略图、窗口/托盘/安装包和桌面视觉验收；三项新增 Rust 单测尚未编译执行。未提交或推送本轮修改，未结束用户进程、修改全局 Node/PATH、安装新依赖或新增生成产物。
+
 ### 2026-12-25：P1 有限重构与 Node 24.15.0 基线
 
 - **亮点**：新增 `src/services/appLifecycle.ts`，将隐藏/退出/重启的原输入 epoch、flush 与退出屏障编排从 `src/ipc/shell.ts` 原样迁出；原生命令改为明确的 `*Command` 传输入口，实际 UI 调用方只读 service。`ImagePane/contracts.ts` 统一五个原有编辑/导航类型，删除组件间类型绕行，不新增 store、任务队列、缓存或编辑协议。架构测试覆盖静态重导出、IPC→service 禁止、无保护命令的调用方、合同唯一归属，以及两个存量大文件/协调函数的运行时 AST 预算；预算不受类型、注释和压缩行数影响，但不是职责正确性的证明。
