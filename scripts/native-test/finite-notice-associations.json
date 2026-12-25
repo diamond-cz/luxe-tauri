@@ -1,0 +1,192 @@
+{
+  "schema": 1,
+  "documents": {
+    "tree": {
+      "url": "https://raw.githubusercontent.com/tree-sitter/tree-sitter/b40f342067a89cd6331bf4c27407588320f3c263/LICENSE",
+      "sha256": "5f9cf9fb6acb1972b35ae29119ce563bb60ec097656bc4b69b9bac2d04c7a147",
+      "base64": "VGhlIE1JVCBMaWNlbnNlIChNSVQpCgpDb3B5cmlnaHQgKGMpIDIwMTgtMjAyNCBNYXggQnJ1bnNmZWxkCgpQZXJtaXNzaW9uIGlzIGhlcmVieSBncmFudGVkLCBmcmVlIG9mIGNoYXJnZSwgdG8gYW55IHBlcnNvbiBvYnRhaW5pbmcgYSBjb3B5Cm9mIHRoaXMgc29mdHdhcmUgYW5kIGFzc29jaWF0ZWQgZG9jdW1lbnRhdGlvbiBmaWxlcyAodGhlICJTb2Z0d2FyZSIpLCB0byBkZWFsCmluIHRoZSBTb2Z0d2FyZSB3aXRob3V0IHJlc3RyaWN0aW9uLCBpbmNsdWRpbmcgd2l0aG91dCBsaW1pdGF0aW9uIHRoZSByaWdodHMKdG8gdXNlLCBjb3B5LCBtb2RpZnksIG1lcmdlLCBwdWJsaXNoLCBkaXN0cmlidXRlLCBzdWJsaWNlbnNlLCBhbmQvb3Igc2VsbApjb3BpZXMgb2YgdGhlIFNvZnR3YXJlLCBhbmQgdG8gcGVybWl0IHBlcnNvbnMgdG8gd2hvbSB0aGUgU29mdHdhcmUgaXMKZnVybmlzaGVkIHRvIGRvIHNvLCBzdWJqZWN0IHRvIHRoZSBmb2xsb3dpbmcgY29uZGl0aW9uczoKClRoZSBhYm92ZSBjb3B5cmlnaHQgbm90aWNlIGFuZCB0aGlzIHBlcm1pc3Npb24gbm90aWNlIHNoYWxsIGJlIGluY2x1ZGVkIGluIGFsbApjb3BpZXMgb3Igc3Vic3RhbnRpYWwgcG9ydGlvbnMgb2YgdGhlIFNvZnR3YXJlLgoKVEhFIFNPRlRXQVJFIElTIFBST1ZJREVEICJBUyBJUyIsIFdJVEhPVVQgV0FSUkFOVFkgT0YgQU5ZIEtJTkQsIEVYUFJFU1MgT1IKSU1QTElFRCwgSU5DTFVESU5HIEJVVCBOT1QgTElNSVRFRCBUTyBUSEUgV0FSUkFOVElFUyBPRiBNRVJDSEFOVEFCSUxJVFksCkZJVE5FU1MgRk9SIEEgUEFSVElDVUxBUiBQVVJQT1NFIEFORCBOT05JTkZSSU5HRU1FTlQuIElOIE5PIEVWRU5UIFNIQUxMIFRIRQpBVVRIT1JTIE9SIENPUFlSSUdIVCBIT0xERVJTIEJFIExJQUJMRSBGT1IgQU5ZIENMQUlNLCBEQU1BR0VTIE9SIE9USEVSCkxJQUJJTElUWSwgV0hFVEhFUiBJTiBBTiBBQ1RJT04gT0YgQ09OVFJBQ1QsIFRPUlQgT1IgT1RIRVJXSVNFLCBBUklTSU5HIEZST00sCk9VVCBPRiBPUiBJTiBDT05ORUNUSU9OIFdJVEggVEhFIFNPRlRXQVJFIE9SIFRIRSBVU0UgT1IgT1RIRVIgREVBTElOR1MgSU4gVEhFClNPRlRXQVJFLgo="
+    },
+    "tree-c": {
+      "url": "https://raw.githubusercontent.com/tree-sitter/tree-sitter-c/deca017a554045b4c203e7ddff39ae64ff05e071/LICENSE",
+      "sha256": "2e0110e07abef7c2548b26ec9d6969775617ca539a0dc8dbeeb14d6452c711d1",
+      "base64": "VGhlIE1JVCBMaWNlbnNlIChNSVQpCgpDb3B5cmlnaHQgKGMpIDIwMTQgTWF4IEJydW5zZmVsZAoKUGVybWlzc2lvbiBpcyBoZXJlYnkgZ3JhbnRlZCwgZnJlZSBvZiBjaGFyZ2UsIHRvIGFueSBwZXJzb24gb2J0YWluaW5nIGEgY29weQpvZiB0aGlzIHNvZnR3YXJlIGFuZCBhc3NvY2lhdGVkIGRvY3VtZW50YXRpb24gZmlsZXMgKHRoZSAiU29mdHdhcmUiKSwgdG8gZGVhbAppbiB0aGUgU29mdHdhcmUgd2l0aG91dCByZXN0cmljdGlvbiwgaW5jbHVkaW5nIHdpdGhvdXQgbGltaXRhdGlvbiB0aGUgcmlnaHRzCnRvIHVzZSwgY29weSwgbW9kaWZ5LCBtZXJnZSwgcHVibGlzaCwgZGlzdHJpYnV0ZSwgc3VibGljZW5zZSwgYW5kL29yIHNlbGwKY29waWVzIG9mIHRoZSBTb2Z0d2FyZSwgYW5kIHRvIHBlcm1pdCBwZXJzb25zIHRvIHdob20gdGhlIFNvZnR3YXJlIGlzCmZ1cm5pc2hlZCB0byBkbyBzbywgc3ViamVjdCB0byB0aGUgZm9sbG93aW5nIGNvbmRpdGlvbnM6CgpUaGUgYWJvdmUgY29weXJpZ2h0IG5vdGljZSBhbmQgdGhpcyBwZXJtaXNzaW9uIG5vdGljZSBzaGFsbCBiZSBpbmNsdWRlZCBpbiBhbGwKY29waWVzIG9yIHN1YnN0YW50aWFsIHBvcnRpb25zIG9mIHRoZSBTb2Z0d2FyZS4KClRIRSBTT0ZUV0FSRSBJUyBQUk9WSURFRCAiQVMgSVMiLCBXSVRIT1VUIFdBUlJBTlRZIE9GIEFOWSBLSU5ELCBFWFBSRVNTIE9SCklNUExJRUQsIElOQ0xVRElORyBCVVQgTk9UIExJTUlURUQgVE8gVEhFIFdBUlJBTlRJRVMgT0YgTUVSQ0hBTlRBQklMSVRZLApGSVRORVNTIEZPUiBBIFBBUlRJQ1VMQVIgUFVSUE9TRSBBTkQgTk9OSU5GUklOR0VNRU5ULiBJTiBOTyBFVkVOVCBTSEFMTCBUSEUKQVVUSE9SUyBPUiBDT1BZUklHSFQgSE9MREVSUyBCRSBMSUFCTEUgRk9SIEFOWSBDTEFJTSwgREFNQUdFUyBPUiBPVEhFUgpMSUFCSUxJVFksIFdIRVRIRVIgSU4gQU4gQUNUSU9OIE9GIENPTlRSQUNULCBUT1JUIE9SIE9USEVSV0lTRSwgQVJJU0lORyBGUk9NLApPVVQgT0YgT1IgSU4gQ09OTkVDVElPTiBXSVRIIFRIRSBTT0ZUV0FSRSBPUiBUSEUgVVNFIE9SIE9USEVSIERFQUxJTkdTIElOIFRIRQpTT0ZUV0FSRS4K"
+    },
+    "webview": {
+      "url": "https://raw.githubusercontent.com/wravery/webview2-rs/edc2caf886175ccaebe86078c9cfe1ae2a187328/LICENSE",
+      "sha256": "0dcf41516e608bbcb6cdc5229feb7b86fe4a643b85e7df251133c93408fdac73",
+      "base64": "TUlUIExpY2Vuc2UKCkNvcHlyaWdodCAoYykgMjAyMSBCaWxsIEF2ZXJ5CgpQZXJtaXNzaW9uIGlzIGhlcmVieSBncmFudGVkLCBmcmVlIG9mIGNoYXJnZSwgdG8gYW55IHBlcnNvbiBvYnRhaW5pbmcgYSBjb3B5Cm9mIHRoaXMgc29mdHdhcmUgYW5kIGFzc29jaWF0ZWQgZG9jdW1lbnRhdGlvbiBmaWxlcyAodGhlICJTb2Z0d2FyZSIpLCB0byBkZWFsCmluIHRoZSBTb2Z0d2FyZSB3aXRob3V0IHJlc3RyaWN0aW9uLCBpbmNsdWRpbmcgd2l0aG91dCBsaW1pdGF0aW9uIHRoZSByaWdodHMKdG8gdXNlLCBjb3B5LCBtb2RpZnksIG1lcmdlLCBwdWJsaXNoLCBkaXN0cmlidXRlLCBzdWJsaWNlbnNlLCBhbmQvb3Igc2VsbApjb3BpZXMgb2YgdGhlIFNvZnR3YXJlLCBhbmQgdG8gcGVybWl0IHBlcnNvbnMgdG8gd2hvbSB0aGUgU29mdHdhcmUgaXMKZnVybmlzaGVkIHRvIGRvIHNvLCBzdWJqZWN0IHRvIHRoZSBmb2xsb3dpbmcgY29uZGl0aW9uczoKClRoZSBhYm92ZSBjb3B5cmlnaHQgbm90aWNlIGFuZCB0aGlzIHBlcm1pc3Npb24gbm90aWNlIHNoYWxsIGJlIGluY2x1ZGVkIGluIGFsbApjb3BpZXMgb3Igc3Vic3RhbnRpYWwgcG9ydGlvbnMgb2YgdGhlIFNvZnR3YXJlLgoKVEhFIFNPRlRXQVJFIElTIFBST1ZJREVEICJBUyBJUyIsIFdJVEhPVVQgV0FSUkFOVFkgT0YgQU5ZIEtJTkQsIEVYUFJFU1MgT1IKSU1QTElFRCwgSU5DTFVESU5HIEJVVCBOT1QgTElNSVRFRCBUTyBUSEUgV0FSUkFOVElFUyBPRiBNRVJDSEFOVEFCSUxJVFksCkZJVE5FU1MgRk9SIEEgUEFSVElDVUxBUiBQVVJQT1NFIEFORCBOT05JTkZSSU5HRU1FTlQuIElOIE5PIEVWRU5UIFNIQUxMIFRIRQpBVVRIT1JTIE9SIENPUFlSSUdIVCBIT0xERVJTIEJFIExJQUJMRSBGT1IgQU5ZIENMQUlNLCBEQU1BR0VTIE9SIE9USEVSCkxJQUJJTElUWSwgV0hFVEhFUiBJTiBBTiBBQ1RJT04gT0YgQ09OVFJBQ1QsIFRPUlQgT1IgT1RIRVJXSVNFLCBBUklTSU5HIEZST00sCk9VVCBPRiBPUiBJTiBDT05ORUNUSU9OIFdJVEggVEhFIFNPRlRXQVJFIE9SIFRIRSBVU0UgT1IgT1RIRVIgREVBTElOR1MgSU4gVEhFClNPRlRXQVJFLgo="
+    },
+    "icons": {
+      "url": "https://raw.githubusercontent.com/microsoft/fluentui-system-icons/5ac4f18577456d9ad95c19cd7c82e1fffd00f77b/LICENSE",
+      "sha256": "69bc45dc42b9acb96a69823adbc6ae538374e3c0bde169b855b32c48eaaef52f",
+      "base64": "TUlUIExpY2Vuc2UKCkNvcHlyaWdodCAoYykgMjAyMCBNaWNyb3NvZnQgQ29ycG9yYXRpb24KClBlcm1pc3Npb24gaXMgaGVyZWJ5IGdyYW50ZWQsIGZyZWUgb2YgY2hhcmdlLCB0byBhbnkgcGVyc29uIG9idGFpbmluZyBhIGNvcHkKb2YgdGhpcyBzb2Z0d2FyZSBhbmQgYXNzb2NpYXRlZCBkb2N1bWVudGF0aW9uIGZpbGVzICh0aGUgIlNvZnR3YXJlIiksIHRvIGRlYWwKaW4gdGhlIFNvZnR3YXJlIHdpdGhvdXQgcmVzdHJpY3Rpb24sIGluY2x1ZGluZyB3aXRob3V0IGxpbWl0YXRpb24gdGhlIHJpZ2h0cwp0byB1c2UsIGNvcHksIG1vZGlmeSwgbWVyZ2UsIHB1Ymxpc2gsIGRpc3RyaWJ1dGUsIHN1YmxpY2Vuc2UsIGFuZC9vciBzZWxsCmNvcGllcyBvZiB0aGUgU29mdHdhcmUsIGFuZCB0byBwZXJtaXQgcGVyc29ucyB0byB3aG9tIHRoZSBTb2Z0d2FyZSBpcwpmdXJuaXNoZWQgdG8gZG8gc28sIHN1YmplY3QgdG8gdGhlIGZvbGxvd2luZyBjb25kaXRpb25zOgoKVGhlIGFib3ZlIGNvcHlyaWdodCBub3RpY2UgYW5kIHRoaXMgcGVybWlzc2lvbiBub3RpY2Ugc2hhbGwgYmUgaW5jbHVkZWQgaW4gYWxsCmNvcGllcyBvciBzdWJzdGFudGlhbCBwb3J0aW9ucyBvZiB0aGUgU29mdHdhcmUuCgpUSEUgU09GVFdBUkUgSVMgUFJPVklERUQgIkFTIElTIiwgV0lUSE9VVCBXQVJSQU5UWSBPRiBBTlkgS0lORCwgRVhQUkVTUyBPUgpJTVBMSUVELCBJTkNMVURJTkcgQlVUIE5PVCBMSU1JVEVEIFRPIFRIRSBXQVJSQU5USUVTIE9GIE1FUkNIQU5UQUJJTElUWSwKRklUTkVTUyBGT1IgQSBQQVJUSUNVTEFSIFBVUlBPU0UgQU5EIE5PTklORlJJTkdFTUVOVC4gSU4gTk8gRVZFTlQgU0hBTEwgVEhFCkFVVEhPUlMgT1IgQ09QWVJJR0hUIEhPTERFUlMgQkUgTElBQkxFIEZPUiBBTlkgQ0xBSU0sIERBTUFHRVMgT1IgT1RIRVIKTElBQklMSVRZLCBXSEVUSEVSIElOIEFOIEFDVElPTiBPRiBDT05UUkFDVCwgVE9SVCBPUiBPVEhFUldJU0UsIEFSSVNJTkcgRlJPTSwKT1VUIE9GIE9SIElOIENPTk5FQ1RJT04gV0lUSCBUSEUgU09GVFdBUkUgT1IgVEhFIFVTRSBPUiBPVEhFUiBERUFMSU5HUyBJTiBUSEUKU09GVFdBUkUuCg=="
+    },
+    "embla": {
+      "url": "https://raw.githubusercontent.com/davidjerleke/embla-carousel/0fe65834136f1aa35e4c1a4a477e5ccb4bb5ee54/LICENSE",
+      "sha256": "992490064b90ec94c302fe5f29dcc14cb44145857064e46f9ffe6c8f511c1093",
+      "base64": "TUlUIExpY2Vuc2UKCkNvcHlyaWdodCAoYykgRGF2aWQgSmVybGVrZS4KClBlcm1pc3Npb24gaXMgaGVyZWJ5IGdyYW50ZWQsIGZyZWUgb2YgY2hhcmdlLCB0byBhbnkgcGVyc29uIG9idGFpbmluZyBhIGNvcHkKb2YgdGhpcyBzb2Z0d2FyZSBhbmQgYXNzb2NpYXRlZCBkb2N1bWVudGF0aW9uIGZpbGVzICh0aGUgIlNvZnR3YXJlIiksIHRvIGRlYWwKaW4gdGhlIFNvZnR3YXJlIHdpdGhvdXQgcmVzdHJpY3Rpb24sIGluY2x1ZGluZyB3aXRob3V0IGxpbWl0YXRpb24gdGhlIHJpZ2h0cwp0byB1c2UsIGNvcHksIG1vZGlmeSwgbWVyZ2UsIHB1Ymxpc2gsIGRpc3RyaWJ1dGUsIHN1YmxpY2Vuc2UsIGFuZC9vciBzZWxsCmNvcGllcyBvZiB0aGUgU29mdHdhcmUsIGFuZCB0byBwZXJtaXQgcGVyc29ucyB0byB3aG9tIHRoZSBTb2Z0d2FyZSBpcwpmdXJuaXNoZWQgdG8gZG8gc28sIHN1YmplY3QgdG8gdGhlIGZvbGxvd2luZyBjb25kaXRpb25zOgoKVGhlIGFib3ZlIGNvcHlyaWdodCBub3RpY2UgYW5kIHRoaXMgcGVybWlzc2lvbiBub3RpY2Ugc2hhbGwgYmUgaW5jbHVkZWQgaW4gYWxsCmNvcGllcyBvciBzdWJzdGFudGlhbCBwb3J0aW9ucyBvZiB0aGUgU29mdHdhcmUuCgpUSEUgU09GVFdBUkUgSVMgUFJPVklERUQgIkFTIElTIiwgV0lUSE9VVCBXQVJSQU5UWSBPRiBBTlkgS0lORCwgRVhQUkVTUyBPUgpJTVBMSUVELCBJTkNMVURJTkcgQlVUIE5PVCBMSU1JVEVEIFRPIFRIRSBXQVJSQU5USUVTIE9GIE1FUkNIQU5UQUJJTElUWSwKRklUTkVTUyBGT1IgQSBQQVJUSUNVTEFSIFBVUlBPU0UgQU5EIE5PTklORlJJTkdFTUVOVC4gSU4gTk8gRVZFTlQgU0hBTEwgVEhFCkFVVEhPUlMgT1IgQ09QWVJJR0hUIEhPTERFUlMgQkUgTElBQkxFIEZPUiBBTlkgQ0xBSU0sIERBTUFHRVMgT1IgT1RIRVIKTElBQklMSVRZLCBXSEVUSEVSIElOIEFOIEFDVElPTiBPRiBDT05UUkFDVCwgVE9SVCBPUiBPVEhFUldJU0UsIEFSSVNJTkcgRlJPTSwKT1VUIE9GIE9SIElOIENPTk5FQ1RJT04gV0lUSCBUSEUgU09GVFdBUkUgT1IgVEhFIFVTRSBPUiBPVEhFUiBERUFMSU5HUyBJTiBUSEUKU09GVFdBUkUuCg=="
+    }
+  },
+  "cargo": [
+    {
+      "name": "tree-sitter",
+      "version": "0.22.6",
+      "crate_sha256": "df7cc499ceadd4dcdf7ec6d4cbc34ece92c3fa07821e287aedecd4416c516dca",
+      "revision": "b40f342067a89cd6331bf4c27407588320f3c263",
+      "vcs_path": "lib",
+      "manifest_orig_sha256": "b37baa2c8c1190e66b46d31500e9f67a3b0f0b6f74f94e2087b3cb117cd50356",
+      "selected_license": "MIT",
+      "declaration": "MIT",
+      "document": "tree",
+      "basis": "exact archive checksum + VCS revision/path + Cargo.toml.orig hash; repository root MIT applies to named crate in this revision"
+    },
+    {
+      "name": "tree-sitter-c",
+      "version": "0.21.4",
+      "crate_sha256": "f956d5351d62652864a4ff3ae861747e7a1940dc96c9998ae400ac0d3ce30427",
+      "revision": "deca017a554045b4c203e7ddff39ae64ff05e071",
+      "vcs_path": "",
+      "manifest_orig_sha256": "573fe7bc7c6babb3db81fad06c0ad65571b6a23eaf48354d5d512a4e5c972326",
+      "selected_license": "MIT",
+      "declaration": "MIT",
+      "document": "tree-c",
+      "basis": "exact archive checksum + VCS revision/path + Cargo.toml.orig hash; repository root MIT applies to named crate in this revision"
+    },
+    {
+      "name": "webview2-com",
+      "version": "0.39.1",
+      "crate_sha256": "3f89fca7a704cee10dcb3654c1dbb8941d1783132f1917358af75bec37a7d7e6",
+      "revision": "edc2caf886175ccaebe86078c9cfe1ae2a187328",
+      "vcs_path": "crates/webview2-com",
+      "manifest_orig_sha256": "bee8a11a0f7c152ff835ea5ca64bcb5558e8a6079be56eccc4086dddb383288c",
+      "selected_license": "MIT",
+      "declaration": "MIT",
+      "document": "webview",
+      "basis": "exact archive checksum + VCS revision/path + Cargo.toml.orig hash; repository root MIT applies to named crate in this revision"
+    },
+    {
+      "name": "webview2-com-sys",
+      "version": "0.39.1",
+      "crate_sha256": "b3a07132775117d6065853d9d1178157b8c90e228de47129d6bce2c7edebedfb",
+      "revision": "edc2caf886175ccaebe86078c9cfe1ae2a187328",
+      "vcs_path": "crates/bindings",
+      "manifest_orig_sha256": "00229c125c597e4f0ddb9e598738ee5b38a9086fd59eea6d2577cdda5f8e5875",
+      "selected_license": "MIT",
+      "declaration": "MIT",
+      "document": "webview",
+      "basis": "exact archive checksum + VCS revision/path + Cargo.toml.orig hash; repository root MIT applies to named crate in this revision"
+    },
+    {
+      "name": "turbojpeg-sys",
+      "version": "1.2.0",
+      "crate_sha256": "49b5a974bc59382d35927e3a07eef2ba9a24fe7227cefe52ec44b508e1b90f86",
+      "revision": "05da705c6b6147baec1834a4c1f0de5e1df2614b",
+      "vcs_path": "turbojpeg-sys",
+      "manifest_orig_sha256": "9af21baaff9f6b009ba0bcd81589dc1edcd0f874ac3ebe1178394425bc3a51bc",
+      "selected_license": "MIT",
+      "declaration": "Unlicense OR MIT",
+      "reuse": {
+        "name": "turbojpeg",
+        "version": "1.5.1",
+        "crate_sha256": "81313fcd64aaa30ddfd59eaa122968136b2dd9cd41d9619b126cf71e67a01702",
+        "revision": "7a9702af7f520709ed1b52a85d29960289268f87",
+        "vcs_path": "",
+        "manifest_orig_sha256": "aea22fe56fcdc3c09c84f2192eef12c5d95508674c212508eeecb48113787c15",
+        "selected_license": "MIT",
+        "declaration": "Unlicense OR MIT",
+        "file": "LICENSE",
+        "text_sha256": "1c99d306def307c6e570615a484c65e6eafdd7717913f42118b65847830c5123"
+      },
+      "upstream_url": "https://raw.githubusercontent.com/honzasp/rust-turbojpeg/05da705c6b6147baec1834a4c1f0de5e1df2614b/LICENSE",
+      "basis": "sys exact official revision root MIT text is byte-identical to exact turbojpeg 1.5.1 LICENSE; associate/reuse, not substitute vendor text"
+    },
+    {
+      "name": "gcd",
+      "version": "2.3.0",
+      "crate_sha256": "1d758ba1b47b00caf47f24925c0074ecb20d6dfcffe7f6d53395c0465674841a",
+      "revision": "df6ba81825b2cb4f1e328f2283fb0fda8f8bda27",
+      "vcs_path": "",
+      "manifest_orig_sha256": "aa3dc11f44de18e8faa0ded54b5aada6d50e51e169bf37bbe4a53f2b58dc588f",
+      "selected_license": "MIT",
+      "declaration": "MIT/Apache-2.0",
+      "proof_files": {
+        "LICENSE-MIT": "4c9222d8d8ec233ffc1b317729878430f2db2a49cb2324c856a02e9848a3c185",
+        "LICENSE-APACHE": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
+        "README.md": "bfef5e168b0f02e5a3b9d614297b9053e1faf110a0c168842329af4ad56190bf"
+      },
+      "basis": "exact README permits either at your option; select MIT for this exact legacy MIT/Apache-2.0 declaration, retain both original texts"
+    }
+  ],
+  "npm": [
+    {
+      "name": "@fluentui/react-icons",
+      "version": "2.0.316",
+      "integrity": "sha512-tZPOtsUmoOrgLeM/rLjkzLlWOEmIghXNh/DYQzm5RD/Q4epklOzjnsFvc/Mn2tuXiVxi+vvXxsQp21E1aLpmWg==",
+      "revision": "5ac4f18577456d9ad95c19cd7c82e1fffd00f77b",
+      "registry_url": "https://registry.npmjs.org/@fluentui%2freact-icons/2.0.316",
+      "repository": "git+https://github.com/microsoft/fluentui-system-icons.git",
+      "document": "icons",
+      "upstream_manifest_url": "https://raw.githubusercontent.com/microsoft/fluentui-system-icons/5ac4f18577456d9ad95c19cd7c82e1fffd00f77b/packages/react-icons/package.json",
+      "upstream_manifest_sha256": "6837bdd154ff82210f85b7cef3b133e99f936797f3207e3864135a17b27477b2",
+      "upstream_manifest_version": "2.0.315",
+      "selected_license": "MIT",
+      "declaration": "MIT",
+      "basis": "exact registry version integrity equals S lock; registry gitHead points to this repository revision and root MIT; published package version and upstream manifest version are separately recorded"
+    },
+    {
+      "name": "embla-carousel",
+      "version": "8.6.0",
+      "integrity": "sha512-SjWyZBHJPbqxHOzckOfo8lHisEaJWmwd23XppYFYVh10bU66/Pn5tkVkbkCMZVdbUE5eTCI2nD8OyIP4Z+uwkA==",
+      "revision": "0fe65834136f1aa35e4c1a4a477e5ccb4bb5ee54",
+      "registry_url": "https://registry.npmjs.org/embla-carousel/8.6.0",
+      "repository": "git+https://github.com/davidjerleke/embla-carousel",
+      "document": "embla",
+      "upstream_manifest_url": "https://raw.githubusercontent.com/davidjerleke/embla-carousel/0fe65834136f1aa35e4c1a4a477e5ccb4bb5ee54/packages/embla-carousel/package.json",
+      "upstream_manifest_sha256": "c6ae3309d97829ff46b26a037c1dcc6e494ffa95f73e37fc1d77d4585f84d092",
+      "upstream_manifest_version": "8.6.0",
+      "selected_license": "MIT",
+      "declaration": "MIT",
+      "basis": "exact registry version integrity equals S lock; registry gitHead points to this repository revision and root MIT; published package version and upstream manifest version are separately recorded"
+    },
+    {
+      "name": "embla-carousel-autoplay",
+      "version": "8.6.0",
+      "integrity": "sha512-OBu5G3nwaSXkZCo1A6LTaFMZ8EpkYbwIaH+bPqdBnDGQ2fh4+NbzjXjs2SktoPNKCtflfVMc75njaDHOYXcrsA==",
+      "revision": "0fe65834136f1aa35e4c1a4a477e5ccb4bb5ee54",
+      "registry_url": "https://registry.npmjs.org/embla-carousel-autoplay/8.6.0",
+      "repository": "git+https://github.com/davidjerleke/embla-carousel",
+      "document": "embla",
+      "upstream_manifest_url": "https://raw.githubusercontent.com/davidjerleke/embla-carousel/0fe65834136f1aa35e4c1a4a477e5ccb4bb5ee54/packages/embla-carousel-autoplay/package.json",
+      "upstream_manifest_sha256": "fede889008a6b9e0390fc00ffbe720d09d554d10aa9a6c6ab58d8988a20f3e7d",
+      "upstream_manifest_version": "8.6.0",
+      "selected_license": "MIT",
+      "declaration": "MIT",
+      "basis": "exact registry version integrity equals S lock; registry gitHead points to this repository revision and root MIT; published package version and upstream manifest version are separately recorded"
+    },
+    {
+      "name": "embla-carousel-fade",
+      "version": "8.6.0",
+      "integrity": "sha512-qaYsx5mwCz72ZrjlsXgs1nKejSrW+UhkbOMwLgfRT7w2LtdEB03nPRI06GHuHv5ac2USvbEiX2/nAHctcDwvpg==",
+      "revision": "0fe65834136f1aa35e4c1a4a477e5ccb4bb5ee54",
+      "registry_url": "https://registry.npmjs.org/embla-carousel-fade/8.6.0",
+      "repository": "git+https://github.com/davidjerleke/embla-carousel",
+      "document": "embla",
+      "upstream_manifest_url": "https://raw.githubusercontent.com/davidjerleke/embla-carousel/0fe65834136f1aa35e4c1a4a477e5ccb4bb5ee54/packages/embla-carousel-fade/package.json",
+      "upstream_manifest_sha256": "33301abc3d5e50f484b83b8053c787ce2ce773d6187c5559a1304a063da035ab",
+      "upstream_manifest_version": "8.6.0",
+      "selected_license": "MIT",
+      "declaration": "MIT",
+      "basis": "exact registry version integrity equals S lock; registry gitHead points to this repository revision and root MIT; published package version and upstream manifest version are separately recorded"
+    }
+  ],
+  "known_unresolved": [
+    {
+      "ecosystem": "npm",
+      "name": "html-parse-stringify",
+      "version": "3.0.1",
+      "revision": "ce46022f537ef9b050fac592f9fcc30bf838e5ba",
+      "reason": "exact upstream tree has no LICENSE; exact README only says MIT, no complete notice/copyright found; no cross-version substitute",
+      "action": "if applicable, fail closed before ZIP/upload"
+    }
+  ]
+}

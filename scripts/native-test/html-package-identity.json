@@ -1,0 +1,20 @@
+{
+  "name": "html-parse-stringify",
+  "version": "3.0.1",
+  "sri": "sha512-KknJ50kTInJ7qIScF3jeaFRpMpE8/lfiTdzf/twXyPBLAGrLRTmkz3AdTnKeh40X8k9L2fdYwEp/42WGXIRGcg==",
+  "archiveSha256": "12a1b9963491eddca3f60f22983653729f506919877688b82c967ac04f3c9f0a",
+  "archiveUrl": "https://registry.npmjs.org/html-parse-stringify/-/html-parse-stringify-3.0.1.tgz",
+  "officialRevision": "ce46022f537ef9b050fac592f9fcc30bf838e5ba",
+  "members": [
+    { "path": "dist/html-parse-stringify.js", "bytes": 2179, "sha256": "88eb585730b8a9390566e758824fbd56bf0b9dc9d3e21047e4efc15d9b0b50a6" },
+    { "path": "dist/html-parse-stringify.modern.js", "bytes": 2186, "sha256": "af1d80f0450b07b7a9e3699954a81d9fd62881130266e9bb7dee2ab2d9dd73c6" },
+    { "path": "dist/html-parse-stringify.module.js", "bytes": 2143, "sha256": "338ef156c1264fd5ba13314775df208299b12e0f30ab4809b4e2ed679891bdc7" },
+    { "path": "dist/html-parse-stringify.umd.js", "bytes": 2407, "sha256": "b0db5190f8895804747203e45a27b07f6b5626d57717c1ca34ac60fdd78f5794" },
+    { "path": "package.json", "bytes": 1260, "sha256": "40e04992e6d49282566cd9b2eb82747f15831f71c20a69ec791a502162d6818b" },
+    { "path": "dist/html-parse-stringify.js.map", "bytes": 9411, "sha256": "84533d4f37b39b3be185fe6cb81365fd5fe0f0fce439d002be452c0a1258052d" },
+    { "path": "dist/html-parse-stringify.modern.js.map", "bytes": 9467, "sha256": "0fbdb43bc8ccf2ac1c4644daf877572c0c5bc97805cae25e3eecb23afbebfd06" },
+    { "path": "dist/html-parse-stringify.module.js.map", "bytes": 9423, "sha256": "15730cf3a8676a4e7de460c76e1f3e07a719f0f1499a07f860b3f6a64ad851b0" },
+    { "path": "dist/html-parse-stringify.umd.js.map", "bytes": 9420, "sha256": "73b42c16b48ba983ebd72eb5bb7d89513b6f1be1949eea8bc9d15df9575f50c9" },
+    { "path": "README.md", "bytes": 7628, "sha256": "0d993e8258d7e8b40fbe58121912f95b68f0d035f6788000b27bd09d9ae51d0f" }
+  ]
+}
