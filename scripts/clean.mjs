@@ -1,4 +1,4 @@
-import { lstatSync, readdirSync, realpathSync, readFileSync, rmSync } from "node:fs";
+import { lstatSync, readdirSync, realpathSync, readFileSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
@@ -39,6 +39,17 @@ function git(root, args) {
   return execFileSync("git", ["-C", root, ...args], { encoding: "utf8", maxBuffer: 32 * 1024 * 1024, env });
 }
 
+function directoryIdentity(directory) {
+  try {
+    // BigInt avoids rounding Windows file indices. Follow only these two root
+    // aliases for metadata: no directory contents or caller-selected fallback.
+    const stat = statSync(directory, { bigint: true });
+    return { directory: stat.isDirectory(), device: String(stat.dev), inode: String(stat.ino) };
+  } catch (error) {
+    return { error: error.code ?? "UNKNOWN" };
+  }
+}
+
 export function parseArgs(args) {
   if (args.some((arg) => !["--all", "--dry-run", "--help"].includes(arg))) {
     throw new Error("仅支持 --all、--dry-run、--help；不接受自定义路径。");
@@ -51,9 +62,17 @@ export function cleanProject(projectRoot, { all = false, dryRun = false, log = c
   const root = realpathSync(projectRoot);
   const reportedTop = git(root, ["rev-parse", "--show-toplevel"]).trim();
   const top = realpathSync(reportedTop);
-  if (key(root) !== key(top)) {
+  const rootIdentity = directoryIdentity(root);
+  const topIdentity = directoryIdentity(top);
+  // Exact directory identity is required even when spellings happen to match.
+  // Missing/zero IDs or metadata denial fail closed; names, usernames and content
+  // never establish equivalence. Candidate symlink/junction rejection stays below.
+  const sameDirectory = rootIdentity.directory && topIdentity.directory
+    && rootIdentity.device !== "0" && rootIdentity.inode !== "0"
+    && rootIdentity.device === topIdentity.device && rootIdentity.inode === topIdentity.inode;
+  if (!sameDirectory) {
     const ignoredGitContext = Object.keys(process.env).filter((name) => gitContextKey.test(name));
-    throw new Error(`拒绝清理：脚本根目录不是 Git 工作区根目录。${JSON.stringify({ root, reportedTop, top, ignoredGitContext })}`);
+    throw new Error(`拒绝清理：脚本根目录不是 Git 工作区根目录。${JSON.stringify({ root, reportedTop, top, rootIdentity, topIdentity, ignoredGitContext })}`);
   }
   if (JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).name !== "luxe-tauri") {
     throw new Error("拒绝清理：不是 LUXE 项目。");

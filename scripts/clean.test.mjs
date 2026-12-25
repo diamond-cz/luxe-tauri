@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
@@ -234,6 +234,54 @@ test("normal Git config-file settings are preserved and invalid configuration fa
   const rejected = runCleanCli(script, [], other, { GIT_CONFIG_GLOBAL: config });
   assert.equal(rejected.status, 1); assert.match(rejected.stderr, /bad boolean|bad config|invalid boolean/i);
   assert.equal(existsSync(path.join(root, "dist/keep")), true, "normal configuration is preserved, not silently replaced to make cleanup pass");
+});
+
+test("actual root junction is accepted only with matching nonzero OS directory identity", t => {
+  const { root, script } = cliFixture(t), holder = fixture(t);
+  const alias = path.join(holder, "root-alias");
+  symlinkSync(root, alias, process.platform === "win32" ? "junction" : "dir");
+  const physical = statSync(root, { bigint: true }), viaAlias = statSync(alias, { bigint: true });
+  assert.equal(physical.isDirectory(), true); assert.equal(viaAlias.isDirectory(), true);
+  assert.notEqual(physical.dev, 0n); assert.notEqual(physical.ino, 0n);
+  assert.equal(viaAlias.dev, physical.dev); assert.equal(viaAlias.ino, physical.ino);
+  put(root, "dist/generated"); put(holder, "outside-sentinel");
+  const byAlias = runCleanCli(path.join(alias, "scripts/clean.mjs"), ["--dry-run"], holder);
+  assert.equal(byAlias.status, 0, byAlias.stderr); assert.equal(existsSync(path.join(root, "dist/generated")), true);
+  const byReal = runCleanCli(script, [], holder);
+  assert.equal(byReal.status, 0, byReal.stderr); assert.equal(existsSync(path.join(root, "dist")), false);
+  assert.equal(readFileSync(path.join(holder, "outside-sentinel"), "utf8"), "sentinel");
+});
+
+test("same-basename different repositories are rejected by physical directory IDs despite valid project names", t => {
+  const holder = fixture(t), left = path.join(holder, "left/same-name"), right = path.join(holder, "right/same-name");
+  for (const directory of [left, right]) {
+    mkdirSync(directory, { recursive: true });
+    execFileSync("git", ["init", directory], { stdio: "ignore", env: fixtureGitEnv });
+    put(directory, "package.json", JSON.stringify({ name: "luxe-tauri" }));
+    put(directory, "dist/keep");
+  }
+  const a = statSync(left, { bigint: true }), b = statSync(right, { bigint: true });
+  assert.ok(a.dev !== b.dev || a.ino !== b.ino, "two actual directories, not different path spellings for one directory");
+  const { script } = cliFixture(t, left);
+  execFileSync("git", ["-C", left, "config", "core.worktree", right], { env: fixtureGitEnv });
+  const gitTop = execFileSync("git", ["-C", left, "rev-parse", "--show-toplevel"], { env: fixtureGitEnv, encoding: "utf8" }).trim();
+  const gitIdentity = statSync(gitTop, { bigint: true });
+  assert.equal(gitIdentity.ino, b.ino); assert.equal(gitIdentity.dev, b.dev);
+  const rejected = runCleanCli(script, [], holder);
+  assert.equal(rejected.status, 1); assert.match(rejected.stderr, /不是 Git 工作区根目录/);
+  assert.ok(rejected.stderr.includes('"rootIdentity":')); assert.ok(rejected.stderr.includes('"topIdentity":'));
+  assert.equal(existsSync(path.join(left, "dist/keep")), true); assert.equal(existsSync(path.join(right, "dist/keep")), true);
+});
+
+test("a real nested repository inside build output stays protected with the physical-root check", t => {
+  const { root, script } = cliFixture(t), nested = path.join(root, "dist/nested-repository");
+  mkdirSync(nested, { recursive: true });
+  execFileSync("git", ["init", nested], { stdio: "ignore", env: fixtureGitEnv });
+  put(nested, "keep-source"); put(root, "target-codex/keep-before-failure");
+  const rejected = runCleanCli(script, [], root);
+  assert.equal(rejected.status, 1); assert.match(rejected.stderr, /受保护/);
+  assert.equal(readFileSync(path.join(nested, "keep-source"), "utf8"), "sentinel");
+  assert.equal(existsSync(path.join(root, "target-codex/keep-before-failure")), true);
 });
 
 test("Git query isolation leaves the caller process environment unchanged", t => {

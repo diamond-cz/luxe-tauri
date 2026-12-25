@@ -4,6 +4,11 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-25：J准确CI再次失败——根目录身份不能靠两次realpath拼写相等
+**新事实**：Validate51701752470/head61eb6f15已FAILURE，Node505中486过/19失败；新诊断显示root与Git top有不同profile路径拼写，ignoredGitContext=[]。因此上批Git上下文隔离虽有本地红绿，未关闭本Windows现象，不能再报running或把污染认作CI根因。该日志没有两个目录的物理ID，已结束runner的映射本机不能凭用户名/basename证明，未访问转述中的其他用户路径。
+**本地证据/最小候选**：自有TEMP真实junction与目标的Node OS-backed BigInt dev+ino相同且非零，另两个同basename有效repo的ino不同；实际CLI沿junction可预览、真异root的本地core.worktree重定向被拒，实际嵌套repo/protected/tracked/link及原GIT污染负例保留。根安全检查改为清理前两边均为目录且非零device+inode精确相同，不对用户名/内容/大小/时间猜同根，不一律lowercase放宽；元数据缺失/异常/零值拒绝，并输出root/top各identity诊断，不读异根目录内容。既有候选link拒绝/白名单/track/预检/删除逻辑不变，J的子进程环境隔离也保留。
+**未验/门槛**：本地clean23/23（保原J20项断言、加3项真实alias/异根/嵌套repo）、tsc/version/diff和原删除core/环境隔离原文检查通过，未重跑无关全集。这仅是安全的本地物理身份核证候选，不声称已证明原CI两条路径相同，更不是J失败已关闭；无法取有效身份就fail-closed。按监督先本地定向/静态审查，不push或第三次盲CI，原I/J失败历史保留，原I build/Cargo skipped不改写。Node stat device+inode不是新产品canonical/file-ID合并策略，不扩大app/系统/权限或清理范围。
+
 ### 2026-12-25：综合I准确CI失败——clean的Git仓库上下文隔离
 **准确失败**：PR11 head `d9a938dd` / runner synthetic `1afd31b9`（tree等I）的Validate51699407289在Node499中486过/13失败，13项均main clean fixture被“脚本根目录不是Git工作区根目录”提前遮蔽；不是13个应用业务缺陷。精确jobs API显示npm build与cargo test均skipped，不能说该I已跑Rust。旧日志没有root/top或GIT环境实际值，不能把本地可复现污染写成CI已证唯一根因。
 **已证机制/最小修复**：自有TEMP中原实际CLI继承GIT_WORK_TREE或GIT_DIR/WORK_TREE会让`git -C root`报告另一个root，继承GIT_INDEX_FILE可隐去本仓保护索引；新真实CLI反例在原I四项失败。仅Git元数据子进程剔除仓库/worktree/index/object/ref选择及命令注入GIT_CONFIG_COUNT/KEY/VALUE/PARAMETERS等上下文，不改process.env/HOME/PATH、正常Git配置文件/凭据或系统safe.directory。仍严格realpath后根相等/项目名/索引+HEAD/受保护名/link/全预检，绝不放宽路径字符串；错误补root/reportedTop/top和被忽略键名，不输出环境值。
