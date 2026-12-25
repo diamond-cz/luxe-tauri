@@ -1,3 +1,4 @@
+import { bindPublishedProjectionWrite, captureSourceProjection, type PublishedSourceProjection, type ProjectionSource, type ProjectionWriteState } from "./sourceProjection";
 import { useSourceInputBuffer } from "@/hooks/useSourceInputBuffer";
 import { runSourceNavigation } from "@/services/sourceTransitions";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
@@ -15,6 +16,7 @@ import { ToneLceChartHeader } from "./ToneLceChartHeader";
 import { DerivedTargetFormula } from "./DerivedTargetFormula";
 import { tabButtonStyle, tabStripWrapStyle } from "./chartMapTabStyles";
 
+const NO_TONE_PROJECTION = {};
 const TONE_TABS = ["LTM", "LCE", "GMA", "DCE", "CA-LTM"] as const;
 type ToneTab = (typeof TONE_TABS)[number];
 
@@ -28,6 +30,7 @@ interface ToneGroup {
 interface Props {
   filePath: string;
   sourcePending?: boolean;
+  sourceEditor?: ProjectionSource | null;
   parsed: ParseResult | null;
   caLtmParsed: ParseResult | null;
   caLtmPath: string | null;
@@ -349,11 +352,12 @@ function buildCaLtmGroups(result: ParseResult): ToneGroup[] {
 }
 
 export function ToneChartMapMode({
-  filePath, sourcePending = false, parsed, caLtmParsed, caLtmPath, caLtmSourcePath, caLtmSourceRevision, caLtmStatus, caLtmMessage,
+  filePath, sourcePending = false, sourceEditor, parsed, caLtmParsed, caLtmPath, caLtmSourcePath, caLtmSourceRevision, caLtmStatus, caLtmMessage,
   tomlData, entries, imageDataRevision = 0, visibleHeatmapPaths, sourceDraftText, sourceInitialText, sourceSavedText,
-  onSourceDraftTextChange, onSaveSourceDraft, onSelectHeatmapImages, onSourceJump,
+  onSourceDraftTextChange: onCurrentSourceDraftTextChange, onSaveSourceDraft, onSelectHeatmapImages, onSourceJump,
 }: Props) {
   const [result, setResult] = useState(parsed);
+  const [publishedProjection, setPublishedProjection] = useState<PublishedSourceProjection | null>(null);
   const [error, setError] = useState<string | null>(null);
   const savedTab = useIsp6sVisualStore((state) => state.visual.tone_chart_map_tab);
   const tab: ToneTab = TONE_TABS.find((item) => item === savedTab) ?? "LTM";
@@ -370,6 +374,15 @@ export function ToneChartMapMode({
   const [heatmapRetry, setHeatmapRetry] = useState(0);
   const sourceDraftRef = useRef(sourceDraftText);
   sourceDraftRef.current = sourceDraftText;
+  const sourceWriteStateRef = useRef<ProjectionWriteState>({ published: publishedProjection, source: sourceEditor,
+    readPath: filePath, scope: "Tone", context: parsed ?? NO_TONE_PROJECTION, pending: sourcePending });
+  sourceWriteStateRef.current = { published: publishedProjection, source: sourceEditor,
+    readPath: filePath, scope: "Tone", context: parsed ?? NO_TONE_PROJECTION, pending: sourcePending };
+  useEffect(() => () => {
+    sourceWriteStateRef.current = { ...sourceWriteStateRef.current, published: null, pending: true };
+  }, []);
+  const onSourceDraftTextChange = useMemo(() => bindPublishedProjectionWrite(publishedProjection,
+    () => sourceWriteStateRef.current, onCurrentSourceDraftTextChange), [publishedProjection, onCurrentSourceDraftTextChange]);
 
   const heatmapRequested = Object.values(heatmapModes).some((mode) => mode.enabled);
   useEffect(() => {
@@ -407,6 +420,7 @@ export function ToneChartMapMode({
     // Keep the mounted same-session display; a pending revision has no usable
     // parser handle. Do not restore imported data or read the disk in its place.
     if (sourcePending) return;
+    setPublishedProjection(null);
     let cancelled = false;
     if (!filePath || !parsed) {
       setResult(parsed);
@@ -416,13 +430,14 @@ export function ToneChartMapMode({
     parseCppFile(filePath).then((next) => {
       if (!cancelled) {
         setResult(next);
+        setPublishedProjection(captureSourceProjection(sourceEditor, filePath, "Tone", parsed));
         setError(null);
       }
     }).catch((reason) => {
-      if (!cancelled) setError(reason instanceof Error ? reason.message : String(reason));
+      if (!cancelled) { setPublishedProjection(null); setError(reason instanceof Error ? reason.message : String(reason)); }
     });
     return () => { cancelled = true; };
-  }, [filePath, sourcePending, parsed]);
+  }, [filePath, sourcePending, parsed, sourceEditor?.sessionId, sourceEditor?.revision, sourceEditor?.text]);
 
   const groups = useMemo(() => result ? buildToneGroups(result) : {
     LTM: [], LCE: [], GMA: [], DCE: [], "CA-LTM": [],
@@ -476,10 +491,9 @@ export function ToneChartMapMode({
     if (!current) return false;
     const next = replaceFieldToken(current, field, lineFields, trimmed);
     if (next === null) return false;
-    if (next !== current) {
-      if (onSourceDraftTextChange(next) !== true) return false;
-      sourceDraftRef.current = next;
-    }
+    // Even a no-op ACK must own the currently published field projection.
+    if (onSourceDraftTextChange(next) !== true) return false;
+    if (next !== current) sourceDraftRef.current = next;
     return true;
   };
   const jumpToCell = (tableId: ToneLceTableId, field: FieldEntry, value: string) => {

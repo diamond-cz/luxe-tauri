@@ -1,3 +1,4 @@
+import { bindPublishedProjectionWrite, captureSourceProjection, type PublishedSourceProjection, type ProjectionWriteState } from "./sourceProjection";
 import {
   NsProbabilityCard,
   NsProbabilityCurveChart,
@@ -816,7 +817,7 @@ export function ChartMapMode({
   sourceDraftText,
   sourceInitialText,
   sourceSavedText,
-  onSourceDraftTextChange,
+  onSourceDraftTextChange: onCurrentSourceDraftTextChange,
   onSaveSourceDraft,
   onSourceJump,
 }: Props) {
@@ -908,6 +909,8 @@ export function ChartMapMode({
     source: NsDtSource | null; bounds: NsLowBndBounds | null;
   }>({ source: null, bounds: null });
   const [mainThdValue, setMainThdValue] = useState(NaN);
+  const [publishedProjection, setPublishedProjection] = useState<PublishedSourceProjection | null>(null);
+  const [writableProjection, setWritableProjection] = useState<PublishedSourceProjection | null>(null);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const mainTCardSensors = useSensors(
@@ -1005,6 +1008,21 @@ export function ChartMapMode({
       ? `${sourceBasePath}\u0000${tab}`
       : `${filePath}\u0000${sourceRevision ?? 0}`;
   }, [filePath, isFaceTab, sourceBasePath, sourceRevision, sourceEditor?.sessionId, tab]);
+  const sourceWriteStateRef = useRef<ProjectionWriteState>({ published: publishedProjection, source: sourceEditor,
+    readPath: filePath, scope: sourceIdentity ?? "", context: schema, pending: sourcePending });
+  sourceWriteStateRef.current = { published: publishedProjection, source: sourceEditor,
+    readPath: filePath, scope: sourceIdentity ?? "", context: schema, pending: sourcePending };
+  useEffect(() => () => {
+    sourceWriteStateRef.current = { ...sourceWriteStateRef.current, published: null, pending: true };
+  }, []);
+  // All generic line/ordinal/text-replacement cards receive this captured
+  // publication credential, never the newly-ready hook callback directly.
+  // Grant only after the publication render's passive effects have adopted
+  // new field props in the retained cards. The first render with new props
+  // still holds an old/null credential, so local editable rows cannot borrow it.
+  useEffect(() => { setWritableProjection(publishedProjection); }, [publishedProjection]);
+  const onSourceDraftTextChange = useMemo(() => bindPublishedProjectionWrite(writableProjection,
+    () => sourceWriteStateRef.current, onCurrentSourceDraftTextChange), [writableProjection, onCurrentSourceDraftTextChange]);
   const heatmapBvKey = schema.Image?.BV ?? "AE_TAG_REALBVX1000";
   useEffect(() => {
     if (!heatmapRequested || requestedHeatmapFields.length === 0 || entries.length === 0) return;
@@ -1567,6 +1585,7 @@ export function ChartMapMode({
     // already-displayed projection, cancel prior work via cleanup, and do not
     // clear all cards or read disk/an expired previous handle as a fallback.
     if (sourcePending) return;
+    setPublishedProjection(null);
     let cancelled = false;
     const spec = schema.card_source?.[sourceKey];
     if (!filePath) {
@@ -1720,6 +1739,10 @@ export function ChartMapMode({
           setHsDarkAreaSource(hsDarkArea);
           setHsSourceIdentity(sourceIdentity);
         }
+        // Publish the write origin only with the field sets read above. A
+        // current parse handle alone cannot authorize the retained old rows.
+        setPublishedProjection(sourceEditor?.revision === sourceRevision
+          ? captureSourceProjection(sourceEditor, filePath, sourceIdentity ?? "", schema) : null);
         setMessage(nextSections.length === 0 && !threshold && tab !== "HS" && tab !== "Touch" ? "当前源码范围内没有可展示字段" : null);
         setLoading(false);
       }
@@ -1753,6 +1776,7 @@ export function ChartMapMode({
           setHsSourceIdentity(null);
         }
         setMainThdValue(NaN);
+        setPublishedProjection(null);
         setMessage(err instanceof Error ? err.message : String(err));
         setLoading(false);
       }
@@ -6449,7 +6473,7 @@ const previewFaceAxisCell = (sourceKey: "faceProb" | "fddrRa" | "fdszRa", target
     const field = getFaceProbTargetField(editableSource[sourceKey], target);
     if (!field) return false;
     const sourceFieldValue = sourceFieldToken(sourceDraftTextRef.current, field, editableSource.fields);
-    if (sourceFieldValue === trimmed) return true;
+    if (sourceFieldValue === trimmed) return onSourceDraftTextChange?.(sourceDraftTextRef.current) === true;
     const sourceField = sourceFieldValue === null ? field : { ...field, value: sourceFieldValue };
     const nextText = replaceSourceFieldInSourceText(sourceDraftTextRef.current, editableSource.fields, sourceField, trimmed);
     if (nextText === null) return false;
@@ -6472,7 +6496,7 @@ const previewFaceAxisCell = (sourceKey: "faceProb" | "fddrRa" | "fdszRa", target
     const trimmed = nextValue.trim();
     if (!isSourceNumberText(trimmed)) return false;
     const sourceFieldValue = sourceFieldToken(sourceDraftTextRef.current, field, editableSource.fields);
-    if (sourceFieldValue === trimmed) return true;
+    if (sourceFieldValue === trimmed) return onSourceDraftTextChange?.(sourceDraftTextRef.current) === true;
     const sourceField = sourceFieldValue === null ? field : { ...field, value: sourceFieldValue };
     const nextText = replaceSourceFieldInSourceText(sourceDraftTextRef.current, editableSource.fields, sourceField, trimmed);
     if (nextText === null) return false;
@@ -9194,7 +9218,10 @@ function HsYCard({ tomlData, source, bvValue, sourceDraftText, sourceSavedText,
       const trimmed = value.trim();
       if (!source || !onSourceDraftTextChange || !isSourceNumberText(trimmed)) return false;
       const token = sourceFieldToken(sourceDraftTextRef.current, field, source.fields);
-      if (token === trimmed) { setPreview(null); return true; }
+      if (token === trimmed) {
+        if (onSourceDraftTextChange(sourceDraftTextRef.current) !== true) return false;
+        setPreview(null); return true;
+      }
       if (token === null) return false;
       const nextText = replaceSourceFieldInSourceText(sourceDraftTextRef.current, source.fields, { ...field, value: token }, trimmed);
       if (nextText === null) return false;

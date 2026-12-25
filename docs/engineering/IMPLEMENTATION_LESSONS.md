@@ -4,6 +4,12 @@
 
 每次完成修改后，记录已验证的可复用方案、实际遇到的根因和后续修改的闭坑条件；没有新经验时明确记录“无新增亮点或痛点”。本文不替代 .codex/rules/ 中的规范断言。新记录应包含日期、主题、亮点、痛点、闭坑和验证；每项写出具体路径、行为或命令。未运行的验证必须标为“未验证”。
 
+### 2026-12-25：S本地候选——图表写资格必须等实际字段投影发布，不是只有parse handle就绪
+**P2/修前红**：正式R独审发现`ImagePane`在hook tempReady后恢复当前onTextChange，但AE字段loader尚在途、保留MainT旧line/ordinal；同canonical peer在旧value前插`int other = 9;`后，旧value写77可true ACK并误改other。自有回归执行真实hook/store/完整ImagePane与ChartMap effect、实际MainT callback/替换helper，AE和完整Tone父组件均准确重现`other9/value1→other77/value1`；R319和用户视觉通过不能抵消此反例，不把Tone另报第二个新增缺陷。
+**最小修**：窄`sourceProjection.ts`只描述session/revision/text/readPath/作用域/context及发布对象代次；AE所有11条通用文本替换路由、Tone commit统一捕获实际发布凭据，loader开始/失败撤销、成功与真实字段/result同时记录。当前handle/源正文/修订/作用域不匹配、旧对象代次或组件卸载都false ACK；回调固定旧凭据/旧commit，不借最新ref升级旧动作。AE再等发布render的passive采用边界才授可写，防保留卡的本地editable rows尚未采用新props时借新资格；Tone结果与字段在同组件发布。补Face/HS/Tone no-op路径也验资格，不因“值相同”绕过。NS既有origin、Para snapshot与六共享核心原样，R的同文档1mount/0unmount不回退。
+**修后证据**：两个准确窗口均false ACK且文档仍other9/value1、保未接受77输入；新匹配投影发布后true ACK仅改value77且只增一次undo。补loader reject、旧load迟到、旧callback延后/同正文新代次、会话/修订/文本/handle/scope/context/pending各拒绝、全11通用路由实绑guard。连续三次编辑AE/Tone仍各1mount/0unmount、hook调用11/selector通知3，不吞peer通知或伪称DOM/FPS。集中19份相关335/335、tsc/version/diff过；独审TEMP只读不执行/改动，本地无Cargo/frontend/Tauri build、用户dev不重启/抢输入。
+**交付门槛**：普通中文本地commit固定新S，parentR；四W2工具WIP raw hash不变且不stage，W已获准仅作为不执行历史随后续正常push保留。本轮仍不push/CI/ready/merge，先新固定S独审。owner已准本次合main触发现有plugin自动发布，不改YAML/停workflow或manual补发布；该授权不豁免本P2或准确新CI，不含主app签名/tag/release。原包literalL将来必须按已接受新应用源另更新，包额度/M3/物理alias等边界保持。
+
 ### 2026-12-25：R本地候选——单元格提交触发图表整棵卸载/重挂，不是应抑制所有render
 **根因/历史**：`6cb21037a3c4640907f4b2143c02ba0e818dfad2`把`useSourceDraft.chartPath`在dirty且内存parse未ready时改为null（安全意图是不读旧盘/旧handle）；`ImagePane.tsx`却仍以Boolean(chartPath)决定整个ChartMap/Tone子树存在，导致每次接受patch→共享draft revision变化→120ms debounce/parse窗口卸载图表→新handle后重挂。main固定b934同处保留展示路径，没有这个空值窗口；不能将用户看到的整片闪烁打发为React普通render或猜StrictMode/HMR，也不把该局部证据冒充App根全树profiler结论。
 **最小修**：不改store/parse/patch/IME/保存或回退旧handle；ImagePane将同文档chart挂载与当前parse能力分离，明确pending且旧通用投影写入返回false，chart仍收到空能力而非旧盘路径；ChartMap/Tone pending effect不发源IPC/不清卡数据，原cleanup继续拒旧异步，新handle就绪仍加载；presentation identity用原文档/session/tab，不用每个parse handle作lifetime，真正document loadVersion变化则按sessionId+loadVersion重建，避免reimport携旧投影。不是全树memo或私有草稿。

@@ -295,6 +295,10 @@ export function ImagePane({
               key={toneSource.draft ? `${toneSource.draft.sessionId}:${toneSource.draft.loadVersion}` : filePath}
               filePath={toneSource.chartPath ?? ""}
               sourcePending={toneSourcePending}
+              sourceEditor={toneSource.draft ? {
+                sessionId: toneSource.draft.sessionId, revision: toneSource.draft.version,
+                text: toneSource.draft.text, resolveFilePath: toneSource.chartPath,
+              } : null}
               parsed={toneParsed ?? null}
               caLtmParsed={caLtmParsed ?? null}
               caLtmPath={caLtmPath ?? null}

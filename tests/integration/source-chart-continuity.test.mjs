@@ -3,6 +3,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { tsModuleRuntime } from "../helpers/ts-module-runtime.mjs";
+import { loadUiCallback, loadUiDeclarations } from "../helpers/load-ui-declarations.mjs";
 
 // Same scoped hook/JSX scheduling seam as the existing source-control fixtures.
 // Real production store, hook, ImagePane JSX, patch/history and input buffer run;
@@ -14,7 +15,8 @@ function scenario() {
   const stores = loadStore("src/stores/documentStore.ts");
   const realStore = stores.useDocumentStore;
   let owner = null, timerId = 0, lease = 0;
-  const timers = new Map(), parses = [], releases = [], readers = [];
+  const timers = new Map(), parses = [], fieldParses = [], releases = [], readers = [];
+  const visual = { tone_chart_map_tab: "LTM", chart_face_heatmap_modes: {} };
   const nextSlot = make => { const i = owner.cursor++; return owner.slots[i] ??= make(); };
   const equal = (a, b) => a?.length === b?.length && b.every((x, i) => Object.is(x, a[i]));
   const react = {
@@ -24,6 +26,7 @@ function scenario() {
         if (!Object.is(next, s.value)) { s.value = next; instance.dirty = true; } }];
     },
     useRef(initial) { return nextSlot(() => ({ current: initial })); },
+    useId() { return react.useRef(`fixture-${timerId++}`).current; },
     useCallback(fn, deps) { return react.useMemo(() => fn, deps); },
     useMemo(fn, deps) { const s = nextSlot(() => ({})); if (!equal(s.deps, deps)) { s.value = fn(); s.deps = deps; } return s.value; },
     useEffect(fn, deps) { const s = nextSlot(() => ({})); if (!equal(s.deps, deps)) { s.deps = deps; s.pending = fn; } },
@@ -50,10 +53,11 @@ function scenario() {
       releaseDocumentFile: async () => {}, saveDocumentFile: async () => ({ disk_token: `save-${++lease}` }),
     },
     "@/ipc/cppParser": { cppClearCache: async () => {},
+      parseCppFile: path => new Promise((resolve, reject) => fieldParses.push({ path, resolve, reject })),
       parseSourceSnapshot: (documentId, sessionId, revision, text) => new Promise((resolve, reject) => parses.push({ documentId, sessionId, revision, text, resolve, reject })),
       releaseSourceSnapshot: async handle => { releases.push(handle); },
     },
-    "@/stores/isp6sVisualStore": { useIsp6sVisualStore: selector => selector({ visual: { tone_chart_map_tab: "LTM" } }) },
+    "@/stores/isp6sVisualStore": { useIsp6sVisualStore: selector => selector({ visual, patch() {} }) },
     "@/services/sourceTransitions": { runSourceNavigation: async fn => fn() },
     "@/views/mtk/isp6s/WorkspaceColumns": { WorkspaceHideButton: "hide" },
     "@/components/common/HoverTooltip": { HoverTooltip: "tooltip" },
@@ -76,7 +80,8 @@ function scenario() {
       schema: {}, entries: [], tomlData: {}, onSourceEditorBindingChange: value => r.bindings.push(value),
       onCalculatorSourcePathChange: value => r.calculatorPaths.push(value) };
     r.render = () => {
-      r.dirty = false; owner = r; r.cursor = 0; r.tree = ImagePane(r.props); r.renderCount++;
+      r.dirty = false; owner = r; r.cursor = 0;
+      r.tree = (r.Component ?? ImagePane)(r.getProps?.() ?? r.props); r.renderCount++;
       const charts = [];
       const visit = node => { if (!node || typeof node !== "object") return;
         if (Array.isArray(node)) return node.forEach(visit);
@@ -104,7 +109,8 @@ function scenario() {
     for (const [i, p] of parses.entries()) if (!p.settled) { p.settled = true; p.resolve({ document_id: p.documentId, session_id: p.sessionId, revision: p.revision, handle: `${prefix}-${i}` }); }
     await settle();
   };
-  return { reader, flush, settle, runTimers, resolveParses, parses, releases, stores, input, patches,
+  return { reader, flush, settle, runTimers, resolveParses, parses, fieldParses, releases, stores, input, patches, visual, load,
+    child(Component, getProps) { const child = reader(); child.Component = Component; child.getProps = getProps; return child; },
     dispose() { readers.forEach(r => r.unmount()); } };
 }
 
@@ -209,6 +215,7 @@ test("actual ChartMap effect cancels an obsolete loader, then publishes a fresh 
   const calls = [], writes = []; let finishOld;
   const globals = { writes, sourcePending: false, filePath: "snapshot-old", schema: { card_source: { Touch: {} } },
     sourceKey: "Touch", tab: "Touch", isFaceTab: false, sourceIdentity: "same-session", sourceRevision: 1,
+    sourceEditor: null, captureSourceProjection: tsModuleRuntime()("src/views/mtk/isp6s/ImagePane/sourceProjection.ts").captureSourceProjection,
     loadTouchTargetSource: path => { calls.push(path); return path === "snapshot-old" ? new Promise(resolve => { finishOld = resolve; }) : Promise.resolve({ value: 3 }); },
     cppResolveCardSource: async () => ({ ranges: [] }), dedupeFields: x => x, buildSections: () => [],
   };
@@ -244,4 +251,206 @@ test("actual Tone parse effect does not restore imported data or query an invali
     setResult: () => calls++, setError: () => calls++, parseCppFile: () => { calls++; return Promise.resolve({}); } };
   const code = ts.transpileModule(`return (${callback.getText(source)});`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
   new Function(...Object.keys(globals), code)(...Object.values(globals))(); assert.equal(calls, 0);
+});
+
+// Full production field loader + captured real MainT callback + original
+// line/ordinal replacement helper reproduce the independently reported P2.
+function aeProjectionHarness(s, pane) {
+  const relative = "../../src/views/mtk/isp6s/ImagePane/ChartMapMode.tsx";
+  const file = new URL("src/views/mtk/isp6s/ImagePane/ChartMapMode.tsx", base);
+  const text = readFileSync(file, "utf8"), schema = { card_source: { MainT: {} } };
+  const fields = s.load("src/views/mtk/isp6s/ImagePane/chartSourceFields.ts");
+  const projection = s.load("src/views/mtk/isp6s/ImagePane/sourceProjection.ts");
+  const helpers = loadUiDeclarations(relative, ["replaceThresholdCellInSourceText", "updateThresholdRowsCell"], { SOURCE_NUMBER_RE: fields.SOURCE_NUMBER_RE });
+  const oldRow = { label: "Base", path: "[0][0].0", values: ["1"], fields: [{ path: "[0][0].0", line: 1, index: 0, value: "1" }] };
+  let rows = null, publishedProjection = null;
+  const pending = [], reads = [], writes = [], sourceWriteStateRef = { current: null };
+  function guarded() {
+    sourceWriteStateRef.current = { published: publishedProjection, source: pane.chart.props.sourceEditor,
+      readPath: pane.chart.props.filePath, pending: pane.chart.props.sourcePending, scope: "same-session", context: schema };
+    // Before the fix there is no publication gate at all: the actual pane prop
+    // is passed directly to every generic card. Do not simulate a safer oracle.
+    if (!/const onSourceDraftTextChange\s*=/.test(text)) return pane.chart.props.onSourceDraftTextChange;
+    return loadUiCallback(relative, "onSourceDraftTextChange", { useMemo: fn => fn(), publishedProjection, writableProjection: publishedProjection,
+      sourceWriteStateRef, bindPublishedProjectionWrite: projection.bindPublishedProjectionWrite,
+      onCurrentSourceDraftTextChange: pane.chart.props.onSourceDraftTextChange }, "ChartMapMode");
+  }
+  function effect() {
+    const globals = { writes, sourcePending: pane.chart.props.sourcePending, filePath: pane.chart.props.filePath,
+      schema, sourceKey: "MainT", tab: "MainT", isFaceTab: false, sourceIdentity: "same-session",
+      sourceRevision: pane.chart.props.sourceRevision, sourceEditor: pane.chart.props.sourceEditor,
+      captureSourceProjection: projection.captureSourceProjection,
+      loadMainTargetThreshold: path => { reads.push(path); return path === "AE.cpp" ? Promise.resolve([oldRow]) : new Promise((resolve, reject) => pending.push({ path, resolve, reject })); },
+      loadMainTargetMidCurve: async () => null, loadMainTargetB2dCurve: async () => null,
+      loadMainTargetB2dCorrCurve: async () => null, loadMtwvWeightTable: async () => null,
+      cppResolveCardSource: async () => ({ ranges: [] }), MAIN_TARGET_THRESHOLD_PATHS: [], MTWV_WEIGHT_TABLE_PATH: "weight",
+      dedupeFields: x => x, buildSections: () => [],
+    };
+    const callback = realChartEffect(globals);
+    // Setter recorders execute the actual production publication sequence.
+    const originalPush = writes.push.bind(writes);
+    writes.push = (...entries) => { for (const e of entries) {
+      if (e.name === "setMainTargetThreshold") rows = e.args[0];
+      if (e.name === "setPublishedProjection") publishedProjection = e.args[0];
+    } return originalPush(...entries); };
+    return callback();
+  }
+  function editCallback() {
+    const propsCallback = guarded();
+    return loadUiCallback(relative, "updateThresholdCell", { editableRows: rows,
+      isSourceNumberText: fields.isSourceNumberText, sourceDraftTextRef: { current: pane.chart.props.sourceDraftText },
+      onSourceDraftTextChange: propsCallback, setEditableRows: fn => { rows = fn(rows); }, ...helpers }, "MainTargetThresholdCard");
+  }
+  return { oldRow, pending, reads, effect, editCallback, guarded, get rows() { return rows; } };
+}
+
+test("AE: handle-ready before actual field publication cannot ACK a stale line/ordinal write after canonical peer insertion", async t => {
+  const s = scenario(); t.after(() => s.dispose()); const pane = s.reader(), peer = s.reader("AE-alias.cpp");
+  s.flush(); await s.settle(); const h = aeProjectionHarness(s, pane);
+  let cleanup = h.effect(); await tick(); const oldCallback = h.editCallback();
+  const before = "int other = 9;\nint value = 1;";
+  assert.equal(peer.bindings.at(-1).onTextChange(before), true); s.flush(); h.guarded();
+  assert.equal(oldCallback("Base", 0, "77"), false); assert.equal(pane.chart.props.onSourceDraftTextChange("pending must reject"), false);
+  cleanup(); h.effect(); s.runTimers(); await s.resolveParses("fresh");
+  assert.equal(pane.chart.props.sourcePending, false); cleanup = h.effect(); await tick();
+  assert.equal(h.pending.length, 1); assert.equal(h.rows[0].fields[0].line, 1);
+  const ack = h.editCallback()("Base", 0, "77"); s.flush();
+  t.diagnostic(JSON.stringify({ mode: "AE-stale-projection", ack, before, actual: pane.bindings.at(-1).text,
+    freshProjectionUnresolved: true, mounts: pane.mounts, unmounts: pane.unmounts }));
+  assert.equal(ack, false, "a fresh parse handle does not authorize retained old fields");
+  assert.equal(pane.bindings.at(-1).text, before);
+  const queuedOldCallback = h.editCallback();
+  let unacceptedInput = "77";
+  const retainedInput = s.input.createSourceInputBuffer(() => ({ value: () => unacceptedInput,
+    pending: () => true, commit: () => queuedOldCallback("Base", 0, unacceptedInput) }));
+  retainedInput.changed(); assert.equal(await retainedInput.flush(), false); assert.equal(unacceptedInput, "77");
+  h.pending[0].resolve([{ ...h.oldRow, fields: [{ ...h.oldRow.fields[0], line: 2 }] }]); await tick();
+  h.guarded(); assert.equal(queuedOldCallback("Base", 0, "77"), false, "publication never upgrades an older captured callback");
+  assert.equal(await retainedInput.flush(), false); assert.equal(unacceptedInput, "77"); retainedInput.dispose();
+  const pastBefore = s.stores.useDocumentStore.getState().sessions["AE.cpp"].past.length;
+  assert.equal(h.editCallback()("Base", 0, "77"), true); s.flush();
+  assert.equal(pane.bindings.at(-1).text, "int other = 9;\nint value = 77;");
+  assert.equal(s.stores.useDocumentStore.getState().sessions["AE.cpp"].past.length, pastBefore + 1);
+  t.diagnostic(JSON.stringify({ mode: "AE-current-published-projection", ack: true, actual: pane.bindings.at(-1).text, undoDelta: 1 }));
+  s.stores.useDocumentStore.getState().travel("AE.cpp", "undo"); s.flush(); assert.equal(pane.bindings.at(-1).text, before);
+  s.stores.useDocumentStore.getState().travel("AE.cpp", "redo"); s.flush(); assert.equal(pane.bindings.at(-1).text, "int other = 9;\nint value = 77;");
+  assert.equal(pane.mounts, 1); assert.equal(pane.unmounts, 0); cleanup();
+});
+
+test("Tone: retained fields cannot write a peer's newly inserted numeric line while the fresh result loader is unresolved", async t => {
+  const s = scenario(); t.after(() => s.dispose()); s.visual.tone_chart_map_tab = "LCE";
+  const pane = s.reader("AE.cpp", true), peer = s.reader("AE-alias.cpp"); s.flush(); await s.settle();
+  const oldField = { path: "[0][0][0][0][0].0", line: 1, index: 0, column_start: 13, column_end: 14, value: "1", comment: "" };
+  const oldResult = { fields: [oldField], tree: { path: "[root]", children: [], values: [], line_start: 1, section_comment: "" } };
+  const Tone = s.load("src/views/mtk/isp6s/ImagePane/ToneChartMapMode.tsx").ToneChartMapMode;
+  const child = s.child(Tone, () => ({ ...pane.chart.props, parsed: oldResult })); s.flush();
+  assert.equal(s.fieldParses.length, 1); s.fieldParses[0].resolve(oldResult); await s.settle();
+  const card = () => { let found; const visit = n => { if (!n || typeof n !== "object") return;
+    if (Array.isArray(n)) return n.forEach(visit); if (n.type?.name === "ToneLceTargetCard") found = n; visit(n.props?.children); }; visit(child.tree); assert.ok(found); return found; };
+  const oldCommit = card().props.onCommit;
+  const before = "int other = 9;\nint value = 1;";
+  assert.equal(peer.bindings.at(-1).onTextChange(before), true); s.flush(); child.dirty = true; s.flush();
+  assert.equal(card().props.onCommit(oldField, "77"), false);
+  s.runTimers(); await s.resolveParses("fresh-tone"); child.dirty = true; s.flush();
+  assert.equal(s.fieldParses.length, 2);
+  const staleReadyCommit = card().props.onCommit;
+  const ack = staleReadyCommit(oldField, "77"); s.flush();
+  t.diagnostic(JSON.stringify({ mode: "Tone-stale-projection", ack, before, actual: pane.bindings.at(-1).text, loaderStillPending: true }));
+  assert.equal(ack, false); assert.equal(pane.bindings.at(-1).text, before); assert.equal(oldCommit(oldField, "77"), false);
+  assert.equal(card().props.onCommit(oldField, "9"), false, "an apparent no-op against the wrong retained line is not a valid ACK");
+  const nextField = { ...oldField, line: 2 };
+  s.fieldParses[1].resolve({ ...oldResult, fields: [nextField] }); await s.settle();
+  assert.equal(staleReadyCommit(oldField, "77"), false);
+  const pastBefore = s.stores.useDocumentStore.getState().sessions["AE.cpp"].past.length;
+  assert.equal(card().props.onCommit(nextField, "77"), true); s.flush();
+  assert.equal(pane.bindings.at(-1).text, "int other = 9;\nint value = 77;");
+  assert.equal(s.stores.useDocumentStore.getState().sessions["AE.cpp"].past.length, pastBefore + 1);
+  t.diagnostic(JSON.stringify({ mode: "Tone-current-published-projection", ack: true, actual: pane.bindings.at(-1).text, undoDelta: 1 }));
+  assert.equal(pane.mounts, 1); assert.equal(pane.unmounts, 0);
+});
+
+for (const mismatch of ["pending", "session", "revision", "text", "read-handle", "scope", "context", "publication-generation", "no-origin"]) {
+  test(`published projection capability refuses ${mismatch} without invoking the actual commit`, () => {
+    const { captureSourceProjection, bindPublishedProjectionWrite } = tsModuleRuntime()("src/views/mtk/isp6s/ImagePane/sourceProjection.ts");
+    const context = {}, source = { sessionId: 4, revision: 7, text: "same text", resolveFilePath: "handle" };
+    const published = captureSourceProjection(source, "handle", "NS", context);
+    const live = { published, source, readPath: "handle", scope: "NS", context, pending: false }; let commits = 0;
+    const commit = bindPublishedProjectionWrite(published, () => live, () => { commits++; return true; });
+    if (mismatch === "pending") live.pending = true;
+    if (mismatch === "session") live.source = { ...source, sessionId: 5 };
+    if (mismatch === "revision") live.source = { ...source, revision: 8 };
+    if (mismatch === "text") live.source = { ...source, text: "inserted text" };
+    if (mismatch === "read-handle") live.readPath = "fresh-handle";
+    if (mismatch === "scope") live.scope = "MainT";
+    if (mismatch === "context") live.context = {};
+    if (mismatch === "publication-generation") live.published = captureSourceProjection(source, "handle", "NS", context);
+    if (mismatch === "no-origin") live.published = null;
+    assert.equal(commit("not allowed"), false); assert.equal(commits, 0);
+  });
+}
+
+test("a captured current projection accepts only strict ACK and cannot borrow a newer generation even for identical source text", () => {
+  const { captureSourceProjection, bindPublishedProjectionWrite } = tsModuleRuntime()("src/views/mtk/isp6s/ImagePane/sourceProjection.ts");
+  const context = {}, source = { sessionId: 1, revision: 0, text: "a", resolveFilePath: "read" };
+  const published = captureSourceProjection(source, "read", "Tone", context), live = { published, source, readPath: "read", scope: "Tone", context, pending: false };
+  assert.equal(bindPublishedProjectionWrite(published, () => live, () => undefined)("b"), false);
+  assert.equal(bindPublishedProjectionWrite(published, () => live, () => true)("b"), true);
+  assert.equal(captureSourceProjection(source, "wrong-read", "Tone", context), null);
+  const old = bindPublishedProjectionWrite(published, () => live, () => true);
+  live.published = captureSourceProjection(source, "read", "Tone", context);
+  assert.equal(old("b"), false);
+});
+
+test("AE loader rejection revokes old projection writes instead of restoring a previous credential", async t => {
+  const s = scenario(); t.after(() => s.dispose()); const pane = s.reader(), peer = s.reader("AE-alias.cpp"); s.flush(); await s.settle();
+  const h = aeProjectionHarness(s, pane); let cleanup = h.effect(); await tick();
+  peer.bindings.at(-1).onTextChange("int other = 9;\nint value = 1;"); s.flush(); cleanup(); h.effect();
+  s.runTimers(); await s.resolveParses("rejected"); cleanup = h.effect(); await tick();
+  h.pending[0].reject(new Error("field loader rejected")); await tick();
+  const before = pane.bindings.at(-1).text;
+  assert.equal(h.guarded()("old rows must not write"), false); assert.equal(pane.bindings.at(-1).text, before);
+  assert.equal(pane.mounts, 1); assert.equal(pane.unmounts, 0); cleanup();
+});
+
+test("a canceled field generation completing late cannot grant its rows or callback the newest peer revision", async t => {
+  const s = scenario(); t.after(() => s.dispose()); const pane = s.reader(), peer = s.reader("AE-alias.cpp"); s.flush(); await s.settle();
+  const h = aeProjectionHarness(s, pane); let cleanup = h.effect(); await tick();
+  peer.bindings.at(-1).onTextChange("int other = 9;\nint value = 1;"); s.flush(); cleanup(); h.effect();
+  s.runTimers(); await s.resolveParses("first"); cleanup = h.effect(); await tick(); const firstCallback = h.guarded();
+  const latest = "int first = 8;\nint other = 9;\nint value = 1;";
+  peer.bindings.at(-1).onTextChange(latest); s.flush(); cleanup(); h.effect();
+  s.runTimers(); await s.resolveParses("second"); cleanup = h.effect(); await tick();
+  assert.equal(h.pending.length, 2);
+  h.pending[0].resolve([{ ...h.oldRow, fields: [{ ...h.oldRow.fields[0], line: 2 }] }]); await tick();
+  assert.equal(h.guarded()("late generation"), false); assert.equal(firstCallback("late callback"), false);
+  assert.equal(pane.bindings.at(-1).text, latest);
+  h.pending[1].resolve([{ ...h.oldRow, fields: [{ ...h.oldRow.fields[0], line: 3 }] }]); await tick();
+  assert.equal(h.editCallback()("Base", 0, "77"), true); s.flush();
+  assert.equal(pane.bindings.at(-1).text, "int first = 8;\nint other = 9;\nint value = 77;");
+  assert.equal(pane.mounts, 1); assert.equal(pane.unmounts, 0); cleanup();
+});
+
+test("AE actual callback factory does not grant the newly published token during the retained cards' adoption render", () => {
+  const projection = tsModuleRuntime()("src/views/mtk/isp6s/ImagePane/sourceProjection.ts");
+  const context = {}, source = { sessionId: 4, revision: 2, text: "int value = 1;", resolveFilePath: "read" };
+  const old = projection.captureSourceProjection(source, "read", "MainT", context);
+  const published = projection.captureSourceProjection(source, "read", "MainT", context);
+  const sourceWriteStateRef = { current: { published, source, readPath: "read", scope: "MainT", context, pending: false } };
+  let commits = 0;
+  const callback = writableProjection => loadUiCallback("../../src/views/mtk/isp6s/ImagePane/ChartMapMode.tsx", "onSourceDraftTextChange", {
+    useMemo: fn => fn(), writableProjection, sourceWriteStateRef,
+    bindPublishedProjectionWrite: projection.bindPublishedProjectionWrite,
+    onCurrentSourceDraftTextChange: () => { commits++; return true; },
+  }, "ChartMapMode");
+  assert.equal(callback(old)("changed"), false); assert.equal(commits, 0);
+  assert.equal(callback(published)("changed"), true); assert.equal(commits, 1);
+});
+
+test("all actual generic AE card routes use the guarded published callback rather than the raw handle-ready callback", () => {
+  const text = readFileSync(new URL("src/views/mtk/isp6s/ImagePane/ChartMapMode.tsx", base), "utf8");
+  const ast = ts.createSourceFile("ChartMapMode.tsx", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const owner = ast.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === "ChartMapMode"); let routes = 0;
+  const visit = n => { if (ts.isJsxAttribute(n) && n.name.getText(ast) === "onSourceDraftTextChange") {
+    assert.equal(n.initializer.expression.getText(ast), "onSourceDraftTextChange"); routes++;
+  } ts.forEachChild(n, visit); }; visit(owner); assert.equal(routes, 11);
 });
