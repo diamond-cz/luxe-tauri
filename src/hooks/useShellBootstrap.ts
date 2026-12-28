@@ -21,6 +21,7 @@ import { useSettingsStore } from "@/stores/settingsStore";
 import { useShortcutStore } from "@/stores/shortcutStore";
 import { useMtkStore } from "@/stores/mtkStore";
 import { useIsp6sVisualStore } from "@/stores/isp6sVisualStore";
+import { useIsp7sVisualStore } from "@/stores/isp7sVisualStore";
 import { usePoetryStore } from "@/stores/poetryStore";
 import { runUpdateCheck } from "@/services/runUpdateCheck";
 import { useUpdateStore } from "@/stores/updateStore";
@@ -96,6 +97,12 @@ export function useShellBootstrap(handlers: ShellHandlers) {
       unlisteners.push(useIsp6sVisualStore.subscribe((next, previous) => {
         if (next.visual !== previous.visual) {
           void saveStateSection("isp6s_ae_visual", next.visual).catch((error) => console.warn("save visual", error));
+        }
+      }));
+      useIsp7sVisualStore.getState().setVisual(root.isp7s_ae_visual ?? {});
+      unlisteners.push(useIsp7sVisualStore.subscribe((next, previous) => {
+        if (next.visual !== previous.visual) {
+          void saveStateSection("isp7s_ae_visual", next.visual).catch((error) => console.warn("save ISP7S visual", error));
         }
       }));
       const route = ["/home", "/mtk", "/qualcomm", "/unisoc", "/settings"].includes(root.last_route ?? "")

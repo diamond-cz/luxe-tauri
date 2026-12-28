@@ -7,6 +7,7 @@ import { prepareWorkspaceImageDirectory, ImageExifTaskError } from "@/services/i
 import { useTranslation } from "react-i18next";
 import { flushStateNow, saveStateSection } from "@/ipc/stateIo";
 import { useMtkStore } from "@/stores/mtkStore";
+import { useIsp7sVisualStore } from "@/stores/isp7sVisualStore";
 import { Toast, type ToastKind } from "@/components/common/Toast";
 
 import { ISP_LIST, ISP_TABS } from "@/features/mtk/config/ispTabs";
@@ -14,6 +15,7 @@ import type { IspId } from "@/features/mtk/model/isp";
 import { IspSelectBar } from "./IspSelectBar";
 import { isDebugParserExecutable } from "./debugParserPath";
 
+const Isp7sAeVisual = lazy(() => import("./isp7s/Isp7sAeVisual").then(({ Isp7sAeVisual }) => ({ default: Isp7sAeVisual })));
 const Isp6sAeVisual = lazy(() => import("./isp6s/Isp6sAeVisual").then(({ Isp6sAeVisual }) => ({ default: Isp6sAeVisual })));
 
 /**
@@ -30,6 +32,8 @@ export function MtkView() {
   const setCurrentIsp  = useMtkStore((s) => s.setCurrentIsp);
   const setCurrentTab  = useMtkStore((s) => s.setCurrentTab);
   const setInnerSplit  = useMtkStore((s) => s.setInnerSplit);
+  const isp7sPickerRatios = useIsp7sVisualStore((s) => s.visual.picker_ratios);
+  const patchIsp7sVisual = useIsp7sVisualStore((s) => s.patch);
   const debugParserPath = useMtkStore((s) => s.debugParserPath);
   const setDebugParserPath = useMtkStore((s) => s.setDebugParserPath);
   const setCppPath = useMtkStore((s) => s.setCppPath);
@@ -256,14 +260,14 @@ export function MtkView() {
         cppPath={imports.filePath}
         debugParserPath={debugParserPath}
         caLtmPath={caLtmImport?.filePath ?? null}
-        pickerRatios={mtk.inner_splitter}
+        pickerRatios={ispId === "ISP7S" ? isp7sPickerRatios : mtk.inner_splitter}
         onRegisterWorkspaceDividerAlign={registerWorkspaceDividerAlign}
         onIspChange={(id) => { void runSourceNavigation(() => setCurrentIsp(ISP_LIST.findIndex((i) => i.id === id))); }}
         onTabChange={(index) => { void runSourceNavigation(() => setCurrentTab(index)); }}
         onCppPathChange={onCppPathChange}
         onDebugParserPathChange={onDebugParserPathChange}
         onCaLtmPathChange={onCaLtmPathChange}
-        onPickerRatiosChange={setInnerSplit}
+        onPickerRatiosChange={ispId === "ISP7S" ? (sizes) => patchIsp7sVisual({ picker_ratios: sizes }) : setInnerSplit}
         onToast={setToast}
       />
 
@@ -291,6 +295,22 @@ export function MtkView() {
                   caLtmRevision={tab.label === "ToneMap" ? caLtmImport?.revision ?? 0 : 0}
                   caLtmStatus={tab.label === "ToneMap" ? caLtmImport?.status ?? "idle" : "idle"}
                   caLtmMessage={tab.label === "ToneMap" ? caLtmImport?.message ?? null : null}
+                  cppImportRevision={imports.revision}
+                  onImageDirChange={onImageDirChange}
+                  onCppPathChange={onCppPathChange}
+                  debugParserPath={debugParserPath}
+                  onNotice={setToast}
+                  onWorkspaceDividerChange={reportWorkspaceDivider}
+                />
+              </Suspense>
+            ) : ispId === "ISP7S" && tabIdx === 0 ? (
+              <Suspense fallback={<Hint hint={t("isp7s.loading")} />}>
+                <Isp7sAeVisual
+                  key="ISP7S|0"
+                  isp="ISP7S"
+                  tabIdx={0}
+                  filePath={imports.filePath}
+                  parsed={parsedReady}
                   cppImportRevision={imports.revision}
                   onImageDirChange={onImageDirChange}
                   onCppPathChange={onCppPathChange}

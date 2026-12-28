@@ -23,6 +23,26 @@ function loadModule(relativePath, mocks = {}) {
 const turn = () => new Promise((resolve) => setImmediate(resolve));
 const entry = (name) => ({ name, jpg_path: `D:/images/${name}`, toml_path: `D:/images/${name}.toml` });
 
+test('ISP7S workspace keys do not overwrite ISP6S directory or source paths', () => {
+  const { useMtkStore } = loadModule('../src/stores/mtkStore.ts');
+  const store = useMtkStore.getState();
+  store.setCppPath('D:/isp6/AE.cpp', 'ISP6S', 0);
+  store.setCppPath('D:/isp7/AE.cpp', 'ISP7S', 0);
+  store.setImageDir('ISP6S', 0, { dir: 'D:/isp6/images', entries: [entry('6.jpg')], current: 0, status: 'done' });
+  store.setImageDir('ISP7S', 0, { dir: 'D:/isp7/images', entries: [entry('7.jpg')], current: 0, status: 'done' });
+  store.setImageSelection('ISP7S|0', 'D:/images/7.jpg');
+  const state = useMtkStore.getState();
+  assert.equal(state.mtk.cpp_path, 'D:/isp6/AE.cpp');
+  assert.equal(state.mtk.cpp_paths['ISP6S|0'], 'D:/isp6/AE.cpp');
+  assert.equal(state.mtk.cpp_paths['ISP7S|0'], 'D:/isp7/AE.cpp');
+  assert.equal(state.imageDir['ISP6S|0'].dir, 'D:/isp6/images');
+  assert.equal(state.imageDir['ISP7S|0'].dir, 'D:/isp7/images');
+  assert.equal(state.imageSelection['ISP6S|0'], undefined);
+  assert.equal(state.imageSelection['ISP7S|0'], 'D:/images/7.jpg');
+  assert.equal(state.mtk.image_workspaces['ISP6S|0'].dir, 'D:/isp6/images');
+  assert.equal(state.mtk.image_workspaces['ISP7S|0'].dir, 'D:/isp7/images');
+});
+
 test('startup filters missing saved imports before hydration, including CA-LTM, DP and legacy AE paths', async () => {
   const checked = [];
   const { validateMtkFilePaths } = loadModule('../src/services/restoreMtkFiles.ts', {
@@ -98,6 +118,7 @@ test('shell waits for path validation before showing saved imports and ignores r
       '@/stores/shortcutStore': { useShortcutStore: silentStore },
       '@/stores/mtkStore': { useMtkStore: store },
       '@/stores/isp6sVisualStore': { useIsp6sVisualStore: silentStore },
+      '@/stores/isp7sVisualStore': { useIsp7sVisualStore: silentStore },
       '@/stores/poetryStore': { usePoetryStore: silentStore },
       '@/services/runUpdateCheck': {}, '@/stores/updateStore': { useUpdateStore: silentStore },
       '@/ipc/memory': {}, '@/locales/i18n': { bootstrapI18n: async () => {} },
@@ -139,6 +160,7 @@ test('shell queues visual changes before immediate close, restores them on resta
     mtk: initialMtk, isp6s_ae_visual: DEFAULT_VISUAL, last_route: '/mtk' };
   async function boot() {
     const visual = loadModule('../src/stores/isp6sVisualStore.ts').useIsp6sVisualStore;
+    const visual7 = loadModule('../src/stores/isp7sVisualStore.ts').useIsp7sVisualStore;
     const mtk = loadModule('../src/stores/mtkStore.ts').useMtkStore;
     let memory = structuredClone(disk);
     const client = { call: async (command, args) => {
@@ -177,6 +199,7 @@ test('shell queues visual changes before immediate close, restores them on resta
       '@/stores/shortcutStore': { useShortcutStore: silentStore },
       '@/stores/mtkStore': { useMtkStore: mtk },
       '@/stores/isp6sVisualStore': { useIsp6sVisualStore: visual },
+      '@/stores/isp7sVisualStore': { useIsp7sVisualStore: visual7 },
       '@/stores/poetryStore': { usePoetryStore: silentStore },
       '@/services/runUpdateCheck': {}, '@/stores/updateStore': { useUpdateStore: silentStore },
       '@/ipc/memory': {}, '@/locales/i18n': { bootstrapI18n: async () => {} },
@@ -189,7 +212,7 @@ test('shell queues visual changes before immediate close, restores them on resta
     const cleanup = effect();
     await turn();
     assert.equal(typeof close, 'function', 'shell must finish booting');
-    return { visual, cleanup, close };
+    return { visual, visual7, cleanup, close };
   }
   const first = await boot();
   assert.ok(!calls.includes('save_state_section'), 'hydration must not overwrite saved preferences');
@@ -197,6 +220,8 @@ test('shell queues visual changes before immediate close, restores them on resta
   for (const card of ['curve', 'targetWeight', 'target', 'targetWeight']) first.visual.getState().toggleToneLceFormula(card);
   first.visual.getState().patch({ tone_lce_curve_ratio: 63.5 });
   first.visual.getState().setSelectionSyncEnabled(false);
+  first.visual7.getState().patch({ chart_map_tab: 'HS' });
+  first.visual7.getState().patch({ workspace_details_ratio: 51 });
   let prevented = false;
   const closing = first.close({ preventDefault: () => { prevented = true; } });
   assert.equal(prevented, true);
@@ -205,17 +230,22 @@ test('shell queues visual changes before immediate close, restores them on resta
   assert.ok(!calls.includes('quit_app'));
   release();
   await closing;
-  assert.equal(calls.filter(command => command === 'save_state_section').length, 5, 'one write per visual change, none for transient selection sync');
+  assert.equal(calls.filter(command => command === 'save_state_section').length, 7, 'one write per ISP6S/ISP7S visual change, none for transient selection sync');
   assert.deepEqual(calls.slice(-2), ['flush_state_now', 'quit_app']);
   assert.deepEqual(disk.isp6s_ae_visual.tone_lce_formula_collapsed, ['curve', 'target']);
   assert.equal(disk.isp6s_ae_visual.tone_lce_curve_ratio, 63.5);
+  assert.equal(disk.isp6s_ae_visual.chart_map_tab, 'MainT');
+  assert.equal(disk.isp7s_ae_visual.chart_map_tab, 'HS');
+  assert.equal(disk.isp7s_ae_visual.workspace_details_ratio, 51);
   first.cleanup();
   const count = calls.length;
   first.visual.getState().toggleToneLceFormula('curve');
+  first.visual7.getState().patch({ chart_map_tab: 'Touch' });
   await turn();
   assert.equal(calls.length, count, 'shell cleanup must detach the visual subscription');
   const reopened = await boot();
   assert.deepEqual(reopened.visual.getState().visual, disk.isp6s_ae_visual);
+  assert.deepEqual(reopened.visual7.getState().visual, disk.isp7s_ae_visual);
   reopened.cleanup();
 });
 

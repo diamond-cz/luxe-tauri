@@ -12,7 +12,8 @@ import { consumeColumnSettingsBootstrap } from "@/views/mtk/isp6s/TablePane/colu
 import "./styles/globals.css";
 
 const mode = new URLSearchParams(window.location.search).get("mode") === "tone" ? "tone" : "isp6s";
-const bootstrap = consumeColumnSettingsBootstrap(mode);
+const isIsp7s = new URLSearchParams(window.location.search).get("isp") === "ISP7S";
+const bootstrap = isIsp7s ? null : consumeColumnSettingsBootstrap(mode);
 const initialTheme = bootstrap?.theme ?? "dark";
 
 function applyThemeClass(theme: string) {
@@ -48,7 +49,11 @@ function ColumnSettingsApp() {
   </FluentProvider>;
 }
 
-document.addEventListener("contextmenu", (event) => event.preventDefault(), { capture: true });
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode><ColumnSettingsApp /></React.StrictMode>,
-);
+if (isIsp7s) {
+  void import("./isp7sColumnSettingsMain");
+} else {
+  document.addEventListener("contextmenu", (event) => event.preventDefault(), { capture: true });
+  ReactDOM.createRoot(document.getElementById("root")!).render(
+    <React.StrictMode><ColumnSettingsApp /></React.StrictMode>,
+  );
+}

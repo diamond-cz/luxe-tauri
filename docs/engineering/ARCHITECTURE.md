@@ -41,6 +41,10 @@ scripts/                                     开发/发布工具和历史测试
 
 `config/ispTabs.ts` 当前包含既有标签文案和被服务读取的 ISP/标签映射；不依赖 React。新 UI 展示逻辑不能继续放入供服务读取的配置中；后续按需拆开稳定能力表与显示配置，不改变 ISP 顺序或 `${IspId}|${tabIdx}` 身份。
 
+## ISP7S 独立业务分叉
+
+ISP7S AE 的页面和业务计算复制至 `views/mtk/isp7s/` / `features/mtk/isp7s/` 独立维护，不从 ISP6S 视图或 feature 导入实现。独立视觉 store、TOML 字段、schema 资源、列配置事件和 CSS 名称避免页面互相修改；这不是为同一工作区创建平行数据权威。图片任务、`mtkStore` 工作区索引、canonical documentStore、输入/保存/退出屏障及 StateRuntime 仍是唯一公共基础设施。详情只保留 EXIF / bcompare，CAE 暂无计算规则；Tone / Pline 仍为占位。范围、资源和未验证边界见 [ISP7S 工作区](../features/ISP7S_WORKSPACE.md)。
+
 ## 依赖规则
 
 - 页面可以组合 feature、service、store 和 IPC，但基础设施与业务模型不能反向导入 `views/`（包括类型导入）。

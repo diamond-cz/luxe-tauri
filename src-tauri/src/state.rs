@@ -93,6 +93,18 @@ impl StateRuntime {
         Ok(())
     }
 
+    pub async fn save_isp7s_image_table_mode(
+        self: &Arc<Self>,
+        mode: &str,
+        value: ImageTableModeColumns,
+        legacy_other: ImageTableModeColumns,
+    ) -> AppResult<()> {
+        self.store
+            .save_isp7s_image_table_mode(mode, value, legacy_other)?;
+        self.schedule_flush().await;
+        Ok(())
+    }
+
     pub async fn schedule_flush(self: &Arc<Self>) {
         let mut guard = self.debouncer.lock().await;
         if let Some(prev) = guard.take() {

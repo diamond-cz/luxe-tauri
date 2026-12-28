@@ -23,6 +23,10 @@ pub struct StateRoot {
     #[serde(default)]
     pub isp6s_ae_visual:  Isp6sAeVisual,
     #[serde(default)]
+    pub isp7s_ae_visual: super::isp7s_visual::Isp7sAeVisual,
+    #[serde(default)]
+    pub isp7s_image_table_columns: Option<super::isp7s_visual::Isp7sImageTableColumns>,
+    #[serde(default)]
     pub image_table_columns: Option<ImageTableColumns>,
 }
 fn default_last_route() -> String { "/home".into() }

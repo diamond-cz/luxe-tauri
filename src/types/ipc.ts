@@ -177,6 +177,8 @@ export interface StateRoot {
   homepage:        Homepage;
   mtk:             Mtk;
   isp6s_ae_visual: Isp6sAeVisual;
+  isp7s_ae_visual?: import("./isp7s").Isp7sAeVisual;
+  isp7s_image_table_columns?: import("./isp7s").Isp7sImageTableColumns | null;
   image_table_columns?: ImageTableColumns | null;
 }
 

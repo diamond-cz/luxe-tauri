@@ -1,0 +1,135 @@
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useSourceInputBuffer } from "@/hooks/useSourceInputBuffer";
+import { isSourceNumberText } from "./chartSourceFields";
+
+export interface EditableTableCellStyleState {
+  editable: boolean;
+  active: boolean;
+  focused: boolean;
+  draftValue: string;
+}
+
+export interface EditableNumberTableCellProps {
+  className?: string;
+  value: string;
+  editable: boolean;
+  active?: boolean;
+  ariaLabel: string;
+  domId?: string;
+  frameStyle: (state: EditableTableCellStyleState) => CSSProperties;
+  inputStyle: (state: EditableTableCellStyleState) => CSSProperties;
+  onPreview?: (value: string) => void;
+  onCommit?: (value: string) => boolean | void;
+  onSourceJump?: (value: string) => void;
+  commitBeforeSourceJump?: boolean;
+  commitPreviewedValue?: boolean;
+  validateValue?: (value: string) => boolean;
+  inputMode?: "decimal" | "text";
+}
+
+export function EditableNumberTableCell({
+  className,
+  value,
+  editable,
+  active = false,
+  ariaLabel,
+  domId,
+  frameStyle,
+  inputStyle,
+  onPreview,
+  onCommit,
+  onSourceJump,
+  commitBeforeSourceJump = false,
+  commitPreviewedValue = false,
+  validateValue = isSourceNumberText,
+  inputMode = "decimal",
+}: EditableNumberTableCellProps) {
+  const [draftValue, setDraftValue] = useState(value);
+  const [focused, setFocused] = useState(false);
+  const committedDraftRef = useRef<string | null>(null);
+  const discardOnBlurRef = useRef(false);
+  const inputRef = useRef(value);
+  const previousValueRef = useRef(value);
+  const buffer = useSourceInputBuffer({ value: () => inputRef.current,
+    projection: [value, editable, onCommit, onSourceJump, onPreview, validateValue, commitBeforeSourceJump],
+    pending: () => editable && inputRef.current.trim() !== value.trim(), commit: () => commitDraft() });
+  const state = { editable, active, focused, draftValue };
+
+  useEffect(() => {
+    if (!buffer.composing() && (inputRef.current === previousValueRef.current || committedDraftRef.current === inputRef.current.trim())) {
+      inputRef.current = value; setDraftValue(value); committedDraftRef.current = null;
+    }
+    previousValueRef.current = value;
+  }, [value]);
+
+  const resetDraft = () => {
+    inputRef.current = value; buffer.reset();
+    setDraftValue(value);
+    onPreview?.(value);
+  };
+
+  const commitDraft = (): boolean => {
+    if (buffer.composing()) return false;
+    if (!editable) return true;
+    const nextValue = inputRef.current.trim();
+    if (nextValue === value.trim() && !commitPreviewedValue) return true;
+    if (committedDraftRef.current === nextValue) return true;
+    if (!validateValue(nextValue)) {
+      return false;
+    }
+    const committed = onCommit?.(nextValue);
+    if (committed !== true) {
+      return false;
+    }
+    committedDraftRef.current = nextValue;
+    return true;
+  };
+
+  const updateDraft = (nextValue: string) => {
+    committedDraftRef.current = null;
+    inputRef.current = nextValue; buffer.changed();
+    setDraftValue(nextValue);
+    onPreview?.(validateValue(nextValue.trim()) ? nextValue : value);
+  };
+
+  return (
+    <div id={domId} className={className} style={frameStyle(state)}>
+      <input
+        aria-label={ariaLabel}
+        value={draftValue}
+        readOnly={!editable}
+        tabIndex={editable ? 0 : -1}
+        onFocus={() => { buffer.activate(); setFocused(true); }}
+        onCompositionStart={() => buffer.compositionStart()}
+        onCompositionEnd={() => buffer.compositionEnd()}
+        onBlur={() => {
+          setFocused(false);
+          if (discardOnBlurRef.current) discardOnBlurRef.current = false;
+          else void buffer.flush();
+        }}
+        onChange={(event) => updateDraft(event.target.value)}
+        onContextMenu={(event) => {
+          if (!onSourceJump) return;
+          event.preventDefault();
+          const currentAction = buffer.actionReceipt();
+          const submitted = commitBeforeSourceJump || editable ? inputRef.current.trim() : value;
+          void buffer.flush().then((accepted) => { if (accepted && currentAction()) onSourceJump(submitted); });
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.nativeEvent?.isComposing && !buffer.composing()) {
+            event.preventDefault();
+            void buffer.flush();
+          }
+          if (event.key === "Escape") {
+            event.preventDefault();
+            discardOnBlurRef.current = true;
+            resetDraft();
+            event.currentTarget.blur();
+          }
+        }}
+        inputMode={inputMode}
+        style={inputStyle(state)}
+      />
+    </div>
+  );
+}

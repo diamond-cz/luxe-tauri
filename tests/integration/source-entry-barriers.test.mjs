@@ -234,6 +234,7 @@ test("actual close, shortcut, tray quit and tray restart handlers all traverse t
     "@/ipc/shell": { resolveCloseDecision: async () => "quit", fetchPoetry: async () => {} },
     "@/services/appLifecycle": api,
     "@/stores/mtkStore": { useMtkStore: mtk }, "@/stores/isp6sVisualStore": { useIsp6sVisualStore: visual },
+    "@/stores/isp7sVisualStore": loadSourceModule("../../src/stores/isp7sVisualStore.ts"),
     "@/stores/windowStore": { useWindowStore: silent }, "@/stores/settingsStore": { useSettingsStore: silent },
     "@/stores/shortcutStore": { useShortcutStore: silent }, "@/stores/poetryStore": { usePoetryStore: silent },
     "@/services/runUpdateCheck": {}, "@/stores/updateStore": { useUpdateStore: silent }, "@/ipc/memory": {},

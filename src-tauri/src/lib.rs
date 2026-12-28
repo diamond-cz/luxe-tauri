@@ -147,6 +147,8 @@ pub fn run() {
             commands::cpp_cmds::cpp_clear_cache,
             commands::cpp_cmds::cpp_resolve_card_source,
             commands::cpp_cmds::get_isp6s_schema,
+            commands::isp7s_cmds::get_isp7s_schema,
+            commands::isp7s_cmds::save_isp7s_image_table_mode,
             commands::cpp_cmds::get_normal_table_schema,
             commands::cpp_cmds::get_face_table_schema,
             commands::image_cmds::scan_image_dir,

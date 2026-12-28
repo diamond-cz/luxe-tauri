@@ -6,6 +6,29 @@
 
 快速定位：[按月经验导航](LESSONS_INDEX.md) · [当前架构](ARCHITECTURE.md) · [测试与仓库维护](MAINTENANCE.md) · [记录模板](#记录模板)。本页保留历史记录原貌，候选/计划/未验证项不自动升级为当前结论；新增日期记录后运行 `npm run docs:index` 同步导航。
 
+### 2026-12-28：ISP7S AE 独立业务复制与配置隔离
+
+- **亮点**：新增 `views/mtk/isp7s/` 和 `features/mtk/isp7s/` 独立业务副本，图片列表、源码/图表卡片及 EXIF/bcompare 详情接入 `MtkView`；CAE 位于 MainT 之前且无猜测计算。独立 visual store、`isp7s_ae_visual`、`isp7s_image_table_columns`、Isp7s.toml/schema、列设置窗口/事件/历史键、自动布局 ID 及 CSS（含组件内样式）隔离，原 83 个 ISP6S 页面/feature/store/resource 文件逐字节摘要不变。
+- **亮点**：底层图片服务、mtkStore 工作区索引、canonical documentStore、输入/保存/退出屏障、stateIo 写入队列及 StateRuntime 单一 writer 保持复用。新增列保存命令在独立 config 模块扩展原 StateStore，只在锁内修改 ISP7S 字段，不改原 ISP6S 列保存实现。顶部路径栏比例也独立，Tone/Pline 仍占位，未完成对端的选择同步开关隐藏。
+- **痛点**：只换目录会漏掉列模式、跨窗事件、窗口 label、bootstrap、历史输入键以及组件注入 CSS。最初新增 Vite HTML 入口使固定构建契约测试失败，已改为沿原 HTML 的 ISP 路由转入独立装配，恢复原 Vite/HTML 字节且不改信任契约；原有闭环测试还需补真实新 store 接线，以及仅允许新增两条命令注册的旧快照比较。
+- **闭坑**：公式与字段是当前 ISP6S 的初始副本，不冒称真实 ISP7S 数据已适配；同一实际源码或图片目录仍是同一磁盘资源。独立视觉 store 不是第二套文档权威；不要把公共保存保护也复制。后续业务改动仅在 ISP7S owner 及资源中维护；专题说明为 `docs/features/ISP7S_WORKSPACE.md`。
+- **验证**：Node 24.15.0/npm 11.12.1 下（显式 `node <全局 npm-cli.js>`）`typecheck`、`toolchain:check`、`version:check` 通过。完整 `npm test` **755/757 通过**；2 项为 ISP6S 既有 ChartMap 96393>96142 AST 预算和 NS Card 声明指纹失败，独立 TEMP 导出基线 `9af86e100cf37def91d35e2d385d57d484c3a7ca` 用原两项测试同样复现，不提升预算、不刷新 fixture、不动 ISP6S。独立 ISP7S UI/列设置及持久化定向最终 30/30 通过；原持久化/入口/runtime 定向 37/37 通过。五份新增 Rust 文件及改动 state.rs 的 rustfmt 检查通过；lib/state_schema/mod 等整文件检查仍有历史差异，基线同样失败，不扩散格式化。
+- **未验证**：3 项新 Rust 测试未本地编译执行，待 Windows CI；未运行前端/Rust/Tauri build、CI 或桌面视觉/文件交互验收。用户现有 npm 启动器绑定旧 Node 24.14.1，普通 toolchain:check 会失败，本轮用正确 Node 执行全局 npm CLI 验证，未修改系统 PATH/安装。新命令需新 Tauri 产物，旧 host 仅前端热更新不足以验收。
+
+### 2026-12-25：ISP7S 工作区隔离基础核对（未完成）
+
+- **亮点**：`scripts/workspace-persistence.test.mjs` 对真实 `mtkStore` 补充 ISP6S / ISP7S 的目录、源码路径及选择键隔离回归，确认不同 key 的基础状态互不覆盖。
+- **痛点**：页面、列设置、视觉状态及 schema 仍绑定 ISP6S；基础 key 隔离不代表业务页面或持久化已隔离。用户要求的独立 ISP7S 页面尚未实现。
+- **闭坑**：继续实施前需隔离视觉状态、列设置事件与持久化、schema 和 ISP7S 页面依赖，并验证同物理文件仍走现有安全写入链；不能把此测试当作桌面或完整功能验收。
+- **验证**：`node --test scripts/workspace-persistence.test.mjs` 14/14 和 `npm run typecheck` 通过；未运行 Rust 编译、CI 或桌面验收。
+
+### 2026-12-25：ISP7S 标签名称调整（功能尚未完成）
+
+- **亮点**：`src/features/mtk/config/ispTabs.ts` 将 ISP7S 三个标签改为 AE、Tone、Pline，保留现有标签索引及待开发状态。
+- **痛点**：ISP6S 页面除了组件外还绑定独立视觉状态、持久化、图片选择与源码解析；直接复制组件并复用 `isp6s_ae_visual` 会影响 ISP6S，不满足独立维护要求。
+- **闭坑**：ISP7S 工作区、图片列表、EXIF/bcompare、CAE 及数据状态隔离均尚未实现；不得将标签改名描述为功能复制完成。
+- **验证**：`npm run typecheck`、`git diff --check` 通过（有 LF/CRLF 提示）；桌面标签显示未实测。
+
 ### 2026-12-25：Face 底部贴边表格去除重复网格线
 
 - **亮点**：`ChartMapMode.tsx` 根据实际行列标记 FaceProb、FDSZ_RA、FDDR_RA 的末行和末列；`globals.css` 仅在底部贴边表格移除相应底线和右线，由现有外层圆角卡片承担外框。

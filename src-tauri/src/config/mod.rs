@@ -1,3 +1,8 @@
+pub mod isp7s_schema;
+mod isp7s_state;
+pub mod isp7s_visual;
+#[cfg(test)]
+mod isp7s_tests;
 pub mod isp6s_schema;
 pub mod face_table;
 pub mod normal_table;

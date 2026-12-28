@@ -1,3 +1,4 @@
+pub mod isp7s_cmds;
 pub mod close_cmds;
 pub mod cpp_cmds;
 pub mod fs_cmds;

@@ -1,0 +1,259 @@
+.isp7s-column-settings-window {
+  background: var(--colorNeutralBackground1);
+}
+
+.isp7s-column-settings-header,
+.isp7s-column-settings-grid.border-b,
+.isp7s-column-settings-window .border-t {
+  border-color: var(--colorNeutralStroke2);
+}
+
+.isp7s-column-settings-grid {
+  grid-template-columns: minmax(125px, 1fr) minmax(200px, 1.7fr) 68px 40px 56px;
+}
+
+.isp7s-column-settings-table-header {
+  background: var(--colorNeutralBackground1);
+  border-color: var(--colorNeutralStroke2);
+  border-left: 1px solid transparent;
+  border-right: 1px solid transparent;
+}
+
+.isp7s-column-settings-control-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+.isp7s-column-settings-visibility {
+  padding: 0;
+}
+
+.isp7s-column-settings-row {
+  border-color: var(--colorNeutralStroke2);
+  background: var(--colorNeutralBackground1);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+html.dark .isp7s-column-settings-row {
+  background: var(--colorNeutralBackground2);
+}
+
+.isp7s-column-settings-row:hover {
+  border-color: var(--colorNeutralStroke1);
+  background: var(--colorNeutralBackground2);
+}
+
+html.dark .isp7s-column-settings-row:hover {
+  background: var(--colorNeutralBackground3);
+}
+
+.isp7s-column-settings-row.isp7s-is-dragging {
+  border-color: var(--colorBrandStroke1);
+  background: var(--colorNeutralBackground2);
+}
+
+.isp7s-column-settings-editable {
+  cursor: text;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.isp7s-column-settings-editable:hover {
+  color: var(--colorBrandForeground1) !important;
+  background: var(--colorNeutralBackground3);
+}
+
+.isp7s-column-settings-editable:active {
+  background: var(--colorNeutralBackground4);
+}
+
+.isp7s-column-settings-editable:focus-visible {
+  outline: 2px solid var(--colorBrandStroke1);
+  outline-offset: 1px;
+}
+
+.isp7s-column-settings-handle:hover,
+.isp7s-column-settings-handle:focus-visible {
+  color: var(--colorBrandForeground1) !important;
+  background: var(--colorNeutralBackground3);
+}
+
+.isp7s-column-settings-handle:focus-visible {
+  outline: 2px solid var(--colorBrandStroke1);
+  outline-offset: 1px;
+}
+
+.isp7s-column-settings-pin {
+  color: var(--colorNeutralForeground3) !important;
+  transition: color 140ms ease, background-color 140ms ease, transform 140ms ease;
+}
+
+.isp7s-column-settings-pin:hover,
+.isp7s-column-settings-pin:focus-visible {
+  color: var(--colorBrandForeground1) !important;
+  background: var(--colorNeutralBackground3) !important;
+}
+
+.isp7s-column-settings-pin:active {
+  transform: scale(0.9);
+}
+
+.isp7s-column-settings-pin.isp7s-is-pinned {
+  color: var(--colorBrandForeground1) !important;
+}
+
+.isp7s-column-settings-history-anchor {
+  width: 100%;
+}
+
+.isp7s-column-settings-history-action {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  color: var(--colorNeutralForeground2);
+}
+
+.isp7s-column-settings-history-toggle {
+  min-width: 26px;
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  color: var(--colorNeutralForeground2);
+  transition: background-color 140ms ease, transform 100ms ease;
+}
+
+.isp7s-column-settings-history-toggle:hover,
+.isp7s-column-settings-history-toggle:focus-visible {
+  background: var(--colorNeutralBackground1Hover) !important;
+  color: var(--colorNeutralForeground1) !important;
+}
+
+.isp7s-column-settings-history-toggle:active {
+  background: var(--colorNeutralBackground1Pressed) !important;
+  transform: scale(0.92);
+}
+
+.isp7s-column-settings-history-action:hover,
+.isp7s-column-settings-history-item:hover {
+  background: var(--colorNeutralBackground2);
+}
+
+.isp7s-column-settings-help {
+  border-color: var(--colorNeutralStroke2);
+  background: var(--colorNeutralBackground2);
+  color: var(--colorNeutralForeground1);
+  font-family: var(--luxe-font-interface);
+}
+
+.isp7s-column-settings-help code {
+  padding: 1px 3px;
+  border-radius: 3px;
+  background: var(--colorNeutralBackground3);
+  color: var(--colorBrandForeground1);
+  font-family: var(--luxe-font-monospace);
+  font-size: 0.95em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  box-decoration-break: clone;
+}
+
+.isp7s-column-settings-help-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: help-rule;
+}
+
+.isp7s-column-settings-help-list li {
+  position: relative;
+  padding: 9px 0 9px 32px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  counter-increment: help-rule;
+}
+
+.isp7s-column-settings-help-list li + li {
+  border-top: 1px solid var(--colorNeutralStroke2);
+}
+
+.isp7s-column-settings-help-list li::before {
+  position: absolute;
+  top: 9px;
+  left: 0;
+  color: var(--colorBrandForeground1);
+  font-family: var(--luxe-font-monospace);
+  font-variant-numeric: tabular-nums;
+  content: counter(help-rule, decimal-leading-zero);
+}
+
+.isp7s-column-settings-thresholds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-top: 10px;
+}
+
+.isp7s-column-settings-threshold-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--colorNeutralForeground1);
+  font-family: var(--luxe-font-monospace);
+  white-space: nowrap;
+}
+
+.isp7s-column-settings-threshold-input {
+  width: 104px;
+}
+
+.isp7s-column-settings-threshold-input input {
+  min-width: 0;
+  text-align: left;
+  font-family: var(--luxe-font-monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.isp7s-column-settings-threshold-steps {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: 18px;
+}
+
+.isp7s-column-settings-threshold-steps button {
+  min-width: 18px;
+  width: 18px;
+  height: 12px;
+  padding: 0;
+  border-radius: 2px;
+}
+
+.isp7s-column-settings-threshold-error {
+  width: 100%;
+  color: var(--colorPaletteRedForeground1);
+}
+
+.isp7s-column-settings-history-list {
+  position: fixed;
+  z-index: 1000;
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: 4px;
+  background: var(--colorNeutralBackground1);
+  color: var(--colorNeutralForeground1);
+  box-shadow: var(--shadow8);
+}
+
+.isp7s-column-settings-history-item {
+  display: flex;
+  min-height: 36px;
+  min-width: 0;
+  align-items: center;
+  gap: 2px;
+}

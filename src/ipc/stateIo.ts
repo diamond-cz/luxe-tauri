@@ -28,6 +28,13 @@ export const saveImageTableMode = (mode: "isp6s" | "tone", value: ImageTableMode
   return pending;
 };
 
+export const saveIsp7sImageTableMode = (mode: "isp7s" | "tone", value: ImageTableModeColumns, legacyOther: ImageTableModeColumns) => {
+  const pending = stateWrites.catch(() => {}).then(() =>
+    call<void>("save_isp7s_image_table_mode", { mode, value, legacyOther }));
+  stateWrites = pending;
+  return pending;
+};
+
 export const flushStateNow = () => {
   const pending = stateWrites.then(() => call<void>("flush_state_now"));
   stateWrites = pending;

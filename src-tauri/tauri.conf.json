@@ -62,6 +62,7 @@
     "resources": [
       "resources/translations/*.json",
       "resources/Isp6s.toml",
+      "resources/Isp7s.toml",
       "resources/normal_table.toml",
       "resources/face_table.toml"
     ],

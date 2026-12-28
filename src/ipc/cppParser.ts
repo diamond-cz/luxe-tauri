@@ -1,5 +1,7 @@
 import { call } from "./client";
 import type { SourceSnapshotResponse } from "@/types/ipc";
+import type { Isp7sSchemaRoot } from "@/types/isp7s";
+export type { Isp7sSchemaRoot } from "@/types/isp7s";
 import type { FieldEntry, ParseResult, StructNode } from "@/types/cpp_parser";
 
 /** Mirror of `src-tauri/src/commands/cpp_cmds.rs`. Path arg is the AE.cpp/...cpp file path. */
@@ -92,6 +94,7 @@ export interface Isp6sSchemaRoot {
   card_source?: Record<string, CardSourceSpec>;
 }
 export const getIsp6sSchema = () => call<Isp6sSchemaRoot>("get_isp6s_schema");
+export const getIsp7sSchema = () => call<Isp7sSchemaRoot>("get_isp7s_schema");
 
 /* ─── card_source resolver ─── */
 export interface CardSourceSpec {
