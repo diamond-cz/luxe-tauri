@@ -330,3 +330,74 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ISP7S AE directory import and header selection use the current Fluent palette. */
+.isp7s-import-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  flex-shrink: 0;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+}
+.isp7s-isp-select {
+  position: relative; display: flex; align-items: stretch;
+  flex: 0 0 140px; width: 140px; height: 32px;
+  border: 1px solid var(--colorNeutralStroke2); border-radius: 8px;
+  font-size: 14px;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.isp7s-isp-select-trigger {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; height: 100%; padding: 0 12px;
+  border-radius: inherit; background: inherit; color: inherit;
+}
+.isp7s-isp-select-list {
+  position: absolute; top: calc(100% + 4px); left: 0; width: 100%; z-index: 50;
+  overflow: hidden; border-radius: 6px; border: 1px solid var(--colorNeutralStroke2);
+  background: var(--colorNeutralBackground1); color: var(--colorNeutralForeground1);
+  box-shadow: var(--shadow16);
+}
+.isp7s-isp-select-option { display: block; text-align: left; width: 100%; padding: 8px 12px; color: inherit; }
+.isp7s-isp-select-option + .isp7s-isp-select-option { border-top: 1px solid var(--colorNeutralStroke2); }
+.isp7s-isp-select-option:hover, .isp7s-isp-select-option:focus-visible { background: var(--colorNeutralBackground3); }
+.isp7s-isp-select-option[aria-selected="true"] { color: var(--colorBrandForeground1); background: var(--colorNeutralBackground2); }
+.isp7s-top-tab-active {
+  color: var(--colorBrandForeground1) !important;
+  border-bottom: 2px solid var(--colorBrandStroke1) !important;
+}
+.isp7s-directory-picker {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: 8px;
+  background: var(--colorNeutralBackground1);
+}
+.isp7s-directory-picker > button { justify-content: flex-start; min-width: 0; flex: 1; }
+.isp7s-directory-picker > [role="status"] { font-size: 11px; padding-right: 8px; white-space: nowrap; }
+.isp7s-directory-picker-drop { background: var(--colorBrandBackground2); border-color: var(--colorBrandStroke1); }
+.isp7s-param-selector-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  min-height: 32px;
+  max-height: 32px;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  padding: 0 12px;
+  background: var(--colorNeutralBackground1);
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+}
+.isp7s-param-match-status {
+  min-width: 0; max-width: 50%; margin-left: auto; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; font-size: 11px; color: var(--colorNeutralForeground3);
+}
+.isp7s-param-match-status[data-match-state="matched"] { color: var(--colorPaletteGreenForeground1); }
+.isp7s-param-match-status[data-match-state="unmatched"],
+.isp7s-param-match-status[data-match-state="invalid"],
+.isp7s-param-match-status[data-match-state="blocked"] { color: var(--colorPaletteMarigoldForeground1); }
+.isp7s-param-match-retry { height: 24px; min-height: 24px; flex-shrink: 0; }

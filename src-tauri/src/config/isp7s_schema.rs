@@ -221,15 +221,15 @@ mod tests {
         assert_eq!(
             ae_rows,
             [
-                ("HW", "[0][0][0].0", "AE_TAG_HW_VER"),
-                ("STAT", "[0][1][0].0", "AE_TAG_STAT_VER"),
-                ("FLOW", "[0][2][0].0", "AE_TAG_FLOW_VER"),
-                ("METER", "[0][3][0].0", "AE_TAG_METER_VER"),
-                ("FACE", "[0][4][0].0", "AE_TAG_FACE_VER"),
-                ("SMOOTH", "[0][5][0].0", "AE_TAG_SMOOTH_VER"),
-                ("SYNC", "[0][6][0].0", "AE_TAG_SYNC_VER"),
-                ("HDR", "[0][7][0].0", "AE_TAG_HDR_VER"),
-                ("BV_OFFSET", "[0][2][1].9", "AE_TAG_BV_OFFSET"),
+                ("HW", "[0][0].0", "AE_TAG_HW_VER"),
+                ("STAT", "[1][0].0", "AE_TAG_STAT_VER"),
+                ("FLOW", "[2][0].0", "AE_TAG_FLOW_VER"),
+                ("METER", "[4][0].0", "AE_TAG_METER_VER"),
+                ("FACE", "[5][0].0", "AE_TAG_FACE_VER"),
+                ("SMOOTH", "[6][0].0", "AE_TAG_SMOOTH_VER"),
+                ("SYNC", "[7][0].0", "AE_TAG_SYNC_VER"),
+                ("HDR", "[8][0].0", "AE_TAG_HDR_VER"),
+                ("BV_OFFSET", "[2][15].0", "AE_TAG_BV_OFFSET"),
             ]
         );
     }

@@ -6,6 +6,24 @@
 
 快速定位：[按月经验导航](LESSONS_INDEX.md) · [当前架构](ARCHITECTURE.md) · [测试与仓库维护](MAINTENANCE.md) · [记录模板](#记录模板)。本页保留历史记录原貌，候选/计划/未验证项不自动升级为当前结论；新增日期记录后运行 `npm run docs:index` 同步导航。
 
+### 2026-12-28：ISP7S 选择器对齐、bcompare 路径与图片 AEDB 自动匹配
+
+- **亮点**：新增独立 `Isp7sIspSelect.tsx`，以 140×32 主题化按钮/弹出列表替换默认 Select，保持与 ISP6S 选择器的背景、边框、圆角、悬浮及焦点风格一致；源参数第二栏改为与图片搜索栏一致的 32px，使用 small 下拉框和可访问的匹配状态。`ParaCheckMode.tsx` 的标题/跳转改用当前 `.h` 文件名；Isp7s.toml 的 HW/STAT/FLOW/METER/FACE/SMOOTH/SYNC/HDR/BV_OFFSET 九条路径按用户指定更新，且移除前缀猜测读取。
+- **亮点**：`imageParamMatch.ts` 只读取精确 AE_TAG_AEDB_ID，`useImageAeParamMatch.ts` 复用已读取的选中图片数据，不新增 EXIF 请求。合法 ID 命中时经过原输入屏障和目录选择入口切换，实际 selectedId 一致才显示成功；未命中/缺失/非法值保持当前参数并提示。同一上下文手动选择不会被每次 render 覆盖，新图片/目录/revision 重新优先匹配；输入阻塞时提供重试。
+- **痛点**：`useSelectedImageToml` 为防闪烁保留前一张图片的已完成数据，忽略 pending 会错用旧 AEDB ID；自动切换依赖不稳定的 headers/onSelect 又会与手动选择争抢。目录 hook 改为 memo 清单和稳定 Promise<boolean> 选择回执；匹配上下文/代次、卸载及手动动作撤销旧任务，并复查真实 mtkStore 选择/内容 revision，覆盖 store 已切图但 React 尚未提交新 render 的窗口。
+- **闭坑**：不复制图片索引、文档草稿或保存队列；旧文件的比较提交继续校验 session/revision/path。新目录只是数值 ID 查找，不按相邻 ID 或其他 EXIF 字段猜测；重进工作区会恢复 EXIF 优先，没有额外持久化手动覆盖开关。用户提供的 401.h 九条路径通过只读 Python tree-sitter 探针均可找到，BV_OFFSET 为 -24；版本号与图片 EXIF 不一致仍应真实标红，不伪造相同值。ISP6S 页面、feature、视觉 store、原 schema 和 IspSelectBar 未修改。
+- **验证**：新增匹配/异步资格/手动/重试/StrictMode、实际 bcompare 编辑跳转与过期拒绝、选择器交互及样式/i18n 测试 10/10，通过；与前轮目录测试集中 19/19。正确 Node 24.15.0/npm 11.12.1 的 `typecheck`、`toolchain:check`、`version:check` 通过；完整 Node **774/776 通过**，仍仅 ISP6S 历史 AST 预算和 NS 声明指纹两项基线失败，未刷新预算/fixture。`rustfmt --check --edition 2021 --config skip_children=true src-tauri/src/config/isp7s_schema.rs` 通过；新路径同步更新该 Rust 资源单测断言。
+- **未验证**：Rust 编译/资源单测、真实 WebView 深浅主题/缩放及切图/保存交互未执行；未本地 Cargo/Tauri/前端打包、未启动/重启用户应用，未执行 CI。本轮保留前轮尚未提交改动，未修改 Tuning 文件，未提交或推送。
+
+### 2026-12-28：ISP7S AE 目录导入、ParamID 选择与源码片段适配
+
+- **亮点**：只读检查用户 `GL/ae/cstruct/ae_group_Param`，实际 81 个头文件（79 个编号片段、汇总头和 ID 清单），约 8.17 MB、ID 1–800。新增 `isp7s_ae_directory.rs` 顺序严格解码全部头并只返回轻量清单，接受 GL/ae/cstruct/目标目录四种入口，数值排序且拒重复 ID。独立 `Isp7sSelectBar` 取代 ISP7S 原 AE.cpp/DP 栏；目录与选中 ID 写入自己的 visual 字段，旧 ISP7S 单文件恢复跳过且成功导入时解除旧绑定。
+- **亮点**：`ImagePane.tsx` 第二栏增加 `ae_group_ParamID` 下拉框，独立 `AeChartTabs` 移至第三栏并在图表/源码模式及空目录时保持可用；选择当前编号 `.h` 后进入原 canonical 文档/编辑保存链，不复制或拼接参数文件。ISP7S 删除 DP 属性、解析调用及覆盖确认组件，图片刷新改为原生重读；ISP6S 页面、feature、store、schema 和原 IspSelectBar 保持不变。
+- **痛点**：用户头文件并非完整 C 声明，而是带标记的裸 `{...},` 片段；直接走旧 parser 无字段。新增 `cpp_parser/isp7s_fragment.rs` 窄适配，只对编号文件名、特定标记和首代码 token 为 `{` 的文件在内存补声明/替换末逗号，再恢复行号，列坐标与磁盘文本保持原样，dirty snapshot 同样经过该适配；普通 AE.cpp 仍调用原声明解析函数。Python 现成 tree-sitter 对 79 个用户编号文件独立只读语法探针均无 error，但它不是 Rust 应用执行证明。
+- **闭坑**：原生扫描限制单进程一项、最多 4096 目录项/1024 头、单头 16 MiB/总 64 MiB，拒绝头文件符号链接和目录外目标；前端 loader 仅 active+latest，取消/过时错误不发布、卸载清理；StrictMode 重放时必须允许被取消的恢复再次启动。选择/导入走输入屏障，旧选择 callback 不能改变新目录；只解析当前文件，未提供的 CAE/ISP7S 数值映射不猜测。旧 host 缺少扫描命令，需要新 Tauri 产物验收。
+- **验证**：新增目录/loader/hook/StrictMode/非活动页面隔离/实际工具栏与 ImagePane JSX 的 Node 回归 9/9 通过；完整 Node 测试最终为 764/766（此前两轮 762/764、763/765），仍是基线已确认的 ISP6S AST 预算和 NS Card 指纹两项失败，未调整基准。`typecheck`、正确 Node/npm 入口的 `toolchain:check`、`version:check` 通过；新增与修改的 ISP7S Rust 及 cpp_parser/mod 格式检查通过。lib/config/mod/parser 整文件格式仍有历史差异，HEAD 基线同样失败，不扩散格式化。
+- **未验证**：Rust 新目录/片段四项单测及更新配置 round-trip 未本地编译运行；未本地 Cargo/Tauri/前端打包、未启动/重启用户应用，未执行 CI 或真实目录拖拽/保存/深浅主题桌面验收。未修改用户 Tuning 参数、未提交或推送本轮代码。
+
 ### 2026-12-28：ISP7S AE 独立业务复制与配置隔离
 
 - **亮点**：新增 `views/mtk/isp7s/` 和 `features/mtk/isp7s/` 独立业务副本，图片列表、源码/图表卡片及 EXIF/bcompare 详情接入 `MtkView`；CAE 位于 MainT 之前且无猜测计算。独立 visual store、`isp7s_ae_visual`、`isp7s_image_table_columns`、Isp7s.toml/schema、列设置窗口/事件/历史键、自动布局 ID 及 CSS（含组件内样式）隔离，原 83 个 ISP6S 页面/feature/store/resource 文件逐字节摘要不变。

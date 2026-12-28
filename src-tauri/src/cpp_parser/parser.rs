@@ -21,6 +21,16 @@ pub fn parse_file(file_path: &Path) -> AppResult<ParseResult> {
 }
 
 pub fn parse_source(file_label: &str, source: &str) -> AppResult<ParseResult> {
+    if super::isp7s_fragment::is_parameter_fragment(file_label, source) {
+        let mut parsed =
+            parse_source_declarations(file_label, &super::isp7s_fragment::wrapped(source))?;
+        super::isp7s_fragment::restore_coordinates(&mut parsed);
+        return Ok(parsed);
+    }
+    parse_source_declarations(file_label, source)
+}
+
+fn parse_source_declarations(file_label: &str, source: &str) -> AppResult<ParseResult> {
     let mut parser = Parser::new();
     let lang: tree_sitter::Language = tree_sitter_c::language();
     parser

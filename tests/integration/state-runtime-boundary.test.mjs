@@ -60,7 +60,7 @@ test("static all three actual command callers and exit flush route only to the s
     const path = "src-tauri/src/commands/" + file;
     assert.equal(read(path).replaceAll(".state_runtime", ".state_store"), fixture[path]);
   }
-  const lib = read("src-tauri/src/lib.rs").replace("            commands::isp7s_cmds::get_isp7s_schema,\n            commands::isp7s_cmds::save_isp7s_image_table_mode,\n", "");
+  const lib = read("src-tauri/src/lib.rs").replace("            commands::isp7s_cmds::get_isp7s_schema,\n            commands::isp7s_cmds::scan_isp7s_ae_directory,\n            commands::isp7s_cmds::save_isp7s_image_table_mode,\n", "");
   const restored = lib.replace("use crate::config::LocaleCatalog;", "use crate::config::{LocaleCatalog, StateStore};")
     .replace("use crate::state::{AppState, StateRuntime};", "use crate::state::AppState;")
     .replace("let runtime: Arc<StateRuntime> = Arc::clone(&state.state_runtime);", "let store: Arc<StateStore> = Arc::clone(&state.state_store);")

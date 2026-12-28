@@ -6,6 +6,23 @@ use crate::config::{isp7s_schema::Isp7sSchema, state_schema::ImageTableModeColum
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
+static AE_DIRECTORY_SCAN: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+
+#[tauri::command]
+pub async fn scan_isp7s_ae_directory(
+    path: String,
+) -> AppResult<crate::config::isp7s_ae_directory::AeDirectory> {
+    let permit = AE_DIRECTORY_SCAN
+        .try_acquire()
+        .map_err(|_| AppError::Invalid("isp7s.ae_directory_busy".into()))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _permit = permit;
+        crate::config::isp7s_ae_directory::scan(std::path::Path::new(&path))
+    })
+    .await
+    .map_err(|error| AppError::Other(format!("join error: {error}")))?
+}
+
 #[tauri::command]
 pub fn get_isp7s_schema(app: AppHandle) -> AppResult<Isp7sSchema> {
     Isp7sSchema::load(&resolve_schema_path(&app)?)

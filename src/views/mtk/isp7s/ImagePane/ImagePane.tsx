@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Button } from "@fluentui/react-components";
+import type { Isp7sAeHeader } from "@/types/isp7s";
+import type { AeParamMatchStatus } from "@/features/mtk/isp7s/ae/imageParamMatch";
+import { useTranslation } from "react-i18next";
+import { Button, Select } from "@fluentui/react-components";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { ImageEntry } from "@/ipc/imageScan";
 import type { ParseResult } from "@/types/cpp_parser";
@@ -10,6 +13,7 @@ import { useIsp7sVisualStore } from "@/stores/isp7sVisualStore";
 import { useSourceDraft } from "@/hooks/useSourceDraft";
 import { runSourceNavigation } from "@/services/sourceTransitions";
 import { WorkspaceHideButton } from "@/views/mtk/isp7s/WorkspaceColumns";
+import { AeChartTabs } from "./AeChartTabs";
 import { ChartMapMode } from "./ChartMapMode";
 import { ToneChartMapMode } from "./ToneChartMapMode";
 import { ParamMapMode } from "./ParamMapMode";
@@ -21,6 +25,11 @@ import {
 } from "@fluentui/react-icons";
 
 interface Props {
+  parameterHeaders: Isp7sAeHeader[];
+  selectedParamId: number | null;
+  onParamIdChange: (id: number) => void;
+  paramMatchStatus?: AeParamMatchStatus;
+  onRetryParamMatch?: () => void;
   mode:        Isp7sPreviewMode | "image" | "image_split";
   toneMode?: boolean;
   toneParsed?: ParseResult | null;
@@ -56,8 +65,9 @@ const TABS: { id: Isp7sPreviewMode; label: string; Icon: React.ComponentType<{ c
 ];
 
 export function ImagePane({
-  mode, toneMode = false, toneParsed, caLtmParsed, caLtmPath, caLtmRevision = 0, caLtmStatus, caLtmMessage, onMode, filePath, importRevision, onCppPathChange, schema, entry, entries, imageDataRevision = 0, imageDataPending = false, visibleHeatmapPaths, selectedHeatmapPaths = [], tomlData, onSelectHeatmapImages, onCalculatorSourcePathChange, onSourceEditorBindingChange, scrollSession, onHide,
+  mode, parameterHeaders, selectedParamId, onParamIdChange, paramMatchStatus, onRetryParamMatch, toneMode = false, toneParsed, caLtmParsed, caLtmPath, caLtmRevision = 0, caLtmStatus, caLtmMessage, onMode, filePath, importRevision, onCppPathChange, schema, entry, entries, imageDataRevision = 0, imageDataPending = false, visibleHeatmapPaths, selectedHeatmapPaths = [], tomlData, onSelectHeatmapImages, onCalculatorSourcePathChange, onSourceEditorBindingChange, scrollSession, onHide,
 }: Props) {
+  const { t } = useTranslation();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const chartWrapRef = useRef<HTMLDivElement | null>(null);
   const dropPathsRef = useRef<string[]>([]);
@@ -107,7 +117,6 @@ export function ImagePane({
       const y = position.y / scale;
       return x >= bounds.left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom;
     };
-    const cppPath = (paths: string[]) => paths.find((path) => /\.(cpp|c|h|hpp|cxx|cc)$/i.test(path));
     getCurrentWindow().onDragDropEvent((event) => {
       const payload = event.payload;
       if (payload.type === "leave") {
@@ -120,11 +129,11 @@ export function ImagePane({
       if (payload.type === "drop") {
         dropPathsRef.current = [];
         setDropState(null);
-        const path = hovering ? cppPath(payload.paths) : undefined;
+        const path = hovering && payload.paths.length === 1 ? payload.paths[0] : undefined;
         if (path) onCppPathChange(path);
         return;
       }
-      setDropState(hovering ? (cppPath(dropPathsRef.current) ? "ok" : "bad") : null);
+      setDropState(hovering ? (dropPathsRef.current.length === 1 ? "ok" : "bad") : null);
     }).then((stop) => {
       if (cancelled) stop();
       else unlisten = stop;
@@ -263,6 +272,24 @@ export function ImagePane({
         </div>
       </div>
 
+      <div className="isp7s-param-selector-row">
+        <label className="flex shrink-0 items-center gap-2 text-xs">
+          <span>ae_group_ParamID</span>
+          <Select size="small" aria-label="ae_group_ParamID" value={selectedParamId === null ? "" : String(selectedParamId)}
+            style={{ minWidth: 72, width: 88 }}
+            disabled={parameterHeaders.length === 0} onChange={(_, data) => onParamIdChange(Number(data.value))}>
+            {parameterHeaders.length === 0 && <option value="">—</option>}
+            {parameterHeaders.map(header => <option key={header.path} value={String(header.param_id)}>{header.param_id}</option>)}
+          </Select>
+        </label>
+        <span className="min-w-0 flex-1 truncate text-xs" style={{ color: "var(--colorNeutralForeground3)" }} title={filePath}>{parameterHeaders.find(header => header.param_id === selectedParamId)?.name ?? ""}</span>
+        {paramMatchStatus && <span role="status" aria-live="polite" className="isp7s-param-match-status"
+          data-match-state={paramMatchStatus.kind} title={t(`isp7s.param_match.${paramMatchStatus.kind}`, { id: paramMatchStatus.id })}>
+          {t(`isp7s.param_match.${paramMatchStatus.kind}`, { id: paramMatchStatus.id })}
+        </span>}
+        {paramMatchStatus?.kind === "blocked" && <Button size="small" appearance="subtle" onClick={onRetryParamMatch} className="isp7s-param-match-retry">{t("isp7s.param_match.retry")}</Button>}
+      </div>
+      {!toneMode && <AeChartTabs />}
       <div className="min-h-0 flex-1 overflow-hidden" aria-busy={imageDataPending}>
         {effectiveMode === "chart_map" && chartVisible && (
           <div ref={chartWrapRef}
@@ -333,7 +360,7 @@ export function ImagePane({
         )}
         {effectiveMode === "chart_map" && !chartVisible && !toneMode && (
           <div className="flex h-full items-center justify-center text-xs" style={{ color: "var(--colorNeutralForeground3)" }}>
-            {toneSource.tempPending ? "\u6b63\u5728\u540c\u6b65\u6e90\u7801\u8349\u7a3f..." : "\u6e90\u7801\u8349\u7a3f\u672a\u51c6\u5907\u5b8c\u6210"}
+            {toneSource.tempPending ? "\u6b63\u5728\u540c\u6b65\u6e90\u7801\u8349\u7a3f..." : t("isp7s.ae_select_directory")}
           </div>
         )}
         {effectiveMode === "chart_map" && toneMode && !chartVisible && (

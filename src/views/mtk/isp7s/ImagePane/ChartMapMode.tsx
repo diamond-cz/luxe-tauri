@@ -153,7 +153,6 @@ import {
 } from "@/features/mtk/isp7s/ae/targetCalculations";
 
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
-import { tabButtonStyle, tabStripWrapStyle } from "./chartMapTabStyles";
 import {
   DndContext, closestCenter, PointerSensor,
   useSensor, useSensors, type DragEndEvent,
@@ -922,6 +921,12 @@ export function ChartMapMode({
   }, [patchVis]);
 
   useEffect(() => {
+    // Only adopt user tab changes or explicit navigation; peer store updates
+    // must not start another navigation/patch feedback loop.
+    setTabState(coerceTab(visual.chart_map_tab) ?? "CAE");
+  }, [visual.chart_map_tab]);
+
+  useEffect(() => {
     const next = coerceTab(activeCard);
     if (next) setTab(next);
   }, [activeCard, activeCardKey, setTab]);
@@ -1613,7 +1618,7 @@ export function ChartMapMode({
       setHsDarkAreaSource(null);
       setHsSourceIdentity(null);
       setMainThdValue(NaN);
-      setMessage("请先导入 AE.cpp 参数文件");
+      setMessage(t("isp7s.ae_select_directory"));
       return;
     }
     if (!spec && tab !== "ABL") {
@@ -2380,21 +2385,6 @@ export function ChartMapMode({
           }
         `}
       </style>
-      <div className="isp7s-chart-map-tab-strip h-8 shrink-0 overflow-x-auto overflow-y-hidden px-3" style={tabStripWrapStyle}>
-        <div className="flex h-full min-w-max items-center gap-0.5">
-          {CHART_TABS.map((item) => (
-            <button
-              key={item}
-              type="button"
-              onClick={() => setTab(item)}
-              style={tabButtonStyle(item === tab)}
-            >
-              {item}
-            </button>
-          ))}
-        </div>
-      </div>
-
       <div className="isp7s-chart-map-content min-h-0 flex-1 overflow-x-auto overflow-y-scroll px-3 pb-3 pt-2" data-isp7s-chart-scroll="true" data-chart-tab={tab}>
         <div style={innerCanvasStyle}>
           {loading && (!isFaceTab || !currentFaceFbtSource) && !(tab === "HS" && currentHsWeightSource)

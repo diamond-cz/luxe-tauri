@@ -1,8 +1,21 @@
 import type { CardSourceSpec } from "@/ipc/cppParser";
 import type { ImageTableModeColumns } from "./ipc";
 
+export interface Isp7sAeHeader {
+  name: string;
+  path: string;
+  param_id: number | null;
+}
+export interface Isp7sAeDirectory {
+  directory: string;
+  parameter_directory: string;
+  headers: Isp7sAeHeader[];
+}
+
 // Independent ISP7S contracts, initially forked from ISP6S.
 export interface Isp7sAeVisual {
+  ae_directory?: string | null;
+  ae_param_id?: number | null;
   picker_ratios: number[];
   split_mode:                 boolean;
   split_ratio:                number;

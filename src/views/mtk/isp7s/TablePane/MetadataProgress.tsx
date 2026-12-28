@@ -3,12 +3,12 @@ import { DocumentData20Regular } from "@fluentui/react-icons";
 import { useTranslation } from "react-i18next";
 import type { ExifParseProgress } from "@/ipc/imageScan";
 
-/** Only completed image work is determinate; external DP exposes no percentage. */
+/** ISP7S progress covers native JPEG/sidecar work only. */
 export function MetadataProgress({ progress }: { progress: ExifParseProgress | null }) {
   const { t } = useTranslation();
   const stage = progress?.stage ?? "QUEUED";
   const counted = progress != null && progress.total > 0
-    && stage !== "QUEUED" && stage !== "DP" && stage !== "REFRESH";
+    && stage !== "QUEUED" && stage !== "REFRESH";
   const completed = progress ? Math.min(progress.total, Math.max(0, progress.completed)) : 0;
   const fraction = counted ? completed / progress.total : undefined;
   const label = t(`image_exif.stage.${stage}`);
@@ -28,9 +28,6 @@ export function MetadataProgress({ progress }: { progress: ExifParseProgress | n
         <span className="shrink-0 tabular-nums" style={{ color: "var(--colorNeutralForeground3)" }}>{counter}</span>
       </div>
       <ProgressBar thickness="medium" value={fraction} aria-label={accessibleLabel} />
-      {stage === "DP" && <div className="mt-1 text-[11px] leading-4" style={{ color: "var(--colorNeutralForeground3)" }}>
-        {t("image_exif.progress_dp_hint")}
-      </div>}
     </div>
   </div>;
 }

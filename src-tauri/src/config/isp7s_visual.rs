@@ -8,6 +8,10 @@ fn default_picker_ratios() -> Vec<f32> {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Isp7sAeVisual {
+    #[serde(default)]
+    pub ae_directory: Option<String>,
+    #[serde(default)]
+    pub ae_param_id: Option<u32>,
     #[serde(default = "default_picker_ratios")]
     pub picker_ratios: Vec<f32>,
     #[serde(default)]
@@ -151,6 +155,8 @@ fn default_tone_lce_curve_ratio() -> f32 {
 impl Default for Isp7sAeVisual {
     fn default() -> Self {
         Self {
+            ae_directory: None,
+            ae_param_id: None,
             picker_ratios: default_picker_ratios(),
             split_mode: false,
             split_ratio: default_split_ratio(),

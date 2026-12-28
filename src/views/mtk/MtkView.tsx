@@ -7,12 +7,13 @@ import { prepareWorkspaceImageDirectory, ImageExifTaskError } from "@/services/i
 import { useTranslation } from "react-i18next";
 import { flushStateNow, saveStateSection } from "@/ipc/stateIo";
 import { useMtkStore } from "@/stores/mtkStore";
-import { useIsp7sVisualStore } from "@/stores/isp7sVisualStore";
 import { Toast, type ToastKind } from "@/components/common/Toast";
 
 import { ISP_LIST, ISP_TABS } from "@/features/mtk/config/ispTabs";
 import type { IspId } from "@/features/mtk/model/isp";
 import { IspSelectBar } from "./IspSelectBar";
+import { Isp7sSelectBar } from "./isp7s/Isp7sSelectBar";
+import { useAeParameterDirectory } from "./isp7s/useAeParameterDirectory";
 import { isDebugParserExecutable } from "./debugParserPath";
 
 const Isp7sAeVisual = lazy(() => import("./isp7s/Isp7sAeVisual").then(({ Isp7sAeVisual }) => ({ default: Isp7sAeVisual })));
@@ -32,8 +33,7 @@ export function MtkView() {
   const setCurrentIsp  = useMtkStore((s) => s.setCurrentIsp);
   const setCurrentTab  = useMtkStore((s) => s.setCurrentTab);
   const setInnerSplit  = useMtkStore((s) => s.setInnerSplit);
-  const isp7sPickerRatios = useIsp7sVisualStore((s) => s.visual.picker_ratios);
-  const patchIsp7sVisual = useIsp7sVisualStore((s) => s.patch);
+  const aeDirectory = useAeParameterDirectory(ISP_LIST[mtk.current_isp]?.id === "ISP7S" && mtk.current_tab === 0);
   const debugParserPath = useMtkStore((s) => s.debugParserPath);
   const setDebugParserPath = useMtkStore((s) => s.setDebugParserPath);
   const setCppPath = useMtkStore((s) => s.setCppPath);
@@ -163,6 +163,7 @@ export function MtkView() {
     if (mtk.cpp_path && !paths["ISP6S|0"]) paths["ISP6S|0"] = mtk.cpp_path;
     for (const [savedKey, path] of Object.entries(paths)) {
       const [savedIsp, savedTab] = savedKey.split("|");
+      if (savedIsp === "ISP7S" && savedTab === "0") continue;
       const savedTabIdx = savedIsp === "ISP6S" && savedTab === "CA-LTM" ? "CA-LTM" : Number(savedTab);
       if (!path || !(savedTabIdx === "CA-LTM" || ISP_TABS[savedIsp as IspId]?.[savedTabIdx]?.fileHint)
         || restoredCppPaths.current[savedKey] === path) continue;
@@ -203,6 +204,7 @@ export function MtkView() {
   }, [mtk.cpp_path, mtk.cpp_paths, setImport]);
 
   useEffect(() => {
+    if (ispId === "ISP7S") return;
     const path = mtk.debug_parser_path;
     if (!path || restoredParserPath.current === path) return;
     restoredParserPath.current = path;
@@ -222,7 +224,7 @@ export function MtkView() {
       cancelled = true;
       if (!completed && restoredParserPath.current === path) restoredParserPath.current = null;
     };
-  }, [mtk.debug_parser_path]);
+  }, [ispId, mtk.debug_parser_path]);
 
   const onImageDirChange = useCallback(async (dir: string, selectedImage?: string | null) => {
     const requestId = ++imageRequestId.current;
@@ -253,23 +255,29 @@ export function MtkView() {
 
   return (
     <div className="flex h-full w-full flex-col">
-      <IspSelectBar
+      {ispId === "ISP7S" ? <Isp7sSelectBar
+        tabIdx={tabIdx} directory={aeDirectory.directory} loading={aeDirectory.loading}
+        onDirectory={aeDirectory.importDirectory}
+        onIspChange={(id) => { void runSourceNavigation(() => setCurrentIsp(ISP_LIST.findIndex(item => item.id === id))); }}
+        onTabChange={(index) => { void runSourceNavigation(() => setCurrentTab(index)); }}
+      /> : <IspSelectBar
         isp={ispId}
         tabIdx={tabIdx}
         cppFileHint={tab.fileHint}
         cppPath={imports.filePath}
         debugParserPath={debugParserPath}
         caLtmPath={caLtmImport?.filePath ?? null}
-        pickerRatios={ispId === "ISP7S" ? isp7sPickerRatios : mtk.inner_splitter}
+        pickerRatios={mtk.inner_splitter}
         onRegisterWorkspaceDividerAlign={registerWorkspaceDividerAlign}
         onIspChange={(id) => { void runSourceNavigation(() => setCurrentIsp(ISP_LIST.findIndex((i) => i.id === id))); }}
         onTabChange={(index) => { void runSourceNavigation(() => setCurrentTab(index)); }}
         onCppPathChange={onCppPathChange}
         onDebugParserPathChange={onDebugParserPathChange}
         onCaLtmPathChange={onCaLtmPathChange}
-        onPickerRatiosChange={ispId === "ISP7S" ? (sizes) => patchIsp7sVisual({ picker_ratios: sizes }) : setInnerSplit}
+        onPickerRatiosChange={setInnerSplit}
         onToast={setToast}
-      />
+      />}
+      {ispId === "ISP7S" && aeDirectory.error && <div role="alert" className="px-3 py-1 text-xs" style={{ color: "var(--colorPaletteRedForeground1)" }}>{t("isp7s.ae_import_failed")}: {t(aeDirectory.error, { defaultValue: aeDirectory.error })}</div>}
 
       {/* Placeholder tabs (ISP7S 三 channel, etc.) get a single-message body. */}
       {tab.fileHint === null ? (
@@ -309,12 +317,14 @@ export function MtkView() {
                   key="ISP7S|0"
                   isp="ISP7S"
                   tabIdx={0}
-                  filePath={imports.filePath}
-                  parsed={parsedReady}
-                  cppImportRevision={imports.revision}
+                  filePath={aeDirectory.selected?.path ?? null}
+                  parsed={Boolean(aeDirectory.selected)}
+                  cppImportRevision={aeDirectory.revision}
+                  parameterHeaders={aeDirectory.headers}
+                  selectedParamId={aeDirectory.selected?.param_id ?? null}
+                  onParamIdChange={aeDirectory.selectParam}
                   onImageDirChange={onImageDirChange}
-                  onCppPathChange={onCppPathChange}
-                  debugParserPath={debugParserPath}
+                  onCppPathChange={aeDirectory.importDirectory}
                   onNotice={setToast}
                   onWorkspaceDividerChange={reportWorkspaceDivider}
                 />

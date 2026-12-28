@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@fluentui/react-components";
 import { Save24Regular } from "@fluentui/react-icons";
 
@@ -27,8 +28,9 @@ interface SourceSnapshot {
 
 /** Comparison table: 关键字 | 图片3A (read only) | 参数文件 (shared source draft). */
 export function ParaCheckMode({ filePath, schema, tomlData, sourceEditor, toneMode = false }: Props) {
+  const { t } = useTranslation();
   const items = useMemo(() => (toneMode ? schema.tone_para_check : schema.para_check)?.items ?? [], [schema, toneMode]);
-  const sourceName = toneMode ? "Tone.cpp" : "AE.CPP";
+  const sourceName = filePath.split(/[\\/]/).filter(Boolean).at(-1) || t("isp7s.compare.no_file");
   const [snapshot, setSnapshot] = useState<SourceSnapshot | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,8 +72,7 @@ export function ParaCheckMode({ filePath, schema, tomlData, sourceEditor, toneMo
   const currentSnapshot = snapshot?.filePath === filePath && snapshot.importRevision === importRevision
     && snapshot.sessionId === sessionId && snapshot.revision === revision ? snapshot : null;
   const rows = useMemo(() => items.map((item) => {
-    const field = currentSnapshot?.fields.find((candidate) => candidate.path === item.cpp_path
-      || !toneMode && (candidate.path.startsWith(`${item.cpp_path}[`) || candidate.path.startsWith(`${item.cpp_path}.`))) ?? null;
+    const field = currentSnapshot?.fields.find((candidate) => candidate.path === item.cpp_path) ?? null;
     const target = field && sourceText !== undefined && currentSnapshot
       ? locateParaCheckField(currentSnapshot.text, sourceText, field) : null;
     const cppValue = target?.value ?? field?.value ?? "—";
@@ -125,7 +126,7 @@ export function ParaCheckMode({ filePath, schema, tomlData, sourceEditor, toneMo
     <div className="flex h-full min-h-0 min-w-0 overflow-hidden">
       <section style={cardStyle} aria-label={`${sourceName} 参数对比表`}>
         <div style={headerStyle}>
-          <strong style={{ fontSize: 12, fontWeight: 900 }}>{sourceName}</strong>
+          <strong className="min-w-0 truncate" title={filePath} style={{ fontSize: 12, fontWeight: 700, fontFamily: "var(--luxe-font-monospace)" }}>{sourceName}</strong>
           <Button
             appearance="subtle"
             size="small"
@@ -161,7 +162,7 @@ export function ParaCheckMode({ filePath, schema, tomlData, sourceEditor, toneMo
               <tr key={row.cpp_path} style={{ ...currentRowStyle, background: rowIndex % 2 === 0 ? "var(--colorNeutralBackground1)" : "var(--colorNeutralBackground2)" }}>
                 <td style={{ ...cellStyle, background: "var(--hs-weight-bv-bg)", color: "var(--normal-sheet-palegreen-fg)", fontWeight: 700 }}>{row.label}</td>
                 <td style={{ ...cellStyle, ...comparisonTextStyle(!row.match) }}>{row.tomlValue}</td>
-                <td style={{ ...cellStyle, padding: 0 }}>
+                <td title={row.cpp_path} style={{ ...cellStyle, padding: 0 }}>
                   <ParameterCell
                     key={`${filePath}:${importRevision}:${row.cpp_path}`}
                     value={row.cppValue}
@@ -275,7 +276,7 @@ const cardStyle: CSSProperties = {
 };
 const headerStyle: CSSProperties = {
   display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, height: 32, flexShrink: 0, padding: "0 8px 0 10px",
-  background: "var(--colorNeutralBackground1)",
+  background: "var(--colorNeutralBackground2)",
   color: "var(--colorNeutralForeground1)",
 };
 const saveButtonStyle: CSSProperties = {

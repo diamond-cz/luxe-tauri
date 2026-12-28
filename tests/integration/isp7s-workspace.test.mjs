@@ -84,7 +84,10 @@ test("actual MTK JSX routes ISP7S AE independently and retains Tone/Pline placeh
   const react = { useState: value => [typeof value === "function" ? value() : value, () => {}],
     useRef: current => ({ current }), useCallback: fn => fn, useEffect() {},
     lazy: loader => Object.assign(() => null, { loader: String(loader) }), Suspense: "Suspense" };
+  const directory = { directory: "D:/ae", loading: false, error: null, headers: [{ param_id: 2, path: "D:/ae/ae_group_Param_2.h" }], selected: { param_id: 2, path: "D:/ae/ae_group_Param_2.h" }, revision: 1, importDirectory() {}, selectParam() {} };
   const load = tsModuleRuntime({ react,
+    "./isp7s/Isp7sSelectBar": { Isp7sSelectBar: "ISP7S Picker" },
+    "./isp7s/useAeParameterDirectory": { useAeParameterDirectory: () => directory },
     zustand: { create: () => initializer => {
       const store = createStore(initializer);
       return Object.assign(selector => selector(store.getState()), store);
@@ -101,9 +104,12 @@ test("actual MTK JSX routes ISP7S AE independently and retains Tone/Pline placeh
   let tree = view();
   assert.equal(nodes(tree, n => n.type?.loader?.includes("isp7s/Isp7sAeVisual")).length, 1);
   assert.equal(nodes(tree, n => n.type?.loader?.includes("isp6s/Isp6sAeVisual")).length, 0);
-  nodes(tree, n => n.type === "Picker")[0].props.onPickerRatiosChange([35, 65]);
+  assert.equal(nodes(tree, n => n.type === "Picker").length, 0);
+  assert.equal(nodes(tree, n => n.type === "ISP7S Picker")[0].props.directory, 'D:/ae');
+  const workspace = nodes(tree, n => n.type?.loader?.includes("isp7s/Isp7sAeVisual"))[0];
+  assert.equal(workspace.props.filePath, 'D:/ae/ae_group_Param_2.h');
+  assert.equal(workspace.props.debugParserPath, undefined);
   assert.deepEqual(store.getState().mtk.inner_splitter, []);
-  assert.deepEqual(load("src/stores/isp7sVisualStore.ts").useIsp7sVisualStore.getState().visual.picker_ratios, [35, 65]);
   for (const tab of [1, 2]) {
     store.getState().setCurrentTab(tab);
     assert.equal(nodes(view(), n => n.type?.loader).length, 0);
@@ -122,7 +128,7 @@ test("ISP7S styles have their own selectors and new commands/windows/resources a
     });
   }
   const lib = read("src-tauri/src/lib.rs");
-  for (const command of ["get_isp7s_schema", "save_isp7s_image_table_mode"]) assert.equal(lib.split(`commands::isp7s_cmds::${command},`).length - 1, 1);
+  for (const command of ["get_isp7s_schema", "scan_isp7s_ae_directory", "save_isp7s_image_table_mode"]) assert.equal(lib.split(`commands::isp7s_cmds::${command},`).length - 1, 1);
   const config = JSON.parse(read("src-tauri/tauri.conf.json"));
   assert.ok(config.bundle.resources.includes("resources/Isp7s.toml"));
   const capability = JSON.parse(read("src-tauri/capabilities/default.json"));

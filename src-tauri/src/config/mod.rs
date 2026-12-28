@@ -1,3 +1,4 @@
+pub mod isp7s_ae_directory;
 pub mod isp7s_schema;
 mod isp7s_state;
 pub mod isp7s_visual;

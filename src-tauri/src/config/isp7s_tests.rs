@@ -12,10 +12,19 @@ fn old_state_loads_independent_isp7s_defaults() {
     assert_eq!(root.isp6s_ae_visual.chart_map_tab, "Touch");
     assert_eq!(root.isp7s_ae_visual.chart_map_tab, "CAE");
     assert_eq!(root.isp7s_ae_visual.picker_ratios, vec![40.0, 60.0]);
+    assert_eq!(root.isp7s_ae_visual.ae_directory, None);
+    assert_eq!(root.isp7s_ae_visual.ae_param_id, None);
+    root.isp7s_ae_visual.ae_directory = Some("D:/Tuning/ae".into());
+    root.isp7s_ae_visual.ae_param_id = Some(2);
     root.isp7s_ae_visual.chart_map_tab = "NS".into();
     let restored: StateRoot = toml::from_str(&toml::to_string(&root).unwrap()).unwrap();
     assert_eq!(restored.isp6s_ae_visual.chart_map_tab, "Touch");
     assert_eq!(restored.isp7s_ae_visual.chart_map_tab, "NS");
+    assert_eq!(
+        restored.isp7s_ae_visual.ae_directory.as_deref(),
+        Some("D:/Tuning/ae")
+    );
+    assert_eq!(restored.isp7s_ae_visual.ae_param_id, Some(2));
 }
 
 #[tokio::test]

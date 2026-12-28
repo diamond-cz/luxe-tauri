@@ -7,8 +7,7 @@ import { useTranslation } from "react-i18next";
 import { ResizeHandle } from "@/components/common/ResizeHandle";
 import { getIsp7sSchema, type Isp7sSchemaRoot } from "@/ipc/cppParser";
 import type { ExifParseProgress, ImageEntry } from "@/ipc/imageScan";
-import { replaceWorkspaceImageMetadata, ImageExifTaskError, parseWorkspaceImageExif } from "@/services/imageExifService";
-import { ImageExifOverwriteDialog } from "./TablePane/ImageExifOverwriteDialog";
+import { replaceWorkspaceImageMetadata, ImageExifTaskError } from "@/services/imageExifService";
 import type { ToastKind } from "@/components/common/Toast";
 import { useMtkStore, DEFAULT_IMAGE_DIR_STATE } from "@/stores/mtkStore";
 import { useIsp7sVisualStore } from "@/stores/isp7sVisualStore";
@@ -17,12 +16,15 @@ import { TablePane } from "./TablePane/TablePane";
 import { ExifTable } from "./TablePane/ExifTable";
 import { ParaCheckMode } from "./ImagePane/ParaCheckMode";
 import type { Isp7sPreviewMode, Isp7sSourceEditorBinding } from "./ImagePane/contracts";
+import type { Isp7sAeHeader } from "@/types/isp7s";
 import type { ParseResult } from "@/types/cpp_parser";
 import { workspaceSession, type DetailsTab, type ScrollPosition, type WorkspaceSession } from "./workspaceSession";
 import { WorkspaceColumns, WorkspaceHideButton } from "./WorkspaceColumns";
 import { panelMotionStyle, usePanelCollapseTransition } from "./usePanelCollapseTransition";
 import { publishImageSelection } from "@/services/imageSyncService";
 import { useSelectedImageToml } from "./useSelectedImageToml";
+import { useImageAeParamMatch } from "./useImageAeParamMatch";
+import type { SelectAeParam } from "@/features/mtk/isp7s/ae/imageParamMatch";
 
 const ImagePane = lazy(() => import("./ImagePane/ImagePane").then(({ ImagePane }) => ({ default: ImagePane })));
 
@@ -43,7 +45,9 @@ interface Props {
   cppImportRevision: number;
   onImageDirChange: (dir: string) => void;
   onCppPathChange: (path: string) => void;
-  debugParserPath: string | null;
+  parameterHeaders: Isp7sAeHeader[];
+  selectedParamId: number | null;
+  onParamIdChange: SelectAeParam;
   onNotice: (toast: { kind: ToastKind; title: string; detail?: string }) => void;
   onWorkspaceDividerChange: (x: number) => void;
 }
@@ -60,7 +64,7 @@ const TONE_DETAILS_TABS = AE_DETAILS_TABS;
 let isp7sSchemaPromise: Promise<Isp7sSchemaRoot> | null = null;
 
 export function Isp7sAeVisual({
-  isp, tabIdx, filePath, cppImportRevision, toneMode = false, toneParsed, caLtmParsed, caLtmPath, caLtmRevision, caLtmStatus, caLtmMessage, onImageDirChange, onCppPathChange, debugParserPath, onNotice, onWorkspaceDividerChange,
+  isp, tabIdx, filePath, cppImportRevision, toneMode = false, toneParsed, caLtmParsed, caLtmPath, caLtmRevision, caLtmStatus, caLtmMessage, onImageDirChange, onCppPathChange, parameterHeaders, selectedParamId, onParamIdChange, onNotice, onWorkspaceDividerChange,
 }: Props) {
   const { t } = useTranslation();
   const workspaceKey = `${isp}|${tabIdx}`;
@@ -80,7 +84,6 @@ export function Isp7sAeVisual({
   const [imageSearchError, setImageSearchError] = useState<string | null>(null);
   const [calculatorSourcePath, setCalculatorSourcePath] = useState<string | null>(filePath);
   const [exifProgress, setExifProgress] = useState<ExifParseProgress | null>(null);
-  const [dpOverwrite, setDpOverwrite] = useState<{ dir: string; entries: ImageEntry[] } | null>(null);
   const [exifParsing, setExifParsing] = useState(false);
   const exifParsingRef = useRef(false);
   const exifRequestRef = useRef(0);
@@ -125,7 +128,6 @@ export function Isp7sAeVisual({
     exifParsingRef.current = false;
     setExifParsing(false);
     setExifProgress(null);
-    setDpOverwrite(null);
   }, [imageDir.dir]);
   const imageDataRevision = imageDir.metadataRevision ?? 0;
   const selectionSyncEnabled = useIsp7sVisualStore((s) => s.selectionSyncEnabled);
@@ -149,6 +151,18 @@ export function Isp7sAeVisual({
   const { data: selectedTomlData, pending: selectedTomlPending, read: readSelectedToml } = useSelectedImageToml({
     entry: currentEntry, entries: imageDir.entries, dir: imageDir.dir, revision: imageDataRevision, session,
   });
+
+  const isMatchImageCurrent = useCallback(() => {
+    const state = useMtkStore.getState();
+    const latestImage = state.imageDir[`${isp}|${imageTabIdx}`];
+    if (!currentEntry) return !latestImage?.entries.length;
+    const latestPath = state.imageSelection[workspaceKey] ?? latestImage?.entries[latestImage.current]?.jpg_path;
+    return latestImage?.entries === imageDir.entries && (latestImage.metadataRevision ?? 0) === imageDataRevision
+      && latestPath === currentEntry.jpg_path;
+  }, [currentEntry, imageDir.entries, imageDataRevision, imageTabIdx, isp, workspaceKey]);
+  const paramMatch = useImageAeParamMatch({ headers: parameterHeaders, imagePath: currentEntry?.jpg_path ?? null,
+    data: selectedTomlData, pending: selectedTomlPending, revision: imageDataRevision,
+    selectedId: selectedParamId, onSelect: onParamIdChange, isImageCurrent: isMatchImageCurrent });
 
   useEffect(() => {
     if (!imageDir.dir) {
@@ -177,50 +191,6 @@ export function Isp7sAeVisual({
     }
   }, [currentEntry?.jpg_path, imageDir.dir, imageDir.entries, session, setImageSelection, workspaceKey, workspaceSelection]);
 
-  const handleParseExif = async () => {
-    if (exifParsingRef.current || imageDir.metadataPreparing) return;
-    const dir = imageDir.dir;
-    if (!dir || imageDir.entries.length === 0) {
-      onNotice({ kind: "info", title: t("image_exif.error.empty") });
-      return;
-    }
-    const request = ++exifRequestRef.current;
-    const active = () => request === exifRequestRef.current;
-    const sameWorkspace = () => active()
-      && useMtkStore.getState().imageDir[`${isp}|${imageTabIdx}`]?.dir === dir;
-    const progressController = new AbortController();
-    exifProgressControllerRef.current = progressController;
-    exifParsingRef.current = true;
-    setExifParsing(true);
-    setExifProgress({ stage: "QUEUED", completed: 0, total: 0 });
-    try {
-      const result = await parseWorkspaceImageExif(isp, imageTabIdx, debugParserPath, (progress) => {
-        if (sameWorkspace()) setExifProgress(progress);
-      }, workspaceKey, progressController.signal);
-      if (!sameWorkspace()) return;
-      const incomplete = result.failed > 0 || result.partial > 0;
-      onNotice({
-        kind: result.failed > 0 ? "error" : result.partial > 0 ? "info" : "success",
-        title: t(incomplete ? "image_exif.partial" : "image_exif.completed"),
-        detail: t("image_exif.overwrite.summary", { processed: result.processed, failed: result.failed, total: result.total }),
-      });
-    } catch (error) {
-      if (sameWorkspace()) onNotice({ kind: "error", title: t("image_exif.failed"),
-        detail: error instanceof ImageExifTaskError ? t(`image_exif.error.${error.code}`)
-          : error instanceof Error ? error.message : String(error) });
-    } finally {
-      progressController.abort();
-      if (exifProgressControllerRef.current === progressController) {
-        exifProgressControllerRef.current = null;
-      }
-      if (active()) {
-        exifParsingRef.current = false;
-        setExifParsing(false);
-        setExifProgress(null);
-      }
-    }
-  };
-
   const handleReplaceExif = async () => {
     if (exifParsingRef.current || imageDir.metadataPreparing) return;
     const request = ++exifRequestRef.current;
@@ -246,15 +216,6 @@ export function Isp7sAeVisual({
       if (active()) { exifParsingRef.current = false; setExifParsing(false); setExifProgress(null); }
     }
   };
-  const overwriteDialog = <ImageExifOverwriteDialog imageDir={dpOverwrite?.dir ?? null}
-    imageCount={dpOverwrite?.entries.length ?? 0} onCancel={() => setDpOverwrite(null)}
-    onConfirm={() => {
-      const latest = useMtkStore.getState().imageDir[`${isp}|${imageTabIdx}`];
-      const unchanged = dpOverwrite && latest?.dir === dpOverwrite.dir && latest.entries === dpOverwrite.entries;
-      setDpOverwrite(null);
-      if (!unchanged) { onNotice({ kind: "info", title: t("image_exif.error.changed") }); return; }
-      void handleParseExif();
-    }} />;
   const currentExifParsing = exifParsing && exifDirectoryRef.current === imageDir.dir;
   const metadataProgress = imageDir.metadataPreparing ? imageDir.preparationProgress : currentExifParsing ? exifProgress : null;
 
@@ -476,12 +437,7 @@ export function Isp7sAeVisual({
             }
           }}
           exifParsing={currentExifParsing || imageDir.metadataPreparing}
-          onParseExif={() => {
-            if (!debugParserPath) { onNotice({ kind: "info", title: t("image_exif.error.parser_required") }); return; }
-            if (imageDir.dir && !imageDir.metadataPreparing && !exifParsingRef.current) {
-              setDpOverwrite({ dir: imageDir.dir, entries: imageDir.entries });
-            }
-          }}
+          onParseExif={() => void handleReplaceExif()}
           onReplaceExif={() => void handleReplaceExif()}
           metadataProgress={metadataProgress}
           onNotice={onNotice}
@@ -512,6 +468,11 @@ export function Isp7sAeVisual({
     <div className="h-full w-full min-w-0">
       <Suspense fallback={<PaneFallback label="正在加载源代码卡片..." />}>
         <ImagePane
+          parameterHeaders={parameterHeaders}
+          selectedParamId={selectedParamId}
+          onParamIdChange={paramMatch.selectManual}
+          paramMatchStatus={paramMatch.status}
+          onRetryParamMatch={paramMatch.retryMatch}
           onHide={onHide}
           key={`${filePath ?? ""}|${cppImportRevision}`}
           toneMode={toneMode}
@@ -553,7 +514,6 @@ export function Isp7sAeVisual({
   if (toneMode) {
     return (
       <div ref={workspaceRootRef} className="flex h-full w-full min-w-0 flex-col">
-        {overwriteDialog}
         <WorkspaceColumns session={session} sourceSize={session.toneSourceSize}
           onSourceSizeChange={(size) => { session.toneSourceSize = size; }}
           dividerId={WORKSPACE_DIVIDER_ID}
@@ -591,7 +551,6 @@ export function Isp7sAeVisual({
 
   return (
     <div ref={workspaceRootRef} className="flex h-full w-full min-w-0 flex-col">
-    {overwriteDialog}
     <WorkspaceColumns session={session} sourceSize={sourceColumnSize}
       onSourceSizeChange={updateSourceColumnSize}
       dividerId={WORKSPACE_DIVIDER_ID}

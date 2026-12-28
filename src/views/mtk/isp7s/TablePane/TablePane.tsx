@@ -515,7 +515,7 @@ export function TablePane({
             aria-pressed={selectionSyncEnabled}
             onClick={() => onSelectionSyncChange(!selectionSyncEnabled)} />}
           <Button size="small" appearance="subtle" style={{ width: 28, minWidth: 28, height: 28, padding: 0 }} icon={<DocumentData24Regular className="h-4 w-4" />}
-            title={t("image_exif.action_title")}
+            title={t("image_exif.native.refresh_title")}
             data-tooltip-position="below-start" data-tooltip-wrap="true" data-tooltip-max-width={360}
             disabled={entries.length === 0 || exifParsing}
             onClick={onParseExif}
@@ -525,7 +525,7 @@ export function TablePane({
               event.preventDefault();
               event.stopPropagation();
               if (entries.length > 0 && !exifParsing) onReplaceExif();
-            }} aria-label={t("image_exif.action_label")} />
+            }} aria-label={t("image_exif.native.refresh_label")} />
           {!toneMode && <Button size="small" appearance="subtle" style={{ width: 28, minWidth: 28, height: 28, padding: 0 }} icon={<CalculatorArrowClockwise24Regular className="h-4 w-4" />}
             title="左键：Apply all image；右键：Apply single image（当前图片）"
             disabled={entries.length === 0 || !calculatorSourcePath || applyPending || Boolean(parseProgress && parseProgress.done < parseProgress.total)}

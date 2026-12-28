@@ -1,0 +1,199 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createStore } from "zustand/vanilla";
+import { tsModuleRuntime } from "../helpers/ts-module-runtime.mjs";
+
+const read = file => readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
+const tick = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+const directory = (name, ids = [10, 2, 1]) => ({ directory: `D:/${name}/ae`, parameter_directory: `D:/${name}/ae/cstruct/ae_group_Param`,
+  headers: [...ids.map(id => ({ name: `ae_group_Param_${id}.h`, path: `D:/${name}/ae/cstruct/ae_group_Param/ae_group_Param_${id}.h`, param_id: id })),
+    { name: "ae_group_Param.h", path: `D:/${name}/ae/cstruct/ae_group_Param/ae_group_Param.h`, param_id: null }] });
+const vanilla = { create: () => initializer => { const store = createStore(initializer); return Object.assign(selector => selector(store.getState()), store); } };
+
+function hookHarness(saved = {}) {
+  const slots = [], effects = [], pending = [];
+  let index = 0, allowed = true;
+  const react = {
+    useState(initial) { const at = index++; if (!(at in slots)) slots[at] = typeof initial === "function" ? initial() : initial;
+      return [slots[at], value => { slots[at] = typeof value === "function" ? value(slots[at]) : value; }]; },
+    useRef(initial) { const at = index++; return slots[at] ??= { current: initial }; },
+    useMemo(fn, deps) { const at = index++, old = slots[at]; if (!old || deps.some((v, i) => !Object.is(v, old.deps[i]))) slots[at] = { deps, value: fn() }; return slots[at].value; },
+    useCallback(fn, deps) { const at = index++, old = slots[at]; if (!old || deps.some((v, i) => !Object.is(v, old.deps[i]))) slots[at] = { deps, fn }; return slots[at].fn; },
+    useEffect(fn, deps) { const at = index++, old = effects[at];
+      if (!old || deps.some((v, i) => !Object.is(v, old.deps[i]))) { old?.cleanup?.(); effects[at] = { deps, pending: fn, setup: fn }; } },
+  };
+  const load = tsModuleRuntime({ react, zustand: vanilla,
+    "@/ipc/isp7s": { scanIsp7sAeDirectory: path => new Promise((resolve, reject) => pending.push({ path, resolve, reject })) },
+    "@/services/sourceTransitions": { runSourceNavigation: async fn => { if (!allowed) return false; fn(); return true; } },
+  });
+  const visual = load("src/stores/isp7sVisualStore.ts").useIsp7sVisualStore;
+  visual.getState().setVisual(saved);
+  const mtk = load("src/stores/mtkStore.ts").useMtkStore;
+  mtk.getState().setCppPath("D:/isp6/AE.cpp", "ISP6S", 0);
+  mtk.getState().setCppPath("D:/old/AE.cpp", "ISP7S", 0);
+  const useDirectory = load("src/views/mtk/isp7s/useAeParameterDirectory.ts").useAeParameterDirectory;
+  return { visual, mtk, pending, load, set allowed(value) { allowed = value; },
+    render(enabled = true) { index = 0; const result = useDirectory(enabled); for (const effect of effects) if (effect?.pending) { const fn = effect.pending; delete effect.pending; effect.cleanup = fn(); } return result; },
+    replayEffects() { for (const effect of effects) if (effect) { effect.cleanup?.(); effect.pending = effect.setup; } },
+    dispose() { effects.forEach(effect => effect?.cleanup?.()); },
+  };
+}
+
+function nodes(node, match) {
+  if (!node || typeof node !== "object") return [];
+  return [...(match(node) ? [node] : []), ...[node.props?.children].flat(Infinity).flatMap(child => nodes(child, match))];
+}
+
+test("numeric ParamIDs exclude support headers, sort numerically and reject ambiguity", () => {
+  const { selectableAeHeaders } = tsModuleRuntime()("src/features/mtk/isp7s/ae/parameterDirectory.ts");
+  assert.deepEqual(selectableAeHeaders(directory("A")).map(h => h.param_id), [1, 2, 10]);
+  assert.throws(() => selectableAeHeaders(directory("A", [2, 2])), /duplicate/);
+  assert.throws(() => selectableAeHeaders(directory("A", [-1])), /duplicate/);
+});
+
+test("directory loader bounds scans to active plus latest, ignores obsolete errors and cancels pending", async () => {
+  const gates = [];
+  const loader = tsModuleRuntime()("src/features/mtk/isp7s/ae/parameterDirectory.ts").createAeDirectoryLoader(
+    path => new Promise((resolve, reject) => gates.push({ path, resolve, reject })));
+  const a = loader.load("A"), b = loader.load("B"), c = loader.load("C");
+  assert.equal(await b, null);
+  assert.deepEqual(gates.map(g => g.path), ["A"]);
+  gates[0].reject(Error("obsolete")); await tick();
+  assert.equal(await a, null);
+  assert.deepEqual(gates.map(g => g.path), ["A", "C"]);
+  gates[1].resolve(directory("C"));
+  assert.equal((await c).directory, "D:/C/ae");
+  const d = loader.load("D"), e = loader.load("E"); loader.cancel();
+  assert.equal(await e, null); gates[2].resolve(directory("D")); assert.equal(await d, null);
+});
+
+test("real directory hook selects .h, preserves ISP6S and saved ID, denies unsafe switches", async () => {
+  const h = hookHarness({ ae_param_id: 2 });
+  try {
+    let view = h.render();
+    const importPath = view.importDirectory("D:/A"); await tick();
+    h.pending[0].resolve(directory("A")); await importPath;
+    view = h.render();
+    assert.equal(view.selected.name, "ae_group_Param_2.h");
+    assert.equal(view.headers.length, 3);
+    assert.equal(h.visual.getState().visual.ae_directory, "D:/A/ae");
+    assert.equal(h.mtk.getState().mtk.cpp_paths["ISP7S|0"], undefined);
+    assert.equal(h.mtk.getState().mtk.cpp_path, "D:/isp6/AE.cpp");
+    view.selectParam(10); view = h.render();
+    assert.equal(view.selected.param_id, 10);
+    h.allowed = false; view.selectParam(1);
+    assert.equal(h.render().selected.param_id, 10);
+    await view.importDirectory("D:/blocked"); assert.equal(h.pending.length, 1);
+    h.allowed = true;
+    const failed = view.importDirectory("D:/missing"); await tick();
+    h.pending[1].reject(Error("Not found: isp7s.ae_parameter_directory_missing")); await failed;
+    view = h.render(); assert.equal(view.selected.param_id, 10); assert.equal(view.error, "isp7s.ae_parameter_directory_missing");
+  } finally { h.dispose(); }
+});
+
+test("ISP6S and inactive tabs never start restores or accept late directory dialogs", async () => {
+  const h = hookHarness({ ae_directory: "D:/saved/ae" });
+  try {
+    const inactive = h.render(false); await tick();
+    await inactive.importDirectory("D:/ignored");
+    assert.equal(h.pending.length, 0);
+    h.render(true); await tick(); assert.equal(h.pending.length, 1);
+    h.render(false); h.pending[0].resolve(directory("saved")); await tick();
+    assert.equal(h.render(false).catalogue, null);
+  } finally { h.dispose(); }
+});
+
+test("saved directory restore recovers from StrictMode effect replay", async () => {
+  const h = hookHarness({ ae_directory: "D:/saved/ae", ae_param_id: 2 });
+  try {
+    h.render(); await tick(); h.replayEffects(); h.render(); await tick();
+    h.pending[0].resolve(directory("saved")); await tick();
+    assert.equal(h.pending.length, 2);
+    h.pending[1].resolve(directory("saved")); await tick();
+    assert.equal(h.render().selected.param_id, 2);
+  } finally { h.dispose(); }
+});
+
+test("real directory hook restores once and cannot publish after unmount", async () => {
+  const h = hookHarness({ ae_directory: "D:/saved/ae", ae_param_id: 2 });
+  h.render(); await tick();
+  assert.equal(h.pending.length, 1);
+  h.pending[0].resolve(directory("saved")); await tick();
+  assert.equal(h.render().selected.param_id, 2); h.render(); await tick();
+  assert.equal(h.pending.length, 1);
+  const next = h.render().importDirectory("D:/late"); await tick(); h.dispose();
+  h.pending[1].resolve(directory("late")); await next;
+  assert.equal(h.visual.getState().visual.ae_directory, "D:/saved/ae");
+});
+
+test("real ImagePane places ParamID row before AE tabs and switches the selected header", () => {
+  const calls = [];
+  const react = { useState: initial => [typeof initial === "function" ? initial() : initial, () => {}], useRef: current => ({ current }), useCallback: fn => fn, useEffect() {}, useLayoutEffect() {} };
+  const load = tsModuleRuntime({ react, zustand: vanilla,
+    "@fluentui/react-components": { Button: "Button", Select: "Select" },
+    "@fluentui/react-icons": new Proxy({}, { get: (_, k) => String(k) }),
+    "react-i18next": { useTranslation: () => ({ t: k => k }) },
+    "@tauri-apps/api/window": {}, "@/services/sourceTransitions": {},
+    "@/hooks/useSourceDraft": { useSourceDraft: path => ({ chartPath: path, draft: null, dirty: false }) },
+    "@/components/common/HoverTooltip": { HoverTooltip: "Tooltip" },
+    "@/views/mtk/isp7s/WorkspaceColumns": { WorkspaceHideButton: "Hide" },
+    "./AeChartTabs": { AeChartTabs: "AE Tabs" }, "./ChartMapMode": { ChartMapMode: "Chart" }, "./ToneChartMapMode": {}, "./ParamMapMode": {},
+  });
+  const headers = directory("A", [2, 10]).headers.filter(h => h.param_id !== null);
+  const tree = load("src/views/mtk/isp7s/ImagePane/ImagePane.tsx").ImagePane({ mode: "chart_map", filePath: headers[0].path,
+    parameterHeaders: headers, selectedParamId: 2, paramMatchStatus: { kind: "matched", id: 2 }, onParamIdChange: id => calls.push(id), schema: { Image: {} }, entries: [], tomlData: {} });
+  const children = [tree.props.children].flat(Infinity).filter(Boolean);
+  assert.equal(children[1].props.className, "isp7s-param-selector-row");
+  assert.equal(children[2].type, "AE Tabs");
+  const select = nodes(tree, n => n.type === "Select")[0];
+  assert.equal(select.props.value, "2");
+  assert.equal(nodes(tree, n => n.props?.role === "status")[0].props["data-match-state"], "matched");
+  select.props.onChange({}, { value: "10" }); assert.deepEqual(calls, [10]);
+  assert.equal(nodes(tree, n => n.type === "Chart")[0].props.filePath, headers[0].path);
+});
+
+test("actual toolbar picks directories and scales desktop drops, without a DP slot", async () => {
+  const previous = globalThis.window;
+  let onDrop, unlistened = 0;
+  const effects = [], imports = [], dialogs = [];
+  const react = { useRef: current => ({ current }), useState: value => [value, () => {}], useEffect: fn => effects.push(fn) };
+  const load = tsModuleRuntime({ react, "./isp7s.css": {},
+    "@fluentui/react-components": { Button: "Button", Select: "Select" },
+    "@fluentui/react-icons": { FolderOpen24Regular: "FolderIcon" },
+    "react-i18next": { useTranslation: () => ({ t: key => key }) },
+    "@tauri-apps/plugin-dialog": { open: async options => { dialogs.push(options); return "D:/picked/ae"; } },
+    "@tauri-apps/api/window": { getCurrentWindow: () => ({ onDragDropEvent: async callback => { onDrop = callback; return () => { unlistened++; }; } }) },
+  });
+  const cleanup = [];
+  try {
+    globalThis.window = { devicePixelRatio: 2 };
+    const tree = load("src/views/mtk/isp7s/Isp7sSelectBar.tsx").Isp7sSelectBar({ tabIdx: 0, directory: null, loading: false,
+      onDirectory: path => imports.push(path), onIspChange() {}, onTabChange() {} });
+    const picker = nodes(tree, n => String(n.props?.className).startsWith("isp7s-directory-picker"))[0];
+    picker.ref.current = { getBoundingClientRect: () => ({ left: 100, right: 300, top: 10, bottom: 40 }) };
+    effects.forEach(fn => cleanup.push(fn())); await tick();
+    onDrop({ payload: { type: "drop", paths: ["D:/dropped/ae"], position: { x: 400, y: 40 } } });
+    onDrop({ payload: { type: "drop", paths: ["D:/outside"], position: { x: 1, y: 1 } } });
+    const pickButton = nodes(picker, n => n.type === "Button")[0]; pickButton.props.onClick(); await tick();
+    assert.deepEqual(imports, ["D:/dropped/ae", "D:/picked/ae"]);
+    assert.equal(dialogs[0].directory, true);
+    assert.equal(nodes(tree, n => n.props?.debugParserPath).length, 0);
+  } finally {
+    cleanup.forEach(fn => fn?.());
+    if (previous === undefined) delete globalThis.window; else globalThis.window = previous;
+  }
+  assert.equal(unlistened, 1);
+});
+
+test("directory command/parser adapter/DP removal and localization are wired", () => {
+  assert.match(read("src-tauri/src/lib.rs"), /commands::isp7s_cmds::scan_isp7s_ae_directory/);
+  assert.match(read("src-tauri/src/config/isp7s_ae_directory.rs"), /source_text::read_source/);
+  assert.match(read("src-tauri/src/cpp_parser/parser.rs"), /is_parameter_fragment[\s\S]*restore_coordinates/);
+  assert.doesNotMatch(read("src/views/mtk/isp7s/Isp7sAeVisual.tsx"), /debugParserPath|parseWorkspaceImageExif|dpOverwrite/);
+  assert.doesNotMatch(read("src/views/mtk/isp7s/Isp7sSelectBar.tsx"), /DP解析工具|debugParser|AE\.cpp/);
+  for (const locale of ["zh_CN", "zh_TW", "en_US", "ja_JP", "tr_TR"]) {
+    const strings = JSON.parse(read(`src-tauri/resources/translations/${locale}.json`));
+    for (const key of ["isp7s.ae_import", "isp7s.ae_duplicate_id", "isp7s.ae_select_directory", "image_exif.native.refresh_title"]) assert.equal(typeof strings[key], "string");
+  }
+});

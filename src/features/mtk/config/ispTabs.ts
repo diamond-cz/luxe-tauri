@@ -31,7 +31,7 @@ export const ISP_TABS: Record<IspId, IspTab[]> = {
     { label: "ToneMap",   fileHint: "Tone.cpp", subtitle: "色调映射参数文件" },
   ],
   ISP7S: [
-    { label: "AE",    fileHint: "AE.cpp", subtitle: "自动曝光参数文件" },
+    { label: "AE",    fileHint: "ae", subtitle: "自动曝光参数目录" },
     { label: "Tone",  fileHint: null, subtitle: "后续添加支持" },
     { label: "Pline", fileHint: null, subtitle: "后续添加支持" },
   ],

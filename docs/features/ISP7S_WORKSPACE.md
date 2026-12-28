@@ -4,7 +4,9 @@
 
 ISP7S AE 从当前 ISP6S 页面分叉为独立源码，不以包装组件或运行时分支复用 ISP6S 业务页面。顶部为 `AE / Tone / Pline`：只有 AE 接入工作区，Tone / Pline 仍是待开发标签。
 
-AE 包含图片列表、仅有 `EXIF / bcompare` 的详情面板，以及源码/图表映射卡片。图表标签顺序为 `CAE / MainT / HS / NS / ABL / Face / Face_FLT / Touch`。CAE 目前只显示待配置说明，不执行猜测的字段查询或计算。
+AE 包含图片列表、仅有 `EXIF / bcompare` 的详情面板，以及源码/图表映射卡片。AE 参数通过目录选择或拖拽导入，自动扫描 `ae/cstruct/ae_group_Param` 的头文件；不再加载单个 AE.cpp，也不再显示 DP 解析工具路径。
+
+源码卡片依次为：标题及模式操作、`ae_group_ParamID` 数值下拉框和匹配状态、`CAE / MainT / HS / NS / ABL / Face / Face_FLT / Touch` 标签、内容。第二栏固定为 32px，与图片列表搜索栏同高；下拉框采用 small 尺寸，不再撑高。顶部 ISP 选择器在 ISP7S 自己的组件中保持与 ISP6S 一致的 140×32 主题化外观，含悬浮、焦点与弹出列表，不直接复用 ISP6S 页面代码。CAE 目前只显示待配置说明，不执行猜测的字段查询或计算。
 
 **重要：字段路径、EXIF 映射和数值算法是从 ISP6S 复制的初始基线，不代表真实 ISP7S 调参数据已经验证。** 后续 ISP7S 差异在下列独立模块和资源维护，不回改 ISP6S。
 
@@ -27,9 +29,10 @@ ISP7S 业务模块不应导入 `views/mtk/isp6s`、`features/mtk/isp6s` 或 `isp
 
 ## 隔离的状态和配置
 
-- 图片目录、选中图片、参数导入：既有 `mtkStore` 的 `ISP7S|0`，不映射到 `ISP6S|0` 或 `ISP6S|1`。
+- 图片目录、选中图片：既有 `mtkStore` 的 `ISP7S|0`，不映射到 `ISP6S|0` 或 `ISP6S|1`。
+- AE 参数目录及选中 ID：`isp7s_ae_visual.ae_directory / ae_param_id`，扫描目录清单仅在当前页面持有。旧 `mtk.cpp_paths["ISP7S|0"]` 不自动恢复；成功导入目录后清除该旧单文件绑定，不删除磁盘文件。
 - AE / Tone 图片选择配对暂不启用，列表隐藏无可用对端的同步开关。外部图片联动仍复用公共服务的唯一匹配/歧义拒绝规则。
-- 视觉配置：`state.toml` 的 `isp7s_ae_visual`；顶部分割比例也在此处的 `picker_ratios`，不写入原 `mtk.inner_splitter`。
+- 视觉配置：`state.toml` 的 `isp7s_ae_visual`。新的目录导入栏独立于 ISP6S 文件/DP 栏，不读写原 `mtk.inner_splitter`；先前预留的 `picker_ratios` 字段兼容保留。
 - 图片列表列配置：`isp7s_image_table_columns.isp7s`，预留 `.tone`；原 `image_table_columns` 不被 ISP7S 保存入口修改。
 - 视觉配置缺失时使用独立默认值；旧 TOML 无需迁移 ISP6S 设置到 ISP7S。
 - 列设置的保存、预览、取消及 scope 事件使用 `luxe:isp7s:*`；bootstrap、历史输入和旧存储读取也有独立命名空间。
@@ -43,6 +46,45 @@ ISP7S 业务模块不应导入 `views/mtk/isp6s`、`features/mtk/isp6s` 或 `isp
 源码的 canonical 路径、正文、dirty/history、patch、输入缓冲、保存/另存为、退出屏障继续由原文档基础设施管理，不复制第二个 documentStore 或文件保存系统。不同页面如果显式打开同一个实际文件，编辑的是同一文档；同一个图片目录的 EXIF 替换也会影响同一批磁盘 sidecar。页面隔离不等于复制磁盘文件。
 
 内存与异步生命周期沿复制基线：ISP7S 会话最多 16 个，每会话最多 8 个源码滚动位置；它是独立会话缓存，不持有第二套图片目录索引。原图片/解析服务预算、文档总预算和 `trimMemory(true)` 清理入口保持共享，不因分叉绕过限制。未测量复制模块对 bundle、WebView heap、CPU 或 GPU 的实际影响。
+
+## AE 目录与头文件适配
+
+用户授权检查的 `D:/Tuning/Auckland/0-para/GL/ae/cstruct/ae_group_Param` 有 81 个 `.h`，其中 79 个是 `ae_group_Param_<数字>.h`，另有汇总头和 ID 清单；约 8.17 MB，数字 ID 范围为 1–800。该目录仅只读检查，没有将用户参数内容加入仓库。
+
+- 目录入口接受 GL 根、ae、cstruct 或精确 ae_group_Param 目录，只扫描目标目录直接子文件，不递归到 groupcustom/pline，不展开任何 `#include`。
+- 扫描用公共严格源码解码器逐个读取全部 `.h` 并立即释放正文，只保留文件名/路径/ID。支持头文件也会检查，但只对编号参数片段生成下拉选项，按数值排序，重复 ID 拒绝。
+- 原生限制：单进程一个扫描，最多 4096 个目录条目/1024 个头文件、单头 16 MiB、总量 64 MiB；拒绝指向目录外的头文件。前端最多 active + latest 两项扫描意图，过期结果不发布。
+- 导入目录时默认保留可匹配的已选 ID，否则选择最小 ID；图片 EXIF 准备完成后再按 `AE_TAG_AEDB_ID` 优先自动匹配。目录和最终 ID 经原队列保存 TOML。切换目录/ID 经过源输入屏障，取消的扫描不能覆盖新目录或卸载后的状态；支持 StrictMode effect replay 后恢复。
+- 参数片段本身是带 `ae_group_Param_group+++` 标记的裸初始化列表，不是完整 C 声明。`cpp_parser/isp7s_fragment.rs` 只为匹配编号文件名且首个有效 token 是 `{` 的该类片段在内存补一行声明、用空格替换终止逗号；解析后回减行号，所有原行的 UTF-8 列保持原样。磁盘文本不变，读盘和 dirty snapshot 都进入同一适配；普通 AE.cpp 仍走原解析实现。
+- 只在选中一个头文件时调用原文档加载和解析，不提前保留 79 棵树；编辑/保存仍使用原 canonical 文档身份、历史和写入保护。
+- ISP7S 删除 DP 路径、DP 覆盖确认及调用；列表刷新只走原生 JPEG/sidecar 重读，保留已有的只读 TOML/EXIF 详情。ISP6S 顶部 DP 栏和解析动作不变。
+
+编号头的语法适配不等于 MainT/HS/Face 等计算公式与字段路径已完成 ISP7S 业务适配；这些模块仍是独立副本基线，须按后续具体需求更新。
+
+## 图片 AEDB ID 自动匹配与 bcompare
+
+`features/mtk/isp7s/ae/imageParamMatch.ts` 只接受当前图片精确键 `AE_TAG_AEDB_ID` 的十进制 uint32 文本值。`useImageAeParamMatch.ts` 复用 `useSelectedImageToml` 的已提交数据，不启动第二个 EXIF 请求；该 hook 会暂存上一张图片的数据，只有 `pending=false` 时才允许自动匹配。
+
+- ID 成功命中导入的编号头文件后，切换当前文件，并在源码第二栏显示 `已匹配：AE_TAG_AEDB_ID = …`。只有实际选中 ID 一致才显示成功。
+- 新图片、元数据 revision 或目录变化会重新匹配；同一已挂载图片上下文中手动改选后保留手动选择，不因普通 render/源码编辑反复切回。离开并重新进入工作区时重新按图片 EXIF 优先匹配，不持久化一个额外的“禁止自动匹配”开关。
+- 图片缺失标签、值非法或没有对应头文件时，明确显示状态，不猜测相邻 ID、不清除当前手动文件。
+- 输入屏障拒绝切换时保留原文件，提示结束编辑后重试；新图片/目录/元数据、手动操作和卸载都会撤销旧异步动作资格。还会同步复查 mtkStore 当前选择，覆盖 store 已切图但 React 尚未提交新 render 的窗口。
+
+bcompare 标题和跳转名称使用当前真实文件名（例如 `ae_group_Param_401.h`），不再固定为 AE.CPP。字段只按以下精确路径读取，不使用子路径前缀回退；编辑/保存继续遵守原文档来源版本和字节范围保护。
+
+| 行 | 当前编号 `.h` 的路径 |
+| --- | --- |
+| HW | `[0][0].0` |
+| STAT | `[1][0].0` |
+| FLOW | `[2][0].0` |
+| METER | `[4][0].0` |
+| FACE | `[5][0].0` |
+| SMOOTH | `[6][0].0` |
+| SYNC | `[7][0].0` |
+| HDR | `[8][0].0` |
+| BV_OFFSET | `[2][15].0` |
+
+字段存在不代表与图片版本相同；真实数值不一致仍按既有规则标红，不为了消除红字替换数值。
 
 ## 验证和限制
 

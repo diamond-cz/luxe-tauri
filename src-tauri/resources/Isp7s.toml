@@ -54,50 +54,50 @@ NS_Prob     = "AE_TAG_NS_PROB"
 Link_Face   = "AE_TAG_LINK_FACE_CWR_STABLE"
 FdMinCWR    = "AE_TAG_LINK_FACE_CWR_MIN"
 
-# AE Basic 参数检查：label 为名称，cpp_path 为 AE.CPP 路径，toml_key 为图片关键字。
+# ISP7S 参数检查：cpp_path 是当前 ae_group_Param_<ID>.h 的精确字段路径。
 [[para_check.items]]
 label = "HW"
-cpp_path = "[0][0][0].0"
+cpp_path = "[0][0].0"
 toml_key = "AE_TAG_HW_VER"
 
 [[para_check.items]]
 label = "STAT"
-cpp_path = "[0][1][0].0"
+cpp_path = "[1][0].0"
 toml_key = "AE_TAG_STAT_VER"
 
 [[para_check.items]]
 label = "FLOW"
-cpp_path = "[0][2][0].0"
+cpp_path = "[2][0].0"
 toml_key = "AE_TAG_FLOW_VER"
 
 [[para_check.items]]
 label = "METER"
-cpp_path = "[0][3][0].0"
+cpp_path = "[4][0].0"
 toml_key = "AE_TAG_METER_VER"
 
 [[para_check.items]]
 label = "FACE"
-cpp_path = "[0][4][0].0"
+cpp_path = "[5][0].0"
 toml_key = "AE_TAG_FACE_VER"
 
 [[para_check.items]]
 label = "SMOOTH"
-cpp_path = "[0][5][0].0"
+cpp_path = "[6][0].0"
 toml_key = "AE_TAG_SMOOTH_VER"
 
 [[para_check.items]]
 label = "SYNC"
-cpp_path = "[0][6][0].0"
+cpp_path = "[7][0].0"
 toml_key = "AE_TAG_SYNC_VER"
 
 [[para_check.items]]
 label = "HDR"
-cpp_path = "[0][7][0].0"
+cpp_path = "[8][0].0"
 toml_key = "AE_TAG_HDR_VER"
 
 [[para_check.items]]
 label = "BV_OFFSET"
-cpp_path = "[0][2][1].9"
+cpp_path = "[2][15].0"
 toml_key = "AE_TAG_BV_OFFSET"
 
 # Tone.cpp 参数检查：无图片 3A 对应项时省略 toml_key，界面显示 "-"。
