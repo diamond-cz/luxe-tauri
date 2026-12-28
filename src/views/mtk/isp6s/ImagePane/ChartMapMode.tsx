@@ -7227,7 +7227,7 @@ function FaceProbTableCard({
                     <span style={faceBvDrCornerBvStyle}>Prob</span>
                     <span style={faceBvDrCornerDrStyle}>BV</span>
                   </div>
-                ) : <div style={faceProbTableLabelStyle}>{row.label}</div>}
+                ) : <div className={rowIndex === rows.length - 1 ? "face-grid-last-row" : undefined} style={faceProbTableLabelStyle}>{row.label}</div>}
                 {Array.from({ length: columnCount }, (_, columnIndex) => {
                   const field = row.fields[columnIndex] ?? null;
                   const value = row.values[columnIndex] ?? "-";
@@ -7236,6 +7236,7 @@ function FaceProbTableCard({
                   return <FaceProbEditableCell
                     key={`${row.path}:${columnIndex}`}
                     value={value}
+                    className={`${rowIndex === rows.length - 1 ? "face-grid-last-row" : ""} ${columnIndex === columnCount - 1 ? "face-grid-last-column" : ""}`}
                     editable={canEdit && Boolean(field)}
                     active={active}
                     axisHeader={rowIndex === 0}
@@ -7364,13 +7365,14 @@ function FaceFdszTableCard({
           <div className="face-bottom-table-frame" style={faceProbTableStyle(columnCount, false, true)}>
             {rows.map((row, rowIndex) => (
               <Fragment key={row.path}>
-                <div style={rowIndex === 0 ? faceProbTableAxisLabelStyle : faceProbTableLabelStyle}>{row.label}</div>
+                <div className={rowIndex === rows.length - 1 ? "face-grid-last-row" : undefined} style={rowIndex === 0 ? faceProbTableAxisLabelStyle : faceProbTableLabelStyle}>{row.label}</div>
                 {Array.from({ length: columnCount }, (_, columnIndex) => {
                   const field = row.fields[columnIndex] ?? null;
                   const target: FaceProbCellTarget = { rowIndex, columnIndex };
                   return <FaceProbEditableCell
                     key={`${row.path}:${columnIndex}`}
                     value={row.values[columnIndex] ?? "-"}
+                    className={`${rowIndex === rows.length - 1 ? "face-grid-last-row" : ""} ${columnIndex === columnCount - 1 ? "face-grid-last-column" : ""}`}
                     editable={editable && Boolean(field)}
                     active={activeColumns.has(columnIndex)}
                     axisHeader={rowIndex === 0}
@@ -7491,13 +7493,14 @@ function FaceFddrTableCard({
           <div className={embedded ? "face-bottom-table-frame" : undefined} style={faceProbTableStyle(columnCount, false, embedded)}>
             {rows.map((row, rowIndex) => (
               <Fragment key={row.path}>
-                <div style={rowIndex === 0 ? faceProbTableAxisLabelStyle : faceProbTableLabelStyle}>{row.label}</div>
+                <div className={rowIndex === rows.length - 1 ? "face-grid-last-row" : undefined} style={rowIndex === 0 ? faceProbTableAxisLabelStyle : faceProbTableLabelStyle}>{row.label}</div>
                 {Array.from({ length: columnCount }, (_, columnIndex) => {
                   const field = row.fields[columnIndex] ?? null;
                   const target: FaceProbCellTarget = { rowIndex, columnIndex };
                   return <FaceProbEditableCell
                     key={`${row.path}:${columnIndex}`}
                     value={row.values[columnIndex] ?? "-"}
+                    className={`${rowIndex === rows.length - 1 ? "face-grid-last-row" : ""} ${columnIndex === columnCount - 1 ? "face-grid-last-column" : ""}`}
                     editable={editable && Boolean(source) && Boolean(field)}
                     active={activeColumns.has(columnIndex)}
                     axisHeader={rowIndex === 0}
@@ -7550,6 +7553,7 @@ function FaceAxisTableCollapseButton({ title, expanded, tableId, onToggle }: {
 }
 
 function FaceProbEditableCell({
+  className,
   value,
   editable,
   active,
@@ -7566,6 +7570,7 @@ function FaceProbEditableCell({
   onCommit,
   onSourceJump,
 }: {
+  className?: string;
   value: string;
   editable: boolean;
   active: boolean;
@@ -7586,6 +7591,7 @@ function FaceProbEditableCell({
     const hitStatus = heatmapLoading ? "统计中" : heatmapFailed ? "读取失败" : `${heatmapCount ?? 0} 张图片命中`;
     return (
       <div
+        className={className}
         style={{ ...heatmapStyle, cursor: onSelectHeatmapImages && !heatmapLoading && !heatmapFailed ? "pointer" : "default" }}
         title={hitStatus}
         aria-label={hitStatus}
@@ -7605,6 +7611,7 @@ function FaceProbEditableCell({
   }
   return (
     <EditableNumberTableCell
+      className={className}
       value={value}
       editable={editable}
       active={active}

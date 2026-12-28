@@ -142,6 +142,13 @@
 .face-rounded-card:has(.face-bottom-table-frame) {
   border-color: color-mix(in srgb, var(--normal-sheet-line) 56%, var(--colorNeutralStroke2)) !important;
 }
+/* The outer card supplies these edges; keep the internal grid single-lined. */
+.face-bottom-table-frame > .face-grid-last-row {
+  border-bottom: 0 !important;
+}
+.face-bottom-table-frame > .face-grid-last-column {
+  border-right: 0 !important;
+}
 
 /* Face and Face_FLT header actions use theme surfaces and retain toggle state. */
 .face-target-header-actions > button {

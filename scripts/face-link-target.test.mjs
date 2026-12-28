@@ -28,6 +28,23 @@ const chartModules = [
 ];
 const chartDeclarations = () => chartModules.map(path => readFileSync(new URL(path, import.meta.url), 'utf8')).join('\n');
 
+test('Face bottom grids mark final edges in both editable and heatmap cells', () => {
+  const text = readFileSync(new URL(chartPath, import.meta.url), 'utf8');
+  const source = ts.createSourceFile(chartPath, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const component = name => source.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === name).getText(source);
+  for (const name of ['FaceProbTableCard', 'FaceFdszTableCard', 'FaceFddrTableCard']) {
+    const view = component(name);
+    assert.match(view, /rowIndex === rows\.length - 1/);
+    assert.match(view, /columnIndex === columnCount - 1/);
+  }
+  const cell = component('FaceProbEditableCell');
+  assert.match(cell, /<div\s+className=\{className\}/);
+  assert.match(cell, /<EditableNumberTableCell\s+className=\{className\}/);
+  const css = readFileSync(new URL('../src/styles/globals.css', import.meta.url), 'utf8');
+  assert.match(css, /\.face-bottom-table-frame > \.face-grid-last-row\s*\{\s*border-bottom:\s*0\s*!important/);
+  assert.match(css, /\.face-bottom-table-frame > \.face-grid-last-column\s*\{\s*border-right:\s*0\s*!important/);
+});
+
 test('Face bottom tables use the outer card theme frame', () => {
   const text = readFileSync(new URL(chartPath, import.meta.url), 'utf8');
   const source = ts.createSourceFile(chartPath, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);

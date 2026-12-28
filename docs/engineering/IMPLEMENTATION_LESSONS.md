@@ -6,6 +6,13 @@
 
 快速定位：[按月经验导航](LESSONS_INDEX.md) · [当前架构](ARCHITECTURE.md) · [测试与仓库维护](MAINTENANCE.md) · [记录模板](#记录模板)。本页保留历史记录原貌，候选/计划/未验证项不自动升级为当前结论；新增日期记录后运行 `npm run docs:index` 同步导航。
 
+### 2026-12-25：Face 底部贴边表格去除重复网格线
+
+- **亮点**：`ChartMapMode.tsx` 根据实际行列标记 FaceProb、FDSZ_RA、FDDR_RA 的末行和末列；`globals.css` 仅在底部贴边表格移除相应底线和右线，由现有外层圆角卡片承担外框。
+- **痛点**：编辑单元格和热力图命中数使用不同渲染分支，必须将标记传递给两者；独立 FDDR 表格不能受贴边规则影响。
+- **闭坑**：仅通过 `.face-bottom-table-frame` 直接子元素生效，保留网格内部线、焦点 outline 和原有事件；真实深浅主题、缩放、折叠及末行交互需桌面验证。
+- **验证**：`npm run typecheck` 通过；`node --test scripts/face-link-target.test.mjs` 102/102 通过，含边缘标记/样式静态断言和原热力图事件测试；`git diff --check` 通过（有 LF/CRLF 提示）。实际 WebView 视觉未实测。
+
 ### 2026-12-25：Face 表格与卡片改用单一外框
 
 - **亮点**：`ChartMapMode.tsx` 中卡片底部嵌入表格只保留顶部分隔线，`globals.css` 让存在表格时的外层圆角卡片使用表格主题边框色，边界由同一外框负责；其他独立表格保留原框线。
