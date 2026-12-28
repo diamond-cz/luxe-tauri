@@ -5,10 +5,11 @@ import {
 } from "./styles";
 
 export function FaceTableSaveButton({
-  dirty, hideWhenClean = false, onSave,
+  dirty, hideWhenClean = false, onSave, className,
 }: {
   dirty: boolean;
   hideWhenClean?: boolean;
+  className?: string;
   onSave?: () => Promise<void>;
 }) {
   const [saving, setSaving] = useState(false);
@@ -17,7 +18,9 @@ export function FaceTableSaveButton({
   return (
     <button
       type="button"
-      style={{ ...groupSourceButtonStyle(Boolean(dirty && onSave)), opacity: dirty ? 1 : 0.45, position: "relative" }}
+      className={className}
+      style={{ ...groupSourceButtonStyle(!dirty || Boolean(onSave)), ...(!dirty ? { cursor: "default" } : {}), position: "relative" }}
+      data-clean-save={!dirty ? "true" : undefined}
       disabled={!dirty || !onSave || saving}
       title={error ?? (dirty ? "保存表格修改" : "表格未修改")}
       data-source-input-barrier

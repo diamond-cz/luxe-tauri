@@ -133,18 +133,49 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Flat actions for the Face / Face_FLT target sections. */
-.face-target-header-actions > button {
-  border-color: transparent !important;
-  background: transparent !important;
-  box-shadow: none !important;
+/* Keep outer Face cards clipped to their four rounded corners in both states. */
+.face-rounded-card {
+  border-radius: 12px;
+  overflow: hidden;
 }
-.face-target-header-actions > button:hover:not(:disabled) {
+/* The outer card owns the continuous frame when its bottom table is open. */
+.face-rounded-card:has(.face-bottom-table-frame) {
+  border-color: color-mix(in srgb, var(--normal-sheet-line) 56%, var(--colorNeutralStroke2)) !important;
+}
+
+/* Face and Face_FLT header actions use theme surfaces and retain toggle state. */
+.face-target-header-actions > button {
+  background: var(--colorNeutralBackground1) !important;
+  transition: background-color 150ms ease;
+}
+.face-target-header-actions > button:disabled:not([data-clean-save="true"]) {
+  background: var(--colorNeutralBackground2) !important;
+}
+.face-target-header-actions > button[aria-pressed="true"]:not(:disabled) {
+  background: var(--colorBrandBackground2) !important;
+}
+.face-target-header-actions > button:hover:not(:disabled):not([aria-pressed="true"]) {
   background: var(--colorNeutralBackground3) !important;
+}
+.face-target-header-actions > button[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--colorBrandBackground2Hover) !important;
 }
 .face-target-header-actions > button:focus-visible {
   outline: 2px solid var(--colorBrandForeground1);
   outline-offset: 1px;
+}
+
+/* MainT and Touch card actions share themed hover feedback. */
+.touch-card-action,
+.chart-card-action {
+  transition: background-color 150ms ease;
+}
+.touch-card-action:hover:not(:disabled),
+.chart-card-action:hover:not(:disabled):not([aria-pressed="true"]) {
+  background: var(--colorNeutralBackground3) !important;
+}
+.chart-card-action[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--colorBrandBackground2Hover) !important;
 }
 
 /* ────────── Theme palettes ────────── */

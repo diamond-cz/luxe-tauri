@@ -33,7 +33,6 @@ import {
   hsWeightSelectedPointStyle,
   hsWeightWetValueStyle,
   hsWeightInterpolatedValueStyle,
-  sourceButtonStyle,
   groupSourceButtonStyle,
 } from "@/views/mtk/isp6s/ImagePane/chart/styles";
 
@@ -48,10 +47,11 @@ export function NsProbabilityCard(props: NsProbabilityCardProps) {
       <div style={nsSectionHeaderStyle}>
         <div style={thresholdTitleStyle}>NS Probability</div>
         <div style={thresholdGroupActionsStyle}>
-          <FaceTableSaveButton dirty={tableDirty} onSave={onSaveSourceDraft} />
+          <FaceTableSaveButton dirty={tableDirty} onSave={onSaveSourceDraft} className="chart-card-action" />
           <button
             type="button"
             aria-label="Jump to NS Probability source"
+            className="chart-card-action"
             disabled={!onSourceJump}
             onClick={() => onSourceJump?.("NS.Probability", {
               keywords: [...NS_PROBABILITY_SOURCE_KEYWORDS],
@@ -66,12 +66,13 @@ export function NsProbabilityCard(props: NsProbabilityCardProps) {
           <button
             type="button"
             aria-label={expanded ? "Collapse NS Probability" : "Expand NS Probability"}
+            className="chart-card-action"
             onClick={() => setExpanded((current) => {
               const next = !current;
               onExpandedChange?.(next);
               return next;
             })}
-            style={sourceButtonStyle(true)}
+            style={groupSourceButtonStyle(true)}
           >
             {expanded ? <ChevronUp24Regular className="h-4 w-4" /> : <ChevronDown24Regular className="h-4 w-4" />}
           </button>

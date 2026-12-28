@@ -3980,6 +3980,8 @@ function useChartTableHeatmapMode(heatmapKey: string, defaultShowHitCounts = fal
   return { showHeatmap, showHitCounts, showScatter, updateHeatmapMode, updateScatterMode };
 }
 
+const mainTCardStyle: CSSProperties = { ...thresholdCardStyle, borderRadius: 12 };
+
 function MainTargetThresholdCard({
   filePath,
   rows,
@@ -4355,19 +4357,20 @@ function MainTargetThresholdCard({
   };
 
   return (
-    <section style={thresholdCardStyle}>
+    <section style={mainTCardStyle}>
       <div style={thresholdHeaderStyle}>
         <div style={thresholdTitleStyle}>Main Target Threshold</div>
         <button
           type="button"
           title={expanded ? "Collapse Main Target Threshold" : "Expand Main Target Threshold"}
           aria-label={expanded ? "Collapse Main Target Threshold" : "Expand Main Target Threshold"}
+          className="chart-card-action"
           onClick={() => setExpanded((current) => {
             const next = !current;
             onExpandedChange?.(next);
             return next;
           })}
-          style={sourceButtonStyle(true)}
+          style={groupSourceButtonStyle(true)}
         >
           {expanded ? <ChevronUp24Regular className="h-4 w-4" /> : <ChevronDown24Regular className="h-4 w-4" />}
         </button>
@@ -4391,6 +4394,7 @@ function MainTargetThresholdCard({
                 type="button"
                 title="跳转到 bv 对应源码"
                 aria-label="跳转到 bv 对应源码"
+                className="chart-card-action"
                 disabled={!onSourceJump}
                 onClick={() => onSourceJump?.("Main_Target_Threshold.bv", sourceSpec)}
                 style={groupSourceButtonStyle(Boolean(onSourceJump))}
@@ -4435,10 +4439,11 @@ function MainTargetThresholdCard({
               <div style={faceBvDrCardHeaderStyle}>
                 <strong style={faceBvDrTitleStyle}>base_exp_tbl</strong>
                 <div style={thresholdGroupActionsStyle}>
-                  <FaceTableSaveButton dirty={bvTableDirty} onSave={onSaveSourceDraft} />
+                  <FaceTableSaveButton dirty={bvTableDirty} onSave={onSaveSourceDraft} className="chart-card-action" />
                   <button
                     type="button"
-                    style={{ ...groupSourceButtonStyle(Boolean(bv)), background: showBvHeatmap ? "var(--colorBrandBackground2)" : undefined }}
+                    className="chart-card-action"
+                    style={{ ...groupSourceButtonStyle(Boolean(bv)), ...(showBvHeatmap ? { background: "var(--colorBrandBackground2)" } : {}) }}
                     title={showBvHeatmap
                       ? `左键关闭热力图，右键切换${showBvHitCounts ? "参数值" : "命中数"}`
                       : "显示图片 BV 笛卡尔热力图"}
@@ -4510,6 +4515,7 @@ function MainTargetThresholdCard({
                 type="button"
                 title="跳转到 mid 对应源码"
                 aria-label="跳转到 mid 对应源码"
+                className="chart-card-action"
                 disabled={!onSourceJump}
                 onClick={() => onSourceJump?.("Main_Target_Threshold.mid", MID_CONTROL_SOURCE_SPEC)}
                 style={groupSourceButtonStyle(Boolean(onSourceJump))}
@@ -4789,19 +4795,20 @@ function MtwvCard({
   };
 
   return (
-    <section ref={cardRef} style={thresholdCardStyle}>
+    <section ref={cardRef} style={mainTCardStyle}>
       <div style={thresholdHeaderStyle}>
         <div style={thresholdTitleStyle}>MTWV</div>
         <button
           type="button"
           title={expanded ? "Collapse MTWV" : "Expand MTWV"}
           aria-label={expanded ? "Collapse MTWV" : "Expand MTWV"}
+          className="chart-card-action"
           onClick={() => setExpanded((current) => {
             const next = !current;
             onExpandedChange?.(next);
             return next;
           })}
-          style={sourceButtonStyle(true)}
+          style={groupSourceButtonStyle(true)}
         >
           {expanded ? <ChevronUp24Regular className="h-4 w-4" /> : <ChevronDown24Regular className="h-4 w-4" />}
         </button>
@@ -4820,6 +4827,7 @@ function MtwvCard({
                   type="button"
                   title="Jump to Weight table source"
                   aria-label="Jump to Weight table source"
+                  className="chart-card-action"
                   disabled={!onSourceJump}
                   onClick={() => onSourceJump?.("MTWV.weight_table", sourceJumpSpec)}
                   style={groupSourceButtonStyle(Boolean(onSourceJump))}
@@ -5065,19 +5073,20 @@ function MainTargetCard({
   const mainTargetFormula = `Main Target = CWV * (Main THD / MTWV) = ${formatThresholdNumber(cwvNumber)} * (${formatThresholdNumber(mainThdValue)} / ${formatThresholdNumber(mtwvNumber)}) =`;
 
   return (
-    <section style={thresholdCardStyle}>
+    <section style={mainTCardStyle}>
       <div style={thresholdHeaderStyle}>
         <div style={thresholdTitleStyle}>Main Target</div>
         <button
           type="button"
           title={expanded ? "Collapse Main Target" : "Expand Main Target"}
           aria-label={expanded ? "Collapse Main Target" : "Expand Main Target"}
+          className="chart-card-action"
           onClick={() => setExpanded((current) => {
             const next = !current;
             onExpandedChange?.(next);
             return next;
           })}
-          style={sourceButtonStyle(true)}
+          style={groupSourceButtonStyle(true)}
         >
           {expanded ? <ChevronUp24Regular className="h-4 w-4" /> : <ChevronDown24Regular className="h-4 w-4" />}
         </button>
@@ -5190,12 +5199,13 @@ function NightSceneTargetCard({
         <button
           type="button"
           aria-label={expanded ? "Collapse Night Scene Target" : "Expand Night Scene Target"}
+          className="chart-card-action"
           onClick={() => setExpanded((current) => {
             const next = !current;
             onExpandedChange?.(next);
             return next;
           })}
-          style={sourceButtonStyle(true)}
+          style={groupSourceButtonStyle(true)}
         >
           {expanded ? <ChevronUp24Regular className="h-4 w-4" /> : <ChevronDown24Regular className="h-4 w-4" />}
         </button>
@@ -5477,10 +5487,11 @@ function NsNorTAreaCard({
       <div style={nsSectionHeaderStyle}>
         <div style={thresholdTitleStyle}>{areaTitle}</div>
         <div style={thresholdGroupActionsStyle}>
-          <FaceTableSaveButton dirty={tableDirty} onSave={onSaveSourceDraft} />
+          <FaceTableSaveButton dirty={tableDirty} onSave={onSaveSourceDraft} className="chart-card-action" />
           <button
             type="button"
             aria-label={sourceJumpTitle}
+            className="chart-card-action"
             disabled={!onSourceJump}
             onClick={() => onSourceJump?.(sourceLabel, {
               paths: sourcePaths,
@@ -5494,12 +5505,13 @@ function NsNorTAreaCard({
           <button
             type="button"
             aria-label={expanded ? `Collapse ${areaTitle}` : `Expand ${areaTitle}`}
+            className="chart-card-action"
             onClick={() => setExpanded((current) => {
               const next = !current;
               onExpandedChange?.(next);
               return next;
             })}
-            style={sourceButtonStyle(true)}
+            style={groupSourceButtonStyle(true)}
           >
             {expanded ? <ChevronUp24Regular className="h-4 w-4" /> : <ChevronDown24Regular className="h-4 w-4" />}
           </button>
@@ -5901,6 +5913,7 @@ function NsDtAreaCard({
           <button
             type="button"
             aria-label="Jump to NS DT Area source"
+            className="chart-card-action"
             disabled={!onSourceJump}
             onClick={() => onSourceJump?.("NS.DT", {
               paths: sourcePaths,
@@ -5914,12 +5927,13 @@ function NsDtAreaCard({
           <button
             type="button"
             aria-label={expanded ? "Collapse NS DT Area" : "Expand NS DT Area"}
+            className="chart-card-action"
             onClick={() => setExpanded((current) => {
               const next = !current;
               onExpandedChange?.(next);
               return next;
             })}
-            style={sourceButtonStyle(true)}
+            style={groupSourceButtonStyle(true)}
           >
             {expanded ? <ChevronUp24Regular className="h-4 w-4" /> : <ChevronDown24Regular className="h-4 w-4" />}
           </button>
@@ -6565,7 +6579,7 @@ const previewFaceAxisCell = (sourceKey: "faceProb" | "fddrRa" | "fdszRa", target
 
   return (
     <div style={faceTabGridStyle}>
-      <section style={faceTargetCardStyle}>
+      <section className="face-rounded-card" style={faceTargetCardStyle}>
         <div style={faceCardHeaderBarStyle}>
           <div style={faceMetricGroupTitleStyle}>
             <span style={thresholdTitleStyle}>{linkTargetTitle}</span>
@@ -6690,7 +6704,7 @@ const previewFaceAxisCell = (sourceKey: "faceProb" | "fddrRa" | "fdszRa", target
           </div>
       </section>
 
-      <section style={faceThresholdWithFddrCardStyle}>
+      <section className="face-rounded-card" style={faceThresholdWithFddrCardStyle}>
         <div style={faceCardHeaderBarStyle}>
           <div style={faceMetricGroupTitleStyle}>
             <span style={thresholdTitleStyle}>{thresholdTitle}</span>
@@ -7156,7 +7170,7 @@ function FaceProbTableCard({
         <div className="face-probability-axis-tables" style={faceProbabilityAxisTablesStyle}>
           <div style={faceProbabilityAxisTablesHeaderStyle}>
             <span>参数插值结果映射</span>
-            <div style={faceCardHeaderActionsStyle}>
+            <div className="face-target-header-actions" style={faceCardHeaderActionsStyle}>
               <FaceTableSaveButton dirty={tableDirty || axisMappingDirty} onSave={onSaveSourceDraft} />
               <button
                 type="button"
@@ -7202,7 +7216,7 @@ function FaceProbTableCard({
       </div>}
       {tableExpanded && <div id={tableId} style={faceProbTableBodyStyle}>
         <div style={faceProbTableScrollStyle}>
-          <div style={faceProbTableStyle(columnCount, true)}>
+          <div className="face-bottom-table-frame" style={faceProbTableStyle(columnCount, true, true)}>
             {rows.map((row, rowIndex) => (
               <Fragment key={row.path}>
                 {rowIndex === 0 ? (
@@ -7347,7 +7361,7 @@ function FaceFdszTableCard({
       </div>
       {tableExpanded && <div id={tableId} style={faceProbTableBodyStyle}>
         <div style={faceProbTableScrollStyle}>
-          <div style={faceProbTableStyle(columnCount)}>
+          <div className="face-bottom-table-frame" style={faceProbTableStyle(columnCount, false, true)}>
             {rows.map((row, rowIndex) => (
               <Fragment key={row.path}>
                 <div style={rowIndex === 0 ? faceProbTableAxisLabelStyle : faceProbTableLabelStyle}>{row.label}</div>
@@ -7446,7 +7460,7 @@ function FaceFddrTableCard({
             {fltMode ? FACE_FLT_FDDR_RA_KEY : FACE_FBT_FDDR_RA_KEY}: <strong style={faceFormulaCalculationResultStyle}>{fddrRaValue ?? "-"}</strong>
           </span>
         </div>
-        <div style={faceCardHeaderActionsStyle}>
+        <div className="face-target-header-actions" style={faceCardHeaderActionsStyle}>
           <FaceTableSaveButton dirty={tableDirty} hideWhenClean onSave={onSaveSourceDraft} />
           <strong style={faceFormulaResultStyle}>{formatOneDecimalNumber(result)}</strong>
           <button type="button" style={{ ...groupSourceButtonStyle(Boolean(source)), background: showHeatmap ? "var(--colorBrandBackground2)" : undefined }}
@@ -7474,7 +7488,7 @@ function FaceFddrTableCard({
       </div>
       {tableExpanded && <div id={tableId} style={faceProbTableBodyStyle}>
         <div style={faceProbTableScrollStyle}>
-          <div style={faceProbTableStyle(columnCount)}>
+          <div className={embedded ? "face-bottom-table-frame" : undefined} style={faceProbTableStyle(columnCount, false, embedded)}>
             {rows.map((row, rowIndex) => (
               <Fragment key={row.path}>
                 <div style={rowIndex === 0 ? faceProbTableAxisLabelStyle : faceProbTableLabelStyle}>{row.label}</div>
@@ -7678,7 +7692,7 @@ function FaceFbtTableGroup({
   onSaveSourceDraft?: () => Promise<void>;
 }) {
   return (
-    <section id={`face-card-${cardId}`} style={faceFbtGroupCardStyle}>
+    <section id={`face-card-${cardId}`} className="face-rounded-card" style={faceFbtGroupCardStyle}>
       <div style={faceCardHeaderBarStyle}>
         <div style={faceMetricGroupTitleStyle}>
           <span style={thresholdTitleStyle}>{title}</span>
@@ -7688,7 +7702,7 @@ function FaceFbtTableGroup({
             {showImageCoordinates && <> | bv: {formatComputedNumber(bv)}, DR: {formatComputedNumber(dr)}</>}
           </span>
         </div>
-        <div style={faceMetricGroupActionsStyle}>
+        <div className="face-target-header-actions" style={faceMetricGroupActionsStyle}>
           <strong style={faceFormulaResultStyle}>
             {formatOneDecimalNumber(computedValue)}
           </strong>
@@ -8117,7 +8131,7 @@ function FaceBvDrTableCard({
           <span>{title}</span>
           <strong style={faceBvDrInterpolatedResultStyle}>{formatOneDecimalNumber(result)}</strong>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
+        <div className="face-target-header-actions" style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
         <FaceTableSaveButton dirty={tableDirty} onSave={onSaveSourceDraft} />
         {canShowScatter && <button
           type="button"
@@ -8578,6 +8592,7 @@ function TouchTargetCard({
           <button
             type="button"
             aria-label="Jump to Touch Final Target source"
+            className="touch-card-action"
             disabled={!onSourceJump}
             onClick={() => onSourceJump?.("Touch.FinalTarget", {
               paths: [...TOUCH_FINAL_TARGET_SOURCE_PATHS],
@@ -8591,8 +8606,9 @@ function TouchTargetCard({
           <button
             type="button"
             aria-label={expanded ? "Collapse Touch Final Target" : "Expand Touch Final Target"}
+            className="touch-card-action"
             onClick={() => setExpanded((current) => !current)}
-            style={sourceButtonStyle(true)}
+            style={groupSourceButtonStyle(true)}
           >
             {expanded ? <ChevronUp24Regular className="h-4 w-4" /> : <ChevronDown24Regular className="h-4 w-4" />}
           </button>
@@ -8681,6 +8697,7 @@ function TouchStableCard({
           <button
             type="button"
             aria-label="Jump to Touch Stable source"
+            className="touch-card-action"
             disabled={!onSourceJump}
             onClick={() => onSourceJump?.("Touch.Stable", {
               paths: [...TOUCH_STABLE_SOURCE_PATHS],
@@ -8694,8 +8711,9 @@ function TouchStableCard({
           <button
             type="button"
             aria-label={expanded ? "Collapse Touch Stable" : "Expand Touch Stable"}
+            className="touch-card-action"
             onClick={() => setExpanded((current) => !current)}
-            style={sourceButtonStyle(true)}
+            style={groupSourceButtonStyle(true)}
           >
             {expanded ? <ChevronUp24Regular className="h-4 w-4" /> : <ChevronDown24Regular className="h-4 w-4" />}
           </button>
@@ -10696,8 +10714,9 @@ function BindingIconButton({ title, onClick }: { title: string; onClick: () => v
       type="button"
       title={title}
       aria-label={title}
+      className="chart-card-action"
       onClick={onClick}
-      style={bindingIconButtonStyle}
+      style={groupSourceButtonStyle(true)}
     >
       <TableLink24Regular className="h-4 w-4" />
     </button>
@@ -15708,23 +15727,6 @@ function hsSourceButtonStyle(enabled: boolean): CSSProperties {
   return { ...sourceButtonStyle(enabled), background: enabled ? "var(--colorNeutralBackground1)" : "var(--colorNeutralBackground2)" };
 }
 
-const bindingIconButtonStyle: CSSProperties = {
-  flex: "0 0 auto",
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  width: 28,
-  height: 28,
-  minWidth: 28,
-  padding: 0,
-  border: "1px solid var(--colorNeutralStroke2)",
-  borderRadius: 8,
-  background: "color-mix(in srgb, var(--colorNeutralBackground1) 88%, var(--colorBrandBackground2))",
-  color: "var(--colorBrandForeground1)",
-  cursor: "pointer",
-  boxShadow: "0 1px 4px color-mix(in srgb, var(--colorNeutralForeground1) 10%, transparent)",
-};
-
 const bindingPanelBackdropStyle: CSSProperties = {
   position: "absolute",
   inset: 0,
@@ -16358,6 +16360,8 @@ const faceMetricBlendTermStyle: CSSProperties = {
 
 const faceTargetCardStyle: CSSProperties = {
   ...thresholdCardStyle,
+  borderRadius: 12,
+  overflow: "hidden",
   margin: 0,
   boxShadow: "none",
 };
@@ -16524,7 +16528,7 @@ const faceProbTableBodyStyle: CSSProperties = {
   padding: 0,
 };
 
-function faceProbTableStyle(columnCount: number, hasAxisHeader = false): CSSProperties {
+function faceProbTableStyle(columnCount: number, hasAxisHeader = false, embeddedBottom = false): CSSProperties {
   const normalizedColumnCount = Math.max(1, columnCount);
   return {
     display: "grid",
@@ -16532,7 +16536,8 @@ function faceProbTableStyle(columnCount: number, hasAxisHeader = false): CSSProp
     gridTemplateRows: hasAxisHeader ? "34px" : undefined,
     width: "100%",
     minWidth: 0,
-    border: HS_WEIGHT_FRAME_BORDER,
+    border: embeddedBottom ? 0 : HS_WEIGHT_FRAME_BORDER,
+    borderTop: embeddedBottom ? HS_WEIGHT_FRAME_BORDER : undefined,
     borderRadius: 0,
     overflow: "hidden",
     background: "var(--colorNeutralBackground1)",
@@ -16648,7 +16653,6 @@ const faceThresholdWithFddrCardStyle: CSSProperties = {
 const faceFddrCardStyle: CSSProperties = {
   ...faceFbtGroupCardStyle,
   containerType: "inline-size",
-  borderRadius: "12px 12px 0 0",
 };
 
 const faceFddrEmbeddedCardStyle: CSSProperties = {

@@ -93,6 +93,27 @@ function nodes(root, match) {
 }
 const key = (input, key) => input.onKeyDown({ key, nativeEvent: { isComposing: false }, preventDefault() {}, currentTarget: { blur: () => input.onBlur() } });
 
+test("shared save button keeps clean themed icon and surface without enabling save", () => {
+  const h = harness();
+  try {
+    const view = h.mount();
+    const clean = view.render(h.view.FaceTableSaveButton, { dirty: false, onSave: async () => {} });
+    assert.equal(clean.props.disabled, true);
+    assert.equal(clean.props.style.background, "var(--colorNeutralBackground1)");
+    assert.equal(clean.props.style.opacity, undefined);
+    assert.equal(clean.props["data-clean-save"], "true");
+    assert.equal(clean.props.style.color, "var(--colorBrandForeground1)");
+    assert.equal(clean.props.style.cursor, "default");
+    assert.equal(nodes(clean, node => node.type === "Save24Regular")[0].props.style, undefined);
+    const dirty = view.render(h.view.FaceTableSaveButton, { dirty: true, onSave: async () => {} });
+    assert.equal(dirty.props.disabled, false);
+    assert.equal(dirty.props.style.background, "var(--colorNeutralBackground1)");
+    assert.equal(dirty.props["data-clean-save"], undefined);
+    assert.equal(nodes(dirty, node => node.type === "Save24Regular")[0].props.style, undefined);
+    assert.equal(view.render(h.view.FaceTableSaveButton, { dirty: false, hideWhenClean: true }), null);
+  } finally { h.dispose(); }
+});
+
 test("NS source patch: Chinese/emoji/CRLF and repeated same-line tokens, one batch/undo, stale whole-batch rejection", async () => {
   const h = harness();
   try {

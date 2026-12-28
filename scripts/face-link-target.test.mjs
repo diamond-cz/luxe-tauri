@@ -28,6 +28,34 @@ const chartModules = [
 ];
 const chartDeclarations = () => chartModules.map(path => readFileSync(new URL(path, import.meta.url), 'utf8')).join('\n');
 
+test('Face bottom tables use the outer card theme frame', () => {
+  const text = readFileSync(new URL(chartPath, import.meta.url), 'utf8');
+  const source = ts.createSourceFile(chartPath, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const component = name => source.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === name).getText(source);
+  assert.match(component('FaceFdszTableCard'), /face-bottom-table-frame.*faceProbTableStyle\(columnCount, false, true\)/);
+  assert.match(component('FaceProbTableCard'), /face-bottom-table-frame.*faceProbTableStyle\(columnCount, true, true\)/);
+  assert.match(component('FaceFddrTableCard'), /embedded \? "face-bottom-table-frame" : undefined/);
+  const css = readFileSync(new URL('../src/styles/globals.css', import.meta.url), 'utf8');
+  const rule = css.match(/\.face-rounded-card:has\(\.face-bottom-table-frame\)\s*\{([^}]*)\}/)?.[1] ?? '';
+  assert.match(rule, /var\(--normal-sheet-line\)/);
+  assert.doesNotMatch(css, /\.face-bottom-table-frame::after/);
+});
+
+test('embedded FDDR table leaves the outside frame to its card', () => {
+  const text = readFileSync(new URL(chartPath, import.meta.url), 'utf8');
+  const source = ts.createSourceFile(chartPath, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const style = source.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'faceProbTableStyle');
+  const card = source.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'FaceFddrTableCard');
+  const js = ts.transpileModule(`${style.getText(source)}\nreturn faceProbTableStyle;`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+  const getStyle = new Function('HS_WEIGHT_FRAME_BORDER', js)('theme-frame');
+  assert.equal(getStyle(5).borderRadius, 0);
+  assert.equal(getStyle(5).border, 'theme-frame');
+  assert.equal(getStyle(5, false, true).borderRadius, 0);
+  assert.equal(getStyle(5, false, true).border, 0);
+  assert.equal(getStyle(5, false, true).borderTop, 'theme-frame');
+  assert.match(card.getText(source), /faceProbTableStyle\(columnCount, false, embedded\)/);
+});
+
 test('HS and NS live calculations belong to the committed EXIF snapshot, not just the parameter file', () => {
   const text = readFileSync(new URL(chartPath, import.meta.url), 'utf8');
   const source = ts.createSourceFile(chartPath, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);

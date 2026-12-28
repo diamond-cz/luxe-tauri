@@ -6,6 +6,90 @@
 
 快速定位：[按月经验导航](LESSONS_INDEX.md) · [当前架构](ARCHITECTURE.md) · [测试与仓库维护](MAINTENANCE.md) · [记录模板](#记录模板)。本页保留历史记录原貌，候选/计划/未验证项不自动升级为当前结论；新增日期记录后运行 `npm run docs:index` 同步导航。
 
+### 2026-12-25：Face 表格与卡片改用单一外框
+
+- **亮点**：`ChartMapMode.tsx` 中卡片底部嵌入表格只保留顶部分隔线，`globals.css` 让存在表格时的外层圆角卡片使用表格主题边框色，边界由同一外框负责；其他独立表格保留原框线。
+- **痛点**：上一版在已有外框内额外内缩 1px 绘制第二条圆角线，用户截图明确显示两条边框分离；此前只检查样式声明而未实测视觉，不能证明效果正确。
+- **闭坑**：移除内描边伪元素和额外末尾子元素圆角，避免嵌套双框；表格展开时 `:has()` 才切换边框色，须在 WebView 核对展开/折叠、深浅主题、缩放和表格最后一行网格线。
+- **验证**：`npm run typecheck`、`node --test scripts/face-link-target.test.mjs`（101/101）及 `git diff --check` 通过（有 LF/CRLF 提示）；测试验证边框归属，未验证 WebView 像素效果。
+
+### 2026-12-25：Face 底部表格内描边补强
+
+- **亮点**：`ChartMapMode.tsx` 为 FDSZ_RA、FaceProb 和嵌入 FDDR_RA 表格接入 `face-bottom-table-frame`；`globals.css` 在表格内部用主题线色绘制不拦截指针的底部圆角描边。
+- **痛点**：上次仅给嵌入 FDDR_RA 的表格本身加圆角，遗漏 Face Link Target 的 FDSZ_RA；新的截图表明 FLT_TH 仍有边框缺口。多层圆角裁剪及单元格背景叠加可能影响边框呈现，未实测渲染管线，不能声称已确认唯一根因。
+- **闭坑**：描边内缩并保留 `pointer-events: none`，不改编辑/热力图事件；FaceProb 同处目标卡片底部也需覆盖。需在 WebView 中检查深浅主题、不同缩放下边线连续性及最下行交互。
+- **验证**：`npm run typecheck`、`node --test scripts/face-link-target.test.mjs`（101/101）和 `git diff --check` 通过（有 LF/CRLF 提示）；新增静态测试检查三处接线、主题令牌和鼠标穿透，桌面视觉未实测。
+
+### 2026-12-25：FBT_TH 内嵌表格底角边框
+
+- **亮点**：`ChartMapMode.tsx` 对嵌入 FBT_TH / FLT_TH 的 FDDR_RA 表格单独设置底部 10px 圆角，沿用现有 `HS_WEIGHT_FRAME_BORDER` 主题边框，其他表格保持直角。
+- **痛点**：外层卡片的圆角裁剪会截断内层直角表格框线，外壳边框与表格线颜色及位置也不相同；仅给外层圆角不能保证表格线沿圆弧延续。
+- **闭坑**：只在 `embedded` 状态启用底角，保持表头直角和独立表格原状；卡片及表格嵌套裁剪的抗锯齿、深浅主题和窄宽度仍需桌面视觉复核。
+- **验证**：`npm run typecheck` 通过；`node --test scripts/face-link-target.test.mjs` 100/100 通过，新增测试检查实际样式函数和嵌入调用；`git diff --check` 通过（有 LF/CRLF 提示）。实际 WebView 边框效果未实测。
+
+### 2026-12-25：Face 卡片底角裁剪补强
+
+- **亮点**：`ChartMapMode.tsx` 为 Face / Face_FLT 的目标、阈值和 FDTH/FDMINTH/OETH 外层卡片明确标记 `face-rounded-card`；`globals.css` 为外壳及末尾内容分别设置对称圆角，并保持外层裁剪，覆盖折叠时标题和展开时内容两种末尾结构。
+- **痛点**：上次只调整外层半径，未单独处理末尾子元素的背景和边界；截图仍显示直角，但未取得运行窗口的计算样式，无法断定截图是否加载了最新代码或具体渲染原因。
+- **闭坑**：不改内部嵌入卡片的拼接规则；圆角裁剪可能影响贴近边缘的内容或焦点，须在实际桌面以深浅主题、展开与折叠状态检查。
+- **验证**：`npm run typecheck`、`node --test scripts/face-link-target.test.mjs`（99/99）和 `git diff --check` 通过（有 LF/CRLF 提示）；未在运行窗口确认截图问题已消失。
+
+### 2026-12-25：Face 卡片四角圆角统一
+
+- **亮点**：`ChartMapMode.tsx` 的 `faceTargetCardStyle` 将 Face 和 Face_FLT 外层目标卡片及阈值分组统一为 12px 四角，独立 FDDR 卡片继承同一半径。
+- **痛点**：嵌入式公式和 FDDR 区块依赖自身零圆角拼接，不能直接删除其局部覆盖，否则会影响卡片内部连接。
+- **闭坑**：保留 `faceDerivedTargetCardStyle` 和 `faceFddrEmbeddedCardStyle` 的零圆角，只调整外层卡片；展开、折叠及深浅主题的实际裁剪仍需桌面复核。
+- **验证**：`npm run typecheck`、`node --test scripts/face-link-target.test.mjs`（99/99）、`git diff --check` 通过（有 LF/CRLF 提示）；桌面视觉未实测。
+
+### 2026-12-25：MainT 三张卡片四角圆角统一
+
+- **亮点**：`ChartMapMode.tsx` 的 Main Target、Main Target Threshold、MTWV 共享 `mainTCardStyle`，四角均使用原顶部的 12px 半径，并保留原有裁剪和主题背景。
+- **痛点**：通用 `thresholdCardStyle` 也被其他页面使用，直接修改会扩大视觉影响范围。
+- **闭坑**：仅覆盖 MainT 三个外层卡片，保留共享基础样式及其他页面；展开、折叠及深浅主题外观需桌面复核。
+- **验证**：`npm run typecheck` 和 `git diff --check` 通过（有 LF/CRLF 提示）；桌面视觉未实测。
+
+### 2026-12-25：未修改的保存图标使用主题色
+
+- **亮点**：`chart/SourceTableSaveButton.tsx` 的未修改状态复用源码按钮的品牌前景色及背景，不再降低图标透明度；仍保持原生禁用，不响应保存或悬浮背景变化。
+- **痛点**：仅移除图标透明度不够，原禁用样式仍会将前景设为禁用色；因此干净状态需复用启用样式的颜色，同时保留默认光标和 disabled 属性。
+- **闭坑**：已修改状态、无保存回调和保存中禁用逻辑不变；未修改时原有 `hideWhenClean` 仍生效。
+- **验证**：`npm run typecheck` 通过；`node --test tests/integration/ns-probability.test.mjs` 8/8 通过；`git diff --check` 通过（有 LF/CRLF 提示）。桌面深浅主题和悬浮效果未实测。
+
+### 2026-12-25：未修改的保存按钮保留主题背景
+
+- **亮点**：`chart/SourceTableSaveButton.tsx` 的共享保存按钮在未修改时保留与折叠按钮一致的 Background1，仅对保存图标降低透明度；已修改状态及保存事件保持原样。
+- **痛点**：原先降低整颗按钮透明度使背景和边框一起变灰；Face 标题的禁用按钮规则还会覆盖内联背景。
+- **闭坑**：`globals.css` 只对未修改保存按钮排除 Face 的禁用背景覆盖，其他禁用按钮不变；继续保留 `hideWhenClean` 既有隐藏行为。Touch 当前没有调用此保存按钮。
+- **验证**：`npm run typecheck` 通过；`node --test tests/integration/ns-probability.test.mjs` 8/8 通过，含共享按钮干净、修改及隐藏状态；`git diff --check` 通过（有 LF/CRLF 提示）。深浅主题桌面视觉未实测。
+
+### 2026-12-25：Face 与 Face_FLT 卡片图标按钮主题统一
+
+- **亮点**：`ChartMapMode.tsx` 将两种 Face 页面表格、公式及指标卡片标题操作统一接入 `face-target-header-actions`；`globals.css` 使用主题背景、边框及悬浮令牌，并保留焦点提示。
+- **痛点**：原标题按钮使用透明背景且强制移除边框，导致与其他图表卡片不同；热力图、散点及同步按钮的按下状态需要单独保留品牌色，不能统一覆盖为普通背景。
+- **闭坑**：通过 `aria-pressed` 区分选中及悬浮状态，禁用按钮维持禁用背景；仅针对卡片标题中的直接按钮，不改表格轴操作与数据行为。
+- **验证**：`npm run typecheck` 通过；`node --test scripts/face-link-target.test.mjs` 99/99 通过；`git diff --check` 通过（有 LF/CRLF 提示）。深浅主题、悬浮、焦点及桌面交互未实测。
+
+### 2026-12-25：NS 卡片图标按钮主题统一
+
+- **亮点**：`ChartMapMode.tsx` 和 `NsProbabilityCard.tsx` 的 NS 卡片折叠按钮复用 HS 同款主题背景，源码与保存按钮复用 `chart-card-action` 悬浮样式；NorT、BT、DT、Probability 与 Night Scene Target 标题操作保持一致。
+- **痛点**：NS Probability 是独立组件，若只修改主图表文件会遗漏其折叠和源码按钮；保存按钮禁用状态须继续保留。
+- **闭坑**：主题颜色沿用 Fluent 语义令牌，保留现有展开、跳转和保存事件；公式说明等非标题操作不改动。
+- **验证**：`npm run typecheck` 通过；`node --test tests/integration/ns-probability.test.mjs` 7/7 通过；`git diff --check` 通过（有 LF/CRLF 提示）。深浅主题、悬浮和桌面交互未实测。
+
+### 2026-12-25：MainT 卡片图标按钮主题统一
+
+- **亮点**：`ChartMapMode.tsx` 将 MainT 折叠、源码、绑定与热力图按钮统一到 Touch 使用的主题背景样式；`SourceTableSaveButton.tsx` 允许 MainT 保存按钮接入同一悬浮样式，其他调用方保持原状。
+- **痛点**：热力图按钮原先的 `undefined` 背景覆盖了默认值，启用状态仍需保留品牌色，不能让普通悬浮色遮蔽选中状态。
+- **闭坑**：`globals.css` 对选中热力图单独使用品牌悬浮令牌，禁用按钮不触发悬浮；后续须核对选中、禁用和深浅主题。
+- **验证**：`npm run typecheck` 和 `git diff --check` 通过（存在 LF/CRLF 提示）；桌面主题、悬浮及按钮交互未实测。
+
+### 2026-12-25：Touch 卡片操作按钮背景统一
+
+- **亮点**：`ChartMapMode.tsx` 的 Final Target 与 Touch Stable 折叠按钮复用源码按钮的 `groupSourceButtonStyle`，深浅主题均使用相同语义背景；`globals.css` 为两类按钮提供一致的主题悬浮反馈。
+- **痛点**：原折叠按钮使用 Background3，源码按钮使用 Background1；内联背景需由悬浮规则显式覆盖。
+- **闭坑**：保留禁用源码按钮的既有样式和状态，悬浮只作用于可用按钮；勿将浅色固定色写入深色主题。
+- **验证**：`npm run typecheck` 通过；`git diff --check` 通过（存在 LF/CRLF 提示）。深浅主题和鼠标悬浮的桌面视觉效果未实测。
+
 ### 2026-12-25：P3 有限整理——测试归属、生成文件例外与长账本导航
 
 - **亮点**：两份小型业务测试从 scripts 归位：更新元数据进入 `tests/integration/update-check.test.mjs`，图片列映射随 `TablePane/imageTableMapping.test.mjs` 维护；只改源码 URL，原断言与 harness 用固定 7f18155 文本摘要校验。旧路径不留重复发现的转发壳，大型 AST/跨模块历史测试按维护说明暂留。
