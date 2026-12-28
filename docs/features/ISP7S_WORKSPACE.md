@@ -6,7 +6,7 @@ ISP7S AE 从当前 ISP6S 页面分叉为独立源码，不以包装组件或运�
 
 AE 包含图片列表、仅有 `EXIF / bcompare` 的详情面板，以及源码/图表映射卡片。AE 参数通过目录选择或拖拽导入，自动扫描 `ae/cstruct/ae_group_Param` 的头文件；不再加载单个 AE.cpp，也不再显示 DP 解析工具路径。
 
-源码卡片依次为：标题及模式操作、`ae_group_ParamID` 数值下拉框和匹配状态、`CAE / MainT / HS / NS / ABL / Face / Face_FLT / Touch` 标签、内容。第二栏固定为 32px，与图片列表搜索栏同高；下拉框采用 small 尺寸，不再撑高。顶部 ISP 选择器在 ISP7S 自己的组件中保持与 ISP6S 一致的 140×32 主题化外观，含悬浮、焦点与弹出列表，不直接复用 ISP6S 页面代码。CAE 目前只显示待配置说明，不执行猜测的字段查询或计算。
+源码卡片依次为：标题及模式操作、数值下拉框和匹配状态、`CAE / MainT / HS / NS / Face / Face_FLT / ParamID` 标签、内容。第二栏固定为 32px，与图片列表搜索栏同高，移除可见的 `ae_group_ParamID` 前缀但保留控件 aria-label；第三栏与图片表头共用 `workspaceLayout.ts` 的 36px 高度常量。下拉框采用 small 尺寸，不再撑高。顶部 ISP 选择器在 ISP7S 自己的组件中保持与 ISP6S 一致的 140×32 主题化外观，含悬浮、焦点与弹出列表，不直接复用 ISP6S 页面代码。CAE 目前只显示待配置说明，不执行猜测的字段查询或计算。
 
 **重要：字段路径、EXIF 映射和数值算法是从 ISP6S 复制的初始基线，不代表真实 ISP7S 调参数据已经验证。** 后续 ISP7S 差异在下列独立模块和资源维护，不回改 ISP6S。
 
@@ -30,9 +30,9 @@ ISP7S 业务模块不应导入 `views/mtk/isp6s`、`features/mtk/isp6s` 或 `isp
 ## 隔离的状态和配置
 
 - 图片目录、选中图片：既有 `mtkStore` 的 `ISP7S|0`，不映射到 `ISP6S|0` 或 `ISP6S|1`。
-- AE 参数目录及选中 ID：`isp7s_ae_visual.ae_directory / ae_param_id`，扫描目录清单仅在当前页面持有。旧 `mtk.cpp_paths["ISP7S|0"]` 不自动恢复；成功导入目录后清除该旧单文件绑定，不删除磁盘文件。
+- AE 参数项目根目录及选中 ID：`isp7s_ae_visual.ae_directory / ae_param_id`，扫描目录清单仅在当前页面持有。新的 scanner 同时返回真实 ae 目录和其父项目根目录，保存/显示项目根（如 GL）；旧已保存的 ae 目录仍可恢复，成功重扫后规范为项目根。旧 `mtk.cpp_paths["ISP7S|0"]` 不自动恢复；成功导入目录后清除该旧单文件绑定，不删除磁盘文件。
 - AE / Tone 图片选择配对暂不启用，列表隐藏无可用对端的同步开关。外部图片联动仍复用公共服务的唯一匹配/歧义拒绝规则。
-- 视觉配置：`state.toml` 的 `isp7s_ae_visual`。新的目录导入栏独立于 ISP6S 文件/DP 栏，不读写原 `mtk.inner_splitter`；先前预留的 `picker_ratios` 字段兼容保留。
+- 视觉配置：`state.toml` 的 `isp7s_ae_visual`。顶部“设置项目参数根目录(支持拖拽)”组件通过 MtkView 原分隔线回报/注册通道定位，按实际 workspace 分隔线中心加半个 12px 间距对齐源码卡片左缘，右缘同为 12px 外边距；拖动分栏、移动窗口和根栏 resize 后重算，未找到有效分割位置时用两栏回退。观察器只测量根栏、不反向 resize 工作区，变化小于 0.5px 不发布；卸载/切换占位标签解除注册和 observer。独立于 ISP6S 文件/DP 栏，不读写原 `mtk.inner_splitter`；先前预留的 `picker_ratios` 字段兼容保留。
 - 图片列表列配置：`isp7s_image_table_columns.isp7s`，预留 `.tone`；原 `image_table_columns` 不被 ISP7S 保存入口修改。
 - 视觉配置缺失时使用独立默认值；旧 TOML 无需迁移 ISP6S 设置到 ISP7S。
 - 列设置的保存、预览、取消及 scope 事件使用 `luxe:isp7s:*`；bootstrap、历史输入和旧存储读取也有独立命名空间。
@@ -61,6 +61,15 @@ ISP7S 业务模块不应导入 `views/mtk/isp6s`、`features/mtk/isp6s` 或 `isp
 
 编号头的语法适配不等于 MainT/HS/Face 等计算公式与字段路径已完成 ISP7S 业务适配；这些模块仍是独立副本基线，须按后续具体需求更新。
 
+## ParamID 清单页面
+
+原 Touch 标签更名为 ParamID，旧保存值 `Touch` 在独立 visual store 中映射到 `ParamID`。ParamID 不读取当前编号参数文件，而是读取本次目录扫描的 `ae/cstruct/ae_group_Param/ae_group_ParamID.h`。
+
+- Rust scanner 利用已经严格解码的正文同步解析清单，不新增 IPC/全目录树缓存或第二次文件读取。目录清单一起携带可选 `param_id_table`，缺少文件时只该页显示明确空状态，不使其他编号参数不可用。
+- 每个有效数据行是 `<十进制uint32>, // <名称>`，第一列展示 `//` 后完整文字，第二列显示逗号前数字，顺序和行号沿原文件；不执行宏/C表达式，不使用预置名称，不把注释头或 include 当行。块注释中的伪数据忽略；最多 4096 行、每个名称 1024 UTF-8 字节。
+- 页面按每卡最多 40 行、响应式两栏/窄屏单栏展示，使用 ABL 同类主题渐变标题、分隔行与品牌色数值块。它是只读清单，不增加保存或隐式跳转动作；切换编号 ParamID 不改变清单来源，切目录/重新导入时整份替换，不保留旧目录行。
+- 清单视图由 ImagePane 单独路由，即使未选编号文件或处于源码映射模式也能查看，旧 Touch 图表不再从标签入口挂载。公式/编辑仍由原编号文件的文档 owner 管理；清单不创建第二份可编辑正文。
+
 ## 图片 AEDB ID 自动匹配与 bcompare
 
 `features/mtk/isp7s/ae/imageParamMatch.ts` 只接受当前图片精确键 `AE_TAG_AEDB_ID` 的十进制 uint32 文本值。`useImageAeParamMatch.ts` 复用 `useSelectedImageToml` 的已提交数据，不启动第二个 EXIF 请求；该 hook 会暂存上一张图片的数据，只有 `pending=false` 时才允许自动匹配。
@@ -70,7 +79,7 @@ ISP7S 业务模块不应导入 `views/mtk/isp6s`、`features/mtk/isp6s` 或 `isp
 - 图片缺失标签、值非法或没有对应头文件时，明确显示状态，不猜测相邻 ID、不清除当前手动文件。
 - 输入屏障拒绝切换时保留原文件，提示结束编辑后重试；新图片/目录/元数据、手动操作和卸载都会撤销旧异步动作资格。还会同步复查 mtkStore 当前选择，覆盖 store 已切图但 React 尚未提交新 render 的窗口。
 
-bcompare 标题和跳转名称使用当前真实文件名（例如 `ae_group_Param_401.h`），不再固定为 AE.CPP。字段只按以下精确路径读取，不使用子路径前缀回退；编辑/保存继续遵守原文档来源版本和字节范围保护。
+bcompare 标题和跳转名称使用当前真实文件名（例如 `ae_group_Param_401.h`），不再固定为 AE.CPP。文件名及参数数值列不设置 `title` 悬浮提示，保存按钮的动作提示保留。标题栏与源码第三栏复用 `chartSurfaceStyles.ts` 中 Normal Target 同款语义背景：品牌浅背景 18% 与主背景混合，当前浅色主题结果为 `#FCF4FB`，深色主题自动使用暗色混合结果，不硬编码白底。源码第三栏取消 ABL 入口，旧保存的 `ABL` 回退为 CAE，不恢复隐藏 ABL 页面；已选中标签继续用品牌色。字段只按以下精确路径读取，不使用子路径前缀回退；编辑/保存继续遵守原文档来源版本和字节范围保护。
 
 | 行 | 当前编号 `.h` 的路径 |
 | --- | --- |

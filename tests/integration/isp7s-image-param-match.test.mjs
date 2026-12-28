@@ -159,6 +159,9 @@ test("actual bcompare uses selected filename, exact fields and original patch/ju
   try {
     r.render(view, props()); await tick(); let tree = r.render(view, props());
     assert.equal(nodes(tree, n => n.type === "strong")[0].props.children, "ae_group_Param_401.h");
+    assert.equal(nodes(tree, n => n.type === "strong")[0].props.title, undefined);
+    assert.equal(nodes(tree, n => n.type === "td" && n.props.title !== undefined).length, 0);
+    assert.equal(nodes(tree, n => n.props?.title !== undefined).length, 1, "only the save button retains its independent action tooltip");
     const cells = nodes(tree, n => n.type?.name === "ParameterCell");
     assert.deepEqual(cells.map(cell => cell.props.value), fields.map(field => field.value));
     assert.equal(cells[0].props.onCommit("777"), true);

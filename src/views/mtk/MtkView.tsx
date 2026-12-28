@@ -258,6 +258,7 @@ export function MtkView() {
       {ispId === "ISP7S" ? <Isp7sSelectBar
         tabIdx={tabIdx} directory={aeDirectory.directory} loading={aeDirectory.loading}
         onDirectory={aeDirectory.importDirectory}
+        onRegisterWorkspaceDividerAlign={registerWorkspaceDividerAlign}
         onIspChange={(id) => { void runSourceNavigation(() => setCurrentIsp(ISP_LIST.findIndex(item => item.id === id))); }}
         onTabChange={(index) => { void runSourceNavigation(() => setCurrentTab(index)); }}
       /> : <IspSelectBar
@@ -321,6 +322,7 @@ export function MtkView() {
                   parsed={Boolean(aeDirectory.selected)}
                   cppImportRevision={aeDirectory.revision}
                   parameterHeaders={aeDirectory.headers}
+                  paramIdTable={aeDirectory.catalogue?.param_id_table ?? null}
                   selectedParamId={aeDirectory.selected?.param_id ?? null}
                   onParamIdChange={aeDirectory.selectParam}
                   onImageDirChange={onImageDirChange}

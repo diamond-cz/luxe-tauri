@@ -159,6 +159,7 @@ test("actual toolbar picks directories and scales desktop drops, without a DP sl
   const effects = [], imports = [], dialogs = [];
   const react = { useRef: current => ({ current }), useState: value => [value, () => {}], useEffect: fn => effects.push(fn) };
   const load = tsModuleRuntime({ react, "./isp7s.css": {},
+    "./useRootPickerAlignment": { useRootPickerAlignment: () => ({ rootRef: { current: null }, navigationWidth: null }) },
     "@fluentui/react-components": { Button: "Button", Select: "Select" },
     "@fluentui/react-icons": { FolderOpen24Regular: "FolderIcon" },
     "react-i18next": { useTranslation: () => ({ t: key => key }) },

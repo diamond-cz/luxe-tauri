@@ -333,7 +333,8 @@
 
 /* ISP7S AE directory import and header selection use the current Fluent palette. */
 .isp7s-import-bar {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
   gap: 12px;
   height: 44px;
@@ -341,6 +342,8 @@
   padding: 0 12px;
   border-bottom: 1px solid var(--colorNeutralStroke2);
 }
+.isp7s-toolbar-navigation { display: flex; align-items: center; gap: 12px; min-width: 0; height: 100%; }
+.isp7s-toolbar-navigation > [role="tablist"] { flex-shrink: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; }
 .isp7s-isp-select {
   position: relative; display: flex; align-items: stretch;
   flex: 0 0 140px; width: 140px; height: 32px;
@@ -369,7 +372,8 @@
 }
 .isp7s-directory-picker {
   display: flex;
-  flex: 1;
+  width: 100%;
+  box-sizing: border-box;
   min-width: 0;
   align-items: center;
   border: 1px solid var(--colorNeutralStroke2);
@@ -401,3 +405,26 @@
 .isp7s-param-match-status[data-match-state="invalid"],
 .isp7s-param-match-status[data-match-state="blocked"] { color: var(--colorPaletteMarigoldForeground1); }
 .isp7s-param-match-retry { height: 24px; min-height: 24px; flex-shrink: 0; }
+
+/* Read-only ParamID catalogue, following the ABL card/row/value hierarchy. */
+.isp7s-param-id-viewport { height: 100%; min-height: 0; overflow: auto; padding: 8px 12px 12px; }
+.isp7s-param-id-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 12px; align-items: start; min-width: 0; }
+.isp7s-param-id-card { min-width: 0; border: 1px solid var(--colorNeutralStroke2); border-radius: 12px; overflow: hidden; background: var(--colorNeutralBackground1); box-shadow: var(--shadow4); }
+.isp7s-param-id-header {
+  display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 44px; padding: 6px 12px;
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--colorBrandBackground2) 30%, var(--colorNeutralBackground2)), var(--colorNeutralBackground2));
+}
+.isp7s-param-id-header strong { font-size: 13px; color: var(--colorNeutralForeground1); }
+.isp7s-param-id-header > span { font-size: 11px; color: var(--colorNeutralForeground3); font-family: var(--luxe-font-monospace); }
+.isp7s-param-id-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+.isp7s-param-id-table th, .isp7s-param-id-table td { height: 46px; padding: 8px 12px; border-bottom: 1px solid color-mix(in srgb, var(--colorNeutralStroke2) 58%, transparent); }
+.isp7s-param-id-table th { text-align: left; font-family: var(--luxe-font-monospace); font-size: 13px; font-weight: 700; overflow-wrap: anywhere; color: var(--colorNeutralForeground1); }
+.isp7s-param-id-table td { width: 84px; text-align: right; }
+.isp7s-param-id-table tr:last-child > * { border-bottom: 0; }
+.isp7s-param-id-value {
+  display: inline-flex; justify-content: center; align-items: center; min-width: 46px; height: 26px; padding: 0 8px;
+  border: 1px solid var(--colorNeutralStroke2); border-radius: 6px;
+  background: color-mix(in srgb, var(--colorBrandBackground2) 22%, var(--colorNeutralBackground3));
+  color: var(--colorBrandForeground1); font-family: var(--luxe-font-monospace); font-size: 12px; font-weight: 700;
+}

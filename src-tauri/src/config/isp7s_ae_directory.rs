@@ -21,7 +21,9 @@ pub struct AeHeader {
 #[derive(Debug, Serialize)]
 pub struct AeDirectory {
     pub directory: PathBuf,
+    pub project_directory: PathBuf,
     pub parameter_directory: PathBuf,
+    pub param_id_table: Option<super::isp7s_param_ids::ParamIdTable>,
     pub headers: Vec<AeHeader>,
 }
 
@@ -58,6 +60,7 @@ pub fn scan(path: &Path) -> AppResult<AeDirectory> {
         })
         .ok_or_else(|| AppError::NotFound("isp7s.ae_parameter_directory_missing".into()))?;
     let parameter_directory = std::fs::canonicalize(parameter_directory)?;
+    let mut param_id_table = None;
     let mut headers = Vec::new();
     let mut ids = BTreeSet::new();
     let mut total = 0_u64;
@@ -111,6 +114,15 @@ pub fn scan(path: &Path) -> AppResult<AeDirectory> {
         if text.len() as u64 > MAX_HEADER_BYTES {
             return Err(AppError::Invalid("isp7s.ae_directory_limit".into()));
         }
+        if name.eq_ignore_ascii_case("ae_group_ParamID.h") {
+            if param_id_table.is_some() {
+                return Err(AppError::Invalid("isp7s.ae_duplicate_id".into()));
+            }
+            param_id_table = Some(super::isp7s_param_ids::ParamIdTable {
+                path: canonical.clone(),
+                rows: super::isp7s_param_ids::parse_rows(&text)?,
+            });
+        }
         headers.push(AeHeader {
             name,
             path: canonical,
@@ -132,9 +144,12 @@ pub fn scan(path: &Path) -> AppResult<AeDirectory> {
         .and_then(Path::parent)
         .unwrap_or(&root)
         .to_path_buf();
+    let project_directory = directory.parent().unwrap_or(&directory).to_path_buf();
     Ok(AeDirectory {
         directory,
+        project_directory,
         parameter_directory,
+        param_id_table,
         headers,
     })
 }
@@ -176,6 +191,10 @@ mod tests {
         ] {
             f.put(name, b"{ { 7 } },");
         }
+        f.put(
+            "ae_group_ParamID.h",
+            b"1, // Synthetic default\n2, // Synthetic min\n",
+        );
         f.put("ignored.txt", b"ignore");
         for root in [
             f.0.clone(),
@@ -185,6 +204,14 @@ mod tests {
         ] {
             let found = scan(&root).unwrap();
             assert_eq!(found.headers.len(), 5);
+            assert_eq!(
+                found.project_directory,
+                std::fs::canonicalize(&f.0).unwrap()
+            );
+            let table = found.param_id_table.as_ref().unwrap();
+            assert_eq!(table.rows.len(), 2);
+            assert_eq!(table.rows[0].label, "Synthetic default");
+            assert_eq!(table.rows[1].value, 2);
             assert_eq!(
                 found
                     .headers
@@ -199,6 +226,28 @@ mod tests {
             );
         }
         assert!(scan(&f.0.join("ae/cstruct/ae_group_Param/ae_group_Param_1.h")).is_err());
+    }
+
+    #[test]
+    fn param_id_table_comes_only_from_the_current_directory_and_refresh() {
+        let first = Fixture::new();
+        first.put("ae_group_Param_1.h", b"{1},");
+        first.put("ae_group_ParamID.h", b"1, // First directory\n");
+        let second = Fixture::new();
+        second.put("ae_group_Param_2.h", b"{2},");
+        second.put("ae_group_ParamID.h", b"2, // Second directory\n");
+        let a = scan(&first.0).unwrap().param_id_table.unwrap();
+        let b = scan(&second.0).unwrap().param_id_table.unwrap();
+        assert_ne!(a.path, b.path);
+        assert_eq!(a.rows[0].label, "First directory");
+        assert_eq!(b.rows[0].value, 2);
+        first.put("ae_group_ParamID.h", b"1, // Updated label\n");
+        assert_eq!(
+            scan(&first.0).unwrap().param_id_table.unwrap().rows[0].label,
+            "Updated label"
+        );
+        std::fs::remove_file(first.0.join("ae/cstruct/ae_group_Param/ae_group_ParamID.h")).unwrap();
+        assert!(scan(&first.0).unwrap().param_id_table.is_none());
     }
 
     #[test]

@@ -16,7 +16,7 @@ import { TablePane } from "./TablePane/TablePane";
 import { ExifTable } from "./TablePane/ExifTable";
 import { ParaCheckMode } from "./ImagePane/ParaCheckMode";
 import type { Isp7sPreviewMode, Isp7sSourceEditorBinding } from "./ImagePane/contracts";
-import type { Isp7sAeHeader } from "@/types/isp7s";
+import type { Isp7sAeHeader, Isp7sParamIdTable } from "@/types/isp7s";
 import type { ParseResult } from "@/types/cpp_parser";
 import { workspaceSession, type DetailsTab, type ScrollPosition, type WorkspaceSession } from "./workspaceSession";
 import { WorkspaceColumns, WorkspaceHideButton } from "./WorkspaceColumns";
@@ -46,6 +46,7 @@ interface Props {
   onImageDirChange: (dir: string) => void;
   onCppPathChange: (path: string) => void;
   parameterHeaders: Isp7sAeHeader[];
+  paramIdTable?: Isp7sParamIdTable | null;
   selectedParamId: number | null;
   onParamIdChange: SelectAeParam;
   onNotice: (toast: { kind: ToastKind; title: string; detail?: string }) => void;
@@ -64,7 +65,7 @@ const TONE_DETAILS_TABS = AE_DETAILS_TABS;
 let isp7sSchemaPromise: Promise<Isp7sSchemaRoot> | null = null;
 
 export function Isp7sAeVisual({
-  isp, tabIdx, filePath, cppImportRevision, toneMode = false, toneParsed, caLtmParsed, caLtmPath, caLtmRevision, caLtmStatus, caLtmMessage, onImageDirChange, onCppPathChange, parameterHeaders, selectedParamId, onParamIdChange, onNotice, onWorkspaceDividerChange,
+  isp, tabIdx, filePath, cppImportRevision, toneMode = false, toneParsed, caLtmParsed, caLtmPath, caLtmRevision, caLtmStatus, caLtmMessage, onImageDirChange, onCppPathChange, parameterHeaders, paramIdTable, selectedParamId, onParamIdChange, onNotice, onWorkspaceDividerChange,
 }: Props) {
   const { t } = useTranslation();
   const workspaceKey = `${isp}|${tabIdx}`;
@@ -469,6 +470,7 @@ export function Isp7sAeVisual({
       <Suspense fallback={<PaneFallback label="正在加载源代码卡片..." />}>
         <ImagePane
           parameterHeaders={parameterHeaders}
+          paramIdTable={paramIdTable}
           selectedParamId={selectedParamId}
           onParamIdChange={paramMatch.selectManual}
           paramMatchStatus={paramMatch.status}

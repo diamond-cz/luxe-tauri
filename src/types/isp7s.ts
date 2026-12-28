@@ -6,8 +6,20 @@ export interface Isp7sAeHeader {
   path: string;
   param_id: number | null;
 }
+export interface Isp7sParamIdRow {
+  label: string;
+  value: number;
+  line: number;
+}
+export interface Isp7sParamIdTable {
+  path: string;
+  rows: Isp7sParamIdRow[];
+}
 export interface Isp7sAeDirectory {
   directory: string;
+  /** Optional for compatibility with catalogues from the initial directory importer. */
+  project_directory?: string;
+  param_id_table?: Isp7sParamIdTable | null;
   parameter_directory: string;
   headers: Isp7sAeHeader[];
 }

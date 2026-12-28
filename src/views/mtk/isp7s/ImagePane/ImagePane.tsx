@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { Isp7sAeHeader } from "@/types/isp7s";
+import type { Isp7sAeHeader, Isp7sParamIdTable } from "@/types/isp7s";
+import { normalizeIsp7sChartTab } from "@/features/mtk/isp7s/ae/chartTabs";
 import type { AeParamMatchStatus } from "@/features/mtk/isp7s/ae/imageParamMatch";
 import { useTranslation } from "react-i18next";
 import { Button, Select } from "@fluentui/react-components";
@@ -13,6 +14,7 @@ import { useIsp7sVisualStore } from "@/stores/isp7sVisualStore";
 import { useSourceDraft } from "@/hooks/useSourceDraft";
 import { runSourceNavigation } from "@/services/sourceTransitions";
 import { WorkspaceHideButton } from "@/views/mtk/isp7s/WorkspaceColumns";
+import { ParamIdPage } from "./ParamIdPage";
 import { AeChartTabs } from "./AeChartTabs";
 import { ChartMapMode } from "./ChartMapMode";
 import { ToneChartMapMode } from "./ToneChartMapMode";
@@ -26,6 +28,7 @@ import {
 
 interface Props {
   parameterHeaders: Isp7sAeHeader[];
+  paramIdTable?: Isp7sParamIdTable | null;
   selectedParamId: number | null;
   onParamIdChange: (id: number) => void;
   paramMatchStatus?: AeParamMatchStatus;
@@ -65,7 +68,7 @@ const TABS: { id: Isp7sPreviewMode; label: string; Icon: React.ComponentType<{ c
 ];
 
 export function ImagePane({
-  mode, parameterHeaders, selectedParamId, onParamIdChange, paramMatchStatus, onRetryParamMatch, toneMode = false, toneParsed, caLtmParsed, caLtmPath, caLtmRevision = 0, caLtmStatus, caLtmMessage, onMode, filePath, importRevision, onCppPathChange, schema, entry, entries, imageDataRevision = 0, imageDataPending = false, visibleHeatmapPaths, selectedHeatmapPaths = [], tomlData, onSelectHeatmapImages, onCalculatorSourcePathChange, onSourceEditorBindingChange, scrollSession, onHide,
+  mode, parameterHeaders, paramIdTable, selectedParamId, onParamIdChange, paramMatchStatus, onRetryParamMatch, toneMode = false, toneParsed, caLtmParsed, caLtmPath, caLtmRevision = 0, caLtmStatus, caLtmMessage, onMode, filePath, importRevision, onCppPathChange, schema, entry, entries, imageDataRevision = 0, imageDataPending = false, visibleHeatmapPaths, selectedHeatmapPaths = [], tomlData, onSelectHeatmapImages, onCalculatorSourcePathChange, onSourceEditorBindingChange, scrollSession, onHide,
 }: Props) {
   const { t } = useTranslation();
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -75,6 +78,8 @@ export function ImagePane({
   const [sourceOverride, setSourceOverride] = useState<(Isp7sSourceOverride & { filePath: string }) | undefined>(undefined);
   const toneSource = useSourceDraft(filePath, importRevision);
   const caSource = useSourceDraft(toneMode ? caLtmPath ?? "" : "", caLtmRevision);
+  const chartTab = useIsp7sVisualStore(state => state.visual.chart_map_tab);
+  const paramIdActive = !toneMode && normalizeIsp7sChartTab(chartTab) === "ParamID";
   const toneTab = useIsp7sVisualStore((state) => state.visual.tone_chart_map_tab);
   const effectiveMode: Exclude<Isp7sPreviewMode, "para_check"> =
     mode === "chart_map" ? "chart_map" : "param_map";
@@ -197,6 +202,7 @@ export function ImagePane({
 
   useEffect(() => {
     const onHistory = (event: KeyboardEvent) => {
+      if (paramIdActive) return;
       if (!(event.ctrlKey || event.metaKey)) return;
       if (!rootRef.current?.contains(event.target as Node)) return;
       const key = event.key.toLowerCase();
@@ -212,7 +218,7 @@ export function ImagePane({
     };
     window.addEventListener("keydown", onHistory, true);
     return () => window.removeEventListener("keydown", onHistory, true);
-  }, [effectiveMode, activeSource.onUndo, activeSource.onRedo,
+  }, [effectiveMode, paramIdActive, activeSource.onUndo, activeSource.onRedo,
     activeSource.undoHistoryRef, activeSource.redoHistoryRef]);
 
   useEffect(() => {
@@ -274,7 +280,6 @@ export function ImagePane({
 
       <div className="isp7s-param-selector-row">
         <label className="flex shrink-0 items-center gap-2 text-xs">
-          <span>ae_group_ParamID</span>
           <Select size="small" aria-label="ae_group_ParamID" value={selectedParamId === null ? "" : String(selectedParamId)}
             style={{ minWidth: 72, width: 88 }}
             disabled={parameterHeaders.length === 0} onChange={(_, data) => onParamIdChange(Number(data.value))}>
@@ -291,7 +296,8 @@ export function ImagePane({
       </div>
       {!toneMode && <AeChartTabs />}
       <div className="min-h-0 flex-1 overflow-hidden" aria-busy={imageDataPending}>
-        {effectiveMode === "chart_map" && chartVisible && (
+        {paramIdActive && <ParamIdPage table={paramIdTable ?? null} />}
+        {!paramIdActive && effectiveMode === "chart_map" && chartVisible && (
           <div ref={chartWrapRef}
                aria-busy={toneSourcePending || (caLtmActive && caSourcePending)}
                style={{ width: "100%", height: "100%" }}
@@ -358,7 +364,7 @@ export function ImagePane({
             />}
           </div>
         )}
-        {effectiveMode === "chart_map" && !chartVisible && !toneMode && (
+        {!paramIdActive && effectiveMode === "chart_map" && !chartVisible && !toneMode && (
           <div className="flex h-full items-center justify-center text-xs" style={{ color: "var(--colorNeutralForeground3)" }}>
             {toneSource.tempPending ? "\u6b63\u5728\u540c\u6b65\u6e90\u7801\u8349\u7a3f..." : t("isp7s.ae_select_directory")}
           </div>
@@ -368,7 +374,7 @@ export function ImagePane({
             请在上方导入 Tone.cpp 或 CA-LTM.cpp 参数文件
           </div>
         )}
-        {effectiveMode === "param_map"   && (
+        {!paramIdActive && effectiveMode === "param_map" && (
           <ParamMapMode
             key={activeFilePath}
             filePath={activeFilePath}

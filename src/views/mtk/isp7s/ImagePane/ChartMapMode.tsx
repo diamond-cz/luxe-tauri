@@ -185,6 +185,7 @@ import {
 } from "@/ipc/cppParser";
 import { HoverTooltip } from "@/components/common/HoverTooltip";
 import { ResizeHandle } from "@/components/common/ResizeHandle";
+import { metricHeaderBackground } from "./chartSurfaceStyles";
 import { useIsp7sVisualStore } from "@/stores/isp7sVisualStore";
 import { loadImageTomlFieldsBatchShared, type ImageEntry } from "@/ipc/imageScan";
 import type { FieldEntry } from "@/types/cpp_parser";
@@ -443,7 +444,7 @@ interface HsYPseudoPoint {
   selected: boolean;
 }
 
-const CHART_TABS: ChartTabId[] = ["CAE", "MainT", "HS", "NS", "ABL", "Face", "Face_FLT", "Touch"];
+const CHART_TABS: ChartTabId[] = ["CAE", "MainT", "HS", "NS", "Face", "Face_FLT", "Touch"];
 
 const MAIN_T_METRIC_CARD_ORDER: MainTMetricCardId[] = ["mainThd", "mtwv", "mainTarget"];
 const HS_METRIC_CARD_ORDER: HsMetricCardId[] = ["hsTarget", "hsY", "hsWeight", "hsBright", "hsMiddle", "hsDark"];
@@ -16371,7 +16372,7 @@ const faceTargetCardStyle: CSSProperties = {
   boxShadow: "none",
 };
 
-const faceMetricCardBackground = "color-mix(in srgb, var(--colorBrandBackground2) 18%, var(--colorNeutralBackground1))";
+const faceMetricCardBackground = metricHeaderBackground;
 
 const faceDerivedTargetCardStyle: CSSProperties = {
   ...faceTargetCardStyle,

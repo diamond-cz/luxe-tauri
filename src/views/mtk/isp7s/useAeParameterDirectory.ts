@@ -44,8 +44,9 @@ export function useAeParameterDirectory(enabled = true) {
         currentCatalogue.current = found;
         setCatalogue(found);
         setRevision(value => value + 1);
-        restoreAttempt.current = found.directory;
-        useIsp7sVisualStore.getState().patch({ ae_directory: found.directory, ae_param_id: next.param_id });
+        const projectDirectory = found.project_directory ?? found.directory;
+        restoreAttempt.current = projectDirectory;
+        useIsp7sVisualStore.getState().patch({ ae_directory: projectDirectory, ae_param_id: next.param_id });
         // Remove the legacy single-file import only for ISP7S AE.
         useMtkStore.getState().setCppPath(null, "ISP7S", 0);
         useMtkStore.getState().setImport("ISP7S", 0, { filePath: null, parsed: null, status: "idle", message: null });
@@ -77,6 +78,6 @@ export function useAeParameterDirectory(enabled = true) {
     });
     return accepted;
   }, [catalogue, headers]);
-  return { directory: catalogue?.directory ?? savedDirectory ?? null, catalogue, headers, selected, loading, error,
+  return { directory: catalogue?.project_directory ?? catalogue?.directory ?? savedDirectory ?? null, catalogue, headers, selected, loading, error,
     revision, importDirectory, selectParam };
 }

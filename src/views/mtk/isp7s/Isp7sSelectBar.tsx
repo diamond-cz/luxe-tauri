@@ -6,14 +6,17 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useTranslation } from "react-i18next";
 import { ISP_TABS } from "@/features/mtk/config/ispTabs";
+import { useRootPickerAlignment } from "./useRootPickerAlignment";
 import { Isp7sIspSelect } from "./Isp7sIspSelect";
 import type { IspId } from "@/features/mtk/model/isp";
 
-export function Isp7sSelectBar({ tabIdx, directory, loading, onDirectory, onIspChange, onTabChange }: {
+export function Isp7sSelectBar({ tabIdx, directory, loading, onDirectory, onIspChange, onTabChange, onRegisterWorkspaceDividerAlign }: {
   tabIdx: number; directory: string | null; loading: boolean; onDirectory: (path: string) => void;
   onIspChange: (isp: IspId) => void; onTabChange: (index: number) => void;
+  onRegisterWorkspaceDividerAlign?: (align: ((x: number) => void) | null) => void;
 }) {
   const { t } = useTranslation();
+  const { rootRef, navigationWidth } = useRootPickerAlignment(tabIdx === 0, onRegisterWorkspaceDividerAlign);
   const target = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
   useEffect(() => {
@@ -36,11 +39,15 @@ export function Isp7sSelectBar({ tabIdx, directory, loading, onDirectory, onIspC
     const picked = await open({ directory: true, multiple: false, title: t("isp7s.ae_import") });
     if (typeof picked === "string") onDirectory(picked);
   }
-  return <div className="isp7s-import-bar">
-    <Isp7sIspSelect onSelect={onIspChange} />
-    <div className="flex h-full shrink-0 items-stretch" role="tablist" aria-label="ISP7S">
-      {ISP_TABS.ISP7S.map((tab, index) => <Button key={tab.label} appearance="subtle" role="tab" aria-selected={index === tabIdx}
-        className={index === tabIdx ? "isp7s-top-tab-active" : undefined} onClick={() => onTabChange(index)}>{tab.label}</Button>)}
+  const columns = tabIdx !== 0 ? "minmax(0, 1fr)"
+    : navigationWidth === null ? "minmax(0, 1fr) minmax(0, 1fr)" : `${navigationWidth}px minmax(0, 1fr)`;
+  return <div ref={rootRef} className="isp7s-import-bar" style={{ gridTemplateColumns: columns }}>
+    <div className="isp7s-toolbar-navigation">
+      <Isp7sIspSelect onSelect={onIspChange} />
+      <div className="flex h-full shrink-0 items-stretch" role="tablist" aria-label="ISP7S">
+        {ISP_TABS.ISP7S.map((tab, index) => <Button key={tab.label} appearance="subtle" role="tab" aria-selected={index === tabIdx}
+          className={index === tabIdx ? "isp7s-top-tab-active" : undefined} onClick={() => onTabChange(index)}>{tab.label}</Button>)}
+      </div>
     </div>
     {tabIdx === 0 && <div ref={target} className={`isp7s-directory-picker ${dragging ? "isp7s-directory-picker-drop" : ""}`}>
       <Button appearance="subtle" icon={<FolderOpen24Regular />} onClick={() => void pick()} title={directory ?? t("isp7s.ae_import")}

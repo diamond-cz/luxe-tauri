@@ -47,6 +47,7 @@ function withoutRemovedImageInfo(next: Isp7sAeVisual): Isp7sAeVisual {
   const curveRatio = next.tone_lce_curve_ratio;
   return {
     ...next,
+    chart_map_tab: next.chart_map_tab === "Touch" ? "ParamID" : next.chart_map_tab === "ABL" ? "CAE" : next.chart_map_tab,
     workspace_column_ratios: [100 - sourceSize, sourceSize],
     tone_lce_curve_ratio: typeof curveRatio === "number" && Number.isFinite(curveRatio)
       ? Math.min(75, Math.max(25, curveRatio)) : 50,

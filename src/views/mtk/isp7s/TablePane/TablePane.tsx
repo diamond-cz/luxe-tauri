@@ -29,6 +29,7 @@ import { emit, listen } from "@tauri-apps/api/event";
 import { Panel, PanelGroup } from "react-resizable-panels";
 
 import { loadImageHoverPreview, loadImageThumbnailBatch, loadImageTomlFieldsBatchShared, type ExifParseProgress, type ImageEntry } from "@/ipc/imageScan";
+import { IMAGE_TABLE_HEADER_HEIGHT } from "../workspaceLayout";
 import { MetadataProgress } from "./MetadataProgress";
 import { useImagePreview, useImagePreviewUrl } from "@/hooks/useImagePreviewUrl";
 import { ensureDirectory } from "@/ipc/shell";
@@ -136,7 +137,6 @@ const IMAGE_DROPDOWN_THUMBNAIL_BATCH = 3;
 const IMAGE_DROPDOWN_THUMBNAIL_FALLBACK_CONCURRENCY = 2;
 const IMAGE_DROPDOWN_THUMBNAIL_CACHE_LIMIT = 160;
 const IMAGE_THUMBNAIL_IDLE_DELAY = 0;
-const IMAGE_TABLE_HEADER_HEIGHT = 36;
 // Keep the corner cell in sync with faceBvDrCornerCellStyle in ChartMapMode.
 const IMAGE_TABLE_CORNER_BACKGROUND = "color-mix(in srgb, var(--colorBrandBackground2) 35%, var(--colorNeutralBackground2))";
 const IMAGE_TABLE_CURRENT_BACKGROUND = "color-mix(in srgb, var(--colorBrandBackground2) 84%, var(--colorNeutralBackground1))";

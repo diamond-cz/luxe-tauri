@@ -6,6 +6,23 @@
 
 快速定位：[按月经验导航](LESSONS_INDEX.md) · [当前架构](ARCHITECTURE.md) · [测试与仓库维护](MAINTENANCE.md) · [记录模板](#记录模板)。本页保留历史记录原貌，候选/计划/未验证项不自动升级为当前结论；新增日期记录后运行 `npm run docs:index` 同步导航。
 
+### 2026-12-28：ISP7S 标题栏主题背景与悬浮提示精简
+
+- **亮点**：新增 `ImagePane/chartSurfaceStyles.ts`，复用 Normal Target 原有“品牌浅背景18% + 主背景”的语义混合色，统一 `ParaCheckMode` 文件名栏和 `AeChartTabs` 第三栏；当前浅色Fluent令牌计算为 #FCF4FB，深色仍为暗背景，不在页面固定浅色。Face 指标标题保留同一表达式，统一颜色入口；已选标签和保存按钮动作不改。
+- **痛点**：仅删可见文字不能移除悬浮路径，需同时去掉详情文件名 strong 的 title 和参数数值列 td 的 title；移除ABL按钮若不处理旧保存值，会出现“CAE标签但正文仍ABL”。独立 chartTabs 删ABL，store 将旧ABL回退CAE，并取消ChartMap内部coerce列表中的ABL，避免恢复隐藏页面。
+- **闭坑**：源码第二栏的文件名路径提示不在本次删除范围；详情参数编辑、来源版本校验、右键跳转及保存屏障保持原状，保存按钮仍保留独立动作提示。主题色验证为令牌代数/真实JSX样式断言，不是桌面像素验收；ISP6S受保护页面/业务/主题资源未修改。
+- **验证**：`npm run typecheck`通过（实际用Node24.15.0显式执行全局npm入口）；新增主题/标签测试2项、原bcompare真实组件补充title断言，与图片匹配和ParamID相关集中19/19通过。完整Node **783/785通过**，仍仅ISP6S历史AST预算与NS声明指纹两项基线失败，不修改预算或fixture；`git diff --check`通过（有LF/CRLF提示）。
+- **未验证**：未启动用户应用，未运行前端/Rust/Tauri打包、CI或实际WebView深浅主题/悬浮验收；未提交或推送本轮改动，保留前轮未提交的根目录/ParamID实现。
+
+### 2026-12-28：ISP7S 根目录栏对齐与 ParamID 清单卡片
+
+- **亮点**：`Isp7sSelectBar.tsx` / `useRootPickerAlignment.ts` 复用 MtkView 已有分隔线注册与回报通道，以 CSS 像素和 12px 间距计算根目录组件左右边缘，使其与源码卡片同宽；根栏 grid 只受测量结果影响、不反向调整工作区，ResizeObserver 在卸载/切占位标签时解绑，0.5px 阈值抑制重复发布。文案改为“设置项目参数根目录(支持拖拽)”，scanner 独立返回 project_directory 并保留原 directory 兼容字段，新保存显示 GL 根而非 ae 子目录。
+- **亮点**：源卡第二栏移除可见 ae_group_ParamID 前缀并保留 aria-label；`workspaceLayout.ts` 提供 36px 统一常量供第三栏与图片表头使用。独立 chartTabs 将 Touch 标签改成 ParamID 并迁移旧保存值；`ParamIdPage.tsx` 用 ABL 风格的主题标题/分隔行/数值块只读显示本次目录清单，第一列为源文件每条数据行 // 后文字、第二列为逗号前数字，文件顺序与行号保持，按40行分卡，窄屏单列。
+- **痛点**：ae_group_ParamID.h 是纯值/注释清单，不是旧 C 声明解析树；若从当前编号文件的图表 sections 推测会显示错误内容。新增 `config/isp7s_param_ids.rs` 在既有 scanner 顺序解码时解析该独立文件，不新增IO/命令/全目录解析缓存；清单与目录代次一起发布，缺失/空文件明确显示状态。只接受十进制uint32，不执行宏/表达式，忽略注释头/块注释，限制4096行及名称1024字节。用户真实清单只读核对为79行、ID 1–800、无空名称，没有把用户参数入库。
+- **闭坑**：旧配置 ae_directory 指向 ae 仍可恢复，成功重扫后规范成项目根；ParamID 页面与当前编号选择分离，不新增保存/隐式跳转操作或第二文档 owner。ParamID 在无编号文件及源码映射模式也能显示，旧 Touch 图表不再通过标签挂载；根目录缺少清单不能借用上一项目内容。拖动/折叠/缩放的真实像素对齐和多卡可读性仍待桌面检查。
+- **验证**：`isp7s-param-id-page.test.mjs` 新增7项，覆盖对齐几何、真实alignment hook测量/注册/清理、旧Touch迁移、真实ParamID JSX两列/换目录/空状态、ImagePane路由、项目根保存、样式与五语言入口；本地7/7通过。完整Node **781/783通过**，仍仅ISP6S历史AST预算及NS指纹两项失败，未刷新基准。`typecheck`通过；两个新增/修改的目录清单Rust文件 `rustfmt --check --edition 2021 --config skip_children=true` 通过。
+- **未验证**：清单parser两项及scanner新增一项Rust单测未本地编译执行，待CI；未运行Cargo/Tauri/前端build，未访问新CI/远程、不提交或推送。未启动/重启用户应用、未实测Windows WebView深浅主题、拖拽/窗口移动/分栏及ParamID滚动；ISP6S页面/feature/store/资源和原IspSelectBar保持不变。
+
 ### 2026-12-28：ISP7S 选择器对齐、bcompare 路径与图片 AEDB 自动匹配
 
 - **亮点**：新增独立 `Isp7sIspSelect.tsx`，以 140×32 主题化按钮/弹出列表替换默认 Select，保持与 ISP6S 选择器的背景、边框、圆角、悬浮及焦点风格一致；源参数第二栏改为与图片搜索栏一致的 32px，使用 small 下拉框和可访问的匹配状态。`ParaCheckMode.tsx` 的标题/跳转改用当前 `.h` 文件名；Isp7s.toml 的 HW/STAT/FLOW/METER/FACE/SMOOTH/SYNC/HDR/BV_OFFSET 九条路径按用户指定更新，且移除前缀猜测读取。
