@@ -3,8 +3,8 @@ import type { FieldEntry } from "@/types/cpp_parser";
 const CPP_NUMBER = /^[-+]?(?:0[xX][\da-fA-F]+|0[bB][01]+|\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?[uUlLfF]*$/;
 const CPP_TOKENS = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|(?<![\w.])[-+]?(?:0[xX][\da-fA-F]+|0[bB][01]+|\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?[uUlLfF]*(?![\w.])/g;
 
-interface SourceToken { value: string; start: number; end: number }
-interface SourceLine { text: string; offset: number; tokens: SourceToken[]; structure: string }
+interface SourceToken { value: string; start: number; end: number; columnStart: number; columnEnd: number }
+interface SourceLine { text: string; offset: number; tokens: SourceToken[]; structure: string; tokenIndexes: Map<string, number> }
 const sourceLineCache = new Map<string, SourceLine[]>();
 
 export function isParaCheckNumber(value: string): boolean {
@@ -20,7 +20,7 @@ function sourceLines(text: string): SourceLine[] {
   if (cached) return cached;
   let offset = 0;
   const lines = text.split("\n").map((line): SourceLine => {
-    const result = { text: line, offset, tokens: [], structure: "" };
+    const result = { text: line, offset, tokens: [], structure: "", tokenIndexes: new Map<string, number>() };
     offset += line.length + 1;
     return result;
   });
@@ -29,12 +29,18 @@ function sourceLines(text: string): SourceLine[] {
     if (!CPP_NUMBER.test(match[0])) continue;
     while (lineIndex + 1 < lines.length && lines[lineIndex + 1].offset <= match.index!) lineIndex++;
     const start = match.index! - lines[lineIndex].offset;
-    lines[lineIndex].tokens.push({ value: match[0], start, end: start + match[0].length });
+    lines[lineIndex].tokens.push({ value: match[0], start, end: start + match[0].length, columnStart: 0, columnEnd: 0 });
   }
+  const encoder = new TextEncoder();
   for (const line of lines) {
-    let position = 0;
-    line.structure = line.tokens.map((token) => {
+    let position = 0, byteOffset = 0;
+    line.structure = line.tokens.map((token, index) => {
       const prefix = line.text.slice(position, token.start);
+      byteOffset += encoder.encode(prefix).length;
+      token.columnStart = byteOffset;
+      byteOffset += encoder.encode(token.value).length;
+      token.columnEnd = byteOffset;
+      line.tokenIndexes.set(`${token.columnStart}:${token.columnEnd}`, index);
       position = token.end;
       return `${prefix}\u0000`;
     }).join("") + line.text.slice(position);
@@ -49,12 +55,8 @@ export function locateParaCheckField(snapshot: string, current: string, field: F
   const original = sourceLines(snapshot)[field.line - 1];
   const line = sourceLines(current)[field.line - 1];
   if (!original || !line || original.structure !== line.structure) return null;
-  const encoder = new TextEncoder();
-  const ordinal = original.tokens.findIndex((token) =>
-    encoder.encode(original.text.slice(0, token.start)).length === field.column_start
-    && encoder.encode(original.text.slice(0, token.end)).length === field.column_end,
-  );
-  const token = line.tokens[ordinal];
+  const ordinal = original.tokenIndexes.get(`${field.column_start}:${field.column_end}`);
+  const token = ordinal === undefined ? undefined : line.tokens[ordinal];
   if (!token) return null;
   return {
     value: token.value,
@@ -63,9 +65,9 @@ export function locateParaCheckField(snapshot: string, current: string, field: F
     selection: {
       line: field.line,
       value: token.value,
-      ordinal,
-      columnStart: encoder.encode(line.text.slice(0, token.start)).length,
-      columnEnd: encoder.encode(line.text.slice(0, token.end)).length,
+      ordinal: ordinal!,
+      columnStart: token.columnStart,
+      columnEnd: token.columnEnd,
     },
   };
 }

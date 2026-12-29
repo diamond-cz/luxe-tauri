@@ -43,7 +43,7 @@ scripts/                                     开发/发布工具和历史测试
 
 ## ISP7S 独立业务分叉
 
-ISP7S AE 的页面和业务计算复制至 `views/mtk/isp7s/` / `features/mtk/isp7s/` 独立维护，不从 ISP6S 视图或 feature 导入实现。独立视觉 store、TOML 字段、schema 资源、列配置事件和 CSS 名称避免页面互相修改；这不是为同一工作区创建平行数据权威。图片任务、`mtkStore` 工作区索引、canonical documentStore、输入/保存/退出屏障及 StateRuntime 仍是唯一公共基础设施。详情只保留 EXIF / bcompare，CAE 暂无计算规则；Tone / Pline 仍为占位。范围、资源和未验证边界见 [ISP7S 工作区](../features/ISP7S_WORKSPACE.md)。
+ISP7S AE 的页面和业务计算复制至 `views/mtk/isp7s/` / `features/mtk/isp7s/` 独立维护，不从 ISP6S 视图或 feature 导入实现。独立视觉 store、TOML 字段、schema 资源、列配置事件和 CSS 名称避免页面互相修改；这不是为同一工作区创建平行数据权威。图片任务、`mtkStore` 工作区索引、canonical documentStore、输入/保存/退出屏障及 StateRuntime 仍是唯一公共基础设施。详情只保留 EXIF / bcompare，CAE 已有四张独立 Tone 阈值卡片及 Face Tuning 嵌套区域，其中Face THD、Yellow FT、White FT、Black FT均接各自独立BV/M2D表，所有CAE表按独立尺寸字段区分有效前缀与存储容量，统一支持完整显式全零初始化，idx1–3另支持缺数组的纯显示占位，CAE八表编辑/精确跳转/保存复用同一canonical草稿和输入屏障，图片AEDB角标与快速匹配共用原表格LRU和单键typed读取；FT_THD仍只用idx0插值、组合规则待补充；Tone / Pline 仍为占位。范围、资源和未验证边界见 [ISP7S 工作区](../features/ISP7S_WORKSPACE.md)。
 
 ## 依赖规则
 

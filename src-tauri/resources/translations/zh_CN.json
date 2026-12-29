@@ -1,4 +1,12 @@
 {
+  "isp7s.cae.edit_hint": "左键修改数值，Enter或移开焦点提交，Esc取消；右键定位并选中源码数值。保存将写入当前参数文件的全部草稿修改。",
+  "isp7s.cae.face_edit_hint": "修改子表后使用本卡标题栏的保存按钮，写入当前文件全部草稿。FT_THD右值暂用Face THD(idx0)插值结果，组合算法及热力图待后续接入。",
+  "isp7s.param_match.image_id": "图片 EXIF AEDB ID：{{id}}",
+  "isp7s.face_tuning.source_all": "跳转到 Face Tuning 四张表格的参数源码",
+  "isp7s.face_tuning.empty": "当前参数表未配置，保留表格样式，缺失数值以“—”显示。",
+  "isp7s.face_tuning.interpolated": "当前表格插值结果",
+  "isp7s.face_tuning.layout": "切换 Face Tuning 内部卡片的两列或单列布局",
+  "isp7s.face_tuning.read_only": "Face THD、Yellow FT、White FT、Black FT 均使用各自独立的 BV/M2D 参数表，标题栏显示各自插值结果。FT_THD 右值仍暂用 Face THD 插值结果，后续组合算法待补充；当前仅供只读显示。",
   "isp7s.hs_thd.loading": "正在读取当前参数表…",
   "isp7s.hs_thd.invalid_table": "参数表缺失或格式不完整，请检查{{bvPath}}、{{b2dPath}}、{{valuePath}}",
   "isp7s.hs_thd.read_failed": "当前参数表读取失败，请检查文件或重新导入目录",

@@ -24,6 +24,7 @@ import { panelMotionStyle, usePanelCollapseTransition } from "./usePanelCollapse
 import { publishImageSelection } from "@/services/imageSyncService";
 import { useSelectedImageToml } from "./useSelectedImageToml";
 import { useImageAeParamMatch } from "./useImageAeParamMatch";
+import { useSelectedImageParamId } from "./useSelectedImageParamId";
 import type { SelectAeParam } from "@/features/mtk/isp7s/ae/imageParamMatch";
 
 const ImagePane = lazy(() => import("./ImagePane/ImagePane").then(({ ImagePane }) => ({ default: ImagePane })));
@@ -161,8 +162,10 @@ export function Isp7sAeVisual({
     return latestImage?.entries === imageDir.entries && (latestImage.metadataRevision ?? 0) === imageDataRevision
       && latestPath === currentEntry.jpg_path;
   }, [currentEntry, imageDir.entries, imageDataRevision, imageTabIdx, isp, workspaceKey]);
+  const selectedParamMetadata = useSelectedImageParamId({ entry: currentEntry, entries: imageDir.entries, revision: imageDataRevision,
+    data: selectedTomlData, pending: selectedTomlPending });
   const paramMatch = useImageAeParamMatch({ headers: parameterHeaders, imagePath: currentEntry?.jpg_path ?? null,
-    data: selectedTomlData, pending: selectedTomlPending, revision: imageDataRevision,
+    data: selectedParamMetadata.data, pending: selectedParamMetadata.pending, revision: imageDataRevision,
     selectedId: selectedParamId, onSelect: onParamIdChange, isImageCurrent: isMatchImageCurrent });
 
   useEffect(() => {

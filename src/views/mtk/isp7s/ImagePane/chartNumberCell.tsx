@@ -20,6 +20,7 @@ export interface EditableNumberTableCellProps {
   inputStyle: (state: EditableTableCellStyleState) => CSSProperties;
   onPreview?: (value: string) => void;
   onCommit?: (value: string) => boolean | void;
+  onPendingChange?: (pending: boolean) => void;
   onSourceJump?: (value: string) => void;
   commitBeforeSourceJump?: boolean;
   commitPreviewedValue?: boolean;
@@ -38,6 +39,7 @@ export function EditableNumberTableCell({
   inputStyle,
   onPreview,
   onCommit,
+  onPendingChange,
   onSourceJump,
   commitBeforeSourceJump = false,
   commitPreviewedValue = false,
@@ -50,6 +52,8 @@ export function EditableNumberTableCell({
   const discardOnBlurRef = useRef(false);
   const inputRef = useRef(value);
   const previousValueRef = useRef(value);
+  const pendingCallback = useRef(onPendingChange); pendingCallback.current = onPendingChange;
+  useEffect(() => () => pendingCallback.current?.(false), []);
   const buffer = useSourceInputBuffer({ value: () => inputRef.current,
     projection: [value, editable, onCommit, onSourceJump, onPreview, validateValue, commitBeforeSourceJump],
     pending: () => editable && inputRef.current.trim() !== value.trim(), commit: () => commitDraft() });
@@ -65,6 +69,7 @@ export function EditableNumberTableCell({
   const resetDraft = () => {
     inputRef.current = value; buffer.reset();
     setDraftValue(value);
+    pendingCallback.current?.(false);
     onPreview?.(value);
   };
 
@@ -82,12 +87,14 @@ export function EditableNumberTableCell({
       return false;
     }
     committedDraftRef.current = nextValue;
+    pendingCallback.current?.(false);
     return true;
   };
 
   const updateDraft = (nextValue: string) => {
     committedDraftRef.current = null;
     inputRef.current = nextValue; buffer.changed();
+    pendingCallback.current?.(nextValue.trim() !== value.trim());
     setDraftValue(nextValue);
     onPreview?.(validateValue(nextValue.trim()) ? nextValue : value);
   };

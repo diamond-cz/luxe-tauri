@@ -55,6 +55,8 @@ import { useSettingsStore } from "@/stores/settingsStore";
 import { useIsp7sVisualStore } from "@/stores/isp7sVisualStore";
 import type { ScrollPosition } from "../workspaceSession";
 import { WorkspaceHideButton } from "@/views/mtk/isp7s/WorkspaceColumns";
+import { readGlobalImageTableFields, rememberGlobalImageTableFields, IMAGE_PARAM_ID_KEY } from "@/features/mtk/isp7s/imageTable/fieldCache";
+import { ImageParamName } from "./ImageParamName";
 
 /** 空景筛选图标：线条树叶和右下角保护标记。 */
 function SceneLeafProtectIcon() {
@@ -154,14 +156,7 @@ const IMAGE_TABLE_PREFETCH_MIN_ROWS = 96;
 const IMAGE_TABLE_PREFETCH_PAGES = 3;
 const IMAGE_TABLE_COLUMN_DRAG_DELAY_MS = 280;
 const IMAGE_TABLE_COLUMN_DRAG_DISTANCE = 6;
-const IMAGE_TABLE_GLOBAL_CACHE_LIMIT = 4096;
-
-// TablePane is remounted when switching AE Basic/ToneMap. Keep parsed fields
-// outside the component so switching tabs can reuse the data immediately.
-const globalImageTableFieldCache = new WeakMap<ImageEntry[], {
-  revision: number;
-  rows: Map<string, Record<string, string>>;
-}>();
+// Field-cache ownership is in the narrow feature LRU shared with fast AEDB matching.
 const faceCalculatorCache = new Map<string, Promise<FaceLinkTargetCalculator>>();
 const globalImageKinds = new WeakMap<ImageEntry[], {
   keySignature: string;
@@ -192,44 +187,6 @@ function getFaceCalculator(filePath: string | null, revision: string): Promise<F
   return pending;
 }
 
-function globalImageTableCacheKey(path: string, keySignature: string): string {
-  return `${keySignature}\u0000${path}`;
-}
-
-function readGlobalImageTableFields(entries: ImageEntry[], revision: number, path: string, keySignature: string): Record<string, string> | undefined {
-  const key = globalImageTableCacheKey(path, keySignature);
-  const saved = globalImageTableFieldCache.get(entries);
-  if (saved?.revision !== revision) return undefined;
-  const cache = saved.rows;
-  const value = cache?.get(key);
-  if (!value) return undefined;
-  cache?.delete(key);
-  cache?.set(key, value);
-  return value;
-}
-
-function rememberGlobalImageTableFields(
-  entries: ImageEntry[],
-  revision: number,
-  rows: Record<string, Record<string, string>>,
-  keySignature: string,
-) {
-  let saved = globalImageTableFieldCache.get(entries);
-  if (saved?.revision !== revision) {
-    saved = { revision, rows: new Map() };
-    globalImageTableFieldCache.set(entries, saved);
-  }
-  const cache = saved.rows;
-  for (const [path, data] of Object.entries(rows)) {
-    const key = globalImageTableCacheKey(path, keySignature);
-    cache.delete(key);
-    cache.set(key, data);
-  }
-  while (cache.size > IMAGE_TABLE_GLOBAL_CACHE_LIMIT) {
-    const stale = cache.keys().next().value;
-    if (stale) cache.delete(stale);
-  }
-}
 const FACE_LINK_TARGET_IMAGE_KEYS = [
   "AE_TAG_FACE_20_CWV", "AE_TAG_CWV", "AE_TAG_FLT_FDY", "AE_TAG_FLT_DR",
   "AE_TAG_NS_PROB", "AE_TAG_FACE_20_NORMAL_TARGET", "AE_TAG_FLT_OE_SYS",
@@ -1285,7 +1242,7 @@ export function ImageTab({
     () => toneMode ? [...new Set([...expandImageColumnKeys(extraCols), ...allCustomColumns.flatMap((column) => imageColumnSourceKeys(column.source)),
       ...columnEditSourceKeys])]
       : [...new Set([...expandImageColumnKeys(extraCols), ...allCustomColumns.flatMap((column) => imageColumnSourceKeys(column.source)),
-        ...columnEditSourceKeys, faceBvKey, ...FACE_LINK_TARGET_IMAGE_KEYS])]
+        ...columnEditSourceKeys, IMAGE_PARAM_ID_KEY, faceBvKey, ...FACE_LINK_TARGET_IMAGE_KEYS])]
       .filter((key) => key.length > 0),
     [allCustomColumns, columnEditSourceSignature, extraCols, faceBvKey, toneMode],
   );
@@ -2663,7 +2620,7 @@ export function ImageTab({
                        : column.kind === "thumbnail"
                          ? <ImageTableThumbnail entry={e} columnWidth={columnWidths.byId[column.id] ?? 72} />
                          : column.kind === "name"
-                           ? e.name
+                           ? <ImageParamName name={e.name} data={readGlobalImageTableFields(entries, imageDataRevision, e.toml_path, IMAGE_PARAM_ID_KEY) ?? {}} />
                            : column.kind === "ev" && (!column.sourceOverride || isCwrEvFormula(column.key ?? ""))
                              ? <>{([target?.normalEv ?? null, target?.backEv ?? null, target?.evPair ?? null] as const)
                                .map((value, index) => <span key={index}>

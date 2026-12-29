@@ -1,4 +1,12 @@
 {
+  "isp7s.cae.edit_hint": "左クリックで編集し、Enterまたはフォーカス移動で確定、Escで取消します。右クリックでソースの数値を選択します。保存は現在のパラメーターファイル内のすべての下書き変更を書き込みます。",
+  "isp7s.cae.face_edit_hint": "子テーブルの編集後は、このカードの保存ボタンで現在のファイル内のすべての下書き変更を保存します。FT_THDの右側は暫定的にFace THD(idx0)の補間結果です。組み合わせの計算とヒートマップは今後追加予定です。",
+  "isp7s.param_match.image_id": "画像 EXIF AEDB ID：{{id}}",
+  "isp7s.face_tuning.source_all": "Face Tuning の4つの表のパラメーターソースへ移動",
+  "isp7s.face_tuning.empty": "このパラメーター表は未設定です。表のレイアウトを保持し、欠損値は「—」で表示します。",
+  "isp7s.face_tuning.interpolated": "現在の表の補間結果",
+  "isp7s.face_tuning.layout": "Face Tuning 内のカードを2列／1列に切り替え",
+  "isp7s.face_tuning.read_only": "Face THD、Yellow FT、White FT、Black FT はそれぞれ独立した BV/M2D パラメーター表を使用し、タイトル欄に各表の補間結果を表示します。FT_THD の右側は引き続き暫定的に Face THD の補間結果を表示します。組み合わせの計算は今後追加予定です。現在は読み取り専用です。",
   "isp7s.hs_thd.loading": "現在のパラメーター表を読み込み中…",
   "isp7s.hs_thd.invalid_table": "表が不完全です。{{bvPath}}、{{b2dPath}}、{{valuePath}}を確認してください",
   "isp7s.hs_thd.read_failed": "表を読み込めません。ファイルを確認するかフォルダーを再読み込みしてください",

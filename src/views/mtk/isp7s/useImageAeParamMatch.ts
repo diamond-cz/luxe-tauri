@@ -4,13 +4,14 @@ import type { Isp7sAeHeader } from "@/types/isp7s";
 
 const imageStillCurrent = () => true;
 
-/** Reuse the selected image's committed metadata; never launch a second EXIF read. */
+/** Match a current, narrow AEDB projection independently of full EXIF completion. */
 export function useImageAeParamMatch({ headers, imagePath, data, pending, revision, selectedId, onSelect, isImageCurrent = imageStillCurrent }: {
   headers: readonly Isp7sAeHeader[]; imagePath: string | null; data: Readonly<Record<string, string>>;
   pending: boolean; revision: number; selectedId: number | null; onSelect: SelectAeParam; isImageCurrent?: () => boolean;
 }) {
-  const context = useMemo(() => ({ headers, imagePath, data, pending, revision, isImageCurrent }), [headers, imagePath, data, pending, revision, isImageCurrent]);
-  const match = useMemo(() => matchImageAeParam(headers, imagePath, data, pending), [context]);
+  const rawId = data.AE_TAG_AEDB_ID;
+  const context = useMemo(() => ({ headers, imagePath, rawId, pending, revision, isImageCurrent }), [headers, imagePath, rawId, pending, revision, isImageCurrent]);
+  const match = useMemo(() => matchImageAeParam(headers, imagePath, rawId === undefined ? {} : { AE_TAG_AEDB_ID: rawId }, pending), [context]);
   const latest = useRef<typeof context | null>(null);
   const selection = useRef(selectedId);
   const generation = useRef(0);

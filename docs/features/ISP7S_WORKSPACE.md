@@ -6,7 +6,7 @@ ISP7S AE 从当前 ISP6S 页面分叉为独立源码，不以包装组件或运�
 
 AE 包含图片列表、仅有 `EXIF / bcompare` 的详情面板，以及源码/图表映射卡片。AE 参数通过目录选择或拖拽导入，自动扫描 `ae/cstruct/ae_group_Param` 的头文件；不再加载单个 AE.cpp，也不再显示 DP 解析工具路径。
 
-源码卡片依次为：标题及模式操作、数值下拉框和匹配状态、`CAE / MainT / HS / NS / Face / Face_FLT / ParamID` 标签、内容。第二栏固定为 32px，与图片列表搜索栏同高，移除可见的 `ae_group_ParamID` 前缀但保留控件 aria-label；第三栏与图片表头共用 `workspaceLayout.ts` 的 36px 高度常量。下拉框采用 small 尺寸，不再撑高。顶部 ISP 选择器在 ISP7S 自己的组件中保持与 ISP6S 一致的 140×32 主题化外观，含悬浮、焦点与弹出列表，不直接复用 ISP6S 页面代码。CAE 显示 Bright Tone、Bright Tone Ctrl、Middle Tone、Dark Tone 四卡片；HS 恢复为分叉时的 HS Target/Y/Weight/Area 页面，具体字段适配仍以已明确的业务规则为准。
+源码卡片依次为：标题及模式操作、数值下拉框和匹配状态、`CAE / MainT / HS / NS / Face / Face_FLT / ParamID` 标签、内容。第二栏固定为 32px，与图片列表搜索栏同高，移除可见的 `ae_group_ParamID` 前缀但保留控件 aria-label；第三栏与图片表头共用 `workspaceLayout.ts` 的 36px 高度常量。下拉框采用 small 尺寸，不再撑高。顶部 ISP 选择器在 ISP7S 自己的组件中保持与 ISP6S 一致的 140×32 主题化外观，含悬浮、焦点与弹出列表，不直接复用 ISP6S 页面代码。CAE 显示 Bright Tone、Bright Tone Ctrl、Middle Tone、Dark Tone 四卡片，并在下方增加 Face Tuning 嵌套预览卡片；HS 恢复为分叉时的 HS Target/Y/Weight/Area 页面，具体字段适配仍以已明确的业务规则为准。
 
 **重要：字段路径、EXIF 映射和数值算法是从 ISP6S 复制的初始基线，不代表真实 ISP7S 调参数据已经验证。** 后续 ISP7S 差异在下列独立模块和资源维护，不回改 ISP6S。
 
@@ -54,7 +54,7 @@ ISP7S 业务模块不应导入 `views/mtk/isp6s`、`features/mtk/isp6s` 或 `isp
 - 目录入口接受 GL 根、ae、cstruct 或精确 ae_group_Param 目录，只扫描目标目录直接子文件，不递归到 groupcustom/pline，不展开任何 `#include`。
 - 扫描用公共严格源码解码器逐个读取全部 `.h` 并立即释放正文，只保留文件名/路径/ID。支持头文件也会检查，但只对编号参数片段生成下拉选项，按数值排序，重复 ID 拒绝。
 - 原生限制：单进程一个扫描，最多 4096 个目录条目/1024 个头文件、单头 16 MiB、总量 64 MiB；拒绝指向目录外的头文件。前端最多 active + latest 两项扫描意图，过期结果不发布。
-- 导入目录时默认保留可匹配的已选 ID，否则选择最小 ID；图片 EXIF 准备完成后再按 `AE_TAG_AEDB_ID` 优先自动匹配。目录和最终 ID 经原队列保存 TOML。切换目录/ID 经过源输入屏障，取消的扫描不能覆盖新目录或卸载后的状态；支持 StrictMode effect replay 后恢复。
+- 导入目录时默认保留可匹配的已选 ID，否则选择最小 ID；当前图片的 `AE_TAG_AEDB_ID` 窄投影可用后即可优先自动匹配，无需等待完整EXIF详情。目录和最终 ID 经原队列保存 TOML。切换目录/ID 经过源输入屏障，取消的扫描不能覆盖新目录或卸载后的状态；支持 StrictMode effect replay 后恢复。
 - 参数片段本身是带 `ae_group_Param_group+++` 标记的裸初始化列表，不是完整 C 声明。`cpp_parser/isp7s_fragment.rs` 只为匹配编号文件名且首个有效 token 是 `{` 的该类片段在内存补一行声明、用空格替换终止逗号；解析后回减行号，所有原行的 UTF-8 列保持原样。磁盘文本不变，读盘和 dirty snapshot 都进入同一适配；普通 AE.cpp 仍走原解析实现。
 - 只在选中一个头文件时调用原文档加载和解析，不提前保留 79 棵树；编辑/保存仍使用原 canonical 文档身份、历史和写入保护。
 - ISP7S 删除 DP 路径、DP 覆盖确认及调用；列表刷新只走原生 JPEG/sidecar 重读，保留已有的只读 TOML/EXIF 详情。ISP6S 顶部 DP 栏和解析动作不变。
@@ -72,7 +72,13 @@ ISP7S 业务模块不应导入 `views/mtk/isp6s`、`features/mtk/isp6s` 或 `isp
 
 ## 图片 AEDB ID 自动匹配与 bcompare
 
-`features/mtk/isp7s/ae/imageParamMatch.ts` 只接受当前图片精确键 `AE_TAG_AEDB_ID` 的十进制 uint32 文本值。`useImageAeParamMatch.ts` 复用 `useSelectedImageToml` 的已提交数据，不启动第二个 EXIF 请求；该 hook 会暂存上一张图片的数据，只有 `pending=false` 时才允许自动匹配。
+`features/mtk/isp7s/ae/imageParamMatch.ts` 的共享 `imageAeParamId` 只接受当前图片精确键 `AE_TAG_AEDB_ID` 的十进制uint32文本值（包含合法0）。图片名称列由独立 `TablePane/ImageParamName.tsx` 在单元格右上角显示Fluent Badge；没有标签/非法值不显示猜测ID，未知但合法的ID仍显示原数值。Badge不读取文件、不抢占行选择，使用主题/等宽字体及五语言辅助名称。
+
+列表可视字段请求统一附带AEDB键，原来定义在TablePane内的同一弱dataset键/4096项LRU移到 `features/mtk/isp7s/imageTable/fieldCache.ts`。完整行和AEDB窄投影共用总预算，不建立第二份全量EXIF缓存；缺键缓存为{}、未缓存为undefined，标量原文限32字符，revision变化与entries数组身份变化使旧数据不可用，LRU淘汰和dataset释放维持原生命周期。角标从当前entries/revision的窄投影读取，避免刷新瞬间沿用上一代tomls状态。
+
+`useSelectedImageParamId.ts` 优先同步读取该LRU；缓存未命中时使用 `imageParamIdLoader.ts` 和既有typed IPC，仅请求当前一个sidecar的一个AEDB键，与完整EXIF加载并行。每工作区最多一项active和一项latest pending，快速切图取消旧发布资格，不声称物理abort已开始的IO。完整EXIF若已就绪可复用其精确键；其失败的{}不能擦除同一entries/revision窄读取已确认的ID。`useSelectedImageToml` 暂存前图数据时仍必须看pending，不能当当前图ID。
+
+`useImageAeParamMatch` 的上下文只依赖当前精确ID、图片、目录、revision和实时资格，不依赖整份EXIF对象身份。窄读取完成即可匹配；后续完整EXIF同ID到达不会重启自动选择，更不会覆盖已经确认的手动参数。测试证明热缓存零新增查询、冷读在完整详情仍未完成时已匹配，不将这项调用链缩短描述为实测桌面毫秒或内存降幅。
 
 - ID 成功命中导入的编号头文件后，切换当前文件，并在源码第二栏显示 `已匹配：AE_TAG_AEDB_ID = …`。只有实际选中 ID 一致才显示成功。
 - 新图片、元数据 revision 或目录变化会重新匹配；同一已挂载图片上下文中手动改选后保留手动选择，不因普通 render/源码编辑反复切回。离开并重新进入工作区时重新按图片 EXIF 优先匹配，不持久化一个额外的“禁止自动匹配”开关。
@@ -95,7 +101,7 @@ bcompare 标题和跳转名称使用当前真实文件名（例如 `ae_group_Par
 
 字段存在不代表与图片版本相同；真实数值不一致仍按既有规则标红，不为了消除红字替换数值。
 
-## CAE：四张 Tone 数据卡片
+## CAE：四张 Tone 数据卡片与 Face Tuning 预览
 
 ISP7S 的 CAE 标签由独立 `ImagePane/CaeToneThdPage.tsx` 呈现四卡片，顺序为上排 `Bright Tone / Bright Tone Ctrl`、下排 `Middle Tone / Dark Tone`，均读取当前编号参数文件的各自路径。默认最多两列，不因宽屏变成三列或四列；窄容器（小于892px）自动单列，布局按钮也可切换全单列，DOM顺序始终不变。HS 标签仍由既有 `ChartMapMode.tsx` 中的 HS Target/Y/Weight/Area 渲染与逻辑负责；本轮不更新其字段路径或公式，也不改变 ISP6S 本身。
 
@@ -115,13 +121,69 @@ ISP7S 的 CAE 标签由独立 `ImagePane/CaeToneThdPage.tsx` 呈现四卡片，�
 
 四张表都按原数组顺序逐行排列，每个BV行连续读取其自身列数个值，不转置。Middle Tone 只使用自己的 B2M，不能借用 B2D 或 Corr_B2M；其他三卡共用 B2D 坐标。轴节点、矩阵、参与高亮范围和插值结果各自独立；结果显示一位小数。任何精确EXIF关键字缺失/非法时相应位置显示 `—`，不借用其他卡片的阈值或列坐标。
 
-`features/mtk/isp7s/ae/brightToneThd.ts` 负责纯校验、矩阵组装与插值。轴字段通过数组下标定位，不靠IPC返回顺序、不过滤掉无效数值后挪位；要求非空有限值、轴无重复、矩阵数量恰好等于两轴乘积，最大单轴64项/矩阵4096项。支持端点夹取和降序轴的原索引映射，缺失EXIF或参与角点时显示 `—`，不补0、不重新归一化不完整角点。用非方阵及64项非对称方阵测试明确源下标到单元格的映射：`values[bvIndex][columnIndex] = flat[bvIndex * columnCount + columnIndex]`；历史表模型和路径的 `b2d` 属性为兼容原 API 保留，Middle Tone 在该属性下传入的是 B2M 列轴，实际显示和插值均由该卡自身列坐标决定。完整8×8只是实际参数形状，不是硬编码。此前将一维表当成需要转置的数据不符合用户提供的排列参考，现已移除。插值和高亮使用同一修正矩阵：行按BV定位、列按该卡B2D/B2M定位，因此插值结果可能与错误转置版不同，显示仍保留一位小数。
+`features/mtk/isp7s/ae/brightToneThd.ts` 负责纯校验、矩阵组装与插值。轴字段通过数组下标定位，不靠IPC返回顺序、不过滤掉无效数值后挪位；常规计算表按声明的有效行列数取数组前缀，要求有效轴有限且无重复、有效矩阵恰好等于两轴乘积；物理容量仍限单轴64项/矩阵4096项。完整显式全零初始化在八张CAE表中统一处理，细则见下文。支持端点夹取和降序轴的原索引映射，缺失EXIF或参与角点时显示 `—`，不补0、不重新归一化不完整角点。用非方阵及64项非对称方阵测试明确源下标到单元格的映射：`values[bvIndex][columnIndex] = flat[bvIndex * columnCount + columnIndex]`；历史表模型和路径的 `b2d` 属性为兼容原 API 保留，Middle Tone 在该属性下传入的是 B2M 列轴，Face Tuning四表传入各自M2D列轴，实际显示和插值均由该卡自身列坐标决定。完整8×8只是实际参数形状，不是硬编码。此前将一维表当成需要转置的数据不符合用户提供的排列参考，现已移除。插值和高亮使用同一修正矩阵：行按BV定位、列按该卡B2D/B2M定位，因此插值结果可能与错误转置版不同，显示仍保留一位小数。
 
 表格自身使用与上边框相同的 `var(--normal-sheet-line)` 绘制底部边框，浅深主题随变量变化；末行单元格仍不重复绘制底线，避免双线。卡片底部说明与表格之间由这条完整边线分隔，不依靠更下方的圆角外壳边框代替。
 
-`useBrightToneThdTable.ts` 每个实例只查询当前 parser capability 对应路径计划的三个数组，默认计划保持Bright Tone，另外三表显式指定各自路径。四实例独立持有当前表格、loading和error，每份合法能力最多发起12项当前字段查询；同一源路径/revision改变查询计划也立即隔离旧结果，计划通过路径字符串标识，不因新建等值配置对象反复读取。选择文件、capability 或 revision 变化时立即隔离旧结果，dirty解析pending时不读旧盘/旧handle，卸载拒绝迟到结果；没有完成结果全局缓存，单卡保留预算仍为最多4096数值。当前图片EXIF pending时四卡同时遮蔽上一张图片暂存值，表格保留但坐标与计算结果不冒充当前值。错误提示显示各自实际三条路径，源码按钮跳转各自表格；一张表缺失或失败不清除其余卡片，不能从成功表回退借值。
+`useBrightToneThdTable.ts` 每个实例查询当前parser capability对应的三个数据数组及两个有效尺寸标量，默认计划保持Bright Tone，另外各表显式指定路径。这四实例独立持有当前表格、loading和error，Tone部分每份合法能力发起20项字段查询；下述四张独立Face Tuning表另需20项，整个CAE共40项；可选颜色FT表缺少整组数组时返回当前empty状态而不是伪造0；同一源路径/revision改变查询计划也立即隔离旧结果及empty状态，计划通过路径字符串标识，不因新建等值配置对象反复读取。选择文件、capability 或 revision 变化时立即隔离旧结果，dirty解析pending时不读旧盘/旧handle，卸载拒绝迟到结果；没有完成结果全局缓存，单卡保留预算仍为最多4096数值。当前图片EXIF pending时四卡同时遮蔽上一张图片暂存值，表格保留但坐标与计算结果不冒充当前值。错误提示显示各自实际三条路径，源码按钮跳转各自表格；一张表缺失或失败不清除其余卡片，不能从成功表回退借值。
 
-本轮仅提供只读显示、插值、参与行列高亮、源码定位和横/纵布局切换；保存/热力图按钮保留截图风格但禁用，并明确提示尚未接入。后续如增加编辑必须仍走原 `onPatch` / canonical documentStore / 输入和保存屏障，不能直接保存表格局部状态或重建另一份草稿。
+### CAE 表格编辑、精确源码定位和保存
+
+八张真实参数表的数值、BV行坐标、B2D/B2M/M2D列坐标均可左键编辑。沿用 `chartNumberCell.tsx::EditableNumberTableCell` 和原输入缓冲：Enter/blur提交、Escape取消、IME或非法非有限十进制值阻止提交/保存/导航，严格ACK成功才清理待提交标志。全“—”占位没有源码字段，保持不可编辑。输入中即通过可选pending回调点亮对应保存按钮，不必先blur。
+
+`ImagePane` 向CAE传递同一 `useSourceDraft` 的完整编辑绑定。`useBrightToneThdTable` 在同一次数组/尺寸读取中附上原解析FieldEntry及file/importRevision/session/revision/text来源；`caeThdEditing.ts` 复用既有 `locateParaCheckField`，只在同一文档会话及数字之外结构一致时重映射字段，保留UTF-8字节列、中文/emoji/CRLF和重复同值的精确身份。accepted edits只通过 `onPatch` 的expectedText+UTF8范围+当前session/revision提交canonical documentStore，undo/redo继续共用原历史，没有第二份表格草稿。
+
+`CaeThdTable.tsx` 从原页面抽出同一renderer，通过字段路径和有效列步长映射每个格子；右键经过输入flush/action receipt后调用原源码模式入口，并携带当前原文中的line/ordinal/byte列范围，选中确切token而不是搜索第一个相同数值。文件/会话/导入代次或未获ACK的旧编辑不能重定向写新文件。源数字提交后在原120ms parser同步等待期内，表格可从同源字段投影当前canonical草稿，不闪回旧值/不额外读盘；改变尺寸/行结构则停用旧投影并等待新解析。正在配置的重复轴可继续修改，插值仍返回`—`而不伪造有效结果；真实读取失败保留错误提示。
+
+四张Tone卡各自比较本表源字段与savedText并联动保存图标；Face四张子卡保持无图标的紧凑标题，修改任何子表点亮Face Tuning父卡保存按钮。按钮复用原 `FaceTableSaveButton` 的pending/失败提示/重试，并调用原 `useSourceDraft.onSave` 输入flush、基线冲突/原编码保护、串行写入和精确保存ACK。**保存写入当前参数文件的全部草稿修改，不是仅保存一张表**；失败不能标成已保存。五语言提示明确该范围。热力图和Face组合算法仍未接入。
+
+### Face Tuning：四张独立 BV/M2D 参数表
+
+四张 Tone 卡片下方保留横跨当前网格所有列的 `Face Tuning` 卡片，保持「标题及操作 / BV、M2D 与 FT_THD 摘要 / 嵌套卡片 / 说明」四栏。第三栏内按两列两排依次放置，各自读取当前编号参数文件的独立三路径：
+
+| 嵌套卡片名称 | 标题旁独立标签 | BV行标题 | M2D列标题 | 表格值 |
+| --- | --- | --- | --- | --- |
+| `Face THD` | `idx0` | `[4][302]` | `[4][303]` | `[4][304]` |
+| `Yellow FT` | `idx1` | `[4][342]` | `[4][343]` | `[4][344]` |
+| `White FT` | `idx2` | `[4][347]` | `[4][348]` | `[4][349]` |
+| `Black FT` | `idx3` | `[4][352]` | `[4][353]` | `[4][354]` |
+
+父卡第二栏左侧显示 `BV 数值1 / M2D 数值2`：BV继续只取当前图片 `AE_TAG_FACE_20_REAL_BV_X1000`，M2D只取 `AE_TAG_DRV6_M2D`，不能借用 B2D/B2M。右侧显示 `FT_THD:数值3|数值4`：左值只取 `AE_TAG_HSV6_DT_WET`（按明确需求保留该键，不推测为 FT_THD 或 DT_THD）；右值仍暂用Face THD（idx0）表格在当前BV/M2D下的双线性插值，与该子卡标题直接消费同一结果。新增三张表不会改变父卡数值4的来源，不平均、不加权四张表；后续FT组合算法仍待补充。
+
+四张子卡统一采用紧凑样式：名称旁保留 Fluent `Badge` 标签idx0–idx3，全部取消第二栏及标题栏保存/热力图/源码/布局图标，右侧仅显示当前表格自己的插值结果（一位小数）。`CaeToneThdPage.tsx` 的 `faceCards` 将每组当前state、paths、有效table、error和result一一配对，并通过同一map渲染，避免复制四份JSX后误用其他卡的数据。每张表均从自己的values路径，按自己的M2D列数连续逐行切片，BV行/M2D列不转置；四张表的轴节点、形状和参与高亮互不借用。兼容API的`b2d`属性在这四张表中都明确表示M2D。
+
+四表复用原模型的校验、单轴64/矩阵4096项预算、端点夹取及完整精度策略；缺失值显示`—`，不补0。全零初始化在所有CAE卡片中统一处理；缺数组的纯显示占位仍仅适用于Yellow/White/Black，细则见下文。每张表共用 `isp7s-ft-card` 样式：有表时仅取消标题底线，由表格顶线承担分隔，防止去掉摘要后双线紧贴；无表/加载/失败时仍保留标题分隔线。父卡布局按钮是内部两列/单列的唯一切换入口，上方原四卡布局独立；内层以自身内容宽度作为CSS容器，小于892px自动单列，超宽表格仍只在各自卡片内部横向滚动。
+
+四组 `*_PATHS` 及 `FACE_TUNING_EXIF_KEYS` 集中维护于 `features/mtk/isp7s/ae/brightToneThd.ts`。八个静态 `useBrightToneThdTable` 实例各持一张表的当前状态，每个有效源代次发起40项字段查询（每表3数组+2标量，Tone四表20项、Face Tuning四表20项）；不因重渲染重复读取。没有新增EXIF任务、完成结果缓存、监听器或文档owner，单表加载/失败不会阻塞其他表。父卡busy只聚合内部Face/Yellow/White/Black，已完全独立于Tone四表。
+
+父卡源码按钮汇总四张Face Tuning表的12条实际路径，不再包含原来临时使用的318/292/297等Tone路径；所有子卡无源码图标，统一从父卡跳转。没有当前能力、正在解析、源加载失败或缺少跳转回调时禁用。单张表非法/读取失败只清除自身表格与结果并提示该卡实际路径；可选颜色表缺数组时保留全`—`显示框架。只有idx0失败会清除父卡FT_THD右值，其他三卡失败或缺值不会影响该值。图片EXIF pending时遮蔽BV/M2D/记录值和四子卡/父卡结果；路径/capability/revision切换和卸载继续沿原hook隔离迟到结果，不从Tone或其他Face表回退借值。五语言已移除“临时复用Tone数据”旧文案，仅保留“父卡组合算法待补充”的真实边界。单元格编辑/保存已走上述共享文档链路，热力图仍未接入。
+
+#### CAE 表格有效尺寸、全零初始化与缺值显示
+
+`ae_group_Param_7.h` 暴露的是固定存储容量和实际有效尺寸不同：轴数组各8项、values数组64项，但BT/DT/Face的尺寸字段为7×5，Middle为8×5。有效BV中确实有一个合法0，轴末尾也可能有多个0占位；BT的values尾部甚至有非零旧值，不能按“删除0”或“去掉零尾巴”推断形状。前一版只给三张颜色FT放行完整全零表，没有读取其余表的有效长度，因此会将合法0和容量填充混在一起，判重复轴错误。
+
+所有八张表现在共用 `brightToneThdSizePaths` / `buildCaeToneThdTable`，计数路径只在整组数据路径匹配时使用：
+
+| 表格 | BV有效行数路径 | 列有效数路径 |
+| --- | --- | --- |
+| Bright Tone | `[4][285]` | `[4][286]` |
+| Bright Tone Ctrl | `[4][316]` | `[4][317]` |
+| Middle Tone | `[4][290]` | `[4][291]` |
+| Dark Tone | `[4][295]` | `[4][296]` |
+| Face THD | `[4][300]` | `[4][301]` |
+| Yellow FT | `[4][340]` | `[4][341]` |
+| White FT | `[4][345]` | `[4][346]` |
+| Black FT | `[4][350]` | `[4][351]` |
+
+- **正有效尺寸**：计数必须各为一个有限整数、0–64，且不超过已提供轴长，`rows×columns`不得超过已提供values数。只取轴的有效前缀和values的前`rows×columns`项，再以有效列数逐行切片（例如7×5使用前35值、步长5），不按物理容量8分行。只对有效轴做唯一性检查；有效范围内的0节点和0单元格全部保留，尾部容量数据即使非零也不进入显示、插值或高亮。不改写源参数或新增另一份编辑草稿。
+- **尺寸字段兼容/错误**：两项尺寸字段都不存在时兼容原数组长度规则，仍要求完整矩阵与唯一轴，绝不通过过滤0、去重或补值猜测有效范围；只有一项缺失、非整数、负数、越界、多个计数值、声明范围内数据不足均报原格式错误。一项为0而另一项非0也不猜测矩阵形状。
+- **完整显式全零**：八张CAE表统一支持；尺寸为0/0时只有轴和矩阵均完整显式全零才能按初始化表展示，保留原始容量形状和0，不产生空除法、不压成1×1。正尺寸则先裁出有效区域再检查是否全零；无尺寸字段时只在完整原矩阵全零时采用此状态。标记`zeroInitialized`后，在当前BV及本表B2D/B2M/M2D均有效时结果为`0.0`，不对重复零轴猜测区间/高亮；坐标缺失或图片pending时结果仍为`—`。普通唯一轴配全零values保持正常双线性插值和高亮。`buildBrightToneThdTable`仍保留为严格整数组构造器，未全局放开重复轴。
+- **缺少整组颜色FT数组**：Yellow/White/Black的三个数组中任意一组完全没有字段时，先验证已提供字段和尺寸的合法性及预算后返回null，原hook只为有效当前快照发布`empty=true/error=null/loading=false`。UI仅借当前可用Face THD行列数生成全NaN/全`—`显示框架，无参照时8×8；不复制Face轴值、格值或计算结果，占位不传入插值/快照/保存。Tone四表和Face THD缺数组仍保留错误，不把缺失伪造为零初始化。
+- **仍属错误**：有效区内混合/非零重复轴（包括重复的合法0）、非有限值或宏、错误字段下标、超预算、无尺寸时矩阵不完整、正尺寸有效数据不足继续拒绝。IPC/文档读取失败仍展示原错误，不变成empty/zero。`zeroInitialized`计算分支也重新确认完整零矩阵，不能仅凭标签跳过校验。
+
+每张表的三个数组与两个计数在同一源能力和修订号下完成后才发布；`pathKey`同时包含数组及计数路径。旧文件/旧revision晚到的计数不能与新文件数组拼成表；sourcePending不读旧能力、切源立即隐藏旧表及旧尺寸、卸载不回填。原始轴/values仍限64/4096，标量计数每项限1；无新增完成缓存、观察器、EXIF任务或文档owner。父卡FT_THD仍只使用idx0结果。
+
+只读词法结构探针核对了本机7.h的上述八组实际数组/计数路径，并执行真实TS loader/model：7.h从原五卡invalid_table变为BT7×5、Ctrl全零8×8、Middle8×5、Dark7×5、Face7×5；401.h的八张表形状与计算结果前后完全一致。探针在TEMP中运行，客户原始数组未加入仓库；这是独立只读探针/TS模型验证，不等于原生Rust parser或Windows WebView端到端验收。
 
 ## 验证和限制
 
@@ -131,6 +193,6 @@ Rust 测试覆盖旧 TOML 默认值、独立视觉配置 round-trip、ISP6S/ISP7
 
 桌面验收仍需新 Windows 产物：旧运行中的 Tauri host 没有新命令，单纯前端热更新不能验证 `get_isp7s_schema` 和 `save_isp7s_image_table_mode`。
 
-检查清单：导入独立目录/参数，切图、搜索、排序、列配置预览/取消/保存、EXIF、bcompare、源码编辑/保存、CAE四卡片/逐行数据排列、HS原有页面和MainT等复制页；确认 ISP6S 设置未变，并覆盖重启恢复、深浅主题、折叠、拖拽、缩放和双页面打开同一路径的保存保护。
+检查清单：导入独立目录/参数，切图、搜索、排序、列配置预览/取消/保存、EXIF、bcompare、源码编辑/保存、图片名称AEDB角标/快切图缓存及冷读/手动参数不被完整EXIF回填覆盖、CAE八表左键编辑与右键精确选择/IME/Enter-blur/Esc/保存失败重试/undo-redo/有效尺寸与尾部容量隔离/合法0节点及0单元格/401→7→401切换、Face Tuning父卡摘要/四张独立BV-M2D表/idx标签及标题结果/独立布局/颜色表全零与缺数组占位/单表失败与组合算法边界、HS原有页面和MainT等复制页；确认 ISP6S 设置未变，并覆盖重启恢复、深浅主题、折叠、拖拽、缩放和双页面打开同一路径的保存保护。
 
 截至本轮，运行前已存在的两项 Node 失败未通过刷新 fixture/提高预算掩盖：ISP6S ChartMap 的历史 AST 预算及 NS Card 的历史声明指纹。已在独立 TEMP 导出基线 `9af86e100cf37def91d35e2d385d57d484c3a7ca` 复现同两项失败；ISP6S 页面、业务 feature、视觉 store 和原 schema 资源逐文件摘要保持不变。

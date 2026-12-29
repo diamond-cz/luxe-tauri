@@ -341,6 +341,13 @@ export function ImagePane({
               sourceRevision={toneSource.chartRevision}
               sourcePending={toneSourcePending}
               sourceLoadError={toneSource.error}
+              sourceEditor={toneSource.draft ? {
+                filePath, importRevision, resolveFilePath: toneSource.chartPath,
+                sessionId: toneSource.draft.sessionId, revision: toneSource.draft.version,
+                text: toneSource.draft.text, savedText: toneSource.draft.savedText, getText: toneSource.getText,
+                onPatch: toneSource.onPatch, onTextChange: toneSource.onTextChange,
+                onSave: toneSource.onSave, onSourceJump: handleSourceJump,
+              } : null}
               tomlData={tomlData}
               imageDataPending={imageDataPending}
               onSourceJump={handleSourceJump}

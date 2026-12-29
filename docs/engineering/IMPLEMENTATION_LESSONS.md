@@ -6,6 +6,60 @@
 
 快速定位：[按月经验导航](LESSONS_INDEX.md) · [当前架构](ARCHITECTURE.md) · [测试与仓库维护](MAINTENANCE.md) · [记录模板](#记录模板)。本页保留历史记录原貌，候选/计划/未验证项不自动升级为当前结论；新增日期记录后运行 `npm run docs:index` 同步导航。
 
+### 2026-12-29：CAE 表格编辑、源码选择与 AEDB 快速匹配
+
+- **亮点**：`ImagePane.tsx` 将原 `useSourceDraft` 的session/revision/text/savedText/onPatch/onSave绑定交给CAE；`useBrightToneThdTable` 在原40项字段读取中保留同源FieldEntry/数字投影来源。新增局部 `caeThdEditing.ts` 复用 `locateParaCheckField` 做UTF-8精确token定位、数字编辑重映射及expectedText事务，accepted edit只进原canonical documentStore，保留undo/redo和原安全保存。`paraCheckSource.ts` 在线性分词时预计算UTF-8列到token索引，维持原3份文本缓存预算，避免4096格长数组逐格findIndex/整前缀编码；最大64×64合成回归验证最后一个重复token仍精确可改。`CaeThdTable.tsx` 抽出原renderer，八表的BV行/列坐标/数值格统一接原 `EditableNumberTableCell`；Enter/blur去重ACK、IME/Esc/无效输入屏障与右键action receipt不另造实现，缺值占位不可编辑。
+- **亮点**：输入中通过原控件新增可选pending回调联动保存图标，四张Tone各显本表dirty，四子卡统一联动Face父卡。保存仍调用原 `FaceTableSaveButton → useSourceDraft.onSave`，范围为当前文件全部草稿，失败不清dirty、允许显式重试；子卡继续保持标题无图标。数字提交后的parser等待期可投影同一草稿，不清空刚改值；纯数字配置中出现重复轴时仅计算显示“—”而保留可继续修改的网格，结构/尺寸/文档身份变化立即停止旧投影，真实读取失败不被投影掩盖。
+- **亮点**：`ImageParamName.tsx` 为名称列右上角添加精确AE_TAG_AEDB_ID的Fluent Badge，合法0保留，缺失/非法值不猜测。原TablePane字段LRU迁至 `features/mtk/isp7s/imageTable/fieldCache.ts`，可视字段包含AEDB，完整行和最长32字符的单键投影仍共用4096项总预算/entries身份/metadataRevision/LRU淘汰，不增加全EXIF缓存权威。`useSelectedImageParamId` 热命中同步复用，冷路径经typed batch仅读一图一键，`imageParamIdLoader` 限一active+一latest pending；完整EXIF并行但不再是匹配前置条件。
+- **痛点/闭坑**：右键不能按数值搜索，否则全零/重复数值选错；字段身份、原快照结构和当前字节列都需校验。不能把表格局部state直接存盘、不能把保存某卡误称只保存此卡；提示已补齐五语言。旧自动匹配依赖整份data对象，会因窄/全EXIF交接重启选择并打败手动操作，现上下文只依赖精确rawId和原图片/目录/revision资格；旧图pending数据不参与、整EXIF失败的{}不擦已确认窄ID、旧cold结果不选新图。初轮新增ID解析器的正则重复转义被原6项匹配测试捕获，恢复十进制uint32验证后全通过；未改测试期望掩盖。
+- **验证**：新增 `isp7s-cae-editing.test.mjs` **9/9**（实际ImagePane绑定、八表三类格/24次真实documentStore事务、重复同值/中文emoji/CRLF精确选择、pending图标、Enter-blur去重、IME/Esc/旧会话拒绝、undo-redo、全零配置保留网格、真实共享保存按钮flush/失败/重试）和 `isp7s-image-param-fast.test.mjs` **5/5**（共享LRU预算/失效、100次快切active+latest、热命中0查询/冷一键先于全EXIF、手动选择不被交接覆盖/失败恢复、Badge与实际列表接线）。此前CAE32项、原匹配10项及ISP7S NS控件8项均合跑通过，最终上述五个文件 **64/64通过**；正确Node24.15.0/npm11.12.1入口的`typecheck`、`toolchain:check`、`version:check`、`docs:index`/`docs:check`通过，`git diff --check`通过（有LF/CRLF提示）。
+- **验证边界**：测试使用真实生产模块、canonical store、输入buffer和JSX事件，原生IO/React调度为窄适配，未实际写客户参数/运行Windows保存，不冒称全DOM或桌面端到端。只证明不再等待完整EXIF及请求预算，未量化真实毫秒/FPS/工作集收益。修改前完整Node **814/817**，已包含ISP6S AST预算/NS声明指纹及clean TEMP根身份波动；中途全量812/817仅多两个同类clean波动，后续827/830也只有同类clean加两历史门禁，最终完整 **829/831通过**，只剩原两项ISP6S门禁。未修改clean安全断言/预算/fixture，不将波动最后恢复称作根因已修复。8个新源/测试文件均为本任务实现，无生成包/本地状态/密钥；ISP6S受保护路径、ISP7S原HS及Rust源文件无改动。
+- **未验证**：未本地Cargo/Tauri/前端build，未启动/重启用户应用，未执行CI或Windows WebView左/右键、保存、焦点/缩放/滚动和角标实际截图验收。无Rust/IPC协议/持久化schema变更；保留前轮未提交修改，未提交或推送。
+
+### 2026-12-29：CAE 有效尺寸与零填充根因修复
+
+- **亮点**：`brightToneThd.ts::THD_SIZE_PLANS/brightToneThdSizePaths` 为八表集中配置有效行列数路径，统一入口 `buildCaeToneThdTable` 按声明尺寸取轴/矩阵前缀，使用有效列数逐行组装，不对数值0做过滤/去重。`useBrightToneThdTable.ts` 每表3数组+2尺寸在同一源能力/revision下整体发布，pathKey纳入计数路径；共40项有界字段查询，无新缓存、文档owner、Rust命令或UI状态副本。五张新增受影响卡无需复制新renderer，现有表格直接显示7×5/8×5有效区域。
+- **痛点/根因**：只读检查实际 `ae_group_Param_7.h` 发现原数组8/8/64是容量，BT/DT/Face声明7×5、Middle8×5，合法BV=0与末尾0占位并存；BT的values尾部还有非零旧值，不能靠删0或截零尾推断形状。旧loader只查三数组，既把填充0当重复坐标又按容量列数切行。前轮只修颜色FT全零白名单，Ctrl0/0全零未覆盖，故这五卡仍报错。两项新增根因回归先在旧代码得到31项中2失败，分别为实际形状invalid_table和错误尺寸未被检查，不靠放宽所有重复轴掩盖问题。
+- **亮点/闭坑**：八张CAE表统一支持显式全零初始化；0/0尺寸必须配完整原始全零表才展示0.0，不能除零或用大小字段0伪造数据。正尺寸要求各为单个0–64整数、范围不超已提供轴和值，正常有效轴仍唯一；只一项尺寸缺失、负数/小数/越界、有效矩阵不足、有效区重复0均继续拒绝。两尺寸都缺失仅兼容原严格数组形状；三颜色FT的无数据NaN占位语义保留，其他五表真缺数组仍报错，普通严格builder未改变。源码按钮仍定位原三数据路径；计数紧邻其前并记录在工作区说明中。
+- **验证**：只读TEMP词法结构探针确认7.h各尺寸实际路径，并以真实TS loader/model验证BT7×5、Ctrl全零8×8、Middle8×5、Dark7×5、Face7×5，原五卡invalid_table均消失；对401.h前后8表形状/结果JSON逐字相等，未把客户数组加入仓库或改写源文件。CAE定向新增3项、当前 **32/32通过**；与目录/图片匹配合跑 `node --test tests/integration/isp7s-bright-tone-thd.test.mjs tests/integration/isp7s-ae-directory.test.mjs tests/integration/isp7s-image-param-match.test.mjs` **51/51通过**，含40实际查询/保持合法零及有效stride/未使用尾值隔离、错误计数拒绝、401→7→401与旧计数迟到/解析pending/EXIF不变。旧隔离测试明确只gate数组、尺寸立即返回缺失，新增切换测试控制并计数全部40项，不隐藏额外生产读取。
+- **验证补充**：`typecheck`与正确Node24.15.0/npm11.12.1入口的`toolchain:check`、`version:check`、`docs:index`/`docs:check`通过；修改前完整Node **812/814**，最终 **815/817通过**，仍仅既有ISP6S AST预算与NS声明指纹两项失败，不改预算/fixture。`git diff --check`通过（有LF/CRLF提示），无未跟踪文件；ISP6S路径、ISP7S原HS及Rust源文件无改动。
+- **未验证**：未执行本地Cargo/Tauri/前端build或CI，未启动/重启用户应用，未在Windows WebView人工复核7.h下拉选择、滚动、主题/缩放或截图。探针是独立只读初始化结构核对，不冒充Rust parser或真实桌面验收；业务source/canonical保存与手动选择策略无改动。保留前轮未提交内容，未提交/推送，本轮无Rust/IPC协议/持久化变更。
+
+### 2026-12-29：颜色 FT 全零初始化与缺值表格显示
+
+- **亮点**：只在三路径完整匹配Yellow/White/Black计划时，`useBrightToneThdTable.ts` 选择 `brightToneThd.ts::buildOptionalFaceThdTable`；共用原字段下标/数值/预算校验与逐行矩阵构造，完整显式零轴+零矩阵保留原形状并标记zeroInitialized，当前有效BV/M2D下结果0.0且无重复轴区间高亮。常规唯一轴/零values仍走正常插值；Tone四表和Face THD严格builder不放宽。所有行为继续走原24项字段查询，无新增读取、缓存或文档owner。
+- **亮点**：缺少整组数组返回当前null结果，原hook仅为有效快照派生empty状态；`CaeToneThdPage.tsx` 给这三张卡保留同款表格，以当前Face THD行列数量生成全NaN/全“—”占位，无参照时8×8。`emptyFaceTuningTable` 只取维度，不借Face轴/格/结果，且占位不进入插值和保存。五语言补参数未配置说明；真实IO/文档失败仍是错误，不伪装0或empty。父卡FT_THD继续只取idx0。
+- **痛点**：截图实际是BV/M2D数组重复0及全零矩阵，而非0丢失；原通用唯一轴校验直接丢整张表。修改前先加两项回归，26项中2项稳定以invalid_table失败，原24项通过。不能简单全局放开重复轴或把缺失补0，也不能仅因所有value为0忽略混合/非零重复轴。旧故障测试用[]代表invalid，现在空数组是需求允许的absence，故改用非数值字段继续守住“真正格式错误要报错”，缺值另有真实hook/UI测试覆盖，不删断言避错。
+- **闭坑**：完整全零例外仍要求每个元素显式存在、合法下标、维度乘积匹配及64轴/4096格预算；不猜测`{0}`的未提供尾项、不去重、不把宏/截断/超预算转成0。missing display使用NaN而非0，zeroInitialized计算分支重新确认全表零且图片坐标有限；零/empty/占位维度随路径/capability/revision切换和sourcePending立即隔离，卸载无迟到写，source错误不留显示网格。未读取/修改截图中的客户h文件，没有把用户参数加入仓库。
+- **验证**：定向 `node --test tests/integration/isp7s-bright-tone-thd.test.mjs` **29/29通过**，新增完整8×8及非方阵零表、缺任一数组/缺全部、非零重复/宏/错下标/截断/预算、严格五表不放宽、占位维度/NaN/无借值/标志不可绕过、三真实hook零与empty代次隔离、真实CAE reader→零格/零轴/0.0→缺值全“—”及Face不可用默认8×8。`typecheck`、正确Node24.15.0/npm11.12.1入口的`toolchain:check`、`version:check`、`docs:index`/`docs:check`通过。修改前完整Node **806/809**，已有ISP6S AST预算、NS声明指纹及clean TEMP目录身份波动三项失败；最终完整Node **812/814通过**，只剩上述两项ISP6S历史门禁，clean本次恢复但未定位/修改其波动根因。未改预算/fixture/清理安全断言；`git diff --check`通过（有LF/CRLF提示），无未跟踪文件，ISP6S路径、ISP7S原HS及Rust源文件无改动。
+- **未验证**：未运行本地Cargo/Tauri/前端build或CI，未启动/重启用户应用，未进行Windows WebView真实主题/缩放/滚动/占位像素验收及截图；用户提供截图用于确认输入形式，不是本轮修改后的桌面验证。未提交/推送，保留前轮未提交改动；无Rust/IPC协议/持久化变化。
+
+### 2026-12-29：Yellow、White、Black FT 独立参数与四子卡紧凑渲染
+
+- **亮点**：`brightToneThd.ts` 新增 `YELLOW_FT_PATHS`（342/343/344）、`WHITE_FT_PATHS`（347/348/349）、`BLACK_FT_PATHS`（352/353/354）；`CaeToneThdPage.tsx` 三个既有reader hook的新实例分别持有当前BV/M2D表，彻底移除Ctrl/Middle/Dark临时借值。四子卡通过同一 `faceCards` map配对paths/state/table/error/result并渲染，统一取消第二栏和全部标题图标，保留名称旁idx标签、右侧一位小数插值及只读说明；没有复制四份卡片UI、插值公式或文档owner。
+- **亮点**：父卡源码按钮聚合四表实际12路径，五语言移除旧临时来源键并更新说明；父卡busy只跟踪四张独立FT表，上方Tone加载或失败不再影响。父卡FT_THD右值继续只取idx0结果，新三表单独计算/高亮且不擅自参与组合。`isp7s.css` 将紧凑表格的单分隔线样式推广为共用 `isp7s-ft-card`，保留原主题令牌/表格内部滚动和父卡独立布局控制。
+- **痛点**：仅替换表格值或标题会遗留旧B2D/B2M轴、摘要/图标或借用状态，必须同时校对三路径、图片M2D、每表自身形状及错误提示路径。原单表测试需扩为八表真实hook的24查询及四个逐一故障场景，不能简单改计数掩盖互相借值；用三种不同非方阵和定值3350/345/1100/520守住路径与插值独立性。合成White表正负角点在BV0/M2D0相消留下微小负残差，原格式器显示-0.0，初次严格0.0期望失败；回归保留既有精度/格式行为，不为新数据接线改公式或提前取整。全量首轮另有clean测试TEMP根目录身份/工作区顶层不一致的校验波动，独立clean复测36/37（另一个replace-refs用例同类拒绝），随后完整复跑clean全部恢复；根因未定位，未修改clean实现或放宽安全断言。
+- **闭坑**：每当前源代次共8张表/24字段查询，每表仍限64轴/4096格，无新完成缓存、EXIF任务、observer或Rust命令。切图pending隐藏四子卡和父卡旧计算值，sourcePending不查询旧能力，切路径/revision/capability及卸载拒迟到结果；单表失败只影响自身，idx1–3错误不清idx0或父卡。FT组合算法、编辑保存与热力图仍待后续，不把“各表独立接入”写成这些功能完成。测试为合成参数和真实模块/JSX调度适配，未读取/修改用户参数文件。
+- **验证**：`node --test tests/integration/isp7s-bright-tone-thd.test.mjs` **24/24通过**，新增三表精确IPC/每格源序/非方阵/独立插值及端点/错计划拒绝，更新四子卡无摘要无图标/idx/高亮、父卡12条定位/布局、缺失及零值EXIF、全部24查询/单表缺失失败/同源旧revision/卸载测试。正确Node24.15.0/npm11.12.1入口的`toolchain:check`、`typecheck`、`version:check`、`docs:index`/`docs:check`通过；修改前完整Node **806/808**，最终完整复跑 **807/809通过**，仍仅ISP6S历史AST预算与NS声明指纹两项失败，不改预算/fixture。首轮完整 **806/809** 含上述clean额外失败，独立clean **36/37**，均如实保留诊断，不把最后恢复表述为波动根因已修复。`git diff --check`通过（有LF/CRLF提示），无未跟踪文件；ISP6S路径、ISP7S原HS及共用reader hook无修改。
+- **未验证**：未运行本地Cargo/Tauri/前端build或CI，未启动/重启用户应用，未进行Windows WebView实际主题/缩放/滚动/父子布局验收和截图。保留前轮未提交改动，未提交或推送；本轮无Rust/IPC/持久化变更，类型检查与Node测试不代表桌面交互已验收。
+
+### 2026-12-29：Face Tuning 接入 BV/M2D 与 Face THD 独立参数表
+
+- **亮点**：`features/mtk/isp7s/ae/brightToneThd.ts` 集中新增 `FACE_THD_PATHS`（302/303/304）和 `FACE_TUNING_EXIF_KEYS`（精确 `AE_TAG_DRV6_M2D` / `AE_TAG_HSV6_DT_WET`）；共用原逐行矩阵校验、插值和 `useBrightToneThdTable`，只增加独立Face三项字段读取，CAE当前能力共15项，其他三张预览仍引用已有状态。`CaeToneThdPage.tsx` 父卡第二栏改为BV/M2D和FT_THD记录值/结果；父卡右值与Face标题直接消费同一个 `faceResult`，不复制结果状态或把三张尚未适配的表混入计算。
+- **亮点**：子卡名称改为Face THD、Yellow FT、White FT、Black FT，idx0–idx3使用标题旁独立Fluent Badge；仅Face THD取消第二栏和全部标题动作图标，右侧显示一位小数插值结果，BV行/M2D列及矩阵独立读取。其余三卡保留临时来源摘要与操作；父卡源码按钮汇总Face新路径和其余三卡真实路径，移除旧Bright占位路径。样式仍沿Fluent令牌/等宽字体，内外布局切换独立。
+- **痛点**：FT_THD记录值虽带FT名称，需求指定的实际键是DT_WET，不能自行替换为DT_THD/FT_THD；M2D也不能根据兼容API的b2d属性误读B2D/B2M。独立Face表必须参与父卡busy且不借用已就绪Bright表，任一当前Face错误要同时遮蔽父子结果，不能保留旧值。取消摘要后表格顶线紧贴标题底线，`isp7s.css` 仅在Face有表时去除标题底线，由原表格画分隔；加载/失败分支仍保留标题边界。首轮测试适配缺少Badge替身导致React警告，补齐受影响测试的UI替身后无该警告，不修改生产组件绕过。
+- **闭坑**：五语言删除已不用的临时父卡摘要键，说明更新为只有Yellow/White/Black仍暂用Tone；正式FT组合算法尚未提供，右值明确只是Face THD插值。复用hook的路径/capability/revision/卸载隔离与每表64轴/4096格预算，无新缓存、EXIF读取任务、监听器、Rust命令或保存owner；图片pending隐藏BV/M2D/记录值及父子结果，缺失/非法键显示`—`且不从其他字段回退。非方阵合成数据验证原数组顺序，未读取或修改用户参数文件。
+- **验证**：`node --test tests/integration/isp7s-bright-tone-thd.test.mjs` **23/23通过**，新增Face精确IPC/逐行非方阵/端点及精度、父子同结果/独立idx标签/无摘要无图标、零值和缺失非法EXIF/pending、15次读取及单表失败/同源旧revision拒收/卸载、父卡实际源码路径与主题分隔线回归。正确Node24.15.0/npm11.12.1入口的`toolchain:check`、`typecheck`、`version:check`、`docs:index`/`docs:check`通过；最终完整Node **806/808通过**，仍仅修改前 **803/805** 已复现的ISP6S历史AST预算/NS声明指纹两项失败，未调整预算或fixture。`git diff --check`通过（有LF/CRLF提示），无未跟踪文件；ISP6S路径、ISP7S原HS实现和共用数据hook均无修改。
+- **未验证**：未运行本地Cargo/Tauri/前端build或CI，未启动/重启用户应用，未进行Windows WebView真实主题/缩放/滚动/布局/源码跳转验收及截图；不将Node的JSX/样式与调度适配当作桌面验收。未提交或推送，保留前轮未提交Face Tuning改动；本轮无Rust/IPC/持久化修改。
+
+### 2026-12-29：CAE 新增 Face Tuning 四栏父卡与四张嵌套预览
+
+- **亮点**：`CaeToneThdPage.tsx` 在原四卡后新增跨整行的 Face Tuning，保留标题操作、BV/临时数据状态、嵌套卡片、说明四栏；第三栏两列两排依次为 `Face THD(idx0)`、`Yellow Face THD(idx1)`、`White Face THD(idx2)`、`Black Face THD(idx3)`，一一暂用原 Bright/Bright Ctrl/Middle/Dark 状态。局部 `renderCard` 与 `ThdTable` 共用样式、矩阵引用、插值/高亮，不增 hook、查询、缓存或文档owner，当前能力仍12次字段查询；布局用独立 faceVertical 切换内部卡片，不影响原四卡。
+- **痛点**：嵌套后直接遍历全部 section 会把父卡及子卡也算成原四卡，原测试改为按原卡身份限定并另测真实父子层级；不能只让断言忽略新增UI。内层若只看外部宽度会在父卡padding后继续硬挤两列，`isp7s.css` 在第三栏建立自身inline-size容器，复用原窄屏规则和单表滚动。全量修改前已复现ISP6S AST预算/NS声明指纹两项基线失败，不提高预算或刷新fixture。
+- **闭坑**：Face尚未提供正式字段/EXIF/算法，五语言 `isp7s.face_tuning.*` 明确临时来源，摘要保留原Tone标签避免伪造Face记录值。源码按钮仅定位实际复用路径，父卡汇总四组；保存/热力图仍禁用。切源/revision、图片pending、加载失败与卸载沿原owner隔离，不克隆完成状态；主题色沿Fluent令牌，无新增observer或后台任务。后续替换Face数据必须补独立映射，不能据idx推测。
+- **验证**：`node --test tests/integration/isp7s-bright-tone-thd.test.mjs` **20/20通过**，覆盖父卡四栏/第五卡位置/四子卡名称、矩阵引用相同/来源提示、8张表、独立布局/源码路径/就绪禁用、无目录空态、12次查询及异步失败/旧代次隔离、自适应容器与五语言插值键。`typecheck`、正确Node24.15.0/npm11.12.1入口的`toolchain:check`、`version:check`、`docs:index`/`docs:check`通过；完整Node **803/805通过**，仍仅修改前 **800/802** 已复现的ISP6S AST预算/NS声明指纹两项失败，未调整基线。`git diff --check`通过（有LF/CRLF提示），无未跟踪文件；ISP6S受保护路径、ISP7S原HS及数据hook/公式均无修改。
+- **未验证**：未运行本地Cargo/Tauri/前端build或CI，未启动/重启用户应用，未进行Windows WebView真实主题/缩放/滚动/布局/源码跳转验收和截图。本地Orca status确认未运行，ports返回runtime_unavailable，因此未启动浏览器或声称视觉验收；本轮无Rust/IPC/持久化变化。普通npm启动器仍绑定Node24.14.1，工具链检查首次失败后改用`node C:/Users/caozhen/AppData/Roaming/npm/node_modules/npm/bin/npm-cli.js`验证，不修改系统PATH或安装。
+
 ### 2026-12-29：CAE 新增 Middle Tone 与 Dark Tone 第二排卡片
 
 - **亮点**：`CaeToneThdPage.tsx` 在Bright Tone/Bright Tone Ctrl后追加Middle Tone和Dark Tone，延续相同主题表格/底框/只读操作；默认两列两排且容器小于892px自动单列，布局按钮可切成单列，不会在宽屏将四卡排成一行。Middle轴计划292/293/294，Dark轴计划297/298/299，均以BV行/自身列轴按原数组连续切片，源码按钮各自定位三路径。
