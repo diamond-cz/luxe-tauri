@@ -14,6 +14,7 @@ import { useIsp7sVisualStore } from "@/stores/isp7sVisualStore";
 import { useSourceDraft } from "@/hooks/useSourceDraft";
 import { runSourceNavigation } from "@/services/sourceTransitions";
 import { WorkspaceHideButton } from "@/views/mtk/isp7s/WorkspaceColumns";
+import { CaeToneThdPage } from "./CaeToneThdPage";
 import { ParamIdPage } from "./ParamIdPage";
 import { AeChartTabs } from "./AeChartTabs";
 import { ChartMapMode } from "./ChartMapMode";
@@ -79,6 +80,7 @@ export function ImagePane({
   const toneSource = useSourceDraft(filePath, importRevision);
   const caSource = useSourceDraft(toneMode ? caLtmPath ?? "" : "", caLtmRevision);
   const chartTab = useIsp7sVisualStore(state => state.visual.chart_map_tab);
+  const caeThdActive = !toneMode && normalizeIsp7sChartTab(chartTab) === "CAE";
   const paramIdActive = !toneMode && normalizeIsp7sChartTab(chartTab) === "ParamID";
   const toneTab = useIsp7sVisualStore((state) => state.visual.tone_chart_map_tab);
   const effectiveMode: Exclude<Isp7sPreviewMode, "para_check"> =
@@ -297,7 +299,7 @@ export function ImagePane({
       {!toneMode && <AeChartTabs />}
       <div className="min-h-0 flex-1 overflow-hidden" aria-busy={imageDataPending}>
         {paramIdActive && <ParamIdPage table={paramIdTable ?? null} />}
-        {!paramIdActive && effectiveMode === "chart_map" && chartVisible && (
+        {!paramIdActive && effectiveMode === "chart_map" && (chartVisible || caeThdActive) && (
           <div ref={chartWrapRef}
                aria-busy={toneSourcePending || (caLtmActive && caSourcePending)}
                style={{ width: "100%", height: "100%" }}
@@ -333,6 +335,15 @@ export function ImagePane({
               onSaveSourceDraft={toneSource.onSave}
               onSelectHeatmapImages={onSelectHeatmapImages}
               onSourceJump={handleSourceJump}
+            /> : caeThdActive ? <CaeToneThdPage
+              filePath={filePath}
+              resolvePath={toneSource.chartPath}
+              sourceRevision={toneSource.chartRevision}
+              sourcePending={toneSourcePending}
+              sourceLoadError={toneSource.error}
+              tomlData={tomlData}
+              imageDataPending={imageDataPending}
+              onSourceJump={handleSourceJump}
             /> : <ChartMapMode
               key={toneSource.draft ? `${toneSource.draft.sessionId}:${toneSource.draft.loadVersion}` : filePath}
               sourceEditor={toneSource.draft ? {
@@ -364,7 +375,7 @@ export function ImagePane({
             />}
           </div>
         )}
-        {!paramIdActive && effectiveMode === "chart_map" && !chartVisible && !toneMode && (
+        {!paramIdActive && !caeThdActive && effectiveMode === "chart_map" && !chartVisible && !toneMode && (
           <div className="flex h-full items-center justify-center text-xs" style={{ color: "var(--colorNeutralForeground3)" }}>
             {toneSource.tempPending ? "\u6b63\u5728\u540c\u6b65\u6e90\u7801\u8349\u7a3f..." : t("isp7s.ae_select_directory")}
           </div>

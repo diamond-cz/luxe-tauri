@@ -6,7 +6,7 @@ ISP7S AE 从当前 ISP6S 页面分叉为独立源码，不以包装组件或运�
 
 AE 包含图片列表、仅有 `EXIF / bcompare` 的详情面板，以及源码/图表映射卡片。AE 参数通过目录选择或拖拽导入，自动扫描 `ae/cstruct/ae_group_Param` 的头文件；不再加载单个 AE.cpp，也不再显示 DP 解析工具路径。
 
-源码卡片依次为：标题及模式操作、数值下拉框和匹配状态、`CAE / MainT / HS / NS / Face / Face_FLT / ParamID` 标签、内容。第二栏固定为 32px，与图片列表搜索栏同高，移除可见的 `ae_group_ParamID` 前缀但保留控件 aria-label；第三栏与图片表头共用 `workspaceLayout.ts` 的 36px 高度常量。下拉框采用 small 尺寸，不再撑高。顶部 ISP 选择器在 ISP7S 自己的组件中保持与 ISP6S 一致的 140×32 主题化外观，含悬浮、焦点与弹出列表，不直接复用 ISP6S 页面代码。CAE 目前只显示待配置说明，不执行猜测的字段查询或计算。
+源码卡片依次为：标题及模式操作、数值下拉框和匹配状态、`CAE / MainT / HS / NS / Face / Face_FLT / ParamID` 标签、内容。第二栏固定为 32px，与图片列表搜索栏同高，移除可见的 `ae_group_ParamID` 前缀但保留控件 aria-label；第三栏与图片表头共用 `workspaceLayout.ts` 的 36px 高度常量。下拉框采用 small 尺寸，不再撑高。顶部 ISP 选择器在 ISP7S 自己的组件中保持与 ISP6S 一致的 140×32 主题化外观，含悬浮、焦点与弹出列表，不直接复用 ISP6S 页面代码。CAE 显示 Bright Tone、Bright Tone Ctrl、Middle Tone、Dark Tone 四卡片；HS 恢复为分叉时的 HS Target/Y/Weight/Area 页面，具体字段适配仍以已明确的业务规则为准。
 
 **重要：字段路径、EXIF 映射和数值算法是从 ISP6S 复制的初始基线，不代表真实 ISP7S 调参数据已经验证。** 后续 ISP7S 差异在下列独立模块和资源维护，不回改 ISP6S。
 
@@ -95,6 +95,34 @@ bcompare 标题和跳转名称使用当前真实文件名（例如 `ae_group_Par
 
 字段存在不代表与图片版本相同；真实数值不一致仍按既有规则标红，不为了消除红字替换数值。
 
+## CAE：四张 Tone 数据卡片
+
+ISP7S 的 CAE 标签由独立 `ImagePane/CaeToneThdPage.tsx` 呈现四卡片，顺序为上排 `Bright Tone / Bright Tone Ctrl`、下排 `Middle Tone / Dark Tone`，均读取当前编号参数文件的各自路径。默认最多两列，不因宽屏变成三列或四列；窄容器（小于892px）自动单列，布局按钮也可切换全单列，DOM顺序始终不变。HS 标签仍由既有 `ChartMapMode.tsx` 中的 HS Target/Y/Weight/Area 渲染与逻辑负责；本轮不更新其字段路径或公式，也不改变 ISP6S 本身。
+
+四张卡片的字段和坐标明确区分：
+
+| 内容 | Bright Tone | Bright Tone Ctrl | Middle Tone | Dark Tone |
+| --- | --- | --- | --- | --- |
+| 纵向行标题 BV | `[4][287]` | `[4][318]` | `[4][292]` | `[4][297]` |
+| 横向列标题 | B2D | B2D | B2M | B2D |
+| 列轴数据 | `[4][288]` | `[4][319]` | `[4][293]` | `[4][298]` |
+| 表格数据 | `[4][289]` | `[4][320]` | `[4][294]` | `[4][299]` |
+| BV 实时值（共用） | 当前图片 `AE_TAG_FACE_20_REAL_BV_X1000` | 同左卡 | 同左卡 | 同左卡 |
+| 列轴实时值 | `AE_TAG_DRV6_B2D` | 同左卡 | `AE_TAG_DRV6_B2M` | `AE_TAG_DRV6_B2D` |
+| 阈值显示标签 | BT_THD | BTC_THD | MT_THD | DT_THD |
+| 阈值左值（EXIF） | `AE_TAG_HSV6_BT_THD` | `AE_TAG_MTV6_MAINT_THD` | `AE_TAG_HSV6_MT_THD` | `AE_TAG_HSV6_DT_THD` |
+| 阈值右值 | 各自表格双线性插值 | 各自表格双线性插值 | 各自表格双线性插值 | 各自表格双线性插值 |
+
+四张表都按原数组顺序逐行排列，每个BV行连续读取其自身列数个值，不转置。Middle Tone 只使用自己的 B2M，不能借用 B2D 或 Corr_B2M；其他三卡共用 B2D 坐标。轴节点、矩阵、参与高亮范围和插值结果各自独立；结果显示一位小数。任何精确EXIF关键字缺失/非法时相应位置显示 `—`，不借用其他卡片的阈值或列坐标。
+
+`features/mtk/isp7s/ae/brightToneThd.ts` 负责纯校验、矩阵组装与插值。轴字段通过数组下标定位，不靠IPC返回顺序、不过滤掉无效数值后挪位；要求非空有限值、轴无重复、矩阵数量恰好等于两轴乘积，最大单轴64项/矩阵4096项。支持端点夹取和降序轴的原索引映射，缺失EXIF或参与角点时显示 `—`，不补0、不重新归一化不完整角点。用非方阵及64项非对称方阵测试明确源下标到单元格的映射：`values[bvIndex][columnIndex] = flat[bvIndex * columnCount + columnIndex]`；历史表模型和路径的 `b2d` 属性为兼容原 API 保留，Middle Tone 在该属性下传入的是 B2M 列轴，实际显示和插值均由该卡自身列坐标决定。完整8×8只是实际参数形状，不是硬编码。此前将一维表当成需要转置的数据不符合用户提供的排列参考，现已移除。插值和高亮使用同一修正矩阵：行按BV定位、列按该卡B2D/B2M定位，因此插值结果可能与错误转置版不同，显示仍保留一位小数。
+
+表格自身使用与上边框相同的 `var(--normal-sheet-line)` 绘制底部边框，浅深主题随变量变化；末行单元格仍不重复绘制底线，避免双线。卡片底部说明与表格之间由这条完整边线分隔，不依靠更下方的圆角外壳边框代替。
+
+`useBrightToneThdTable.ts` 每个实例只查询当前 parser capability 对应路径计划的三个数组，默认计划保持Bright Tone，另外三表显式指定各自路径。四实例独立持有当前表格、loading和error，每份合法能力最多发起12项当前字段查询；同一源路径/revision改变查询计划也立即隔离旧结果，计划通过路径字符串标识，不因新建等值配置对象反复读取。选择文件、capability 或 revision 变化时立即隔离旧结果，dirty解析pending时不读旧盘/旧handle，卸载拒绝迟到结果；没有完成结果全局缓存，单卡保留预算仍为最多4096数值。当前图片EXIF pending时四卡同时遮蔽上一张图片暂存值，表格保留但坐标与计算结果不冒充当前值。错误提示显示各自实际三条路径，源码按钮跳转各自表格；一张表缺失或失败不清除其余卡片，不能从成功表回退借值。
+
+本轮仅提供只读显示、插值、参与行列高亮、源码定位和横/纵布局切换；保存/热力图按钮保留截图风格但禁用，并明确提示尚未接入。后续如增加编辑必须仍走原 `onPatch` / canonical documentStore / 输入和保存屏障，不能直接保存表格局部状态或重建另一份草稿。
+
 ## 验证和限制
 
 前端回归包括独立 store、工作区 key、顶部分割比例、独立事件与旧键、schema/列设置 IPC、串行 flush、MTK 实际 JSX 路由，以及复制列配置窗口的编辑→保存→flush。复制 NS Probability 回归执行 ISP7S View/controller/input→原文档 patch/store 链；不是 DOM/WebView2 端到端测试。
@@ -103,6 +131,6 @@ Rust 测试覆盖旧 TOML 默认值、独立视觉配置 round-trip、ISP6S/ISP7
 
 桌面验收仍需新 Windows 产物：旧运行中的 Tauri host 没有新命令，单纯前端热更新不能验证 `get_isp7s_schema` 和 `save_isp7s_image_table_mode`。
 
-检查清单：导入独立目录/参数，切图、搜索、排序、列配置预览/取消/保存、EXIF、bcompare、源码编辑/保存、CAE 空状态、MainT 等复制页；确认 ISP6S 设置未变，并覆盖重启恢复、深浅主题、折叠、拖拽、缩放和双页面打开同一路径的保存保护。
+检查清单：导入独立目录/参数，切图、搜索、排序、列配置预览/取消/保存、EXIF、bcompare、源码编辑/保存、CAE四卡片/逐行数据排列、HS原有页面和MainT等复制页；确认 ISP6S 设置未变，并覆盖重启恢复、深浅主题、折叠、拖拽、缩放和双页面打开同一路径的保存保护。
 
 截至本轮，运行前已存在的两项 Node 失败未通过刷新 fixture/提高预算掩盖：ISP6S ChartMap 的历史 AST 预算及 NS Card 的历史声明指纹。已在独立 TEMP 导出基线 `9af86e100cf37def91d35e2d385d57d484c3a7ca` 复现同两项失败；ISP6S 页面、业务 feature、视觉 store 和原 schema 资源逐文件摘要保持不变。

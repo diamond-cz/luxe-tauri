@@ -6,6 +6,46 @@
 
 快速定位：[按月经验导航](LESSONS_INDEX.md) · [当前架构](ARCHITECTURE.md) · [测试与仓库维护](MAINTENANCE.md) · [记录模板](#记录模板)。本页保留历史记录原貌，候选/计划/未验证项不自动升级为当前结论；新增日期记录后运行 `npm run docs:index` 同步导航。
 
+### 2026-12-29：CAE 新增 Middle Tone 与 Dark Tone 第二排卡片
+
+- **亮点**：`CaeToneThdPage.tsx` 在Bright Tone/Bright Tone Ctrl后追加Middle Tone和Dark Tone，延续相同主题表格/底框/只读操作；默认两列两排且容器小于892px自动单列，布局按钮可切成单列，不会在宽屏将四卡排成一行。Middle轴计划292/293/294，Dark轴计划297/298/299，均以BV行/自身列轴按原数组连续切片，源码按钮各自定位三路径。
+- **亮点**：四卡共用图片BV，Middle只取AE_TAG_DRV6_B2M与AE_TAG_HSV6_MT_THD，显示BV/B2M及MT_THD；Dark沿用图片B2D，只取`AE_TAG_HSV6_DT_THD`，显示DT_THD。两张新增表独立插值/高亮并保留一位小数，缺标签不借用其他卡的数据。沿现有通用表模型和load hook扩展常量，保留兼容API的b2d属性但明确其在Middle中为B2M列轴，没有复制计算/加载状态机或新增文档owner。
+- **痛点/闭坑**：仅新增两个标题或复制原卡状态会混用BT/BTC矩阵、EXIF或高亮；四个静态hook各持独立路径身份/加载/错误，当前能力最多12项字段查询。任一卡失败不阻塞其他表，sourcePending不发旧handle/磁盘读取，切源/revision和卸载隔离迟到结果，图片pending同时遮蔽四卡旧坐标/结果；保存和热力图依旧明确未接入。共享模型单轴64/单卡4096项预算不变，新增容器布局只管CSS不创建observer。用户201.h新增六组只读探针为8/8/64、8/8/64，Node真实模型验证矩阵展平等于原文件值顺序，未将客户参数入库。
+- **验证**：`isp7s-bright-tone-thd.test.mjs` **17/17通过**，新增Middle/Dark精确IPC、不同形状及插值、四卡独立EXIF/缺失/非法列轴/高亮/跳转、12项查询的异步隔离及pending、两列顺序与窄屏规则断言。完整Node **800/802通过**，仍仅ISP6S历史AST预算/NS声明指纹两项基线失败，不改预算/fixture。正确Node24.15.0/npm11.12.1入口的typecheck/toolchain:check/version:check通过；git diff --check通过（有LF/CRLF提示）；ISP6S受保护路径和ISP7S原HS实现无改动。
+- **未验证**：未执行本地Cargo/Tauri/前端build、CI或Windows WebView四卡实际布局/主题/滚动/切图/源码跳转验收；本轮无Rust变更。未修改用户文件、未提交或推送，保留先前未提交CAE实现。
+
+### 2026-12-29：CAE Bright Tone Ctrl 独立表格与BTC插值
+
+- **亮点**：右侧HS Middle Area占位替换为Bright Tone Ctrl，行BV读取[4][318]、列B2D读取[4][319]、矩阵读取[4][320]，按原下标逐行填充；摘要坐标直接共用左卡已就绪的图片BV/B2D，BTC_THD记录值只取`AE_TAG_MTV6_MAINT_THD`，右值用Ctrl自身轴/矩阵双线性插值，显示一位小数，参与行列高亮独立。源码按钮按卡片跳转其各自三路径，主题/底框/布局和只读保存/热力图边界沿用左卡。
+- **亮点**：`brightToneThd.ts` 接受明确路径计划，默认仍为原BT路径，Ctrl显式318/319/320；`useBrightToneThdTable.ts` 两实例独立维护当前表/加载/错误，快照身份加计划路径串，既防同源同revision换计划误复用，也避免新建等值对象反复查询。错误提示插值各卡真实路径；一张表缺失不清另一张表，也不从另一张表回退。
+- **痛点/闭坑**：右卡不能仅复制标题或沿用左矩阵，EXIF记录值也不能误取旧MT或BT阈值。校验、单轴64/单表4096预算、缺角点拒计算、图片pending遮旧值、文件/capability/revision/计划切换隔离及卸载拒迟到结果继续复用；只有当前选中文件发起六次有界字段查询，不增加完成结果缓存或EXIF任务。用户201.h对应三组8/8/64项经只读探针和真实模型组装核对，64项展平等于源顺序，未将客户参数写入仓库。
+- **验证**：`isp7s-bright-tone-thd.test.mjs`最终 **15/15通过**，新增Ctrl精确IPC与非方阵、计划切换/过时回填、真实双卡独立成功失败等回归；原JSX回归更新为独立轴/记录值/结果/源码定位，并验证缺Ctrl标签不借值和pending同时遮蔽。完整Node **798/800通过**，仍是已确认的ISP6S历史AST预算及NS指纹两项失败，未刷新预算/fixture。正确Node24.15.0/npm11.12.1入口的`typecheck`、`toolchain:check`、`version:check`通过；`git diff --check`通过（有LF/CRLF提示）；ISP6S受保护文件及ISP7S原HS实现无改动。
+- **未验证**：未启动/重启用户应用、未本地Cargo/Tauri/前端build、未执行CI或WebView真实主题/切图/布局/源码跳转验收；本轮无Rust修改。未实现表格编辑保存或热力图；未提交/推送，保留前轮未提交CAE改动。
+
+### 2026-12-29：Bright Tone LUT 改为原数组逐行排列并补表格底线
+
+- **亮点**：`features/mtk/isp7s/ae/brightToneThd.ts` 取消错误转置，固定 `values[bvIndex][b2dIndex] = flat[bvIndex * b2d.length + b2dIndex]`，BV行/B2D列及数据路径保持原状，显示与插值共享同一校正矩阵。`isp7s.css` 在表格自身绘制与顶线相同的主题底线，保留末行单元格不画底线，避免双线；说明文字位于边框外，不再依靠卡片更下方外框代替表格底线。
+- **痛点**：上一版把用户“交换行列”理解为保留旧坐标数值的矩阵转置，但参考图表明[4][289]本身应按当前BV行/B2D列解释，保留转置会让数据横纵串行。原测试只验证了错误存储假设的自洽性；本轮明确源索引映射，用非方阵、64项非对称方阵与独立线性函数补守，不以更新期望值代替格式证据。
+- **闭坑**：轴头已正确，不得再交换[4][287]/[4][288]；应先按B2D轴长度连续切片，再由BV/B2D坐标定位参与节点。只读Python tree-sitter提取用户201.h三组8/8/64项，Node执行真实模型，首两行与用户第二张截图吻合且全部64项展平等于源顺序，BV1314/B2D4597结果2667.2；未将客户参数加入仓库。结果与旧转置版不同是修正矩阵后的实际变化，不能只改变表格文字不改计算。
+- **验证**：先补/修回归，在旧实现得到12项中6失败（矩阵、插值、源坐标映射、方阵、底框、实际JSX），最小生产修复后 **12/12通过**。`typecheck`、正确Node24.15.0/npm11.12.1入口的`toolchain:check`、`version:check`通过；完整Node **795/797通过**，仍是ISP6S历史AST预算及NS声明指纹两项失败，不修改预算/fixture；`git diff --check`通过（有LF/CRLF提示）。维护说明同步更正旧的转置假设，历史记录保留。
+- **未验证**：未运行Rust/Tauri/前端打包、CI或Windows WebView底线像素/主题/缩放验收；本轮无Rust修改，ISP6S和HS原有实现未改。未修改用户参数、未提交或推送，保留先前CAE双卡片未提交代码。
+
+### 2026-12-28：Bright Tone 双卡片迁入 CAE 并交换表格方向
+
+- **亮点**：双卡片 owner 从未提交的 `HsToneThdPage.tsx` 调整为 `CaeToneThdPage.tsx`，ImagePane 只在 CAE 图表模式挂载该组件，HS 恢复既有 ChartMapMode 的完整 HS 分支（该实现文件未修改）。左卡改为 Bright Tone，右侧 HS Middle Area 继续UI占位；源码定位名称改为 CAE.Bright Tone，并更新五语言动作提示。
+- **亮点**：`brightToneThd.ts` 的矩阵统一为 values[BV][B2D]，行标题BV仍取[4][287]、列标题B2D仍取[4][288]；在加载边界将[4][289]原 B2D行/BV列的flat顺序转置，显示、双线性插值和参与行列高亮同时交换方向，每个原BV/B2D坐标的参数含义不变。表格renderer改为通用columns/columnLabel，避免将BV写死为横轴；中间卡占位布局不擅自换数据。
+- **痛点**：只交换表头会让64项方阵看似正确但值落入错误坐标；新增非方阵每格坐标和独立 value=BV/10+B2D 的非节点插值测试。迁到默认CAE后，旧ImagePane目录测试仍假设默认会挂载通用Chart，首轮全量多一项失败；修测试显式选择MainT以保留原目录接线覆盖，CAE/HS路由另由新增断言核实，不改生产逻辑绕测试。
+- **闭坑**：仅恢复ISP7S自身既有HS，不宣称其旧字段路径已完成新的ISP7S适配；CAE保留EXIF精确键、当前源capability/revision隔离、pending/加载错误防旧表，以及一位小数显示。未新增保存/热力图/第二卡片数据逻辑，未改用户参数文件和ISP6S路径。
+- **验证**：`typecheck`通过；Bright Tone定向10/10、与目录测试集中19/19通过。完整Node最终 **793/795通过**，仍仅ISP6S历史AST预算及NS声明指纹两项失败；不调整预算/fixture。前一轮全量为792/795，多出的旧目录测试失败已按真实路由修正。未运行本地Rust/Tauri/前端build、CI或Windows桌面主题/切图/源码跳转视觉验收；本轮无Rust修改、未提交或推送。
+
+### 2026-12-28：ISP7S Bright Tone THD 表格与插值首片
+
+- **亮点**：HS 图表入口改由独立 `ImagePane/HsToneThdPage.tsx` 显示两卡：按用户标题 `Bringht Tone THD` 读取当前编号头的 `[4][287]` 横向BV、`[4][288]` 纵向B2D、`[4][289]` 行优先矩阵，右侧 HS Middle Area 仅UI空值。`features/mtk/isp7s/ae/brightToneThd.ts` 封装纯校验和双线性插值，EXIF只取 `AE_TAG_FACE_20_REAL_BV_X1000`、`AE_TAG_DRV6_B2D`、`AE_TAG_HSV6_BT_THD`；计算保持完整精度，最终一位小数。端点夹取、参与行列高亮、源码定位及双卡横/纵切换接通；保存/热力图明确禁用，暂不增加编辑协议。
+- **痛点**：旧 HS Area 用纵BV/横EVD，直接换标题/字段会把方阵转置还不易看出；新模型明确 values[B2D][BV]，用非方阵测试守住轴方向。用户201.h只读语法检查三个路径各为8/8/64项，未把客户数据写入仓库。旧HS克隆页还会查询ISP6S路径，因此新的HS入口不挂载旧Target/Y/Weight/Area计算器，其他页面代码保留。
+- **闭坑**：字段按精确数组下标组装，不按返回顺序、不丢弃无效项后移位；要求形状完整、有限且轴无重复，单轴64/矩阵4096预算，缺EXIF或参与角点返回无效，不补0、不重归一化。`useBrightToneThdTable.ts` 只请求当前parser能力的三个数组，路径/capability/revision切换及卸载拒迟到结果；dirty pending不读旧handle/盘，图片pending不使用暂存的前图EXIF，文档加载失败不显示旧表结果。数据为只读，不新建图片/文档缓存或第二保存owner。
+- **验证**：新增 `tests/integration/isp7s-bright-tone-thd.test.mjs` 9/9通过，覆盖IPC精确路径、非方阵/预算/缺值、双线性/端点/降序/精度、旧请求/解析pending/卸载、实际HS JSX汇总/占位/布局/源码定位、ImagePane独立路由和五语言。正确Node24.15.0/npm11.12.1入口的 `typecheck`、`toolchain:check`、`version:check` 通过；最终完整Node **792/794通过**，仍是ISP6S历史AST预算/NS声明指纹两项，不改fixture或预算。一轮完整测试另出现clean的TEMP目录身份拒绝与预期错误文本不符，独立clean 37/37和再次完整回归均恢复，未改清理实现，未确定该次不稳定根因。`git diff --check`通过；ISP6S受保护页面/feature/store/schema及原选择栏无改动。
+- **未验证**：未运行本地Cargo/Tauri/前端打包、未启动/重启用户应用、未执行CI或Windows WebView实际主题/缩放/切图视觉验收；本轮无Rust修改。未提交或推送。表格编辑保存、热力图及第二卡片参数/EXIF/算法等待后续需求，不声称已完成。
+
 ### 2026-12-28：ISP7S 标题栏主题背景与悬浮提示精简
 
 - **亮点**：新增 `ImagePane/chartSurfaceStyles.ts`，复用 Normal Target 原有“品牌浅背景18% + 主背景”的语义混合色，统一 `ParaCheckMode` 文件名栏和 `AeChartTabs` 第三栏；当前浅色Fluent令牌计算为 #FCF4FB，深色仍为暗背景，不在页面固定浅色。Face 指标标题保留同一表达式，统一颜色入口；已选标签和保存按钮动作不改。

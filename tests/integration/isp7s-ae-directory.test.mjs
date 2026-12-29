@@ -141,6 +141,7 @@ test("real ImagePane places ParamID row before AE tabs and switches the selected
     "./AeChartTabs": { AeChartTabs: "AE Tabs" }, "./ChartMapMode": { ChartMapMode: "Chart" }, "./ToneChartMapMode": {}, "./ParamMapMode": {},
   });
   const headers = directory("A", [2, 10]).headers.filter(h => h.param_id !== null);
+  load("src/stores/isp7sVisualStore.ts").useIsp7sVisualStore.getState().patch({ chart_map_tab: "MainT" });
   const tree = load("src/views/mtk/isp7s/ImagePane/ImagePane.tsx").ImagePane({ mode: "chart_map", filePath: headers[0].path,
     parameterHeaders: headers, selectedParamId: 2, paramMatchStatus: { kind: "matched", id: 2 }, onParamIdChange: id => calls.push(id), schema: { Image: {} }, entries: [], tomlData: {} });
   const children = [tree.props.children].flat(Infinity).filter(Boolean);

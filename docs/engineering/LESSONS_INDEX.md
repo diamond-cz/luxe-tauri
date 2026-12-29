@@ -4,14 +4,19 @@
 
 本页只索引历史记录，不将候选、计划、旧 CI 或旧工具链结果改写为当前已验收结论。当前边界以 [架构说明](ARCHITECTURE.md)、[测试与仓库维护](MAINTENANCE.md) 和具体记录为准。
 
-共 364 条日期记录；同月内保持账本原有顺序。使用编辑器或浏览器查找功能搜索功能名、故障或日期。
+共 369 条日期记录；同月内保持账本原有顺序。使用编辑器或浏览器查找功能搜索功能名、故障或日期。
 
-- [2026-12](#2026-12)（172 条）
+- [2026-12](#2026-12)（177 条）
 - [2026-11](#2026-11)（130 条）
 - [2026-10](#2026-10)（62 条）
 
 ## 2026-12
 
+- [2026-12-29：CAE 新增 Middle Tone 与 Dark Tone 第二排卡片](IMPLEMENTATION_LESSONS.md#2026-12-29cae-新增-middle-tone-与-dark-tone-第二排卡片)
+- [2026-12-29：CAE Bright Tone Ctrl 独立表格与BTC插值](IMPLEMENTATION_LESSONS.md#2026-12-29cae-bright-tone-ctrl-独立表格与btc插值)
+- [2026-12-29：Bright Tone LUT 改为原数组逐行排列并补表格底线](IMPLEMENTATION_LESSONS.md#2026-12-29bright-tone-lut-改为原数组逐行排列并补表格底线)
+- [2026-12-28：Bright Tone 双卡片迁入 CAE 并交换表格方向](IMPLEMENTATION_LESSONS.md#2026-12-28bright-tone-双卡片迁入-cae-并交换表格方向)
+- [2026-12-28：ISP7S Bright Tone THD 表格与插值首片](IMPLEMENTATION_LESSONS.md#2026-12-28isp7s-bright-tone-thd-表格与插值首片)
 - [2026-12-28：ISP7S 标题栏主题背景与悬浮提示精简](IMPLEMENTATION_LESSONS.md#2026-12-28isp7s-标题栏主题背景与悬浮提示精简)
 - [2026-12-28：ISP7S 根目录栏对齐与 ParamID 清单卡片](IMPLEMENTATION_LESSONS.md#2026-12-28isp7s-根目录栏对齐与-paramid-清单卡片)
 - [2026-12-28：ISP7S 选择器对齐、bcompare 路径与图片 AEDB 自动匹配](IMPLEMENTATION_LESSONS.md#2026-12-28isp7s-选择器对齐bcompare-路径与图片-aedb-自动匹配)
