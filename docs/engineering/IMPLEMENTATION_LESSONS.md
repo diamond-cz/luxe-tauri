@@ -6,6 +6,22 @@
 
 快速定位：[按月经验导航](LESSONS_INDEX.md) · [当前架构](ARCHITECTURE.md) · [测试与仓库维护](MAINTENANCE.md) · [记录模板](#记录模板)。本页保留历史记录原貌，候选/计划/未验证项不自动升级为当前结论；新增日期记录后运行 `npm run docs:index` 同步导航。
 
+### 2026-12-29：跨 AEDB 切图的详情结构连续更新
+
+- **亮点**：`Isp7sAeVisual.tsx` 只把图片entries身份传给EXIF作用域，不把匹配参数文件当图片详情identity。`TablePane/ExifTable.tsx` 复用原loaded单文档state，在同一entries/revision换图时保留已完成只读展示并用aria-busy/data-exif-stale/可见读取提示和淡显标识，新结果直接更新数值；memo边界隔离只改参数file/binding的父渲染。普通行及AE_Table key移除图片路径/revision，保留模块/搜索和统计块/滚动，不增缓存或额外IPC/JPEG任务。
+- **痛点/根因**：原ExifTable每次tomlPath变化先setLoaded(null)，且loadedCurrent按路径立即把document变null，标签和数值视图都会先卸载；就绪后路径/revision key又强制ExifRows/AE统计重挂，连resize/wheel、统计块选择都重置。bcompare同时因currentSnapshot暂不可用插一行“加载中”，grid行数和按行数缩放的字号来回变化，形成不同AEDB切参数时的整页重绘感；WorkspaceColumns左侧/DetailsPanel本身没有图片ID key，不删除源码ImagePane的文件隔离key误修根因。
+- **亮点/闭坑**：`ExifRows.tsx` 保留原observer，选中字段改为key身份，长度/视口变化时钳制虚拟首行及scrollTop，防止保留实例后旧偏移越界变空；copy事件读取新值。`ParaCheckMode.tsx` 加载信息移到固定标题状态位，schema表行数固定，参数尚未绑定时只显示不可编辑“—”，仍保持文件级ParameterCell key和patch版本校验；旧右键回调增加file/import/session复验，不能跳到结构相同的新参数文件。换entries/revision、无图片或当前读失败不沿用旧图，旧请求/卸载不回填。数值更新仍需React render/绘制，不能把稳定identity称为零重绘或量化性能提升。
+- **验证**：修改前 `toolchain:check`通过，原图片匹配/窄ID/EXIF集中 **68/68通过**，完整 **832/834通过**（原ISP6S AST预算与NS声明指纹两项失败）。新增 `tests/integration/isp7s-details-continuity.test.mjs` 先在旧实现 **0/6**，分别复现模块标签清空、AE统计卸载、无加载作用域标识、选中行号错绑、bcompare行数变化和dataset接线缺失。修复后与原匹配/快ID/EXIF集中 **74/74通过**；实际模块及字段/键/请求/事件测试覆盖跨401→7/快切晚到/失败清空/换dataset-revision/卸载、AE统计块选择和wheel不重挂、短表滚动钳制/新值复制、固定bcompare网格及旧patch/jump拒绝。短表5行×38减152px视口的最大偏移应为38，最初0期望已改为正确钳制上限，不为测试将滚动无故归零。`typecheck`、正确Node24.15.0/npm11.12.1入口的`toolchain:check`、`version:check`、`docs:index`/`docs:check`及`git diff --check`通过（有LF/CRLF提示）。与原CAE读/编辑一并合跑 **118/118通过**；最终完整Node **838/840通过**，仍仅修改前的ISP6S AST预算与NS声明指纹两项失败，不改预算/fixture。新增未跟踪文件仅本轮6项回归测试，无生成包/密钥/状态文件；ISP6S、全局store/IPC/Rust、WorkspaceColumns及MtkView入口无改动。
+- **未验证**：未运行本地Cargo/Tauri/前端build、CI或实际Windows WebView切图/焦点/滚动/闪烁/主题截图验收；测试是实际生产模块与React/DOM/IPC窄适配，不是完整浏览器reconciliation/原生IO。没有改Rust/IPC协议/持久化schema、AEDB选择策略或客户参数；保留前轮Face布局及语言资源未提交修改，未提交/推送。
+
+### 2026-12-29：Face Tuning 贴边十字四卡与田口单卡选择
+
+- **亮点**：`CaeToneThdPage.tsx` 将子卡压成“标题+表格”两栏，移除底部说明；`isp7s.css` 仅为 `isp7s-ft-card` 去外框/圆角/阴影，父第三栏padding=0，独立 `isp7s-face-tuning-grid` 固定两列+12px横纵内沟槽，子表拉伸同高形成连续十字间距，单卡铺满且gap=0。接触父卡底边的表格用data-edge-bottom只保留父栏底线，其他表格网格/主题继续复用，上方Tone卡和父卡圆角不改。
+- **亮点**：复用已安装Fluent图标 `TableSimple24Regular`/`Square24Regular` 呈现田/口，组件内faceSingle/faceIndex选择视图；每次进入口模式默认idx0，父标题旁Fluent Dropdown标签可选idx0–idx3，选项带真实卡名，只有所选子卡挂载。四份数据hook、插值及dirty仍由原页面唯一持有，切视图/idx不增查询，隐藏子卡已接受修改仍联动父保存；FT_THD右值继续只取idx0，未改业务算法。
+- **痛点/闭坑**：直接隐藏/卸载其他表格会丢未提交输入，因此两个切换入口都走现有 `runSourceNavigation`；合法输入先ACK、非法/IME拒绝、Escape后允许重试，异步动作再用最新请求ticket+挂载/文件/会话/导入身份复验。不能沿用原通用两列网格，否则外部窄屏容器会把“田”隐式变成四张竖排；现网格独立，窄列仍可内部横滚或显式切口。子卡第三栏移除后空数据说明移至结果title，真空格仍为“—”、错误/加载仍在表格区域，不删状态反馈掩盖错误。
+- **验证**：修改前正确Node24.15.0/npm11.12.1入口 `toolchain:check`通过；CAE读/编辑 **41/41**、完整Node **829/831**（仅ISP6S历史AST预算/NS声明指纹失败）。修改后 `node --test tests/integration/isp7s-bright-tone-thd.test.mjs tests/integration/isp7s-cae-editing.test.mjs` **44/44通过**，新增实际input barrier的田口/四idx/恢复默认/无额外40查询/隐藏dirty、IME和非法输入拒绝、合法输入flush后切换、切文件/导入及卸载前异步回写拒绝；原样式回归更新为0padding、直角无框、十字gap、单卡0gap及底线归属，不用提高预算或刷新fixture绕过。`typecheck`、正确Node24.15.0/npm11.12.1入口的`toolchain:check`、`version:check`、`docs:index`/`docs:check`及`git diff --check`通过（有LF/CRLF提示）。与原匹配/快速ID/NS控件五个文件合跑 **67/67通过**。最终全量 **831/834通过**：两项仍为原ISP6S AST预算/NS声明指纹，另一次clean脚本TEMP根目录/工作区顶层身份不一致波动，历史账本已记录同类现象，未定位本轮触发根因；未放宽清理安全断言、未修改clean实现或刷新预算/fixture。无未跟踪文件，数据模型/reader/编辑控件/共享store、ISP6S及Rust路径均无改动。
+- **未验证**：未运行本地Cargo/Tauri/前端build、CI或实际Windows WebView主题/缩放/滚动/下拉/焦点/十字像素验收和修改后截图；用户截图仅为需求参考，不是本轮验收证据。没有新缓存、observer/后台任务、IPC协议/Rust/schema/持久化字段或用户参数改动；未提交/推送。
+
 ### 2026-12-29：CAE 表格编辑、源码选择与 AEDB 快速匹配
 
 - **亮点**：`ImagePane.tsx` 将原 `useSourceDraft` 的session/revision/text/savedText/onPatch/onSave绑定交给CAE；`useBrightToneThdTable` 在原40项字段读取中保留同源FieldEntry/数字投影来源。新增局部 `caeThdEditing.ts` 复用 `locateParaCheckField` 做UTF-8精确token定位、数字编辑重映射及expectedText事务，accepted edit只进原canonical documentStore，保留undo/redo和原安全保存。`paraCheckSource.ts` 在线性分词时预计算UTF-8列到token索引，维持原3份文本缓存预算，避免4096格长数组逐格findIndex/整前缀编码；最大64×64合成回归验证最后一个重复token仍精确可改。`CaeThdTable.tsx` 抽出原renderer，八表的BV行/列坐标/数值格统一接原 `EditableNumberTableCell`；Enter/blur去重ACK、IME/Esc/无效输入屏障与右键action receipt不另造实现，缺值占位不可编辑。

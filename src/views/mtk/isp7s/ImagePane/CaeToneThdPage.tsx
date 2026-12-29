@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Badge, Button } from "@fluentui/react-components";
-import { Code24Regular, DataHistogram24Regular, LayoutColumnTwo24Regular, LayoutRowTwo24Regular } from "@fluentui/react-icons";
+import { Badge, Button, Dropdown, Option } from "@fluentui/react-components";
+import { Code24Regular, DataHistogram24Regular, LayoutColumnTwo24Regular, LayoutRowTwo24Regular, Square24Regular, TableSimple24Regular } from "@fluentui/react-icons";
 import { useTranslation } from "react-i18next";
 import { BRIGHT_TONE_THD_PATHS, BRIGHT_TONE_CTRL_THD_PATHS, BRIGHT_TONE_CTRL_THD_RECORDED_KEY,
   MIDDLE_TONE_THD_PATHS, DARK_TONE_THD_PATHS, MIDDLE_TONE_THD_EXIF_KEYS, DARK_TONE_THD_RECORDED_KEY,
@@ -11,6 +11,7 @@ import { FaceTableSaveButton } from "./chart/SourceTableSaveButton";
 import type { Isp7sSourceEditorBinding } from "./contracts";
 import { useBrightToneThdTable } from "./useBrightToneThdTable";
 import { ThdTable } from "./CaeThdTable";
+import { runSourceNavigation } from "@/services/sourceTransitions";
 
 const numberText = (value: number) => Number.isFinite(value) ? String(value) : "—";
 const thdSourcePaths = (paths: BrightToneThdPaths) => [paths.bv, paths.b2d, paths.values];
@@ -32,10 +33,12 @@ export interface CaeToneThdPageProps {
 export function CaeToneThdPage({ filePath, resolvePath, sourceRevision, sourcePending, sourceLoadError, tomlData, imageDataPending, onSourceJump, sourceEditor }: CaeToneThdPageProps) {
   const { t } = useTranslation();
   const [vertical, setVertical] = useState(false);
-  const [faceVertical, setFaceVertical] = useState(false);
+  const [faceSingle, setFaceSingle] = useState(false);
+  const [faceIndex, setFaceIndex] = useState(0);
   const [pendingCells, setPendingCells] = useState<Set<string>>(() => new Set());
   const mounted = useRef(true);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const faceViewRequest = useRef(0);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; faceViewRequest.current++; }; }, []);
   const onPendingChange = useCallback((key: string, pending: boolean) => {
     if (!mounted.current) return;
     setPendingCells(previous => {
@@ -44,6 +47,22 @@ export function CaeToneThdPage({ filePath, resolvePath, sourceRevision, sourcePe
     });
   }, []);
   const inputKey = (label: string) => `${filePath}:${sourceEditor?.sessionId ?? 0}:${label}`;
+  const faceViewIdentity = `${inputKey("Face Tuning")}:${sourceEditor?.importRevision ?? 0}`;
+  const latestFaceView = useRef(faceViewIdentity);
+  if (latestFaceView.current !== faceViewIdentity) {
+    latestFaceView.current = faceViewIdentity;
+    faceViewRequest.current++;
+  }
+  const changeFaceView = (action: () => void) => {
+    const ticket = ++faceViewRequest.current;
+    void runSourceNavigation(() => {
+      if (mounted.current && latestFaceView.current === faceViewIdentity && faceViewRequest.current === ticket) action();
+    });
+  };
+  const toggleFaceView = () => changeFaceView(() => {
+    setFaceSingle(value => !value);
+    if (!faceSingle) setFaceIndex(0);
+  });
   const pendingCard = (label: string) => [...pendingCells].some(key => key.startsWith(`${inputKey(label)}:`));
   const bright = useBrightToneThdTable({ filePath, resolvePath, sourceRevision, pending: sourcePending, paths: BRIGHT_TONE_THD_PATHS, sourceEditor });
   const control = useBrightToneThdTable({ filePath, resolvePath, sourceRevision, pending: sourcePending, paths: BRIGHT_TONE_CTRL_THD_PATHS, sourceEditor });
@@ -87,9 +106,11 @@ export function CaeToneThdPage({ filePath, resolvePath, sourceRevision, sourcePe
     <Button appearance="subtle" size="small" className="isp7s-thd-icon" disabled={!resolvePath || sourcePending || Boolean(sourceLoadError) || !onSourceJump}
       icon={<Code24Regular />} title={sourceTitle} aria-label={sourceTitle}
       onClick={() => onSourceJump?.(`CAE.${title}`, { paths, jump_to: "first", highlight: "ranges" })} />
-    <Button appearance="subtle" size="small" className="isp7s-thd-icon" icon={(face ? faceVertical : vertical) ? <LayoutRowTwo24Regular /> : <LayoutColumnTwo24Regular />}
+    <Button appearance="subtle" size="small" className="isp7s-thd-icon"
+      icon={face ? faceSingle ? <Square24Regular /> : <TableSimple24Regular /> : vertical ? <LayoutRowTwo24Regular /> : <LayoutColumnTwo24Regular />}
       title={t(face ? "isp7s.face_tuning.layout" : "isp7s.hs_thd.layout")} aria-label={t(face ? "isp7s.face_tuning.layout" : "isp7s.hs_thd.layout")}
-      aria-pressed={face ? faceVertical : vertical} onClick={() => face ? setFaceVertical(value => !value) : setVertical(value => !value)} />
+      data-source-input-barrier={face || undefined} aria-pressed={face ? faceSingle : vertical}
+      onClick={() => face ? toggleFaceView() : setVertical(value => !value)} />
   </div>;
   const renderCard = (card: (typeof cards)[number]) => {
     const { loading, error, editing } = card.state;
@@ -116,7 +137,21 @@ export function CaeToneThdPage({ filePath, resolvePath, sourceRevision, sourcePe
       {cards.map(card => renderCard(card))}
       <section className="isp7s-thd-card isp7s-face-tuning-card" aria-label="Face Tuning" aria-busy={faceCards.some(card => card.state.loading)}>
         <header className="isp7s-thd-header" style={{ background: metricHeaderBackground }}>
-          <strong>Face Tuning</strong>
+          <div className="isp7s-thd-title">
+            <strong>Face Tuning</strong>
+            {faceSingle && <Dropdown className="isp7s-face-tuning-select" appearance="filled-darker" size="small"
+              style={{ minWidth: 76, width: 76, borderRadius: "var(--borderRadiusCircular)", background: "var(--colorBrandBackground2)" }} aria-label={t("isp7s.face_tuning.select")}
+              title={`idx${faceIndex} · ${FACE_TUNING_TITLES[faceIndex]}`} value={`idx${faceIndex}`} selectedOptions={[String(faceIndex)]}
+              onOptionSelect={(_, data) => {
+                if (!FACE_TUNING_TITLES.some((_, index) => String(index) === data.optionValue)) return;
+                const nextIndex = Number(data.optionValue);
+                if (nextIndex !== faceIndex) changeFaceView(() => setFaceIndex(nextIndex));
+              }}>
+              {FACE_TUNING_TITLES.map((title, index) => <Option key={index} value={String(index)} text={`idx${index}`} data-source-input-barrier>
+                {`idx${index} · ${title}`}
+              </Option>)}
+            </Dropdown>}
+          </div>
           {actions("Face Tuning", t("isp7s.face_tuning.source_all"), faceCards.flatMap(card => thdSourcePaths(card.paths)), true, faceCards.some(card => card.state.editing?.dirty || pendingCard(card.title)))}
         </header>
         <div className="isp7s-thd-summary">
@@ -124,18 +159,19 @@ export function CaeToneThdPage({ filePath, resolvePath, sourceRevision, sourcePe
           <span>FT_THD:<span className="isp7s-thd-recorded">{numberText(faceRecorded)}</span>|<strong>{formatBrightToneResult(faceResult.value)}</strong></span>
         </div>
         <div className="isp7s-face-tuning-tables">
-          <div className="isp7s-thd-cards" data-vertical={faceVertical ? "true" : undefined}>
+          <div className="isp7s-face-tuning-grid" data-single={faceSingle ? "true" : undefined}>
             {faceCards.map((card, index) => {
+              if (faceSingle && index !== faceIndex) return null;
               const displayTable = card.table ?? (index > 0 && card.state.empty && !card.error ? emptyFaceTable : null);
-              return <section key={card.title} className="isp7s-thd-card isp7s-ft-card" aria-label={card.title} aria-busy={card.state.loading}>
+              return <section key={card.title} className="isp7s-thd-card isp7s-ft-card" aria-label={card.title} aria-busy={card.state.loading}
+                data-edge-bottom={faceSingle || index >= 2 ? "true" : undefined}>
                 <header className="isp7s-thd-header" style={{ background: metricHeaderBackground }}>
                   <div className="isp7s-thd-title"><strong>{card.title}</strong><Badge appearance="tint" size="small">idx{index}</Badge></div>
-                  <strong className="isp7s-thd-result" title={t("isp7s.face_tuning.interpolated")}>{formatBrightToneResult(card.result.value)}</strong>
+                  <strong className="isp7s-thd-result" title={t(card.state.empty && !card.error ? "isp7s.face_tuning.empty" : "isp7s.face_tuning.interpolated")}>{formatBrightToneResult(card.result.value)}</strong>
                 </header>
                 {card.error && <div className="isp7s-thd-message" role="alert">{t(card.error, { bvPath: card.paths.bv, b2dPath: card.paths.b2d, valuePath: card.paths.values })}</div>}
                 {displayTable ? <ThdTable columns={displayTable.b2d} rows={displayTable.bv} values={displayTable.values} rowLabel="BV" columnLabel="M2D" activeRows={card.result.rows} activeColumns={card.result.columns} placeholder={!card.table} editing={card.error ? null : card.state.editing} label={`Face Tuning.${card.title}`} inputKey={inputKey(card.title)} onPendingChange={onPendingChange} />
                   : !card.error && <div className="isp7s-thd-message" role="status">{t(card.state.loading ? "isp7s.hs_thd.loading" : "isp7s.ae_select_directory")}</div>}
-                <div className="isp7s-thd-message" role="note">{t(card.state.empty && !card.error ? "isp7s.face_tuning.empty" : sourceEditor ? "isp7s.cae.edit_hint" : "isp7s.hs_thd.read_only")}</div>
               </section>;
             })}
           </div>

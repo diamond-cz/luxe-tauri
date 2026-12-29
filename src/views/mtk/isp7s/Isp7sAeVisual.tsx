@@ -541,6 +541,7 @@ export function Isp7sAeVisual({
                     schema={schema}
                     tomlData={selectedTomlData}
                     tomlPath={currentEntry?.toml_path ?? null}
+                    imageEntries={imageDir.entries}
                     imageDataRevision={imageDataRevision}
                     filePath={filePath}
                     cppImportRevision={cppImportRevision}
@@ -585,6 +586,7 @@ export function Isp7sAeVisual({
                 schema={schema}
                 tomlData={selectedTomlData}
                 tomlPath={currentEntry?.toml_path ?? null}
+                imageEntries={imageDir.entries}
                 imageDataRevision={imageDataRevision}
                 filePath={filePath}
                 cppImportRevision={cppImportRevision}
@@ -616,6 +618,7 @@ interface DetailsPanelProps {
   schema: Isp7sSchemaRoot;
   tomlData: Record<string, string>;
   tomlPath: string | null;
+  imageEntries: readonly ImageEntry[];
   imageDataRevision: number;
   filePath: string | null;
   cppImportRevision: number;
@@ -636,6 +639,7 @@ const DetailsPanel = memo(function DetailsPanel({
   schema,
   tomlData,
   tomlPath,
+  imageEntries,
   imageDataRevision,
   filePath,
   cppImportRevision,
@@ -707,7 +711,7 @@ const DetailsPanel = memo(function DetailsPanel({
              }
            }}>
 
-        {detailsTab === "exif" && <ExifTable tomlPath={tomlPath} revision={imageDataRevision} />}
+        {detailsTab === "exif" && <ExifTable tomlPath={tomlPath} revision={imageDataRevision} dataset={imageEntries} />}
         {detailsTab === "bcompare" && <ParaCheckMode filePath={filePath ?? ""} schema={schema} tomlData={tomlData}
           toneMode={toneMode}
           sourceEditor={sourceEditorBinding?.filePath === filePath && sourceEditorBinding.importRevision === cppImportRevision ? sourceEditorBinding : null} />}

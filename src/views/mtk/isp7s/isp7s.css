@@ -445,9 +445,17 @@
 .isp7s-thd-recorded { color: var(--colorNeutralForeground2); }
 .isp7s-thd-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .isp7s-thd-result { flex-shrink: 0; color: var(--colorBrandForeground1); font-family: var(--luxe-font-monospace); font-variant-numeric: tabular-nums; }
+.isp7s-ft-card { display: flex; flex-direction: column; border: 0; border-radius: 0; box-shadow: none; }
+.isp7s-ft-card > .isp7s-thd-table-scroll { flex: 1; }
+.isp7s-ft-card .isp7s-thd-table { height: 100%; }
+.isp7s-ft-card[data-edge-bottom="true"] .isp7s-thd-table { border-bottom: 0; }
 .isp7s-ft-card:has(.isp7s-thd-table-scroll) > .isp7s-thd-header { border-bottom: 0; }
 .isp7s-face-tuning-card { grid-column: 1 / -1; }
-.isp7s-face-tuning-tables { padding: 12px; border-top: 1px solid var(--colorNeutralStroke2); border-bottom: 1px solid var(--colorNeutralStroke2); container-type: inline-size; }
+.isp7s-face-tuning-tables { padding: 0; border-top: 1px solid var(--colorNeutralStroke2); border-bottom: 1px solid var(--colorNeutralStroke2); background: var(--colorNeutralBackground2); container-type: inline-size; }
+.isp7s-face-tuning-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+.isp7s-face-tuning-grid[data-single="true"] { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.isp7s-face-tuning-select { flex-shrink: 0; border-radius: var(--borderRadiusCircular); }
+.isp7s-face-tuning-select > button { color: var(--colorBrandForeground1); font-family: var(--luxe-font-monospace); font-size: 11px; }
 .isp7s-thd-table-scroll { min-width: 0; overflow-x: auto; }
 .isp7s-thd-table { width: 100%; min-width: calc(76px + var(--isp7s-thd-columns) * 48px); border-collapse: separate; border-spacing: 0; table-layout: fixed; font-family: var(--luxe-font-monospace); font-variant-numeric: tabular-nums; font-size: 12px; border-top: 1px solid var(--normal-sheet-line); border-bottom: 1px solid var(--normal-sheet-line); }
 .isp7s-thd-table th, .isp7s-thd-table td { height: 28px; padding: 3px; text-align: center; border-right: 1px solid color-mix(in srgb, var(--normal-sheet-line) 50%, var(--colorNeutralStroke2)); border-bottom: 1px solid color-mix(in srgb, var(--normal-sheet-line) 50%, var(--colorNeutralStroke2)); color: var(--colorNeutralForeground1); background: var(--colorNeutralBackground1); overflow-wrap: anywhere; }

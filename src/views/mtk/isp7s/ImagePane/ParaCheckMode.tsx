@@ -87,7 +87,9 @@ export function ParaCheckMode({ filePath, schema, tomlData, sourceEditor, toneMo
     };
   }), [items, currentSnapshot, sourceText, sourceEditor, tomlData, toneMode]);
   const dirty = pendingEdit || rows.some((row) => row.dirty);
-  const tableRowCount = 1 + rows.length + (items.length === 0 || !currentSnapshot ? 1 : 0);
+  const tableRowCount = 1 + rows.length + (items.length === 0 ? 1 : 0);
+  const sourceStatus = items.length > 0 && !currentSnapshot
+    ? !filePath ? `请先导入 ${sourceName} 参数文件` : loading ? "正在加载参数…" : "等待源码草稿加载…" : "";
   const columnTextWidth = Math.max(1, ...rows.flatMap((row) => [
     row.label.length / (toneMode ? 0.42 : 0.3),
     row.tomlValue.length / (toneMode ? 0.29 : 0.35),
@@ -115,7 +117,8 @@ export function ParaCheckMode({ filePath, schema, tomlData, sourceEditor, toneMo
 
   const jumpToCell = (label: string, field: FieldEntry) => {
     const editor = editorRef.current;
-    if (!editor || !currentSnapshot) return;
+    if (!editor || !currentSnapshot || editor.filePath !== currentSnapshot.filePath
+      || editor.importRevision !== currentSnapshot.importRevision || editor.sessionId !== currentSnapshot.sessionId) return;
     const target = locateParaCheckField(currentSnapshot.text, editor.getText(), field);
     if (!target) { setError("无法定位对应源码数值，请等待源码同步后重试"); return; }
     editor.onSourceJump(`${sourceName}.${label}`, {
@@ -125,9 +128,10 @@ export function ParaCheckMode({ filePath, schema, tomlData, sourceEditor, toneMo
 
   return (
     <div className="flex h-full min-h-0 min-w-0 overflow-hidden">
-      <section style={cardStyle} aria-label={`${sourceName} 参数对比表`}>
+      <section style={cardStyle} aria-label={`${sourceName} 参数对比表`} aria-busy={Boolean(filePath && !currentSnapshot)}>
         <div style={headerStyle}>
           <strong className="min-w-0 truncate" style={{ fontSize: 12, fontWeight: 700, fontFamily: "var(--luxe-font-monospace)" }}>{sourceName}</strong>
+          <span role="status" aria-live="polite" className="min-w-0 truncate text-xs" style={{ color: "var(--colorNeutralForeground3)" }}>{sourceStatus}</span>
           <Button
             appearance="subtle"
             size="small"
@@ -179,9 +183,6 @@ export function ParaCheckMode({ filePath, schema, tomlData, sourceEditor, toneMo
               </tr>
             ))}
             {items.length === 0 && <tr style={currentRowStyle}><td colSpan={3} style={{ ...cellStyle, gridColumn: "1 / -1" }}>Isp7s.toml 未配置 {toneMode ? "[[tone_para_check.items]]" : "[[para_check.items]]"}</td></tr>}
-            {items.length > 0 && !currentSnapshot && <tr style={currentRowStyle}><td colSpan={3} style={{ ...cellStyle, gridColumn: "1 / -1", color: "var(--colorNeutralForeground3)" }}>
-              {!filePath ? `请先导入 ${sourceName} 参数文件` : loading ? "正在加载参数…" : "等待源码草稿加载…"}
-            </td></tr>}
           </tbody>
         </table>
         </div>

@@ -48,10 +48,13 @@ function harness(zeroCard = -1) {
       old?.cleanup?.(); owner.effects[at] = { deps, pending: fn }; } },
   };
   react.useLayoutEffect = react.useEffect;
+  const readCalls = [], notices = [];
   let fixture, liveText;
   const load = tsModuleRuntime({ react, "react-i18next": { useTranslation: () => ({ t: key => key }) },
-    "@fluentui/react-components": { Button: "Button", Badge: "Badge" }, "@fluentui/react-icons": new Proxy({}, { get: (_, key) => String(key) }),
-    "@/ipc/cppParser": { cppGetFieldsAtPath: async (_, query) => fixture.fields(liveText(), query) },
+    "@fluentui/react-components": { Button: "Button", Badge: "Badge", Dropdown: "Dropdown", Option: "Option" }, "@fluentui/react-icons": new Proxy({}, { get: (_, key) => String(key) }),
+    "@/locales/i18n": { i18n: { t: key => key } },
+    "@tauri-apps/plugin-dialog": { message: async text => { notices.push(text); }, confirm: async () => false },
+    "@/ipc/cppParser": { cppGetFieldsAtPath: async (path, query) => { readCalls.push([path, query]); return fixture.fields(liveText(), query); } },
   });
   const model = load("src/features/mtk/isp7s/ae/brightToneThd.ts"); fixture = fixtures(model, zeroCard);
   const { useDocumentStore: store } = load("src/stores/documentStore.ts").createDocumentStore();
@@ -89,7 +92,7 @@ function harness(zeroCard = -1) {
   const section = (tree, title) => nodes(tree, n => n.type === "section" && n.props["aria-label"] === title)[0];
   const table = (tree, title) => { const element = nodes(section(tree, title), n => n.type?.name === "ThdTable")[0]; return element.type(element.props); };
   const cell = (tree, title, kind, index) => nodes(table(tree, title), n => n.type?.name === "EditableNumberTableCell" && n.props.ariaLabel.endsWith(kind + " " + index))[0];
-  return { load, fixture, store, draft, model, filePath, editor, props, page, mount, section, table, cell, input, jumps, writes,
+  return { load, fixture, store, draft, model, filePath, editor, props, page, mount, section, table, cell, input, jumps, writes, readCalls, notices,
     render: patch => page.render(view, props(patch)), failSave: value => { rejectSave = value; },
     dispose() { mounts.reverse().forEach(mount => mount.dispose()); assert.equal(input.sourceInputBufferCount(), 0); } };
 }
@@ -263,6 +266,99 @@ test("an explicit zero table remains editable while being configured and does no
     assert.equal(cell.props.onCommit("0"), true); tree = h.render({ sourcePending: true, resolvePath: null });
     assert.equal(h.cell(tree, "Bright Tone Ctrl", "values", 1).props.value, "0");
   } finally { h.dispose(); }
+});
+
+test("Face grid/single selection keeps all data owners and hidden-card dirty state without additional queries", async () => {
+  const h = harness();
+  const layoutButton = tree => nodes(h.section(tree, "Face Tuning").props.children[0], n => n.type === "Button" && n.props["aria-label"] === "isp7s.face_tuning.layout")[0];
+  const selector = tree => nodes(h.section(tree, "Face Tuning").props.children[0], n => n.type === "Dropdown")[0];
+  const visibleTitles = tree => nodes(h.section(tree, "Face Tuning").props.children[2], n => n.type === "section").map(n => n.props["aria-label"]);
+  try {
+    h.render(); await tick(); let tree = h.render();
+    assert.equal(h.readCalls.length, 40);
+    assert.equal(layoutButton(tree).props.icon.type, "TableSimple24Regular");
+    assert.equal(nodes(h.section(tree, "Face Tuning"), n => n.props?.role === "note").length, 1, "only the parent retains a note band");
+    layoutButton(tree).props.onClick(); await tick(); tree = h.render();
+    assert.deepEqual(visibleTitles(tree), ["Face THD"]); assert.equal(selector(tree).props.value, "idx0");
+    assert.equal(layoutButton(tree).props.icon.type, "Square24Regular");
+    for (const index of [1, 2, 3]) {
+      selector(tree).props.onOptionSelect({}, { optionValue: String(index) }); await tick(); tree = h.render();
+      assert.deepEqual(visibleTitles(tree), [["Face THD", "Yellow FT", "White FT", "Black FT"][index]]);
+      assert.equal(selector(tree).props.value, "idx" + index);
+    }
+    selector(tree).props.onOptionSelect({}, { optionValue: "9" }); await tick(); tree = h.render();
+    assert.deepEqual(visibleTitles(tree), ["Black FT"]);
+    assert.equal(h.readCalls.length, 40, "view and idx changes do not reload any field or create another table owner");
+    const cell = h.cell(tree, "Black FT", "values", 0); assert.equal(cell.props.onCommit("345"), true);
+    tree = h.render({ sourcePending: true, resolvePath: null });
+    selector(tree).props.onOptionSelect({}, { optionValue: "0" }); await tick(); tree = h.render({ sourcePending: true, resolvePath: null });
+    assert.deepEqual(visibleTitles(tree), ["Face THD"]);
+    assert.equal(nodes(h.section(tree, "Face Tuning"), n => n.type?.name === "FaceTableSaveButton")[0].props.dirty, true, "the parent still saves modifications in a hidden subtable");
+    layoutButton(tree).props.onClick(); await tick(); tree = h.render({ sourcePending: true, resolvePath: null });
+    assert.deepEqual(visibleTitles(tree), ["Face THD", "Yellow FT", "White FT", "Black FT"]);
+    assert.equal(h.cell(tree, "Black FT", "values", 0).props.value, "345");
+    layoutButton(tree).props.onClick(); await tick(); tree = h.render({ sourcePending: true, resolvePath: null });
+    assert.equal(selector(tree).props.value, "idx0", "entering single view defaults to Face THD");
+  } finally { h.dispose(); }
+});
+
+test("Face layout and idx changes use the real input barrier: invalid/IME cannot hide an edit and valid pending input is committed first", async () => {
+  const h = harness(), control = h.mount();
+  const layoutButton = tree => nodes(h.section(tree, "Face Tuning").props.children[0], n => n.type === "Button" && n.props["aria-label"] === "isp7s.face_tuning.layout")[0];
+  const selector = tree => nodes(h.section(tree, "Face Tuning").props.children[0], n => n.type === "Dropdown")[0];
+  try {
+    h.render(); await tick(); let tree = h.render();
+    let element = h.cell(tree, "Face THD", "values", 0);
+    let input = nodes(control.render(element.type, element.props), n => n.type === "input")[0].props;
+    input.onChange({ target: { value: "invalid" } });
+    control.render(element.type, element.props); tree = h.render();
+    layoutButton(tree).props.onClick(); await tick(); tree = h.render();
+    assert.equal(selector(tree), undefined); assert.equal(layoutButton(tree).props.icon.type, "TableSimple24Regular");
+    assert.ok(h.notices.length > 0);
+    input = nodes(control.render(element.type, element.props), n => n.type === "input")[0].props;
+    key(input, "Escape");
+    input = nodes(control.render(element.type, element.props), n => n.type === "input")[0].props;
+    input.onCompositionStart(); input.onChange({ target: { value: "88" } });
+    control.render(element.type, element.props); layoutButton(tree).props.onClick(); await tick(); tree = h.render();
+    assert.equal(selector(tree), undefined); assert.equal(h.draft().version, 0);
+    input = nodes(control.render(element.type, element.props), n => n.type === "input")[0].props;
+    input.onCompositionEnd(); layoutButton(tree).props.onClick(); await tick();
+    tree = h.render({ sourcePending: true, resolvePath: null });
+    assert.equal(selector(tree).props.value, "idx0"); assert.equal(h.draft().version, 1);
+    element = h.cell(tree, "Face THD", "values", 0);
+    input = nodes(control.render(element.type, element.props), n => n.type === "input")[0].props;
+    assert.equal(input.value, "88");
+    input.onChange({ target: { value: "not-a-number" } }); control.render(element.type, element.props);
+    selector(tree).props.onOptionSelect({}, { optionValue: "2" }); await tick(); tree = h.render({ sourcePending: true, resolvePath: null });
+    assert.equal(selector(tree).props.value, "idx0", "invalid input cannot be discarded by selecting another idx");
+    input = nodes(control.render(element.type, element.props), n => n.type === "input")[0].props;
+    key(input, "Escape"); await tick();
+    selector(tree).props.onOptionSelect({}, { optionValue: "2" }); await tick(); tree = h.render({ sourcePending: true, resolvePath: null });
+    assert.equal(selector(tree).props.value, "idx2");
+  } finally { h.dispose(); }
+});
+
+test("Face view requests are fenced when the document changes or the page unmounts before input flush finishes", async () => {
+  for (const cancel of ["document", "document-roundtrip", "import", "unmount"]) {
+    const h = harness(); let release;
+    try {
+      h.render(); await tick(); const tree = h.render();
+      const button = nodes(h.section(tree, "Face Tuning").props.children[0], n => n.type === "Button" && n.props["aria-label"] === "isp7s.face_tuning.layout")[0];
+      let pending = true;
+      const remove = h.input.registerSourceInput({ pending: () => pending, composing: () => false, flush: () => new Promise(resolve => { release = () => { pending = false; resolve(true); }; }) });
+      button.props.onClick();
+      if (cancel === "document" || cancel === "document-roundtrip") {
+        h.render({ filePath: "TEMP/other.h", sourceEditor: { ...h.editor(), filePath: "TEMP/other.h", sessionId: 999 } });
+        if (cancel === "document-roundtrip") h.render();
+      } else if (cancel === "import") h.render({ sourceEditor: { ...h.editor(), importRevision: 2 } });
+      else h.page.dispose();
+      release(); await tick(); remove();
+      if (cancel !== "unmount") {
+        const current = h.render();
+        assert.equal(nodes(h.section(current, "Face Tuning").props.children[0], n => n.type === "Dropdown").length, 0);
+      }
+    } finally { h.dispose(); }
+  }
 });
 
 test("a maximum-budget 64x64 grid locates the last repeated token without prefix scans or losing UTF-8 columns", () => {

@@ -81,7 +81,7 @@ function runtime(imports = {}) {
       old?.cleanup?.(); effects[at] = { deps, pending: fn }; } },
   };
   react.useLayoutEffect = react.useEffect;
-  return { load: tsModuleRuntime({ react, ...imports }), render(view, props) {
+  return { load: tsModuleRuntime({ react, "@/services/sourceTransitions": { runSourceNavigation: async action => { action(); return true; } }, ...imports }), render(view, props) {
     for (let i = 0; i < 12; i++) {
       index = 0; dirty = false; const result = view(props);
       effects.forEach(effect => { if (effect?.pending) { const fn = effect.pending; delete effect.pending; effect.cleanup = fn(); } });
@@ -690,7 +690,7 @@ test("Face Tuning shows four compact independent BV/M2D cards with idx badges an
   const overrides = new Map();
   const r = runtime({
     "react-i18next": { useTranslation: () => ({ t: (key, params) => params ? key + ":" + JSON.stringify(params) : key }) },
-    "@fluentui/react-components": { Button: "Button", Badge: "Badge" }, "@fluentui/react-icons": new Proxy({}, { get: (_, key) => String(key) }),
+    "@fluentui/react-components": { Button: "Button", Badge: "Badge", Dropdown: "Dropdown", Option: "Option" }, "@fluentui/react-icons": new Proxy({}, { get: (_, key) => String(key) }),
     "./useBrightToneThdTable": { useBrightToneThdTable: ({ paths }) => overrides.get(paths.values) ?? { table: tables.get(paths.values), loading: false, error: null } },
     "./chart/SourceTableSaveButton": { FaceTableSaveButton: "Save" },
   });
@@ -698,7 +698,7 @@ test("Face Tuning shows four compact independent BV/M2D cards with idx badges an
   const props = { filePath: "selected.h", resolvePath: "snapshot:current", sourceRevision: 1, sourcePending: false,
     tomlData: { AE_TAG_FACE_20_REAL_BV_X1000: "1000", AE_TAG_DRV6_B2D: "200", AE_TAG_DRV6_B2M: "400", AE_TAG_DRV6_M2D: "450", AE_TAG_HSV6_DT_WET: "777" }, imageDataPending: false,
     onSourceJump: (...args) => jumps.push(args) };
-  const layout = tree => nodes(tree, n => n.props?.className === "isp7s-thd-cards");
+  const layout = tree => nodes(tree, n => ["isp7s-thd-cards", "isp7s-face-tuning-grid"].includes(n.props?.className));
   const layoutButton = section => nodes(section.props.children[0], n => n.type === "Button" && /\.layout$/.test(n.props["aria-label"]))[0];
   const headerResults = tree => faceSections(tree).map(section => nodes(section, n => n.props?.className === "isp7s-thd-result")[0].props.children);
   try {
@@ -729,12 +729,14 @@ test("Face Tuning shows four compact independent BV/M2D cards with idx badges an
       assert.deepEqual(nodes(gridTree, n => n.type === "th" && n.props.scope === "col").slice(1).map(n => n.props.children), groups[index + 4].b2d.map(field => field.value));
       assert.deepEqual(nodes(gridTree, n => n.type === "th" && n.props.scope === "row").map(n => n.props.children), groups[index + 4].bv.map(field => field.value));
       assert.deepEqual(nodes(gridTree, n => n.type === "td").map(n => n.props.children), groups[index + 4].values.map(field => field.value));
-      assert.equal(visibleText(nodes(card, n => n.props?.role === "note")[0]), "isp7s.hs_thd.read_only");
+      assert.equal(nodes(card, n => n.props?.role === "note").length, 0, "nested cards have only a header and table, no third note band");
+      assert.equal([card.props.children].flat(Infinity).filter(Boolean).length, 2);
+      assert.equal(card.props["data-edge-bottom"], index >= 2 ? "true" : undefined);
     });
     assert.equal(parent.props.className, "isp7s-thd-card isp7s-face-tuning-card");
     assert.equal(parent.props["aria-busy"], false);
     const [header, summary, body, note] = parent.props.children;
-    assert.equal(header.type, "header"); assert.equal(header.props.children[0].props.children, "Face Tuning");
+    assert.equal(header.type, "header"); assert.equal(nodes(header.props.children[0], n => n.type === "strong")[0].props.children, "Face Tuning");
     assert.equal(summary.props.className, "isp7s-thd-summary");
     assert.equal(visibleText(summary), "BV 1000 / M2D 450FT_THD:777|3350.0", "new FT tables must not silently change the parent's idx0-only result");
     assert.equal(body.props.className, "isp7s-face-tuning-tables");
@@ -746,13 +748,25 @@ test("Face Tuning shows four compact independent BV/M2D cards with idx badges an
     assert.equal(jumps[0][0], "CAE.Face Tuning");
     assert.deepEqual(jumps[0][1], { paths: plans.slice(4).flatMap(plan => Object.values(plan)), jump_to: "first", highlight: "ranges" });
 
-    assert.deepEqual(layout(tree).map(n => n.props["data-vertical"]), [undefined, undefined]);
+    assert.equal(layoutButton(parent).props.icon.type, "TableSimple24Regular");
+    assert.equal(nodes(parent.props.children[0], n => n.type === "Dropdown").length, 0);
+    assert.deepEqual([layout(tree)[0].props["data-vertical"], layout(tree)[1].props["data-single"]], [undefined, undefined]);
     layoutButton(parent).props.onClick(); tree = r.render(view, props);
-    assert.deepEqual(layout(tree).map(n => n.props["data-vertical"]), [undefined, "true"]);
+    assert.deepEqual([layout(tree)[0].props["data-vertical"], layout(tree)[1].props["data-single"]], [undefined, "true"]);
+    assert.equal(layoutButton(faceSection(tree)).props.icon.type, "Square24Regular");
+    assert.deepEqual(faceSections(tree).map(section => section.props["aria-label"]), ["Face THD"]);
+    let selector = nodes(faceSection(tree).props.children[0], n => n.type === "Dropdown")[0];
+    assert.equal(selector.props.value, "idx0"); assert.deepEqual(selector.props.selectedOptions, ["0"]);
+    assert.deepEqual(nodes(selector, n => n.type === "Option").map(n => n.props.value), ["0", "1", "2", "3"]);
+    selector.props.onOptionSelect({}, { optionValue: "3" }); tree = r.render(view, props);
+    assert.deepEqual(faceSections(tree).map(section => section.props["aria-label"]), ["Black FT"]);
+    assert.equal(nodes(faceSection(tree).props.children[0], n => n.type === "Dropdown")[0].props.value, "idx3");
     layoutButton(toneSections(tree)[0]).props.onClick(); tree = r.render(view, props);
-    assert.deepEqual(layout(tree).map(n => n.props["data-vertical"]), ["true", "true"]);
+    assert.deepEqual([layout(tree)[0].props["data-vertical"], layout(tree)[1].props["data-single"]], ["true", "true"]);
     layoutButton(faceSection(tree)).props.onClick(); tree = r.render(view, props);
-    assert.deepEqual(layout(tree).map(n => n.props["data-vertical"]), ["true", undefined]);
+    assert.deepEqual([layout(tree)[0].props["data-vertical"], layout(tree)[1].props["data-single"]], ["true", undefined]);
+    assert.equal(faceSections(tree).length, 4);
+    assert.equal(nodes(faceSection(tree).props.children[0], n => n.type === "Dropdown").length, 0);
 
     for (let index = 0; index < 4; index++) {
       overrides.set(plans[index].values, { table: null, loading: true, error: null });
@@ -893,7 +907,8 @@ test("real CAE readers show explicit zero FT grids and missing-value dash grids 
       assert.equal(rendered.props["data-placeholder"], true);
       assert.deepEqual(nodes(rendered, n => n.type === "td").map(n => n.props.children), Array(6).fill("—"));
       assert.ok(nodes(rendered, n => n.type === "th" && n.props.scope === "row").every(n => n.props.children === "—"));
-      assert.equal(nodes(faceSections(tree)[index + 1], n => n.props?.role === "note")[0].props.children, "isp7s.face_tuning.empty");
+      assert.equal(nodes(faceSections(tree)[index + 1], n => n.props?.role === "note").length, 0);
+      assert.equal(nodes(faceSections(tree)[index + 1], n => n.props?.className === "isp7s-thd-result")[0].props.title, "isp7s.face_tuning.empty");
     }
     assert.equal(visibleText(faceSection(tree).props.children[1]), "BV 1000 / M2D 450FT_THD:777|3350.0");
     mode = "face-missing"; const missingProps = { ...props, sourceRevision: 3 };
@@ -1091,15 +1106,25 @@ test("CAE layout keeps Bright pair above Middle/Dark even on a very wide viewpor
   assert.deepEqual(titles, ["Bright Tone", "Bright Tone Ctrl", "Middle Tone", "Dark Tone"]);
 });
 
-test("Face Tuning spans the outer grid and adapts the nested grid to its own available width", () => {
+test("Face Tuning embeds square cards edge-to-edge with cross gaps and a full-width single view", () => {
   const root = postcss.parse(read("src/views/mtk/isp7s/isp7s.css"));
   const declarations = selector => Object.fromEntries(root.nodes.find(n => n.type === "rule" && n.selector === selector).nodes.map(n => [n.prop, n.value]));
   assert.equal(declarations(".isp7s-face-tuning-card")["grid-column"], "1 / -1");
   const body = declarations(".isp7s-face-tuning-tables");
   assert.equal(body["container-type"], "inline-size", "nested cards use the Face content width, not the wider viewport");
-  assert.equal(body.padding, "12px");
+  assert.equal(body.padding, "0");
   assert.equal(body["border-top"], "1px solid var(--colorNeutralStroke2)");
   assert.equal(body["border-bottom"], body["border-top"]);
+  assert.equal(declarations(".isp7s-face-tuning-grid")["grid-template-columns"], "repeat(2, minmax(0, 1fr))");
+  assert.equal(declarations(".isp7s-face-tuning-grid").gap, "12px", "only the central horizontal/vertical channels retain spacing");
+  assert.equal(declarations(".isp7s-face-tuning-grid")["align-items"], "stretch");
+  assert.equal(declarations('.isp7s-face-tuning-grid[data-single="true"]')["grid-template-columns"], "minmax(0, 1fr)");
+  assert.equal(declarations('.isp7s-face-tuning-grid[data-single="true"]').gap, "0");
+  assert.equal(declarations(".isp7s-ft-card")["border-radius"], "0");
+  assert.equal(declarations(".isp7s-ft-card").border, "0");
+  assert.equal(declarations(".isp7s-ft-card")["box-shadow"], "none");
+  assert.equal(declarations('.isp7s-ft-card[data-edge-bottom="true"] .isp7s-thd-table')["border-bottom"], "0", "parent contact edges do not draw a second bottom frame");
+  assert.equal(declarations(".isp7s-thd-card")["border-radius"], "12px", "Tone and the Face parent keep their original rounding");
   assert.equal(declarations(".isp7s-thd-table-scroll")["overflow-x"], "auto", "wide tables scroll inside each card");
   assert.equal(declarations(".isp7s-thd-title").display, "flex");
   assert.equal(declarations(".isp7s-thd-title").gap, "8px");
@@ -1112,7 +1137,7 @@ test("CAE threshold states retain localized messages and independent semantic st
   for (const locale of ["zh_CN", "zh_TW", "en_US", "ja_JP", "tr_TR"]) {
     const strings = JSON.parse(read(`src-tauri/resources/translations/${locale}.json`));
     for (const key of ["loading", "invalid_table", "read_failed", "heatmap_pending", "source", "ctrl_source", "middle_source", "dark_source", "layout", "read_only"]) assert.equal(typeof strings[`isp7s.hs_thd.${key}`], "string");
-    for (const key of ["source_all", "empty", "interpolated", "layout", "read_only"]) assert.equal(typeof strings[`isp7s.face_tuning.${key}`], "string");
+    for (const key of ["source_all", "empty", "interpolated", "layout", "select", "read_only"]) assert.equal(typeof strings[`isp7s.face_tuning.${key}`], "string");
     for (const key of ["preview", "preview_source", "source"]) assert.equal(strings[`isp7s.face_tuning.${key}`], undefined, "obsolete temporary Tone preview text is removed from all locales");
   }
   const css = read("src/views/mtk/isp7s/isp7s.css");
