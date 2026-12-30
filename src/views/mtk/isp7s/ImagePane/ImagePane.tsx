@@ -16,6 +16,7 @@ import { runSourceNavigation } from "@/services/sourceTransitions";
 import { WorkspaceHideButton } from "@/views/mtk/isp7s/WorkspaceColumns";
 import { CaeToneThdPage } from "./CaeToneThdPage";
 import { ParamIdPage } from "./ParamIdPage";
+import { ParameterFileBadge, type ParameterFileNotice } from "./ParameterFileBadge";
 import { AeChartTabs } from "./AeChartTabs";
 import { ChartMapMode } from "./ChartMapMode";
 import { ToneChartMapMode } from "./ToneChartMapMode";
@@ -30,6 +31,8 @@ import {
 interface Props {
   parameterHeaders: Isp7sAeHeader[];
   paramIdTable?: Isp7sParamIdTable | null;
+  parameterDbPath?: string | null;
+  onNotice?: (notice: ParameterFileNotice) => void;
   selectedParamId: number | null;
   onParamIdChange: (id: number) => void;
   paramMatchStatus?: AeParamMatchStatus;
@@ -69,9 +72,10 @@ const TABS: { id: Isp7sPreviewMode; label: string; Icon: React.ComponentType<{ c
 ];
 
 export function ImagePane({
-  mode, parameterHeaders, paramIdTable, selectedParamId, onParamIdChange, paramMatchStatus, onRetryParamMatch, toneMode = false, toneParsed, caLtmParsed, caLtmPath, caLtmRevision = 0, caLtmStatus, caLtmMessage, onMode, filePath, importRevision, onCppPathChange, schema, entry, entries, imageDataRevision = 0, imageDataPending = false, visibleHeatmapPaths, selectedHeatmapPaths = [], tomlData, onSelectHeatmapImages, onCalculatorSourcePathChange, onSourceEditorBindingChange, scrollSession, onHide,
+  mode, parameterHeaders, paramIdTable, parameterDbPath, onNotice, selectedParamId, onParamIdChange, paramMatchStatus, onRetryParamMatch, toneMode = false, toneParsed, caLtmParsed, caLtmPath, caLtmRevision = 0, caLtmStatus, caLtmMessage, onMode, filePath, importRevision, onCppPathChange, schema, entry, entries, imageDataRevision = 0, imageDataPending = false, visibleHeatmapPaths, selectedHeatmapPaths = [], tomlData, onSelectHeatmapImages, onCalculatorSourcePathChange, onSourceEditorBindingChange, scrollSession, onHide,
 }: Props) {
   const { t } = useTranslation();
+  const selectedHeader = parameterHeaders.find(header => header.param_id === selectedParamId);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const chartWrapRef = useRef<HTMLDivElement | null>(null);
   const dropPathsRef = useRef<string[]>([]);
@@ -281,15 +285,17 @@ export function ImagePane({
       </div>
 
       <div className="isp7s-param-selector-row">
-        <label className="flex shrink-0 items-center gap-2 text-xs">
-          <Select size="small" aria-label="ae_group_ParamID" value={selectedParamId === null ? "" : String(selectedParamId)}
-            style={{ minWidth: 72, width: 88 }}
+        <label className="isp7s-param-id-control">
+          <Select size="small" appearance="filled-darker" className="isp7s-param-id-select"
+            select={{ className: "isp7s-param-id-input" }} icon={{ className: "isp7s-param-id-chevron" }}
+            aria-label="ae_group_ParamID" value={selectedParamId === null ? "" : String(selectedParamId)}
             disabled={parameterHeaders.length === 0} onChange={(_, data) => onParamIdChange(Number(data.value))}>
             {parameterHeaders.length === 0 && <option value="">—</option>}
             {parameterHeaders.map(header => <option key={header.path} value={String(header.param_id)}>{header.param_id}</option>)}
           </Select>
         </label>
-        <span className="min-w-0 flex-1 truncate text-xs" style={{ color: "var(--colorNeutralForeground3)" }} title={filePath}>{parameterHeaders.find(header => header.param_id === selectedParamId)?.name ?? ""}</span>
+        {selectedHeader && <ParameterFileBadge key={selectedHeader.path} name={selectedHeader.name} path={selectedHeader.path} onNotice={onNotice} />}
+        {parameterDbPath && <ParameterFileBadge key={parameterDbPath} name="ParameterDB_ae.db" path={parameterDbPath} database onNotice={onNotice} />}
         {paramMatchStatus && <span role="status" aria-live="polite" className="isp7s-param-match-status"
           data-match-state={paramMatchStatus.kind} title={t(`isp7s.param_match.${paramMatchStatus.kind}`, { id: paramMatchStatus.id })}>
           {t(`isp7s.param_match.${paramMatchStatus.kind}`, { id: paramMatchStatus.id })}

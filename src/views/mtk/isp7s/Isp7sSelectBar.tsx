@@ -6,6 +6,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useTranslation } from "react-i18next";
 import { ISP_TABS } from "@/features/mtk/config/ispTabs";
+import { formatParameterPath } from "@/features/mtk/isp7s/ae/parameterPath";
 import { useRootPickerAlignment } from "./useRootPickerAlignment";
 import { Isp7sIspSelect } from "./Isp7sIspSelect";
 import type { IspId } from "@/features/mtk/model/isp";
@@ -16,6 +17,7 @@ export function Isp7sSelectBar({ tabIdx, directory, loading, onDirectory, onIspC
   onRegisterWorkspaceDividerAlign?: (align: ((x: number) => void) | null) => void;
 }) {
   const { t } = useTranslation();
+  const directoryLabel = directory ? formatParameterPath(directory) : null;
   const { rootRef, navigationWidth } = useRootPickerAlignment(tabIdx === 0, onRegisterWorkspaceDividerAlign);
   const target = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -50,9 +52,9 @@ export function Isp7sSelectBar({ tabIdx, directory, loading, onDirectory, onIspC
       </div>
     </div>
     {tabIdx === 0 && <div ref={target} className={`isp7s-directory-picker ${dragging ? "isp7s-directory-picker-drop" : ""}`}>
-      <Button appearance="subtle" icon={<FolderOpen24Regular />} onClick={() => void pick()} title={directory ?? t("isp7s.ae_import")}
+      <Button appearance="subtle" icon={<FolderOpen24Regular />} onClick={() => void pick()} title={directoryLabel ?? t("isp7s.ae_import")}
         aria-label={t("isp7s.ae_import")}>
-        <span className="min-w-0 truncate">{t("isp7s.ae_import")}{directory ? ` · ${directory}` : ""}</span>
+        <span className="min-w-0 truncate">{t("isp7s.ae_import")}{directoryLabel ? ` · ${directoryLabel}` : ""}</span>
       </Button>
       {loading && <span role="status">{t("isp7s.ae_scanning")}</span>}
     </div>}

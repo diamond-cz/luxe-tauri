@@ -1,4 +1,6 @@
 {
+  "isp7s.param_file.copy_hint": "Mutlak dosya yolunu kopyalamak için sağ tıklayın veya Ctrl+C tuşlarına basın",
+  "isp7s.param_file.copy_failed": "Dosya yolu kopyalanamadı. Lütfen yeniden deneyin.",
   "isp7s.cae.max_gain_result": "MaxGain: {{value}}",
   "isp7s.cae.edit_hint": "Düzenlemek için tıklayın; Enter veya odak kaybı onaylar, Esc iptal eder. Sağ tıklama kaynak değerini seçer. Kaydet, geçerli parametre dosyasındaki tüm taslak değişiklikleri yazar.",
   "isp7s.cae.face_edit_hint": "Alt tabloyu düzenledikten sonra geçerli dosyadaki tüm taslak değişikliklerini yazmak için bu kartın kaydet düğmesini kullanın. FT_THD şimdilik Face THD (idx0) enterpolasyonudur; birleşik algoritma ve ısı haritası daha sonra eklenecektir.",

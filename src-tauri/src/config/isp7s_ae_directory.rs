@@ -23,8 +23,22 @@ pub struct AeDirectory {
     pub directory: PathBuf,
     pub project_directory: PathBuf,
     pub parameter_directory: PathBuf,
+    pub parameter_db_path: Option<PathBuf>,
     pub param_id_table: Option<super::isp7s_param_ids::ParamIdTable>,
     pub headers: Vec<AeHeader>,
+}
+
+/// Only inspect two exact files. The optional database is never opened or parsed.
+fn parameter_database(directory: &Path, project_directory: &Path) -> Option<PathBuf> {
+    [directory, project_directory].into_iter().find_map(|base| {
+        let candidate = base.join("ParameterDB_ae.db");
+        let metadata = std::fs::symlink_metadata(&candidate).ok()?;
+        if !metadata.is_file() || metadata.file_type().is_symlink() {
+            return None;
+        }
+        let canonical = std::fs::canonicalize(candidate).ok()?;
+        (canonical.parent() == Some(base)).then_some(canonical)
+    })
 }
 
 pub fn parameter_id(name: &str) -> Option<u32> {
@@ -145,10 +159,12 @@ pub fn scan(path: &Path) -> AppResult<AeDirectory> {
         .unwrap_or(&root)
         .to_path_buf();
     let project_directory = directory.parent().unwrap_or(&directory).to_path_buf();
+    let parameter_db_path = parameter_database(&directory, &project_directory);
     Ok(AeDirectory {
         directory,
         project_directory,
         parameter_directory,
+        parameter_db_path,
         param_id_table,
         headers,
     })
@@ -248,6 +264,79 @@ mod tests {
         );
         std::fs::remove_file(first.0.join("ae/cstruct/ae_group_Param/ae_group_ParamID.h")).unwrap();
         assert!(scan(&first.0).unwrap().param_id_table.is_none());
+    }
+
+    #[test]
+    fn database_identity_uses_the_same_ae_root_for_every_import_entry() {
+        let f = Fixture::new();
+        f.put("ae_group_Param_1.h", b"{1},");
+        let database = f.0.join("ae/ParameterDB_ae.db");
+        // Binary, intentionally not a valid text header or a valid SQLite DB.
+        let bytes = b"\xff\x00synthetic database identity only";
+        std::fs::write(&database, bytes).unwrap();
+        let expected = std::fs::canonicalize(&database).unwrap();
+        for root in [
+            f.0.clone(),
+            f.0.join("ae"),
+            f.0.join("ae/cstruct"),
+            f.0.join("ae/cstruct/ae_group_Param"),
+        ] {
+            let found = scan(&root).unwrap();
+            assert_eq!(found.parameter_db_path.as_ref(), Some(&expected));
+            let json = serde_json::to_value(&found).unwrap();
+            assert_eq!(
+                json["parameter_db_path"],
+                expected.to_string_lossy().as_ref()
+            );
+        }
+        assert_eq!(std::fs::read(&database).unwrap(), bytes);
+    }
+
+    #[test]
+    fn database_optional_root_fallback_and_ae_precedence_follow_refresh() {
+        let first = Fixture::new();
+        let second = Fixture::new();
+        first.put("ae_group_Param_1.h", b"{1},");
+        second.put("ae_group_Param_2.h", b"{2},");
+        assert!(scan(&first.0).unwrap().parameter_db_path.is_none());
+        let root_database = first.0.join("ParameterDB_ae.db");
+        std::fs::write(&root_database, b"root fixture").unwrap();
+        assert_eq!(
+            scan(&first.0).unwrap().parameter_db_path,
+            Some(std::fs::canonicalize(&root_database).unwrap())
+        );
+        let ae_database = first.0.join("ae/ParameterDB_ae.db");
+        std::fs::write(&ae_database, b"ae fixture").unwrap();
+        assert_eq!(
+            scan(&first.0).unwrap().parameter_db_path,
+            Some(std::fs::canonicalize(&ae_database).unwrap())
+        );
+        assert!(scan(&second.0).unwrap().parameter_db_path.is_none());
+        std::fs::remove_file(ae_database).unwrap();
+        std::fs::remove_file(root_database).unwrap();
+        assert!(scan(&first.0).unwrap().parameter_db_path.is_none());
+    }
+
+    #[test]
+    fn database_name_must_identify_a_regular_file_in_the_current_project() {
+        let f = Fixture::new();
+        f.put("ae_group_Param_1.h", b"{1},");
+        std::fs::create_dir(f.0.join("ae/ParameterDB_ae.db")).unwrap();
+        std::fs::write(f.0.join("ParameterDB_other.db"), b"not AE").unwrap();
+        f.put("ParameterDB_ae.db", b"not at a supported location");
+        assert!(scan(&f.0).unwrap().parameter_db_path.is_none());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn database_symlinks_never_substitute_another_projects_file() {
+        let f = Fixture::new();
+        let other = Fixture::new();
+        f.put("ae_group_Param_1.h", b"{1},");
+        let target = other.0.join("ae/ParameterDB_ae.db");
+        std::fs::write(&target, b"external fixture").unwrap();
+        std::os::unix::fs::symlink(target, f.0.join("ae/ParameterDB_ae.db")).unwrap();
+        assert!(scan(&f.0).unwrap().parameter_db_path.is_none());
     }
 
     #[test]

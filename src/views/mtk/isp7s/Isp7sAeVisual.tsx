@@ -48,6 +48,7 @@ interface Props {
   onCppPathChange: (path: string) => void;
   parameterHeaders: Isp7sAeHeader[];
   paramIdTable?: Isp7sParamIdTable | null;
+  parameterDbPath?: string | null;
   selectedParamId: number | null;
   onParamIdChange: SelectAeParam;
   onNotice: (toast: { kind: ToastKind; title: string; detail?: string }) => void;
@@ -66,7 +67,7 @@ const TONE_DETAILS_TABS = AE_DETAILS_TABS;
 let isp7sSchemaPromise: Promise<Isp7sSchemaRoot> | null = null;
 
 export function Isp7sAeVisual({
-  isp, tabIdx, filePath, cppImportRevision, toneMode = false, toneParsed, caLtmParsed, caLtmPath, caLtmRevision, caLtmStatus, caLtmMessage, onImageDirChange, onCppPathChange, parameterHeaders, paramIdTable, selectedParamId, onParamIdChange, onNotice, onWorkspaceDividerChange,
+  isp, tabIdx, filePath, cppImportRevision, toneMode = false, toneParsed, caLtmParsed, caLtmPath, caLtmRevision, caLtmStatus, caLtmMessage, onImageDirChange, onCppPathChange, parameterHeaders, paramIdTable, parameterDbPath, selectedParamId, onParamIdChange, onNotice, onWorkspaceDividerChange,
 }: Props) {
   const { t } = useTranslation();
   const workspaceKey = `${isp}|${tabIdx}`;
@@ -474,6 +475,8 @@ export function Isp7sAeVisual({
         <ImagePane
           parameterHeaders={parameterHeaders}
           paramIdTable={paramIdTable}
+          parameterDbPath={parameterDbPath}
+          onNotice={onNotice}
           selectedParamId={selectedParamId}
           onParamIdChange={paramMatch.selectManual}
           paramMatchStatus={paramMatch.status}

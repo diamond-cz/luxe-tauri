@@ -6,7 +6,9 @@ ISP7S AE 从当前 ISP6S 页面分叉为独立源码，不以包装组件或运�
 
 AE 包含图片列表、仅有 `EXIF / bcompare` 的详情面板，以及源码/图表映射卡片。AE 参数通过目录选择或拖拽导入，自动扫描 `ae/cstruct/ae_group_Param` 的头文件；不再加载单个 AE.cpp，也不再显示 DP 解析工具路径。
 
-源码卡片依次为：标题及模式操作、数值下拉框和匹配状态、`CAE / MainT / HS / NS / Face / Face_FLT / ParamID` 标签、内容。第二栏固定为 32px，与图片列表搜索栏同高，移除可见的 `ae_group_ParamID` 前缀但保留控件 aria-label；第三栏与图片表头共用 `workspaceLayout.ts` 的 36px 高度常量。下拉框采用 small 尺寸，不再撑高。顶部 ISP 选择器在 ISP7S 自己的组件中保持与 ISP6S 一致的 140×32 主题化外观，含悬浮、焦点与弹出列表，不直接复用 ISP6S 页面代码。CAE 显示 Bright Tone、Bright Tone Ctrl、Middle Tone、Dark Tone 四卡片，并在下方增加 Face Tuning 嵌套预览卡片；HS 恢复为分叉时的 HS Target/Y/Weight/Area 页面，具体字段适配仍以已明确的业务规则为准。
+源码卡片依次为：标题及模式操作、数值下拉框和匹配状态、`CAE / MainT / HS / NS / Face / Face_FLT / ParamID` 标签、内容。第二栏固定为 32px，与图片列表搜索栏同高，移除可见的 `ae_group_ParamID` 前缀但保留控件 aria-label；第三栏与图片表头共用 `workspaceLayout.ts` 的 36px 高度常量。参数编号沿用Fluent small Select，宽88px、高24px，不再撑高；以当前品牌实色底、on-brand文字、加粗等宽数字和同色下拉箭头凸显编号。顶部 ISP 选择器在 ISP7S 自己的组件中保持与 ISP6S 一致的 140×32 主题化外观，含悬浮、焦点与弹出列表，不直接复用 ISP6S 页面代码。CAE 显示 Bright Tone、Bright Tone Ctrl、Middle Tone、Dark Tone 四卡片，并在下方增加 Face Tuning 嵌套预览卡片；HS 恢复为分叉时的 HS Target/Y/Weight/Area 页面，具体字段适配仍以已明确的业务规则为准。
+
+源码第二栏中的选中文件名使用浅品牌色标签，包含装饰性文档图标、品牌描边与加粗等宽文件名，悬浮仍查看完整路径。`ImagePane.tsx` 从当前parameterHeaders/selectedParamId派生名称，不新增选择state；未选头文件时不画空文件标签，合法编号0照常显示。`isp7s.css` 的局部class分别绑定Fluent Select的root、select和icon槽位，实色/hover/pressed/focus-visible/disabled与option前景背景均取语义主题令牌；不能只给root染色而让原生select仍覆盖为灰白。控件保留原生select的键盘/读屏/禁用语义和原onParamIdChange，不改自动AEDB匹配、输入屏障或重试。文件标签可收缩并对长名称省略，匹配状态仍在右侧，不改32px栏高或下方AE标签位置。Node回归覆盖锁定Fluent的实际SSR槽位和LUXE两套主题的主要文字对比度；原生菜单/焦点/缩放的Windows实际外观仍需桌面验收。
 
 **重要：字段路径、EXIF 映射和数值算法是从 ISP6S 复制的初始基线，不代表真实 ISP7S 调参数据已经验证。** 后续 ISP7S 差异在下列独立模块和资源维护，不回改 ISP6S。
 
@@ -31,6 +33,7 @@ ISP7S 业务模块不应导入 `views/mtk/isp6s`、`features/mtk/isp6s` 或 `isp
 
 - 图片目录、选中图片：既有 `mtkStore` 的 `ISP7S|0`，不映射到 `ISP6S|0` 或 `ISP6S|1`。
 - AE 参数项目根目录及选中 ID：`isp7s_ae_visual.ae_directory / ae_param_id`，扫描目录清单仅在当前页面持有。新的 scanner 同时返回真实 ae 目录和其父项目根目录，保存/显示项目根（如 GL）；旧已保存的 ae 目录仍可恢复，成功重扫后规范为项目根。旧 `mtk.cpp_paths["ISP7S|0"]` 不自动恢复；成功导入目录后清除该旧单文件绑定，不删除磁盘文件。
+- 路径展示通过 `features/mtk/isp7s/ae/parameterPath.ts` 的 `formatParameterPath` 隐藏 Windows canonical 路径的系统前缀：盘符形式显示为 `D:\...`，UNC 显示为 `\\server\share\...`。顶部目录文字/title、头文件及DB悬浮提示/复制反馈使用可读值；扫描、持久化、文档身份、保存和剪贴板仍用原始canonical值，保留长路径语义，未知设备命名空间原样显示。
 - AE / Tone 图片选择配对暂不启用，列表隐藏无可用对端的同步开关。外部图片联动仍复用公共服务的唯一匹配/歧义拒绝规则。
 - 视觉配置：`state.toml` 的 `isp7s_ae_visual`。顶部“设置项目参数根目录(支持拖拽)”组件通过 MtkView 原分隔线回报/注册通道定位，按实际 workspace 分隔线中心加半个 12px 间距对齐源码卡片左缘，右缘同为 12px 外边距；拖动分栏、移动窗口和根栏 resize 后重算，未找到有效分割位置时用两栏回退。观察器只测量根栏、不反向 resize 工作区，变化小于 0.5px 不发布；卸载/切换占位标签解除注册和 observer。独立于 ISP6S 文件/DP 栏，不读写原 `mtk.inner_splitter`；先前预留的 `picker_ratios` 字段兼容保留。
 - 图片列表列配置：`isp7s_image_table_columns.isp7s`，预留 `.tone`；原 `image_table_columns` 不被 ISP7S 保存入口修改。

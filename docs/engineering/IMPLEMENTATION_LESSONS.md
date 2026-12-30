@@ -6,6 +6,21 @@
 
 快速定位：[按月经验导航](LESSONS_INDEX.md) · [当前架构](ARCHITECTURE.md) · [测试与仓库维护](MAINTENANCE.md) · [记录模板](#记录模板)。本页保留历史记录原貌，候选/计划/未验证项不自动升级为当前结论；新增日期记录后运行 `npm run docs:index` 同步导航。
 
+### 2026-12-30：Windows canonical 路径前缀仅在展示层转换
+
+- **亮点**：新增 `src/features/mtk/isp7s/ae/parameterPath.ts` 的纯函数 `formatParameterPath`，供 `Isp7sSelectBar.tsx` 顶部目录文字/title及 `ImagePane/ParameterFileBadge.tsx` 的头文件/DB tooltip和通知detail复用。只将已知盘符/UNC verbatim路径转为可读形式，未知设备/Volume命名空间不动；原始canonical身份、扫描/持久化/保存和剪贴板值不变，无新状态、缓存或任务。
+- **痛点**：`isp7s_ae_directory.rs` 的 `std::fs::canonicalize` 在Windows返回带 `\\?\` 的路径，直接渲染泄漏系统前缀。不能全局删前缀或替换反斜线，否则UNC、长路径及文档身份可能改变。工作区已有Rust/文案/徽标等未提交改动，本次保留、不回滚。
+- **闭坑**：可读值只用于UI，不回传IPC/store或当作document key；网络路径需保留双反斜线，未知namespace原样保留。回归覆盖中文/emoji、超长路径、普通/空路径、根栏原始选择回调、头文件与DB提示、原始路径复制及迟到通知隔离。
+- **验证**：Node `v24.15.0`；`npm run typecheck`通过。`node --test tests/integration/isp7s-parameter-path.test.mjs tests/integration/isp7s-parameter-files.test.mjs tests/integration/isp7s-ae-directory.test.mjs` **19/19通过**。此前连同 `isp7s-image-param-match.test.mjs` 合跑 **29/30通过**，唯一失败为 `normal text contrast must remain at least 4.5:1`，涉及本次未改的现有主题CSS，未放宽断言或修改主题。
+- **未验证**：未运行完整Node套件、Rust/Tauri构建或CI，未在Windows WebView中验收修改后实际截图；本次无Rust/IPC/翻译/持久化变更。
+
+### 2026-12-30：参数编号与文件名的鲜明主题样式
+
+- **亮点**：`ImagePane/ImagePane.tsx` 保留原Fluent Select、onParamIdChange、无目录禁用和匹配/重试，仅添加root/select/icon三个局部class；`isp7s.css` 给88×24px编号控件品牌实色底、on-brand加粗等宽数字/箭头、hover/pressed/可见键盘焦点与disabled状态。文件名从原弱灰文字改为浅品牌底/品牌描边/加粗等宽字的自适应标签，使用Fluent装饰性文档图标并保留title完整路径；从现有headers/id派生一次selectedHeader，不增加state/effect/cache。第二栏32px和下方标签位置、匹配状态颜色/重试保留。
+- **痛点/闭坑**：Fluent 9 Select的className属于root，实际绘制底色的是select槽位、箭头另有icon槽位；只染root或只改变外层文字仍会被原生/Fluent默认背景覆盖。查锁定依赖后显式绑定slot class，以局部双class选择器覆盖原子样式，不用!important或固定截图hex；原生option使用中性主题前景/背景，disabled不沿用白色箭头。文件名标签须min-width:0和内层ellipsis、宽度预算，不能改flex整行高度或撑掉右侧匹配状态；无头文件不伪造文件徽标、0不按falsy丢弃。原生菜单和读屏/焦点实测不能由SSR替代。
+- **验证**：开始时git工作区干净。正确Node24.15.0/npm11.12.1入口 `toolchain:check`通过；修改前目录/图片匹配/快速ID/ParamID四文件 **31/31通过**。先加结构/主题断言，目录+匹配两文件 **18/21通过**，3项因缺class/样式失败；实现后四文件 **33/33通过**、`typecheck`通过。扩展真实ImagePane回归覆盖原行序/手选/空目录/合法0/文件名及完整title/装饰性图标/blocked重试，锁定Fluent组件实际SSR确认class落到root/native select/icon及选中/disabled属性；新增CSS紧凑布局/ellipsis/hover/focus/disabled和LUXE两套实际主题令牌的编号/文件名/option/hover/pressed文字至少4.5:1对比度断言，不固定颜色值。与CAE/详情连续更新/NS回归九文件合跑 **110/110通过**；完整Node **859/861通过**，仍仅原ISP6S `ChartMapMode.tsx` AST预算超限和 `NsProbabilityCard` 声明指纹两失败，不修改预算/fixture或保护路径。正确Node24.15.0/npm11.12.1入口的 `toolchain:check`、`typecheck`、`version:check`、`docs:index`/`docs:check`及 `git diff --check`通过（有LF/CRLF提示）；仅本轮7个预期文件修改，无未跟踪文件/密钥/产物/本地状态。
+- **未验证**：未本地Cargo/Tauri/前端build、CI或实际Windows WebView深浅主题/原生弹出菜单/键盘焦点/缩放/长文件名截图验收。无Rust/IPC/schema/i18n文案/选择算法/输入保存链路改动，无新增observer/缓存/后台任务，未读改客户参数、未提交/推送；结构与颜色数学断言不等于桌面像素验收。
+
 ### 2026-12-30：Middle / Dark MaxGain 插值结果显示
 
 - **亮点**：`CaeToneThdPage.tsx` 的 `renderCard` 保留原 `interpolateMaxToneGain` 返回的value/rows，新增第四栏 `MaxGain: 数值` 与原行高亮共用 `cardGainResult`，不重复计算或创建结果state。Middle严格用本卡BV配306，Dark用本卡BV配305；不依赖B2M/B2D、Face idx或THD值。复用Face现有 `isp7s-max-tone-gain-result` 主题样式和 `formatBrightToneResult` 一位小数，原操作提示保留在下面；五语言同步相同参数名/数值插值模板，无新CSS、IPC/查询/缓存/observer或持久化字段。

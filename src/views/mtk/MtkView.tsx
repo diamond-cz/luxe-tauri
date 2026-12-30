@@ -323,6 +323,7 @@ export function MtkView() {
                   cppImportRevision={aeDirectory.revision}
                   parameterHeaders={aeDirectory.headers}
                   paramIdTable={aeDirectory.catalogue?.param_id_table ?? null}
+                  parameterDbPath={aeDirectory.catalogue?.parameter_db_path ?? null}
                   selectedParamId={aeDirectory.selected?.param_id ?? null}
                   onParamIdChange={aeDirectory.selectParam}
                   onImageDirChange={onImageDirChange}

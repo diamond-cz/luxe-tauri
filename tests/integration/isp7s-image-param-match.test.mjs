@@ -196,6 +196,69 @@ test("independent ISP selector keeps theme chrome, dismisses popup and changes I
   } finally { r.dispose(); if (previous === undefined) delete globalThis.document; else globalThis.document = previous; }
 });
 
+test("parameter selector chrome keeps compact height, native keyboard/disabled states and filename ellipsis", () => {
+  const rules = new Map();
+  postcss.parse(read("src/views/mtk/isp7s/isp7s.css")).walkRules(rule => {
+    rules.set(rule.selector, Object.fromEntries(rule.nodes.filter(node => node.type === "decl").map(node => [node.prop, node.value])));
+  });
+  const root = rules.get(".isp7s-param-selector-row .isp7s-param-id-select"), input = rules.get(".isp7s-param-id-select .isp7s-param-id-input");
+  assert.ok(root); assert.ok(input);
+  assert.equal(root.height, "24px"); assert.equal(root.width, "88px"); assert.equal(root["flex-shrink"], "0");
+  assert.equal(input.height, "24px"); assert.equal(input["min-width"], "0");
+  assert.equal(input["font-family"], "var(--luxe-font-monospace)"); assert.equal(input["font-weight"], "700");
+  assert.equal(input["font-variant-numeric"], "tabular-nums");
+  assert.ok(rules.has(".isp7s-param-id-select .isp7s-param-id-input:hover:not(:disabled)"));
+  assert.ok(rules.has(".isp7s-param-id-select .isp7s-param-id-input:active:not(:disabled)"));
+  assert.equal(rules.get(".isp7s-param-id-select .isp7s-param-id-input:focus-visible").outline, "2px solid var(--colorStrokeFocus2)");
+  assert.equal(rules.get(".isp7s-param-id-select .isp7s-param-id-input:disabled").color, "var(--colorNeutralForegroundDisabled)");
+  assert.equal(rules.get(".isp7s-param-id-control:has(select:disabled) .isp7s-param-id-chevron").color, "var(--colorNeutralForegroundDisabled)");
+  const chip = rules.get(".isp7s-param-file"), filename = rules.get(".isp7s-param-file-name");
+  assert.equal(chip.height, "24px"); assert.equal(chip["min-width"], "0"); assert.equal(chip.flex, "0 1 auto");
+  assert.equal(filename["min-width"], "0"); assert.equal(filename["text-overflow"], "ellipsis"); assert.equal(filename["white-space"], "nowrap");
+  assert.equal(rules.get(".isp7s-param-file-icon")["flex-shrink"], "0");
+  for (const [selector, declarations] of rules) if (/isp7s-param-(?:id-(?:select|input|chevron)|file)/.test(selector)) {
+    for (const value of Object.values(declarations)) assert.doesNotMatch(value, /#[\da-f]{3,8}\b|rgba?\(/i, "parameter chrome must not freeze a screenshot colour");
+  }
+});
+
+test("parameter ID and filename use contrasting semantic tokens in actual LUXE light and dark themes", () => {
+  const { luxeLightTheme, luxeDarkTheme } = tsModuleRuntime()("src/theme/fluent-tokens.ts");
+  const rules = new Map();
+  postcss.parse(read("src/views/mtk/isp7s/isp7s.css")).walkRules(rule => {
+    rules.set(rule.selector, Object.fromEntries(rule.nodes.filter(node => node.type === "decl").map(node => [node.prop, node.value])));
+  });
+  const input = rules.get(".isp7s-param-id-select .isp7s-param-id-input"), chip = rules.get(".isp7s-param-file");
+  assert.ok(input); assert.ok(chip);
+  assert.equal(input.background, "transparent"); assert.equal(input.color, "var(--colorBrandForeground1)");
+  assert.equal(rules.get(".isp7s-param-id-select .isp7s-param-id-input:disabled").background, "transparent");
+  assert.equal(rules.get(".isp7s-param-id-select .isp7s-param-id-input:hover:not(:disabled)").background, "var(--colorBrandBackground)");
+  assert.equal(rules.get(".isp7s-param-id-select .isp7s-param-id-chevron").color, input.color);
+  const activeArrow = [...rules].find(([selector]) => selector.includes(":has(select:hover:not(:disabled))"))?.[1];
+  assert.equal(activeArrow.color, "var(--colorNeutralForegroundOnBrand)");
+  assert.equal(chip.background, "var(--colorBrandBackground2)"); assert.equal(chip.color, "var(--colorBrandForeground2)");
+  const luminance = hex => {
+    assert.match(hex, /^#[\da-f]{6}$/i);
+    const [r, g, b] = [1, 3, 5].map(start => Number.parseInt(hex.slice(start, start + 2), 16) / 255)
+      .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+    return r * 0.2126 + g * 0.7152 + b * 0.0722;
+  };
+  const resolve = (theme, value) => { const match = /^var\(--(\w+)\)$/.exec(value); assert.ok(match, value); assert.ok(theme[match[1]], match[1]); return theme[match[1]]; };
+  const contrast = (a, b) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  for (const theme of [luxeLightTheme, luxeDarkTheme]) {
+    for (const rule of [input, chip, rules.get(".isp7s-param-id-select .isp7s-param-id-input option"), rules.get(".fui-Tooltip__content.isp7s-param-path-tooltip")]) {
+      const background = rule.background === "transparent" ? rules.get(".isp7s-param-selector-row").background : rule.background;
+      assert.ok(contrast(resolve(theme, rule.color), resolve(theme, background)) >= 4.5, "normal text contrast must remain at least 4.5:1");
+    }
+    for (const state of ["hover", "active"]) {
+      const rule = rules.get(`.isp7s-param-id-select .isp7s-param-id-input:${state}:not(:disabled)`);
+      assert.equal(rule.color, "var(--colorNeutralForegroundOnBrand)");
+      assert.ok(contrast(resolve(theme, rule.color), resolve(theme, rule.background)) >= 4.5, `${state} state loses number contrast`);
+    }
+  }
+  assert.notEqual(luxeLightTheme.colorBrandBackground2, luxeDarkTheme.colorBrandBackground2);
+  assert.notEqual(luxeLightTheme.colorBrandForeground2, luxeDarkTheme.colorBrandForeground2);
+});
+
 test("source selector is 32px like the image search row, and match status strings cover all locales", () => {
   const css = postcss.parse(read("src/views/mtk/isp7s/isp7s.css"));
   const rules = new Map(); css.walkRules(rule => { const values = {}; rule.walkDecls(d => values[d.prop] = d.value); rules.set(rule.selector, values); });

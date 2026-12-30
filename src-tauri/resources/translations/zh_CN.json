@@ -1,4 +1,6 @@
 {
+  "isp7s.param_file.copy_hint": "右键或按 Ctrl+C 复制文件绝对路径",
+  "isp7s.param_file.copy_failed": "复制文件路径失败，请重试。",
   "isp7s.cae.max_gain_result": "MaxGain: {{value}}",
   "isp7s.cae.edit_hint": "左键修改数值，Enter或移开焦点提交，Esc取消；右键定位并选中源码数值。保存将写入当前参数文件的全部草稿修改。",
   "isp7s.cae.face_edit_hint": "修改子表后使用本卡标题栏的保存按钮，写入当前文件全部草稿。FT_THD右值暂用Face THD(idx0)插值结果，组合算法及热力图待后续接入。",

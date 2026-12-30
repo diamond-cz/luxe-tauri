@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { createStore } from "zustand/vanilla";
 import { tsModuleRuntime } from "../helpers/ts-module-runtime.mjs";
 
@@ -127,11 +128,29 @@ test("real directory hook restores once and cannot publish after unmount", async
   assert.equal(h.visual.getState().visual.ae_directory, "D:/saved/ae");
 });
 
-test("real ImagePane places ParamID row before AE tabs and switches the selected header", () => {
+test("database path shares the accepted directory snapshot, ignores obsolete scans and clears when the new directory has none", async () => {
+  const h = hookHarness();
+  try {
+    let view = h.render(); const first = view.importDirectory("D:/A"); await tick();
+    h.pending[0].resolve({ ...directory("A"), parameter_db_path: "D:/A/ae/ParameterDB_ae.db" }); await first;
+    view = h.render(); assert.equal(view.catalogue.parameter_db_path, "D:/A/ae/ParameterDB_ae.db");
+    await view.selectParam(2); assert.equal(h.render().catalogue, view.catalogue, "manual ID changes do not probe the DB again");
+    const old = view.importDirectory("D:/B"); await tick(); const latest = view.importDirectory("D:/C"); await tick();
+    h.pending[1].resolve({ ...directory("B"), parameter_db_path: "D:/B/ae/ParameterDB_ae.db" }); await old; await tick();
+    assert.equal(h.render().catalogue.parameter_db_path, "D:/A/ae/ParameterDB_ae.db", "B never overwrites the still-active A snapshot");
+    h.pending[2].resolve({ ...directory("C"), parameter_db_path: null }); await latest;
+    assert.equal(h.render().catalogue.parameter_db_path, null); assert.ok(h.render().selected.path.startsWith("D:/C/"));
+    const late = h.render().importDirectory("D:/late"); await tick(); h.dispose();
+    h.pending[3].resolve({ ...directory("late"), parameter_db_path: "D:/late/ae/ParameterDB_ae.db" }); await late;
+    assert.equal(h.render().catalogue.parameter_db_path, null);
+  } finally { h.dispose(); }
+});
+
+test("real ImagePane themes ParamID and filename while preserving header selection, empty/zero and retry states", () => {
   const calls = [];
   const react = { useState: initial => [typeof initial === "function" ? initial() : initial, () => {}], useRef: current => ({ current }), useCallback: fn => fn, useEffect() {}, useLayoutEffect() {} };
   const load = tsModuleRuntime({ react, zustand: vanilla,
-    "@fluentui/react-components": { Button: "Button", Select: "Select" },
+    "@fluentui/react-components": { Button: "Button", Select: "Select", Tooltip: "FileTooltip" },
     "@fluentui/react-icons": new Proxy({}, { get: (_, k) => String(k) }),
     "react-i18next": { useTranslation: () => ({ t: k => k }) },
     "@tauri-apps/api/window": {}, "@/services/sourceTransitions": {},
@@ -142,16 +161,63 @@ test("real ImagePane places ParamID row before AE tabs and switches the selected
   });
   const headers = directory("A", [2, 10]).headers.filter(h => h.param_id !== null);
   load("src/stores/isp7sVisualStore.ts").useIsp7sVisualStore.getState().patch({ chart_map_tab: "MainT" });
-  const tree = load("src/views/mtk/isp7s/ImagePane/ImagePane.tsx").ImagePane({ mode: "chart_map", filePath: headers[0].path,
-    parameterHeaders: headers, selectedParamId: 2, paramMatchStatus: { kind: "matched", id: 2 }, onParamIdChange: id => calls.push(id), schema: { Image: {} }, entries: [], tomlData: {} });
+  const view = load("src/views/mtk/isp7s/ImagePane/ImagePane.tsx").ImagePane;
+  const props = { mode: "chart_map", filePath: headers[0].path,
+    parameterHeaders: headers, selectedParamId: 2, paramMatchStatus: { kind: "matched", id: 2 }, onParamIdChange: id => calls.push(id), schema: { Image: {} }, entries: [], tomlData: {} };
+  const tree = view(props);
   const children = [tree.props.children].flat(Infinity).filter(Boolean);
   assert.equal(children[1].props.className, "isp7s-param-selector-row");
   assert.equal(children[2].type, "AE Tabs");
   const select = nodes(tree, n => n.type === "Select")[0];
   assert.equal(select.props.value, "2");
+  assert.equal(select.props.size, "small"); assert.equal(select.props["aria-label"], "ae_group_ParamID");
+  assert.equal(select.props.className, "isp7s-param-id-select");
+  assert.equal(select.props.select.className, "isp7s-param-id-input"); assert.equal(select.props.icon.className, "isp7s-param-id-chevron");
+  assert.equal(select.props.style, undefined, "slot widths and colours belong to scoped theme CSS, not conflicting inline styles");
+  const badge = nodes(tree, n => n.type?.name === "ParameterFileBadge")[0];
+  assert.equal(badge.props.path, headers[0].path); assert.equal(badge.props.name, headers[0].name);
+  const fileTree = badge.type(badge.props), file = nodes(fileTree, n => n.props?.className === "isp7s-param-file")[0];
+  assert.equal(file.props.title, undefined); assert.equal(file.props.style, undefined);
+  assert.equal(fileTree.props.content.children.props.children[0].props.children, headers[0].path);
+  assert.equal(nodes(file, n => n.props?.className === "isp7s-param-file-name")[0].props.children, headers[0].name);
+  assert.equal(nodes(file, n => n.type === "DocumentText16Regular")[0].props["aria-hidden"], true);
   assert.equal(nodes(tree, n => n.props?.role === "status")[0].props["data-match-state"], "matched");
   select.props.onChange({}, { value: "10" }); assert.deepEqual(calls, [10]);
   assert.equal(nodes(tree, n => n.type === "Chart")[0].props.filePath, headers[0].path);
+  const changed = view({ ...props, selectedParamId: 10, filePath: headers[1].path });
+  assert.equal(nodes(changed, n => n.type?.name === "ParameterFileBadge")[0].props.name, headers[1].name);
+  const notices = [], onNotice = notice => notices.push(notice), parameterDbPath = "D:/A/ae/ParameterDB_ae.db";
+  const withDb = view({ ...props, filePath: "snapshot:not-a-file", parameterDbPath, onNotice });
+  const badges = nodes(withDb, n => n.type?.name === "ParameterFileBadge");
+  assert.deepEqual(badges.map(badge => [badge.props.name, badge.props.path, Boolean(badge.props.database)]),
+    [[headers[0].name, headers[0].path, false], ["ParameterDB_ae.db", parameterDbPath, true]]);
+  assert.ok(badges.every(badge => badge.props.onNotice === onNotice));
+  const withoutDb = view({ ...props, parameterDbPath: null });
+  assert.equal(nodes(withoutDb, n => n.type?.name === "ParameterFileBadge").length, 1);
+  const empty = view({ ...props, parameterHeaders: [], selectedParamId: null, filePath: "", paramMatchStatus: { kind: "no-directory" } });
+  const emptySelect = nodes(empty, n => n.type === "Select")[0];
+  assert.equal(emptySelect.props.disabled, true); assert.equal(emptySelect.props.value, "");
+  assert.equal(nodes(empty, n => n.type === "option")[0].props.children, "—");
+  assert.equal(nodes(empty, n => n.type?.name === "ParameterFileBadge").length, 0, "no fake file badges without confirmed files");
+  const zeroHeader = directory("A", [0]).headers.filter(header => header.param_id !== null)[0];
+  const zero = view({ ...props, parameterHeaders: [zeroHeader], selectedParamId: 0, filePath: zeroHeader.path });
+  assert.equal(nodes(zero, n => n.type === "Select")[0].props.value, "0");
+  assert.equal(nodes(zero, n => n.type?.name === "ParameterFileBadge")[0].props.name, zeroHeader.name);
+  let retries = 0;
+  const blocked = view({ ...props, paramMatchStatus: { kind: "blocked", id: 10 }, onRetryParamMatch: () => retries++ });
+  nodes(blocked, n => n.props?.className === "isp7s-param-match-retry")[0].props.onClick(); assert.equal(retries, 1);
+  assert.deepEqual(calls, [10], "styling and rerenders do not manufacture a manual parameter selection");
+
+  // Render the installed Fluent component, not a hand-written select surrogate:
+  // className is its root slot; custom input/icon classes must reach the actual DOM.
+  const require = createRequire(import.meta.url), React = require("react"), { Select } = require("@fluentui/react-components");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const html = renderToStaticMarkup(React.createElement(Select, select.props));
+  assert.match(html, /<span[^>]*class="[^"]*isp7s-param-id-select/);
+  assert.match(html, /<select[^>]*class="[^"]*isp7s-param-id-input/);
+  assert.match(html, /<span[^>]*class="[^"]*isp7s-param-id-chevron/);
+  assert.match(html, /<option value="2" selected="">2<\/option>/);
+  assert.match(renderToStaticMarkup(React.createElement(Select, emptySelect.props)), /<select[^>]*disabled=""/);
 });
 
 test("actual toolbar picks directories and scales desktop drops, without a DP slot", async () => {

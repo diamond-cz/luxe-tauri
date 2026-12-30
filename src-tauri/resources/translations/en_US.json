@@ -1,4 +1,6 @@
 {
+  "isp7s.param_file.copy_hint": "Right-click or press Ctrl+C to copy the absolute file path",
+  "isp7s.param_file.copy_failed": "Could not copy the file path. Please try again.",
   "isp7s.cae.max_gain_result": "MaxGain: {{value}}",
   "isp7s.cae.edit_hint": "Click to edit; Enter or blur commits, Esc cancels. Right-click to select the source value. Save writes all draft changes in the current parameter file.",
   "isp7s.cae.face_edit_hint": "After editing a nested table, use this card's save button to write all draft changes in the current file. FT_THD temporarily uses Face THD (idx0) interpolation; the combined algorithm and heatmap are pending.",

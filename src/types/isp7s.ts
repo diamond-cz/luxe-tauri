@@ -19,6 +19,8 @@ export interface Isp7sAeDirectory {
   directory: string;
   /** Optional for compatibility with catalogues from the initial directory importer. */
   project_directory?: string;
+  /** Confirmed by directory scan; absent in older catalogues or when no DB file exists. */
+  parameter_db_path?: string | null;
   param_id_table?: Isp7sParamIdTable | null;
   parameter_directory: string;
   headers: Isp7sAeHeader[];
