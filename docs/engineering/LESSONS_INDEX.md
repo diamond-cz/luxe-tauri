@@ -4,14 +4,19 @@
 
 本页只索引历史记录，不将候选、计划、旧 CI 或旧工具链结果改写为当前已验收结论。当前边界以 [架构说明](ARCHITECTURE.md)、[测试与仓库维护](MAINTENANCE.md) 和具体记录为准。
 
-共 377 条日期记录；同月内保持账本原有顺序。使用编辑器或浏览器查找功能搜索功能名、故障或日期。
+共 382 条日期记录；同月内保持账本原有顺序。使用编辑器或浏览器查找功能搜索功能名、故障或日期。
 
-- [2026-12](#2026-12)（185 条）
+- [2026-12](#2026-12)（190 条）
 - [2026-11](#2026-11)（130 条）
 - [2026-10](#2026-10)（62 条）
 
 ## 2026-12
 
+- [2026-12-30：Middle / Dark MaxGain 插值结果显示](IMPLEMENTATION_LESSONS.md#2026-12-30middle--dark-maxgain-插值结果显示)
+- [2026-12-29：Middle / Dark MaxGain 左置与紧凑宽度预算](IMPLEMENTATION_LESSONS.md#2026-12-29middle--dark-maxgain-左置与紧凑宽度预算)
+- [2026-12-29：MaxGain 等宽与 Middle / Dark 双路径增益列](IMPLEMENTATION_LESSONS.md#2026-12-29maxgain-等宽与-middle--dark-双路径增益列)
+- [2026-12-29：MaxGain 左置与角单元格主题底色](IMPLEMENTATION_LESSONS.md#2026-12-29maxgain-左置与角单元格主题底色)
+- [2026-12-29：Face 单卡 MaxToneGain 列与 BV 线性插值](IMPLEMENTATION_LESSONS.md#2026-12-29face-单卡-maxtonegain-列与-bv-线性插值)
 - [2026-12-29：跨 AEDB 切图的详情结构连续更新](IMPLEMENTATION_LESSONS.md#2026-12-29跨-aedb-切图的详情结构连续更新)
 - [2026-12-29：Face Tuning 贴边十字四卡与田口单卡选择](IMPLEMENTATION_LESSONS.md#2026-12-29face-tuning-贴边十字四卡与田口单卡选择)
 - [2026-12-29：CAE 表格编辑、源码选择与 AEDB 快速匹配](IMPLEMENTATION_LESSONS.md#2026-12-29cae-表格编辑源码选择与-aedb-快速匹配)

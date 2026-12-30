@@ -454,23 +454,28 @@
 .isp7s-face-tuning-tables { padding: 0; border-top: 1px solid var(--colorNeutralStroke2); border-bottom: 1px solid var(--colorNeutralStroke2); background: var(--colorNeutralBackground2); container-type: inline-size; }
 .isp7s-face-tuning-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
 .isp7s-face-tuning-grid[data-single="true"] { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.isp7s-face-tuning-tables[data-single="true"]:has(.isp7s-thd-table) { border-bottom: 0; }
 .isp7s-face-tuning-select { flex-shrink: 0; border-radius: var(--borderRadiusCircular); }
 .isp7s-face-tuning-select > button { color: var(--colorBrandForeground1); font-family: var(--luxe-font-monospace); font-size: 11px; }
 .isp7s-thd-table-scroll { min-width: 0; overflow-x: auto; }
-.isp7s-thd-table { width: 100%; min-width: calc(76px + var(--isp7s-thd-columns) * 48px); border-collapse: separate; border-spacing: 0; table-layout: fixed; font-family: var(--luxe-font-monospace); font-variant-numeric: tabular-nums; font-size: 12px; border-top: 1px solid var(--normal-sheet-line); border-bottom: 1px solid var(--normal-sheet-line); }
+.isp7s-thd-table { --isp7s-thd-corner-background: color-mix(in srgb, var(--colorBrandBackground2) 20%, var(--colorNeutralBackground2)); width: 100%; min-width: calc(var(--isp7s-thd-axis-width, 76px) + var(--isp7s-thd-columns) * var(--isp7s-thd-column-min-width, 48px) + var(--isp7s-thd-extra-width, 0px)); border-collapse: separate; border-spacing: 0; table-layout: fixed; font-family: var(--luxe-font-monospace); font-variant-numeric: tabular-nums; font-size: 12px; border-top: 1px solid var(--normal-sheet-line); border-bottom: 1px solid var(--normal-sheet-line); }
 .isp7s-thd-table th, .isp7s-thd-table td { height: 28px; padding: 3px; text-align: center; border-right: 1px solid color-mix(in srgb, var(--normal-sheet-line) 50%, var(--colorNeutralStroke2)); border-bottom: 1px solid color-mix(in srgb, var(--normal-sheet-line) 50%, var(--colorNeutralStroke2)); color: var(--colorNeutralForeground1); background: var(--colorNeutralBackground1); overflow-wrap: anywhere; }
 .isp7s-thd-table th { background: var(--hs-weight-bv-bg); color: var(--hs-weight-cell-fg); font-weight: 700; }
+.isp7s-thd-table .isp7s-max-tone-gain { background: var(--hs-weight-bv-bg); color: var(--hs-weight-cell-fg); font-weight: 700; }
+.isp7s-thd-table th.isp7s-max-tone-gain { background: var(--isp7s-thd-corner-background); }
 .isp7s-thd-table tr > :last-child { border-right: 0; }
 .isp7s-thd-table tbody tr:last-child > * { border-bottom: 0; }
 .isp7s-thd-table [data-active="true"] { color: var(--colorBrandForeground1); }
-.isp7s-thd-table td[data-active="true"] { background: color-mix(in srgb, var(--colorBrandBackground2) 24%, var(--colorNeutralBackground1)); }
-.isp7s-thd-table .isp7s-thd-corner { position: relative; padding: 0; background: color-mix(in srgb, var(--colorBrandBackground2) 20%, var(--colorNeutralBackground2)); font-size: 10px; }
+.isp7s-thd-table td[data-active="true"]:not(.isp7s-max-tone-gain) { background: color-mix(in srgb, var(--colorBrandBackground2) 24%, var(--colorNeutralBackground1)); }
+.isp7s-thd-table .isp7s-thd-corner { position: relative; padding: 0; background: var(--isp7s-thd-corner-background); font-size: 10px; }
 .isp7s-thd-corner svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .isp7s-thd-corner line { stroke: var(--colorNeutralStroke2); }
 .isp7s-thd-corner-column { position: relative; display: block; padding-right: 5px; text-align: right; }
 .isp7s-thd-corner-row { position: relative; display: block; padding-left: 5px; text-align: left; }
 .isp7s-thd-message { padding: 10px 12px; font-size: 11px; color: var(--colorNeutralForeground3); }
 .isp7s-thd-message[role="alert"] { color: var(--colorPaletteRedForeground1); }
+.isp7s-max-tone-gain-result { display: block; margin-bottom: 6px; color: var(--colorBrandForeground1); font-family: var(--luxe-font-monospace); font-variant-numeric: tabular-nums; }
+.isp7s-max-tone-gain-error { display: block; margin-bottom: 6px; color: var(--colorPaletteRedForeground1); }
 .isp7s-thd-table :is(th, td):has(.isp7s-thd-editable) { padding: 0; }
 .isp7s-image-param-name { display: flex; align-items: center; position: relative; min-width: 0; min-height: 46px; }
 .isp7s-image-param-name-text { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

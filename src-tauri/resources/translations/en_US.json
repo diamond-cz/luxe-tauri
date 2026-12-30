@@ -1,9 +1,11 @@
 {
+  "isp7s.cae.max_gain_result": "MaxGain: {{value}}",
   "isp7s.cae.edit_hint": "Click to edit; Enter or blur commits, Esc cancels. Right-click to select the source value. Save writes all draft changes in the current parameter file.",
   "isp7s.cae.face_edit_hint": "After editing a nested table, use this card's save button to write all draft changes in the current file. FT_THD temporarily uses Face THD (idx0) interpolation; the combined algorithm and heatmap are pending.",
   "isp7s.param_match.image_id": "Image EXIF AEDB ID: {{id}}",
   "isp7s.face_tuning.source_all": "Go to parameter source for all four Face Tuning tables",
   "isp7s.face_tuning.empty": "This parameter table is not configured. The table layout is preserved and missing values are shown as —.",
+  "isp7s.face_tuning.max_tone_gain_failed": "Could not read valid MaxToneGain parameters; check {{path}}.",
   "isp7s.face_tuning.interpolated": "Current table interpolation result",
   "isp7s.face_tuning.layout": "Switch Face Tuning between four-card grid and single-card view",
   "isp7s.face_tuning.select": "Select a Face Tuning card",

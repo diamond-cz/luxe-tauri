@@ -51,6 +51,8 @@ ISP7S图片名称AEDB角标和快匹配共用从TablePane移至`features/mtk/isp
 
 ISP7S CAE编辑从同一次有界数组请求保留FieldEntry和共享origin文字引用，`caeThdEditing`只派生当前canonical草稿的数字投影，不复制文档历史或直接落盘。源定位复用既有paraCheckSource的最多3份文本行索引，并在线性分词时预计算UTF-8列→token索引，避免4096格长数组中逐格扫描/反复编码整个前缀；数值输入复用仅激活后注册的source input buffer，无新增全局DOM监听器。占位网格不创建编辑输入；新源/结构变化使旧投影失效，unmount释放buffer/字段引用。八表字段预算和parser capability/revision资格保持，不增加独立解析缓存。
 
+ISP7S CAE MaxGain在原40项阈值读取外只增加 `[4][306]`、`[4][305]` 两项当前能力查询，合计42项。Middle Tone与Face单卡直接共享同一个306 hook/字段快照及canonical数字投影，Dark Tone独立用305；页面仅持当前source两组各最多64项、合计最多128项增益，source原文仍是共享引用，不按卡复制文档或增加多文件完成cache。当前source身份未变时切idx或往返视图不重读；旧source/capability/revision/import/session/增益路径和unmount清理均拒过时结果，旧路径编辑/跳转回调也失效。原生invoke不能物理取消，不宣称该能力。增益列与阈值格使用同一个table/输入buffer和canonical保存owner，缺失值用NaN/“—”，不将显示占位投入计算或保存；MT_THD/DT_THD不因新增显示列改变原公式。
+
 图片列表排序规则/有界读取分别使用 `features/mtk/isp6s/imageTable/sortRules.ts` / `sortLoader.ts`（旧 `TablePane/imageTableSort.ts` 为兼容 facade）：仅保留当前排序列的8N字节数值数组，升/降序复用；同表最多一个1024行字段分块在途及一个最新待处理任务，切列或卸载取消剩余批次，当前Tauri invoke结束后释放。排序快照按entries/revision/key隔离，不缓存全目录字段Map或多个完成列；数值在加载时解析一次，比较器只比较标量。内存结论、基准及首次大目录排序的等待取舍见[排序检查](IMAGE_TABLE_SORT_AUDIT.md)，不能用隔离浏览器堆结果代替Tauri/WebView2/GPU实测。
 
 `WorkspaceColumns.tsx` 管理 AE Basic 和 ToneMap 的横向折叠：拖到边缘或点击标题栏图标隐藏对应列，边缘图标恢复最后的展开比例。左列包含图片列表与详情/LCE 区，隐藏时整列收起；详情区自身的纵向比例仍独立保留。横向隐藏用 `hidden` 保留两个组件实例，以免丢失源码草稿、撤销记录、Apply 结果和热力图选择；不会复制额外的图片或解析缓存，仍沿用现有预算和离开页面时的清理入口。折叠方向记录在各自 `workspaceSession` 中，切换标签后可恢复，本次不新增 TOML 字段。布局保存仅接收两侧都展开的比例，不能用 0/100 覆盖恢复值；分割器隐藏时不更新顶部参数路径栏的对齐位置。

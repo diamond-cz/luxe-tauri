@@ -123,6 +123,7 @@ ISP7S 的 CAE 标签由独立 `ImagePane/CaeToneThdPage.tsx` 呈现四卡片，�
 | 横向列标题 | B2D | B2D | B2M | B2D |
 | 列轴数据 | `[4][288]` | `[4][319]` | `[4][293]` | `[4][298]` |
 | 表格数据 | `[4][289]` | `[4][320]` | `[4][294]` | `[4][299]` |
+| 最左侧 MaxGain | 无 | 无 | `[4][306]` | `[4][305]` |
 | BV 实时值（共用） | 当前图片 `AE_TAG_FACE_20_REAL_BV_X1000` | 同左卡 | 同左卡 | 同左卡 |
 | 列轴实时值 | `AE_TAG_DRV6_B2D` | 同左卡 | `AE_TAG_DRV6_B2M` | `AE_TAG_DRV6_B2D` |
 | 阈值显示标签 | BT_THD | BTC_THD | MT_THD | DT_THD |
@@ -135,7 +136,7 @@ ISP7S 的 CAE 标签由独立 `ImagePane/CaeToneThdPage.tsx` 呈现四卡片，�
 
 表格自身使用与上边框相同的 `var(--normal-sheet-line)` 绘制底部边框，浅深主题随变量变化；末行单元格仍不重复绘制底线，避免双线。卡片底部说明与表格之间由这条完整边线分隔，不依靠更下方的圆角外壳边框代替。
 
-`useBrightToneThdTable.ts` 每个实例查询当前parser capability对应的三个数据数组及两个有效尺寸标量，默认计划保持Bright Tone，另外各表显式指定路径。这四实例独立持有当前表格、loading和error，Tone部分每份合法能力发起20项字段查询；下述四张独立Face Tuning表另需20项，整个CAE共40项；可选颜色FT表缺少整组数组时返回当前empty状态而不是伪造0；同一源路径/revision改变查询计划也立即隔离旧结果及empty状态，计划通过路径字符串标识，不因新建等值配置对象反复读取。选择文件、capability 或 revision 变化时立即隔离旧结果，dirty解析pending时不读旧盘/旧handle，卸载拒绝迟到结果；没有完成结果全局缓存，单卡保留预算仍为最多4096数值。当前图片EXIF pending时四卡同时遮蔽上一张图片暂存值，表格保留但坐标与计算结果不冒充当前值。错误提示显示各自实际三条路径，源码按钮跳转各自表格；一张表缺失或失败不清除其余卡片，不能从成功表回退借值。
+`useBrightToneThdTable.ts` 每个实例查询当前parser capability对应的三个数据数组及两个有效尺寸标量，默认计划保持Bright Tone，另外各表显式指定路径。这四实例独立持有当前表格、loading和error，Tone部分每份合法能力发起20项字段查询；下述四张独立Face Tuning表另需20项，基础八表共40项，另加Middle/Face共用的306与Dark独立305两项增益查询，当前源合计42项；可选颜色FT表缺少整组数组时返回当前empty状态而不是伪造0；同一源路径/revision改变查询计划也立即隔离旧结果及empty状态，计划通过路径字符串标识，不因新建等值配置对象反复读取。选择文件、capability 或 revision 变化时立即隔离旧结果，dirty解析pending时不读旧盘/旧handle，卸载拒绝迟到结果；没有完成结果全局缓存，单卡保留预算仍为最多4096数值。当前图片EXIF pending时四卡同时遮蔽上一张图片暂存值，表格保留但坐标与计算结果不冒充当前值。阈值错误提示显示各自实际三条路径，增益错误另显示其独立路径；源码按钮跳转各自表格，Middle/Dark同时包含本卡增益路径；一张表缺失或失败不清除其余卡片，不能从成功表回退借值。
 
 ### CAE 表格编辑、精确源码定位和保存
 
@@ -145,7 +146,7 @@ ISP7S 的 CAE 标签由独立 `ImagePane/CaeToneThdPage.tsx` 呈现四卡片，�
 
 `CaeThdTable.tsx` 从原页面抽出同一renderer，通过字段路径和有效列步长映射每个格子；右键经过输入flush/action receipt后调用原源码模式入口，并携带当前原文中的line/ordinal/byte列范围，选中确切token而不是搜索第一个相同数值。文件/会话/导入代次或未获ACK的旧编辑不能重定向写新文件。源数字提交后在原120ms parser同步等待期内，表格可从同源字段投影当前canonical草稿，不闪回旧值/不额外读盘；改变尺寸/行结构则停用旧投影并等待新解析。正在配置的重复轴可继续修改，插值仍返回`—`而不伪造有效结果；真实读取失败保留错误提示。
 
-四张Tone卡各自比较本表源字段与savedText并联动保存图标；Face四张子卡保持无图标的紧凑标题，修改任何子表点亮Face Tuning父卡保存按钮。按钮复用原 `FaceTableSaveButton` 的pending/失败提示/重试，并调用原 `useSourceDraft.onSave` 输入flush、基线冲突/原编码保护、串行写入和精确保存ACK。**保存写入当前参数文件的全部草稿修改，不是仅保存一张表**；失败不能标成已保存。五语言提示明确该范围。热力图和Face组合算法仍未接入。
+四张Tone卡各自比较本表及增益源字段与savedText并联动保存图标；Face四张子卡保持无图标的紧凑标题，修改任何子表点亮Face Tuning父卡保存按钮。Middle和Face共享306字段，已接受的增益修改会同步两处数值并点亮两卡保存；Dark的305字段独立，未提交输入先只点亮输入所在卡。按钮复用原 `FaceTableSaveButton` 的pending/失败提示/重试，并调用原 `useSourceDraft.onSave` 输入flush、基线冲突/原编码保护、串行写入和精确保存ACK。**保存写入当前参数文件的全部草稿修改，不是仅保存一张表**；失败不能标成已保存。五语言提示明确该范围。热力图和Face组合算法仍未接入。
 
 ### Face Tuning：四张独立 BV/M2D 参数表
 
@@ -160,17 +161,41 @@ ISP7S 的 CAE 标签由独立 `ImagePane/CaeToneThdPage.tsx` 呈现四卡片，�
 
 父卡第二栏左侧显示 `BV 数值1 / M2D 数值2`：BV继续只取当前图片 `AE_TAG_FACE_20_REAL_BV_X1000`，M2D只取 `AE_TAG_DRV6_M2D`，不能借用 B2D/B2M。右侧显示 `FT_THD:数值3|数值4`：左值只取 `AE_TAG_HSV6_DT_WET`（按明确需求保留该键，不推测为 FT_THD 或 DT_THD）；右值仍暂用Face THD（idx0）表格在当前BV/M2D下的双线性插值，与该子卡标题直接消费同一结果。新增三张表不会改变父卡数值4的来源，不平均、不加权四张表；后续FT组合算法仍待补充。
 
-四张子卡统一采用嵌入式直角样式：名称旁保留 Fluent `Badge` 标签idx0–idx3，取消第二栏、底部第三栏说明及标题栏保存/热力图/源码/布局图标；正常有表时严格只保留“标题栏+表格栏”，右侧显示该表插值结果（一位小数）。子卡无独立圆角/外框/阴影，父卡第三栏padding为0，四表贴住其外围，只有子卡之间保留12px横纵沟槽形成“十”字。两张上排表格底线保留，贴父卡底部的表格取消自身底线，由父栏统一画边界，避免双框。加载/错误显示在原表格区域，空数据的说明移到结果悬浮提示，不再增加第三栏。`CaeToneThdPage.tsx` 的 `faceCards` 将每组当前state、paths、有效table、error和result一一配对，并通过同一map渲染，避免复制四份JSX后误用其他卡的数据。每张表均从自己的values路径，按自己的M2D列数连续逐行切片，BV行/M2D列不转置；四张表的轴节点、形状和参与高亮互不借用。兼容API的`b2d`属性在这四张表中都明确表示M2D。
+四张子卡统一采用嵌入式直角样式：名称旁保留 Fluent `Badge` 标签idx0–idx3，取消第二栏、底部第三栏说明及标题栏保存/热力图/源码/布局图标；正常有表时严格只保留“标题栏+表格栏”，右侧显示该表插值结果（一位小数）。子卡无独立圆角/外框/阴影，父卡第三栏padding为0，四表贴住其外围，只有子卡之间保留12px横纵沟槽形成“十”字。四卡视图两张上排表格底线保留，贴父卡底部的两表取消自身底线、由父栏统一画边界；单卡视图则保留表格自身完整底线，并移除紧贴其外侧的父栏重复底边。加载/错误显示在原表格区域，空数据的说明移到结果悬浮提示，不再增加第三栏。`CaeToneThdPage.tsx` 的 `faceCards` 将每组当前state、paths、有效table、error和result一一配对，并通过同一map渲染，避免复制四份JSX后误用其他卡的数据。每张表均从自己的values路径，按自己的M2D列数连续逐行切片，BV行/M2D列不转置；四张表的轴节点、形状和参与高亮互不借用。兼容API的`b2d`属性在这四张表中都明确表示M2D。
 
 四表复用原模型的校验、单轴64/矩阵4096项预算、端点夹取及完整精度策略；缺失值显示`—`，不补0。全零初始化在所有CAE卡片中统一处理；缺数组的纯显示占位仍仅适用于Yellow/White/Black，细则见下文。每张表共用 `isp7s-ft-card` 样式：有表时仅取消标题底线，由表格顶线承担分隔；无表/加载/失败时仍保留标题分隔线。网格行内子表拉伸同高，确保横向沟槽连续。`isp7s-face-tuning-grid` 与上方Tone的 `.isp7s-thd-cards` 分开，四卡模式始终两列，两列都使用minmax(0,1fr)且超宽表格在卡内滚动；不受Tone的窄屏自动单列规则影响，窄面板可用单卡模式阅读全文。
 
 父卡标题栏的Fluent `TableSimple24Regular`（田）/`Square24Regular`（口）图标表示当前视图，左键切换。每次进入单卡模式默认Face THD，并仅在父标题旁显示一个品牌色idx下拉标签，使用Fluent Dropdown选择idx0/idx1/idx2/idx3，对应Face THD/Yellow FT/White FT/Black FT；选项包含卡名，选中标签只显示idx。单卡时仅挂载所选卡片DOM并铺满第三栏，无内部间隙；恢复四卡显示全部，父标题idx选择器隐藏。上方四张Tone卡的两列/纵排控制不变且独立。
 
-布局切换和idx选择都通过原 `runSourceNavigation` 输入屏障：先提交合法待编辑值，IME/非法值阻止隐藏当前输入；Escape取消后可重试。不复制草稿或保存状态，隐藏卡的dirty仍联动父卡保存，父卡FT_THD依旧按idx0计算而非悄悄改成所选idx。四个reader始终由原页面持有，布局/idx变化不新增字段请求；异步视图请求以最新请求序号、页面挂载状态、文件/会话/导入身份隔离，不能在切源或卸载后回写视图。新视图状态仅在组件内，不新增TOML持久化字段。
+布局切换和idx选择都通过原 `runSourceNavigation` 输入屏障：先提交合法待编辑值，IME/非法值阻止隐藏当前输入；Escape取消后可重试。不复制草稿或保存状态，隐藏卡的dirty仍联动父卡保存，父卡FT_THD依旧按idx0计算而非悄悄改成所选idx。四个表格reader始终由原页面持有，布局/idx变化不重读这四张阈值表；单卡增益复用Middle Tone已经读取的同一组MaxToneGain数组，进入单卡、切idx或往返视图都不额外读取；异步视图请求以最新请求序号、页面挂载状态、文件/会话/导入身份隔离，不能在切源或卸载后回写视图。新视图状态仅在组件内，不新增TOML持久化字段。
 
-四组 `*_PATHS` 及 `FACE_TUNING_EXIF_KEYS` 集中维护于 `features/mtk/isp7s/ae/brightToneThd.ts`。八个静态 `useBrightToneThdTable` 实例各持一张表的当前状态，每个有效源代次发起40项字段查询（每表3数组+2标量，Tone四表20项、Face Tuning四表20项）；不因重渲染重复读取。没有新增EXIF任务、完成结果缓存、监听器或文档owner，单表加载/失败不会阻塞其他表。父卡busy只聚合内部Face/Yellow/White/Black，已完全独立于Tone四表。
+四组 `*_PATHS` 及 `FACE_TUNING_EXIF_KEYS` 集中维护于 `features/mtk/isp7s/ae/brightToneThd.ts`。八个静态 `useBrightToneThdTable` 实例各持一张表的当前状态，每个有效源代次发起40项字段查询（每表3数组+2标量，Tone四表20项、Face Tuning四表20项）；不因重渲染重复读取。没有新增EXIF任务、完成结果缓存、监听器或文档owner，单表加载/失败不会阻塞其他表。父卡busy聚合内部Face/Yellow/White/Black及单卡可见时的306增益读取；田模式不会因为Middle/Face共用增益尚未完成而让Face父卡持续busy，Middle/Dark各自聚合其增益loading。
 
 父卡源码按钮汇总四张Face Tuning表的12条实际路径，不再包含原来临时使用的318/292/297等Tone路径；所有子卡无源码图标，统一从父卡跳转。没有当前能力、正在解析、源加载失败或缺少跳转回调时禁用。单张表非法/读取失败只清除自身表格与结果并提示该卡实际路径；可选颜色表缺数组时保留全`—`显示框架。只有idx0失败会清除父卡FT_THD右值，其他三卡失败或缺值不会影响该值。图片EXIF pending时遮蔽BV/M2D/记录值和四子卡/父卡结果；路径/capability/revision切换和卸载继续沿原hook隔离迟到结果，不从Tone或其他Face表回退借值。五语言已移除“临时复用Tone数据”旧文案，仅保留“父卡组合算法待补充”的真实边界。单元格编辑/保存已走上述共享文档链路，热力图仍未接入。
+
+#### Middle / Dark Tone 左侧紧凑 MaxGain
+
+`Middle Tone` 和 `Dark Tone` 第三栏在各自原表格最左侧显示 `MaxGain`，与Face单卡的列序一致，不另建滚动表：分别为 `MaxGain / BV / B2M数值区域`、`MaxGain / BV / B2D数值区域`。Middle严格使用当前参数文件 `[4][306]`，与Face单卡共享同一次字段读取及canonical数字投影；Dark严格使用 `[4][305]`，两个源绝不混用或互相兜底。增益列按各自有效BV行的原索引纵向对应，只显示前有效行数个值，尾部容量不改变阈值矩阵stride。列头与BV斜分角共用主题底色，数据格仍绿色，按各自BV的一维区间高亮，不依赖B2M/B2D是否有效。
+
+`CaeThdTable.tsx` 的 `COLUMN_WIDTHS` 集中定义colgroup和最小宽度使用的同一份布局数据。Middle/Dark显式传入 `compact`，增益列60px、BV斜分角/行轴列48px、每个B2M/B2D数值列最低44px；八个数值列时最小宽度从原 `76 + 76 + 8×48 = 536px` 降为 `60 + 48 + 8×44 = 460px`。CSS最小宽度消费与实际colgroup相同的 `--isp7s-thd-axis-width`、`--isp7s-thd-extra-width` 及 `--isp7s-thd-column-min-width`，避免只缩表头而仍被旧536px规则撑出横滚。表格保持100%宽、fixed布局和卡内overflow-x:auto；没有缩小字号、隐藏滚动条或裁切最后一列，真正低于可读预算或列数很多时仍可横滚。实际列数参与预算，不写死8列。
+
+所有MaxGain现在都在最左侧，移除已无调用方的 `maxToneGain.position` 尾列分支。Face单卡及未启用compact的表保持原76px轴/76px增益/48px数值列预算，Bright Tone、Bright Tone Ctrl及Face田模式不受本轮紧凑样式影响。MT_THD/DT_THD继续仅由原二维阈值表插值，不乘增益；MaxGain作为独立结果显示，不替换原第二栏阈值。
+
+Middle/Dark各自第四栏（表格下方、操作说明上方）显示 `MaxGain: 数值`，复用Face已有的主题品牌色、等宽字体和一位小数格式。`CaeToneThdPage.tsx` 的 `cardGainResult` 保留原先只用于行高亮的 `interpolateMaxToneGain` 完整返回值，结果与参与高亮共用同一次计算：只使用该卡当前有效BV轴、对应306/305增益前缀和图片 `AE_TAG_FACE_20_REAL_BV_X1000`，不依赖B2M/B2D/M2D，也不借Face所选idx的BV。保持完整计算精度，最后显示一位小数；节点命中、上下界夹取、降序轴和合法0沿用原算法。图片元数据pending/无效BV、阈值表不可用、BV重复、增益缺失/不足/非法时结果为`—`，不补0；真实参数读取错误继续保留既有路径提示。
+
+已接受的增益或BV编辑、undo/redo在同源canonical数字投影中立即更新结果，包括parser同步等待期；未提交输入不会提前充当已接受结果。切参数文件/capability/revision及卸载继续由原reader拒旧结果，不增加state/effect/字段查询，当前源仍是原42项读取。Middle/Dark结果标签通过五语言相同的 `MaxGain: {{value}}` 模板插值数值；Bright Tone和Control不显示该项，Face田/口选择及原MaxToneGain标签/算法不变。
+
+增益缺失/不足的格显示不可编辑`—`，合法0保持0；增益读取失败/非法数组只在本卡第四栏使用现有五语言路径提示，不清掉原阈值网格，也不波及另一组增益。新格继续复用原输入、pending、精确UTF-8源码选择、expectedText patch、undo/redo和卡片保存；Middle/Dark源码按钮额外包含本卡306/305路径。任一卡保存仍写当前文件全部草稿。`useMaxToneGain.gainPath` 是快照/请求effect/投影/编辑及跳转回调身份的一部分，同源切路径也不能沿用前一列或让旧回调改写错误字段。
+
+#### 单卡视图的 MaxGain 列与第四栏结果
+
+仅在“口”单卡模式下，`CaeThdTable.tsx` 将显示名为 `MaxGain` 的增益列放在当前所选子表最左侧，顺序为 `MaxGain / BV / M2D数值区域`，仍是同一个table/colgroup，不另画独立表。增益和BV的colgroup均固定76px，thead标题及每行tbody内容同步移动；阈值矩阵仍按M2D列数寻址，不按新增显示列偏移源码下标。标题格与截图参考的BV/M2D斜分角单元格共用 `--isp7s-thd-corner-background`：品牌浅背景20%与中性背景2混合，两者均取当前Fluent主题变量，深浅主题自动换色，不硬编码截图的浅紫灰色。`th.isp7s-max-tone-gain` 定向覆盖名称格底色，数据格仍用原绿色`--hs-weight-bv-bg`和`--hs-weight-cell-fg`，参与BV节点用原品牌文字色高亮。单卡底部恢复表格本身的主题横线、末行格仍不重复画底线；父第三栏在有表时取消重复下边框。田视图不显示该列及结果，四张表的布局和边线行为不变。
+
+数据严格读取当前参数文件的 `[4][306]`，按原数组下标0、1、2…从上到下对应当前显示BV的行；不是按IPC返回顺序、不按M2D列展开，也不除以1024或做未指定的单位换算。`features/mtk/isp7s/ae/maxToneGain.ts` 复用原CAE数组校验（精确路径/连续唯一索引/有限十进制/最多64项）与 `boundsForTableAxis`。仅使用当前子表有效BV和图片`AE_TAG_FACE_20_REAL_BV_X1000`做一维线性插值；换idx后沿用同一gain数组，但改用当前所选卡片自己的BV轴，M2D缺失不影响此结果。只消费前有效行数个增益，容量尾部值不参与，缺行值显示`—`；图片pending/无效BV、BV轴重复或缺值、增益不足/非法时结果`—`，不去重、不补0。零是合法增益，节点/端点夹取及降序轴保持原规则。
+
+列标题简写为MaxGain只改变呈现，内部MaxToneGain字段身份及第四栏标签保留；结果暂在Face Tuning第四栏显示 `MaxToneGain: 数值`（完整计算精度，最终一位小数），与原操作说明同栏；不替代FT_THD数值，也不将其混入Face组合算法。读取失败/非法数组只在第四栏展示五语言路径提示，不清除已有阈值表；完全缺数组时该列/结果显示`—`，占位格没有编辑权限。
+
+`useMaxToneGain.ts` 接受精确306/305增益路径；当前能力可用、非解析pending时每组只读一次。原八表40项加两个增益组共42项，与Face视图/idx无关；页面仅持当前source的两份快照（各最多64项，合计最多128项增益，不是每卡一份），306直接在Middle和Face之间复用。换文件/capability/revision/import/session/增益路径及卸载拒旧结果。未新增缓存框架、EXIF任务、观察器或第二文档owner。增益字段继续用共享 `caeThdEditing.ts` 的数字定位/expectedText+session/revision字节patch/源码精确selection与原输入控件；左键修改、Enter/blur/Esc/IME、右键选中 `[4][306].index`、父卡pending/dirty与保存/undo-redo沿用原链路。增益修改隐藏回四卡后仍联动父卡保存，保存仍写当前文件全部草稿；source解析等待期允许同源canonical数字投影立即更新增益及结果，不读旧磁盘。
 
 #### CAE 表格有效尺寸、全零初始化与缺值显示
 
@@ -207,6 +232,6 @@ Rust 测试覆盖旧 TOML 默认值、独立视觉配置 round-trip、ISP6S/ISP7
 
 桌面验收仍需新 Windows 产物：旧运行中的 Tauri host 没有新命令，单纯前端热更新不能验证 `get_isp7s_schema` 和 `save_isp7s_image_table_mode`。
 
-检查清单：导入独立目录/参数，切图、搜索、排序、列配置预览/取消/保存、EXIF、bcompare、源码编辑/保存、图片名称AEDB角标/快切图缓存及冷读/手动参数不被完整EXIF回填覆盖、CAE八表左键编辑与右键精确选择/IME/Enter-blur/Esc/保存失败重试/undo-redo/有效尺寸与尾部容量隔离/合法0节点及0单元格/401→7→401切换、Face Tuning父卡摘要/四张独立BV-M2D表/idx标签及标题结果/贴边十字间距/田口视图与idx选择及输入屏障/颜色表全零与缺数组占位/单表失败与组合算法边界、HS原有页面和MainT等复制页；确认 ISP6S 设置未变，并覆盖重启恢复、深浅主题、折叠、拖拽、缩放和双页面打开同一路径的保存保护。
+检查清单：导入独立目录/参数，切图、搜索、排序、列配置预览/取消/保存、EXIF、bcompare、源码编辑/保存、图片名称AEDB角标/快切图缓存及冷读/手动参数不被完整EXIF回填覆盖、CAE八表左键编辑与右键精确选择/IME/Enter-blur/Esc/保存失败重试/undo-redo/有效尺寸与尾部容量隔离/合法0节点及0单元格/401→7→401切换、Face Tuning父卡摘要/四张独立BV-M2D表/idx标签及标题结果/贴边十字间距/田口视图与idx选择及输入屏障/单卡MaxToneGain同表列与BV一维结果/底横线及列编辑保存/颜色表全零与缺数组占位/单表失败与组合算法边界、HS原有页面和MainT等复制页；确认 ISP6S 设置未变，并覆盖重启恢复、深浅主题、折叠、拖拽、缩放和双页面打开同一路径的保存保护。
 
 截至本轮，运行前已存在的两项 Node 失败未通过刷新 fixture/提高预算掩盖：ISP6S ChartMap 的历史 AST 预算及 NS Card 的历史声明指纹。已在独立 TEMP 导出基线 `9af86e100cf37def91d35e2d385d57d484c3a7ca` 复现同两项失败；ISP6S 页面、业务 feature、视觉 store 和原 schema 资源逐文件摘要保持不变。

@@ -1,9 +1,11 @@
 {
+  "isp7s.cae.max_gain_result": "MaxGain: {{value}}",
   "isp7s.cae.edit_hint": "左鍵修改數值，Enter或移開焦點提交，Esc取消；右鍵定位並選取原始碼數值。儲存將寫入目前參數檔案的全部草稿修改。",
   "isp7s.cae.face_edit_hint": "修改子表後使用本卡標題欄的儲存按鈕，寫入目前檔案全部草稿。FT_THD右值暫用Face THD(idx0)內插結果，組合演算法及熱力圖待後續接入。",
   "isp7s.param_match.image_id": "圖片 EXIF AEDB ID：{{id}}",
   "isp7s.face_tuning.source_all": "跳至 Face Tuning 四張表格的參數原始碼",
   "isp7s.face_tuning.empty": "目前參數表尚未設定，保留表格樣式，缺失數值以「—」顯示。",
+  "isp7s.face_tuning.max_tone_gain_failed": "MaxToneGain 參數讀取失敗或格式無效，請檢查 {{path}}。",
   "isp7s.face_tuning.interpolated": "目前表格內插結果",
   "isp7s.face_tuning.layout": "切換 Face Tuning 的四卡（田）或單卡（口）檢視",
   "isp7s.face_tuning.select": "選擇 Face Tuning 子卡片",

@@ -20,7 +20,7 @@ function fixtures(model, zeroCard = -1) {
       lines.push("  /* 中文😀 */ { " + values.join(", ") + " }, // " + path);
     }
   }
-  lines.push("};");
+  lines.push("  /* 中文😀 */ { 1000, 3000, 9999 }, // [4][306]", "  /* 中文😀 */ { 700, 0, 8888 }, // [4][305]", "};");
   const text = lines.join("\r\n");
   const fields = (current, query) => {
     const all = current.split("\n"), lineIndex = all.findIndex(line => line.trimEnd().endsWith("// " + query));
@@ -50,7 +50,7 @@ function harness(zeroCard = -1) {
   react.useLayoutEffect = react.useEffect;
   const readCalls = [], notices = [];
   let fixture, liveText;
-  const load = tsModuleRuntime({ react, "react-i18next": { useTranslation: () => ({ t: key => key }) },
+  const load = tsModuleRuntime({ react, "react-i18next": { useTranslation: () => ({ t: (key, params) => params ? key + ":" + JSON.stringify(params) : key }) },
     "@fluentui/react-components": { Button: "Button", Badge: "Badge", Dropdown: "Dropdown", Option: "Option" }, "@fluentui/react-icons": new Proxy({}, { get: (_, key) => String(key) }),
     "@/locales/i18n": { i18n: { t: key => key } },
     "@tauri-apps/plugin-dialog": { message: async text => { notices.push(text); }, confirm: async () => false },
@@ -88,7 +88,7 @@ function harness(zeroCard = -1) {
   const page = mount(), view = load(pane + "CaeToneThdPage.tsx").CaeToneThdPage;
   const props = (patch = {}) => ({ filePath, resolvePath: "snapshot:current", sourceRevision: draft().version, sourcePending: false,
     tomlData: { AE_TAG_FACE_20_REAL_BV_X1000: "25", AE_TAG_DRV6_B2D: "25", AE_TAG_DRV6_B2M: "25", AE_TAG_DRV6_M2D: "25" }, imageDataPending: false,
-    sourceEditor: editor(), ...patch });
+    sourceEditor: editor(), onSourceJump: (...args) => jumps.push(args), ...patch });
   const section = (tree, title) => nodes(tree, n => n.type === "section" && n.props["aria-label"] === title)[0];
   const table = (tree, title) => { const element = nodes(section(tree, title), n => n.type?.name === "ThdTable")[0]; return element.type(element.props); };
   const cell = (tree, title, kind, index) => nodes(table(tree, title), n => n.type?.name === "EditableNumberTableCell" && n.props.ariaLabel.endsWith(kind + " " + index))[0];
@@ -126,7 +126,7 @@ test("all eight CAE tables expose exact source-backed row, column and value cell
     for (const title of ["Bright Tone", "Bright Tone Ctrl", "Middle Tone", "Dark Tone", "Face THD", "Yellow FT", "White FT", "Black FT"]) {
       const table = h.table(tree, title);
       const cells = nodes(table, n => n.type?.name === "EditableNumberTableCell");
-      assert.equal(cells.length, 2 + 3 + 6);
+      assert.equal(cells.length, 2 + 3 + 6 + (["Middle Tone", "Dark Tone"].includes(title) ? 2 : 0));
       assert.ok(cells.every(cell => cell.props.editable));
       assert.ok(h.cell(tree, title, "bv", 0)); assert.ok(h.cell(tree, title, "b2d", 1)); assert.ok(h.cell(tree, title, "values", 5));
     }
@@ -268,14 +268,14 @@ test("an explicit zero table remains editable while being configured and does no
   } finally { h.dispose(); }
 });
 
-test("Face grid/single selection keeps all data owners and hidden-card dirty state without additional queries", async () => {
+test("Face grid/single selection keeps data owners and hidden-card dirty state without extra gain reads", async () => {
   const h = harness();
   const layoutButton = tree => nodes(h.section(tree, "Face Tuning").props.children[0], n => n.type === "Button" && n.props["aria-label"] === "isp7s.face_tuning.layout")[0];
   const selector = tree => nodes(h.section(tree, "Face Tuning").props.children[0], n => n.type === "Dropdown")[0];
   const visibleTitles = tree => nodes(h.section(tree, "Face Tuning").props.children[2], n => n.type === "section").map(n => n.props["aria-label"]);
   try {
     h.render(); await tick(); let tree = h.render();
-    assert.equal(h.readCalls.length, 40);
+    assert.equal(h.readCalls.length, 42);
     assert.equal(layoutButton(tree).props.icon.type, "TableSimple24Regular");
     assert.equal(nodes(h.section(tree, "Face Tuning"), n => n.props?.role === "note").length, 1, "only the parent retains a note band");
     layoutButton(tree).props.onClick(); await tick(); tree = h.render();
@@ -288,7 +288,8 @@ test("Face grid/single selection keeps all data owners and hidden-card dirty sta
     }
     selector(tree).props.onOptionSelect({}, { optionValue: "9" }); await tick(); tree = h.render();
     assert.deepEqual(visibleTitles(tree), ["Black FT"]);
-    assert.equal(h.readCalls.length, 40, "view and idx changes do not reload any field or create another table owner");
+    assert.equal(h.readCalls.length, 42, "the single view and idx changes reuse Middle 306 without reloading any fields");
+    assert.equal(h.readCalls.filter(call => call[1] === "[4][306]").length, 1);
     const cell = h.cell(tree, "Black FT", "values", 0); assert.equal(cell.props.onCommit("345"), true);
     tree = h.render({ sourcePending: true, resolvePath: null });
     selector(tree).props.onOptionSelect({}, { optionValue: "0" }); await tick(); tree = h.render({ sourcePending: true, resolvePath: null });
@@ -299,6 +300,191 @@ test("Face grid/single selection keeps all data owners and hidden-card dirty sta
     assert.equal(h.cell(tree, "Black FT", "values", 0).props.value, "345");
     layoutButton(tree).props.onClick(); await tick(); tree = h.render({ sourcePending: true, resolvePath: null });
     assert.equal(selector(tree).props.value, "idx0", "entering single view defaults to Face THD");
+  } finally { h.dispose(); }
+});
+
+test("single Face view prepends MaxGain to the same grid, interpolates BV only, and preserves canonical editing/jump/save", async () => {
+  const h = harness(), control = h.mount();
+  const button = tree => nodes(h.section(tree, "Face Tuning").props.children[0], n => n.type === "Button" && n.props["aria-label"] === "isp7s.face_tuning.layout")[0];
+  const gainText = tree => nodes(h.section(tree, "Face Tuning").props.children[3], n => n.props?.className === "isp7s-max-tone-gain-result")[0];
+  const text = node => [node?.props?.children].flat(Infinity).map(child => typeof child === "object" ? "" : child).join("");
+  try {
+    h.render(); await tick(); let tree = h.render();
+    assert.equal(h.readCalls.length, 42);
+    assert.equal(nodes(h.section(tree, "Face Tuning"), n => n.props?.className === "isp7s-max-tone-gain").length, 0);
+    assert.equal(gainText(tree), undefined);
+    button(tree).props.onClick(); await tick(); tree = h.render(); await tick(); tree = h.render();
+    assert.equal(h.readCalls.length, 42); assert.deepEqual(h.readCalls.slice(-2).map(call => call[1]), ["[4][306]", "[4][305]"]);
+    const panel = h.section(tree, "Face THD"), grid = h.table(tree, "Face THD");
+    assert.equal(panel.props["data-edge-bottom"], undefined, "single view keeps the table's own complete bottom line");
+    assert.equal(nodes(grid, n => n.type === "table")[0].props["data-max-tone-gain"], "true");
+    assert.equal(nodes(grid, n => n.type === "th" && n.props.scope === "col")[0].props.children, "MaxGain");
+    assert.equal(nodes(grid, n => n.type === "td" && n.props.className === "isp7s-max-tone-gain").length, 2);
+    assert.equal(h.cell(tree, "Face THD", "MaxToneGain", 0).props.value, "1000");
+    assert.equal(h.cell(tree, "Face THD", "MaxToneGain", 1).props.value, "3000");
+    assert.ok(text(gainText(tree)).includes("1500.0"));
+    tree = h.render({ tomlData: { AE_TAG_FACE_20_REAL_BV_X1000: "25", AE_TAG_DRV6_M2D: "" } });
+    assert.ok(text(gainText(tree)).includes("1500.0"), "M2D is not an input to this column's interpolation");
+    tree = h.render({ imageDataPending: true });
+    assert.ok(text(gainText(tree)).includes("—"));
+    tree = h.render();
+    let element = h.cell(tree, "Face THD", "MaxToneGain", 1);
+    let input = nodes(control.render(element.type, element.props), n => n.type === "input")[0].props;
+    input.onFocus(); input.onChange({ target: { value: "5000" } }); control.render(element.type, element.props);
+    tree = h.render(); assert.equal(nodes(h.section(tree, "Face Tuning"), n => n.type?.name === "FaceTableSaveButton")[0].props.dirty, true);
+    input = nodes(control.render(element.type, element.props), n => n.type === "input")[0].props; key(input, "Enter"); input.onBlur(); await tick();
+    assert.equal(h.draft().version, 1); assert.equal(h.store.getState().sessions[h.filePath].past.length, 1);
+    tree = h.render({ sourcePending: true, resolvePath: null });
+    assert.equal(h.cell(tree, "Face THD", "MaxToneGain", 1).props.value, "5000");
+    assert.ok(text(gainText(tree)).includes("2000.0"), "accepted gain edits project immediately through the parser wait");
+    element = h.cell(tree, "Face THD", "MaxToneGain", 1);
+    input = nodes(control.render(element.type, element.props), n => n.type === "input")[0].props;
+    input.onContextMenu({ preventDefault() {} }); await tick();
+    const [label, spec, details] = h.jumps.at(-1);
+    assert.equal(label, "CAE.Face Tuning.Face THD.MaxToneGain"); assert.deepEqual(spec.paths, ["[4][306].1"]);
+    const bytes = new TextEncoder().encode(h.draft().text.split("\n")[details.selection.line - 1]);
+    assert.equal(new TextDecoder().decode(bytes.slice(details.selection.columnStart, details.selection.columnEnd)), "5000");
+    h.store.getState().travel(h.filePath, "undo"); tree = h.render({ sourcePending: true, resolvePath: null });
+    assert.ok(text(gainText(tree)).includes("1500.0"));
+    h.store.getState().travel(h.filePath, "redo"); tree = h.render({ sourcePending: true, resolvePath: null });
+    assert.ok(text(gainText(tree)).includes("2000.0"));
+    button(tree).props.onClick(); await tick(); tree = h.render({ sourcePending: true, resolvePath: null });
+    assert.equal(gainText(tree), undefined); assert.equal(nodes(h.table(tree, "Face THD"), n => n.props?.className === "isp7s-max-tone-gain").length, 0);
+    const save = nodes(h.section(tree, "Face Tuning"), n => n.type?.name === "FaceTableSaveButton")[0];
+    assert.equal(save.props.dirty, true, "hiding the column never hides its accepted dirty state");
+    await save.props.onSave(); assert.equal(h.draft().savedText, h.draft().text);
+    tree = h.render({ sourcePending: true, resolvePath: null });
+    assert.equal(nodes(h.section(tree, "Face Tuning"), n => n.type?.name === "FaceTableSaveButton")[0].props.dirty, false);
+  } finally { h.dispose(); }
+});
+
+test("Middle and Dark compact leading gains share canonical input, dirty/save and undo history without mixing 306 and 305", async () => {
+  const h = harness(), control = h.mount();
+  const save = (tree, title) => nodes(h.section(tree, title), n => n.type?.name === "FaceTableSaveButton")[0];
+  const summary = (tree, title) => JSON.stringify(h.section(tree, title).props.children[1]);
+  const gain = (tree, title, index = 1) => h.cell(tree, title, "MaxToneGain", index);
+  const pending = { sourcePending: true, resolvePath: null };
+  const layout = tree => nodes(h.section(tree, "Face Tuning"), n => n.type === "Button" && n.props["aria-label"] === "isp7s.face_tuning.layout")[0];
+  try {
+    h.render(); await tick(); let tree = h.render();
+    assert.equal(h.readCalls.length, 42);
+    for (const [title, values, path] of [["Middle Tone", ["1000", "3000"], "[4][306]"], ["Dark Tone", ["700", "0"], "[4][305]"]]) {
+      const grid = h.table(tree, title);
+      const headers = nodes(grid, n => n.type === "th" && n.props.scope === "col");
+      assert.equal(headers[0].props.children, "MaxGain"); assert.equal(headers[1].props.className, "isp7s-thd-corner");
+      assert.deepEqual(nodes(grid, n => n.type === "col").slice(0, 2).map(col => col.props.style.width), [60, 48]);
+      assert.deepEqual([gain(tree, title, 0).props.value, gain(tree, title, 1).props.value], values);
+      nodes(h.section(tree, title), n => n.type === "Button" && n.props.icon?.type === "Code24Regular")[0].props.onClick();
+      assert.equal(h.jumps.at(-1)[1].paths.at(-1), path);
+    }
+    const middleSummary = summary(tree, "Middle Tone"), darkSummary = summary(tree, "Dark Tone");
+    let element = gain(tree, "Middle Tone");
+    let input = nodes(control.render(element.type, element.props), n => n.type === "input")[0].props;
+    input.onFocus(); input.onChange({ target: { value: "5000" } }); control.render(element.type, element.props); tree = h.render();
+    assert.equal(save(tree, "Middle Tone").props.dirty, true);
+    assert.equal(save(tree, "Dark Tone").props.dirty, false);
+    input = nodes(control.render(element.type, element.props), n => n.type === "input")[0].props;
+    key(input, "Enter"); input.onBlur(); await tick(); tree = h.render(pending);
+    assert.equal(h.draft().version, 1); assert.equal(h.store.getState().sessions[h.filePath].past.length, 1);
+    assert.equal(gain(tree, "Middle Tone").props.value, "5000"); assert.equal(gain(tree, "Dark Tone").props.value, "0");
+    assert.equal(save(tree, "Face Tuning").props.dirty, true, "the shared 306 field remains one document edit, including while Face hides it");
+    assert.equal(summary(tree, "Middle Tone"), middleSummary); assert.equal(summary(tree, "Dark Tone"), darkSummary);
+    element = gain(tree, "Middle Tone"); input = nodes(control.render(element.type, element.props), n => n.type === "input")[0].props;
+    input.onContextMenu({ preventDefault() {} }); await tick();
+    const [label, spec, details] = h.jumps.at(-1);
+    assert.equal(label, "CAE.Middle Tone.MaxToneGain"); assert.deepEqual(spec.paths, ["[4][306].1"]);
+    let bytes = new TextEncoder().encode(h.draft().text.split("\n")[details.selection.line - 1]);
+    assert.equal(new TextDecoder().decode(bytes.slice(details.selection.columnStart, details.selection.columnEnd)), "5000");
+    layout(tree).props.onClick(); await tick(); tree = h.render(pending);
+    assert.equal(gain(tree, "Face THD").props.value, "5000");
+    assert.equal(gain(tree, "Face THD").props.onCommit("6000"), true); tree = h.render(pending);
+    assert.equal(gain(tree, "Middle Tone").props.value, "6000", "Face and Middle project the exact same canonical 306 token");
+    h.store.getState().travel(h.filePath, "undo"); tree = h.render(pending);
+    assert.equal(gain(tree, "Face THD").props.value, "5000"); assert.equal(gain(tree, "Middle Tone").props.value, "5000");
+    h.store.getState().travel(h.filePath, "redo"); tree = h.render(pending);
+    assert.equal(gain(tree, "Middle Tone").props.value, "6000");
+    element = gain(tree, "Dark Tone"); input = nodes(control.render(element.type, element.props), n => n.type === "input")[0].props;
+    input.onChange({ target: { value: "900" } }); control.render(element.type, element.props); tree = h.render(pending);
+    assert.equal(save(tree, "Dark Tone").props.dirty, true);
+    input = nodes(control.render(element.type, element.props), n => n.type === "input")[0].props;
+    key(input, "Enter"); input.onBlur(); await tick(); tree = h.render(pending);
+    assert.equal(gain(tree, "Dark Tone").props.value, "900"); assert.equal(gain(tree, "Middle Tone").props.value, "6000");
+    element = gain(tree, "Dark Tone"); input = nodes(control.render(element.type, element.props), n => n.type === "input")[0].props;
+    input.onContextMenu({ preventDefault() {} }); await tick();
+    const [darkLabel, darkSpec, darkDetails] = h.jumps.at(-1);
+    assert.equal(darkLabel, "CAE.Dark Tone.MaxToneGain"); assert.deepEqual(darkSpec.paths, ["[4][305].1"]);
+    bytes = new TextEncoder().encode(h.draft().text.split("\n")[darkDetails.selection.line - 1]);
+    assert.equal(new TextDecoder().decode(bytes.slice(darkDetails.selection.columnStart, darkDetails.selection.columnEnd)), "900");
+    assert.equal(summary(tree, "Middle Tone"), middleSummary); assert.equal(summary(tree, "Dark Tone"), darkSummary);
+    await save(tree, "Dark Tone").props.onSave(); assert.equal(h.draft().text, h.draft().savedText);
+    tree = h.render(pending);
+    for (const title of ["Middle Tone", "Dark Tone", "Face Tuning"]) assert.equal(save(tree, title).props.dirty, false);
+    assert.equal(h.writes.length, 1); assert.match(h.writes[0].text, /6000/); assert.match(h.writes[0].text, /900/);
+    assert.equal(h.readCalls.length, 42, "pending projections and view changes never read stale source capabilities");
+  } finally { h.dispose(); }
+});
+
+test("Middle/Dark displayed gain results follow accepted gain/BV edits, undo/redo, image pending and source identity", async () => {
+  const h = harness(), control = h.mount(), pending = { sourcePending: true, resolvePath: null };
+  const result = (tree, title) => nodes(h.section(tree, title), n => n.props?.className === "isp7s-max-tone-gain-result")[0]?.props.children;
+  const expect = (tree, middle, dark) => {
+    assert.equal(result(tree, "Middle Tone"), `isp7s.cae.max_gain_result:${JSON.stringify({ value: middle })}`);
+    assert.equal(result(tree, "Dark Tone"), `isp7s.cae.max_gain_result:${JSON.stringify({ value: dark })}`);
+  };
+  try {
+    h.render(); await tick(); let tree = h.render(); expect(tree, "1500.0", "525.0");
+    const element = h.cell(tree, "Middle Tone", "MaxToneGain", 1);
+    let input = nodes(control.render(element.type, element.props), n => n.type === "input")[0].props;
+    input.onFocus(); input.onChange({ target: { value: "5000" } }); control.render(element.type, element.props);
+    tree = h.render(); expect(tree, "1500.0", "525.0");
+    input = nodes(control.render(element.type, element.props), n => n.type === "input")[0].props;
+    key(input, "Enter"); input.onBlur(); await tick(); tree = h.render(pending); expect(tree, "2000.0", "525.0");
+    assert.equal(h.draft().version, 1); assert.equal(h.store.getState().sessions[h.filePath].past.length, 1);
+    assert.equal(h.cell(tree, "Middle Tone", "bv", 1).props.onCommit("200"), true);
+    tree = h.render(pending); expect(tree, "1500.0", "525.0");
+    h.store.getState().travel(h.filePath, "undo"); tree = h.render(pending); expect(tree, "2000.0", "525.0");
+    h.store.getState().travel(h.filePath, "redo"); tree = h.render(pending); expect(tree, "1500.0", "525.0");
+    assert.equal(h.cell(tree, "Dark Tone", "MaxToneGain", 1).props.onCommit("900"), true);
+    tree = h.render(pending); expect(tree, "1500.0", "750.0");
+    tree = h.render({ ...pending, imageDataPending: true }); expect(tree, "—", "—");
+    tree = h.render(pending); expect(tree, "1500.0", "750.0");
+    assert.equal(h.readCalls.length, 42, "rendered results use the canonical projection without querying during parser pending");
+    tree = h.render({ ...pending, filePath: "TEMP/new.h", sourceEditor: { ...h.editor(), filePath: "TEMP/new.h", sessionId: 999 } });
+    expect(tree, "—", "—");
+  } finally { h.dispose(); }
+});
+
+test("switching gainPath rejects old editing and jump callbacks even within the same source session", async () => {
+  const h = harness(), mount = h.mount();
+  const hook = h.load(pane + "useMaxToneGain.ts").useMaxToneGain;
+  const props = { enabled: true, filePath: h.filePath, resolvePath: "snapshot:current", sourceRevision: h.draft().version,
+    pending: false, sourceEditor: h.editor(), gainPath: "[4][306]" };
+  try {
+    mount.render(hook, props); await tick(); const old = mount.render(hook, props).editing;
+    const next = { ...props, gainPath: "[4][305]" };
+    assert.deepEqual(mount.render(hook, next).values, []);
+    assert.equal(old.commit(0, "99"), false); old.jump(0, "old-gain"); assert.equal(h.jumps.length, 0);
+    await tick(); const dark = mount.render(hook, next);
+    assert.deepEqual(dark.values, [700, 0, 8888]); assert.equal(dark.editing.commit(1, "800"), true);
+    assert.equal(h.fixture.fields(h.draft().text, "[4][306]")[1].value, "3000");
+    assert.equal(h.fixture.fields(h.draft().text, "[4][305]")[1].value, "800");
+  } finally { h.dispose(); }
+});
+
+test("MaxToneGain follows the selected idx's BV rows without reloading or changing FT_THD", async () => {
+  const h = harness();
+  const button = tree => nodes(h.section(tree, "Face Tuning").props.children[0], n => n.type === "Button" && n.props["aria-label"] === "isp7s.face_tuning.layout")[0];
+  try {
+    h.render(); await tick(); let tree = h.render(); button(tree).props.onClick(); await tick(); tree = h.render(); await tick(); tree = h.render();
+    const initialThd = nodes(h.section(tree, "Face Tuning").props.children[1], n => n.type === "strong").at(-1).props.children;
+    let selector = nodes(h.section(tree, "Face Tuning").props.children[0], n => n.type === "Dropdown")[0];
+    selector.props.onOptionSelect({}, { optionValue: "2" }); await tick(); tree = h.render();
+    assert.ok(h.cell(tree, "White FT", "MaxToneGain", 0));
+    assert.equal(h.readCalls.length, 42);
+    assert.equal(nodes(h.section(tree, "Face Tuning").props.children[1], n => n.type === "strong").at(-1).props.children, initialThd, "the parent THD result continues to use idx0");
+    const old = h.cell(tree, "White FT", "MaxToneGain", 0).props.onCommit;
+    h.render({ filePath: "TEMP/new.h", sourceEditor: { ...h.editor(), filePath: "TEMP/new.h", sessionId: 999 } });
+    assert.equal(old("8"), false);
   } finally { h.dispose(); }
 });
 

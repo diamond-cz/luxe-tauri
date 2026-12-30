@@ -6,6 +6,43 @@
 
 快速定位：[按月经验导航](LESSONS_INDEX.md) · [当前架构](ARCHITECTURE.md) · [测试与仓库维护](MAINTENANCE.md) · [记录模板](#记录模板)。本页保留历史记录原貌，候选/计划/未验证项不自动升级为当前结论；新增日期记录后运行 `npm run docs:index` 同步导航。
 
+### 2026-12-30：Middle / Dark MaxGain 插值结果显示
+
+- **亮点**：`CaeToneThdPage.tsx` 的 `renderCard` 保留原 `interpolateMaxToneGain` 返回的value/rows，新增第四栏 `MaxGain: 数值` 与原行高亮共用 `cardGainResult`，不重复计算或创建结果state。Middle严格用本卡BV配306，Dark用本卡BV配305；不依赖B2M/B2D、Face idx或THD值。复用Face现有 `isp7s-max-tone-gain-result` 主题样式和 `formatBrightToneResult` 一位小数，原操作提示保留在下面；五语言同步相同参数名/数值插值模板，无新CSS、IPC/查询/缓存/observer或持久化字段。
+- **痛点/闭坑**：上一轮已为MaxGain行高亮计算插值，但只取rows丢掉value，不能另写近似公式、提前舍入、乘入MT_THD/DT_THD或借Face的结果；相同306数组配不同BV表时结果不一定相同。非法/缺失增益、数量不足、重复BV、图片pending和源加载错误显示`—`，合法0仍`0.0`；原reader迟到隔离与canonical数字投影不能因增加显示而绕过。编辑buffer尚未ACK不作为新结果，接受后的增益/BV修改及undo/redo可在parser等待期更新；紧凑列宽和原第二栏阈值保持原状。
+- **验证**：正确Node24.15.0/npm11.12.1入口 `toolchain:check`通过，修改前CAE三文件 **59/59通过**；先加入显示/状态/五语言3项回归，旧实现增益文件 **11/14通过**、3项均因缺显示/资源失败。接线后补输入/投影回归，三文件 **63/63通过**、`typecheck`通过：验证第四栏位置/精度/节点夹取/合法0/B2M-B2D缺失仍计算/两卡BV独立/Face切idx不串值、缺失/宏/不足/重复BV/当前源错误/快切迟到/卸载、真实输入Enter-blur一次ACK/增益和BV修改/undo-redo/新session隔离；五语言实际i18next资源插值覆盖数值/0/占位。与原图片匹配/快速ID/NS控件六文件合跑 **86/86通过**；完整Node **857/859通过**，仍仅既有ISP6S的 `ChartMapMode.tsx` AST预算和 `NsProbabilityCard` 声明指纹两项失败，不调整预算/fixture。正确Node24.15.0/npm11.12.1入口的 `toolchain:check`、`typecheck`、`version:check`、`docs:index`/`docs:check`及 `git diff --check`通过（有LF/CRLF提示）；未跟踪仍为前轮模型/hook/测试三个文件，无新增产物/密钥/本地状态。
+- **未验证**：未本地Cargo/Tauri/前端build、CI或实际Windows WebView的新增结果布局/字体/深浅主题/缩放和截图验收；测试为合成数据、真实TS/JSX/输入store与窄React/IPC适配，非真实桌面/原生文件落盘。未改客户参数、ISP6S/原HS、Rust/IPC/schema或读取预算，保留前轮未提交与3个未跟踪增益文件，未提交/推送。
+
+### 2026-12-29：Middle / Dark MaxGain 左置与紧凑宽度预算
+
+- **亮点**：`ImagePane/CaeThdTable.tsx` 将全部MaxGain统一置于BV之前，colgroup/thead/tbody同步移动并移除无调用方的尾列position分支；`CaeToneThdPage.tsx` 仅对Middle/Dark传compact，两卡增益60px、BV48px、数值列最低44px，Face单卡和其他表仍使用原76/76/48预算。`COLUMN_WIDTHS` 同时驱动实际colgroup和 `isp7s.css` 的axis/extra/value最小宽度变量，八列最小宽度536→460px，100%铺满时剩余空间仍给数据列，不缩12px字号、不隐藏滚动条或截去末列。
+- **痛点/闭坑**：用户截图中的提前横滚来自 `76 + 76 + n×48` 的硬最小宽度，不只是增益放在末尾；只挪表头或只缩colgroup都不能消掉旧536px约束。不得改全局表格密度或把overflow改hidden冒充适配；紧凑规则仅两卡启用，真正窄于460px的八列表或64列仍应横滚。MaxGain移位不能参与矩阵stride/源索引，306/305和共享canonical保存/输入/插值链路本轮未改，保留原42项请求预算、零值/缺值和会话隔离。
+- **验证**：修改前正确Node24.15.0/npm11.12.1入口 `toolchain:check`通过，原CAE三文件 **58/58通过**；先更新左列/compact断言并新增真实CSS宽度预算回归，旧实现增益+编辑两文件 **23/27通过**、4项按预期失败。实现后三文件 **59/59通过**、`typecheck`通过；覆盖实际页面仅Middle/Dark启用、colgroup/表头/每行顺序与值/active/source index、2/5/8/64列宽度公式、460–535px预算适配和真窄保留横滚、Face及其他表默认宽度不变，原真实输入/UTF8跳转/dirty/undo-redo/共享306/独立305/全文件保存回归保留。与原图片匹配/快速ID/NS控件六文件合跑 **82/82通过**；完整Node **853/855通过**，仍仅原ISP6S `ChartMapMode.tsx` 运行时AST预算及 `NsProbabilityCard` 声明指纹两项失败，不调整预算/fixture。正确Node24.15.0/npm11.12.1入口的 `toolchain:check`、`typecheck`、`version:check`、`docs:index`/`docs:check`及 `git diff --check`通过（有LF/CRLF提示）；未跟踪仍仅前轮增益模型/hook/测试三个文件，无生成包/密钥/本地状态。
+- **未验证**：Orca浏览器运行时不可用（`worktree current`返回缺少orca-runtime.json，随后 `orca status --json`确认app.running=false/not_running），未启动应用打扰用户桌面；未在实际Windows WebView核对滚动条、主题、缩放、字体和修改后截图。新增回归是生产JSX/CSS及输入store适配/预算断言，不是浏览器scrollWidth像素测量。未本地Cargo/Tauri/前端build或CI，未改客户参数、语言key、Rust/IPC/schema/缓存/observer或其他ISP；保留前轮未提交及未跟踪文件，未提交/推送。
+
+### 2026-12-29：MaxGain 等宽与 Middle / Dark 双路径增益列
+
+- **亮点**：`CaeThdTable.tsx` 以同一个 `AXIS_COLUMN_WIDTH = 76` 定义BV斜分角和全部MaxGain列，额外最小宽度同步从128px改成76px；新增局部 `position: "end"` 仅让Middle/Dark的colgroup、thead、tbody在最右侧追加，Face单卡保持最左侧，矩阵源索引不偏移。所有新列直接复用既有角背景/绿色数据格/深浅主题变量，未改Bright/Control或Face田视图布局。
+- **亮点**：`maxToneGain.ts` / `useMaxToneGain.ts` 接受严格306/305路径：Middle和Face共用一个306读取/数字投影，Dark独立305，原40项阈值查询加两项共42项；切Face视图/idx不增查询，当前页面仅保留两组各最多64项的增益，不新增cache框架或文档owner。新格仍用原canonical patch、输入屏障、UTF8选择、undo/redo与全文件保存，Middle/Face已接受修改两处同步、Dark隔离。卡busy/dirty及源码按钮纳入本卡增益，错误沿用已有五语言路径文案；MT_THD/DT_THD和Face第四栏原计算不变。
+- **痛点/闭坑**：旧hook把306写死且只按source身份复用，扩展305后必须把gainPath同时纳入请求依赖、snapshot资格、pending投影及旧commit/jump回调身份；不能只换IPC参数却显示或编辑上一条路径。单卡先前的懒读已经不适用常显Middle列，不能给Middle/Face各建一份相同306 reader。原异步回归的40/24项门闩范围与offset需明确升级为42/26并逐项核对真实路径，不隐藏新增IO；源错误/宏/缺值不补0、不清掉阈值表，容量尾值不挪动BV行。新增源码按钮测试最初未在适配props提供顶层onSourceJump，补齐与实际入口相同回调后验证真实接线，未为测试放宽生产disabled条件。
+- **验证**：修改前CAE三文件 **52/52通过**、`toolchain:check`通过；先加路径/位置/等宽测试，旧实现增益10项中5项失败。实现后同三文件 **58/58通过**，新增6项覆盖306/305严格校验及0、同源path切换与晚到隔离、Middle/Dark尾列/Face复用/缺失与失败、76px的colgroup/表头/每行源下标、真实输入Enter-blur一次ACK/共享306双向投影/305独立/UTF8跳转/undo-redo/全文件保存、旧路径commit/jump拒绝；原有效尺寸/全零/八表编辑/四idx回归保留。`typecheck`通过；与原图片匹配/快速ID/NS控件六文件合跑 **81/81通过**。最终完整Node **852/854通过**，仍仅既有ISP6S的 `ChartMapMode.tsx` AST预算超限及 `NsProbabilityCard` 声明指纹两项失败，不调整预算/fixture或改ISP6S来绕过。正确Node24.15.0/npm11.12.1入口的 `toolchain:check`、`version:check`、`docs:index`/`docs:check`及 `git diff --check`通过（有LF/CRLF提示）；未跟踪项仍仅前轮增益模型/hook/测试三个文件，无生成包/密钥/本地状态。
+- **未验证**：未本地Cargo/Tauri/前端build、CI或Windows WebView主题/列宽/横滚/缩放/焦点/实际落盘截图验收，JSX与输入/store适配不等于桌面验收。未改客户参数、ISP6S、原HS、全局store/IPC/Rust/schema，没有新翻译key；保留前轮未提交修改和3个未跟踪增益文件，未提交/推送。
+
+### 2026-12-29：MaxGain 左置与角单元格主题底色
+
+- **亮点**：`ImagePane/CaeThdTable.tsx` 仅调整单卡增益显示，将colgroup宽度、thead标题、tbody每行增益格同步放到BV之前，列标题从MaxToneGain简写为MaxGain；阈值矩阵、增益源索引、输入key/右键源码身份和第四栏结果标签保持原状，继续复用上一轮完整编辑/保存/插值链路。`isp7s.css` 新建表内共享 `--isp7s-thd-corner-background`，BV/M2D斜分角和MaxGain标题均消费原有品牌背景20%+中性背景2的主题表达式；数据格绿色及active文字样式不改。
+- **痛点/闭坑**：参考图圈出的是斜分角单元格而非绿色数值头，需只覆盖th名称格，不能把整列也染成浅紫。仅挪表头会造成数据错列、仅挪tbody会破坏128/76列宽对齐；回归明确检查MaxGain→BV→M2D三处顺序、行内值及无增益普通表布局。深色不固定截图hex，源模型/306路径/插值或保存无需因视觉列序变化而更改。补充Fluent实际主题令牌测试时发现该包在Node环境为CommonJS，直接ESM命名导入导致测试模块加载失败；改用Node标准createRequire读取，不修改生产导入或测试期望绕开。
+- **验证**：修改前原CAE读/编辑/增益三文件 **51/51通过**，正确Node24.15.0/npm11.12.1入口toolchain:check通过；先更新列序/主题断言，旧实现增益6项中3项失败，修改后CAE集中 **52/52通过**。新增独立colgroup/thead/tbody顺序与原普通表未变回归，原四idx/BV结果/编辑/UTF8精确跳转/undo-redo/保存继续通过；主题测试核对MaxGain标题与corner使用同一变量、只th覆盖，Fluent浅深两套底层令牌实际不同。`typecheck`、正确Node24.15.0/npm11.12.1入口的`toolchain:check`、`version:check`、`docs:index`/`docs:check`及`git diff --check`通过（有LF/CRLF提示）。最终完整Node **846/848通过**，仍仅原ISP6S AST预算和NS声明指纹两项失败；首次主题导入不兼容使增益测试整文件失败，初轮全量840/843，此次测试加载问题已修，未改历史预算/fixture。3个既有未跟踪文件仍为前轮增益实现和测试，无生成产物/密钥/本地状态。
+- **未验证**：未本地Cargo/Tauri/前端build、CI或实际Windows WebView左右布局/浅深主题/缩放/滚动截图验收，语义令牌与JSX顺序断言不等于像素验收。没有新增读取/缓存/任务/observer/IPC/schema，未改客户参数、未提交/推送；保留前轮未提交MaxToneGain实现。
+
+### 2026-12-29：Face 单卡 MaxToneGain 列与 BV 线性插值
+
+- **亮点**：`features/mtk/isp7s/ae/maxToneGain.ts` 固定 `[4][306]`，复用原 `caeThdArrayValues`（由原私有数组校验改为窄导出，无算法变化）和 `boundsForTableAxis`，按当前单卡BV轴做一维线性插值，M2D不参与。`CaeThdTable.tsx` 在同一table/colgroup最右追加128px的MaxToneGain，按索引纵向映射、保留零值和有效BV前缀，列头/数据格共用BV/M2D的主题底色；`CaeToneThdPage`第四栏独立显示一位小数结果，不改FT_THD或Face组合算法。单卡不再标记底边移交父栏，表格自画完整底线，父栏取消重复下边；田模式完全不显示新列/结果且维持原边线。
+- **亮点**：新增 `useMaxToneGain.ts` 只在口视图读取单一当前字段组（最多64），已有40阈值查询不增加重复读取，首次口模式共41项；切idx和同源视图往返复用页面当前快照，不新增完成cache框架/EXIF任务/observer或文档owner。`caeThdEditing.ts` 抽出并复用原字段级投影/patch/selection helper，增益继续用相同source session/import/revision/text身份、UTF8 expectedText事务、原输入缓冲/父卡保存/undo-redo；隐藏回田后增益dirty仍保存。所有旧阈值编辑回归保留，不用新列状态独立落盘。
+- **痛点/闭坑**：新增列不能作为一张独立表滚动、不能按响应顺序或M2D展开，不应借旧参数文件的gain来配新BV。字段缺失/行数不足/非法宏、非有限坐标或重复BV只显示“—”，不补0、不去重、不做未指定Q格式换算；实际错误有五语言路径提示且不删除原THD网格，合法0仍为0。正有效BV只取对应前缀，尾部容量不参与；换idx使用所选卡BV而父FT_THD仍idx0。源读失败/旧revision与卸载不回填，canonical数字修改在parser pending期间可投影但不调用旧能力；保留原参数写入保护，不新增Rust命令。
+- **验证**：修改前正确Node24.15.0/npm11.12.1入口toolchain:check通过，原CAE读/编辑 **44/44**，完整 **838/840**（仅既有ISP6S AST预算/NS声明指纹两失败）。新增MaxToneGain数值/状态/视图/样式回归 **5/5**，覆盖精确数组索引/0/端点/降序/容量尾部、缺值/非法/重复BV、单卡启用及切源/capability/revision/pending/unmount隔离、四idx不同BV与同表列/背景/唯一底线/第四栏；新增CAE编辑2项覆盖实际输入Enter-blur一次ACK、父dirty、UTF8右键精确306.1、pending即时结果/undo-redo/隐藏保存与旧会话拒绝。初轮两项新增数值测试在模块未实现时2/2失败；实现后普通浮点累加1333.3333333333335与解析表达式1333.3333333333333差异采用1e-9误差界，不提前舍入生产结果。最终CAE读/编辑/增益与原匹配/快ID/NS控件六文件合跑 **74/74通过**，完整Node **845/847通过**，仍仅修改前已有的ISP6S AST预算与NS声明指纹两项失败，不提高预算或刷新fixture。正确Node24.15.0/npm11.12.1入口的`typecheck`、`toolchain:check`、`version:check`、`docs:index`/`docs:check`及`git diff --check`通过（有LF/CRLF提示）；3个未跟踪文件为本轮增益纯模型/hook/回归测试，无生成包/密钥/本地状态，ISP6S路径、原HS、全局store/IPC/Rust均无改动。
+- **未验证**：未运行本地Cargo/Tauri/前端build、CI或实际Windows WebView新列宽/底线/编辑/主题/滚动截图验收；测试是合成数据、真实TS/JSX/输入与documentStore，原生IO/React调度为窄适配，不冒充实际保存或毫秒性能测量。未读取/修改客户参数，未提交/推送，无Rust/IPC协议/持久化schema变更。
+
 ### 2026-12-29：跨 AEDB 切图的详情结构连续更新
 
 - **亮点**：`Isp7sAeVisual.tsx` 只把图片entries身份传给EXIF作用域，不把匹配参数文件当图片详情identity。`TablePane/ExifTable.tsx` 复用原loaded单文档state，在同一entries/revision换图时保留已完成只读展示并用aria-busy/data-exif-stale/可见读取提示和淡显标识，新结果直接更新数值；memo边界隔离只改参数file/binding的父渲染。普通行及AE_Table key移除图片路径/revision，保留模块/搜索和统计块/滚动，不增缓存或额外IPC/JPEG任务。

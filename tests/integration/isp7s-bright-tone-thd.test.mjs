@@ -364,7 +364,7 @@ test("CAE dimensions reject incomplete, invalid and out-of-range declarations in
   await assert.rejects(loader("snapshot:active-duplicate", plan), /invalid_table/, "two zeroes inside the declared active range remain ambiguous");
 });
 
-test("manual 401 to padded 7 and back reads all 40 fields and rejects late count results without changing EXIF", async () => {
+test("manual 401 to padded 7 and back reads 40 threshold plus 2 gain fields and rejects late count results without changing EXIF", async () => {
   const gates = [], r = runtime({
     "react-i18next": { useTranslation: () => ({ t: key => key }) },
     "@fluentui/react-components": { Button: "Button", Badge: "Badge" }, "@fluentui/react-icons": new Proxy({}, { get: (_, key) => String(key) }),
@@ -381,6 +381,7 @@ test("manual 401 to padded 7 and back reads all 40 fields and rejects late count
       const group = zero ? zeroFtFixture(plan) : paddedFixture(plan, rows, columns, [1000, 1500, 2000, 3000, 4000][index]);
       for (const [query, entries] of sizedFields(group, plan, zero ? 0 : rows, zero ? 0 : columns)) result.set(query, entries);
     });
+    for (const path of ["[4][306]", "[4][305]"]) result.set(path, fields(path, [0, 100, 200, 300, 400, 500, 600, 9999]));
     return result;
   };
   const normal = makeSource(false), seven = makeSource(true), view = r.load(pane + "CaeToneThdPage.tsx").CaeToneThdPage;
@@ -389,7 +390,7 @@ test("manual 401 to padded 7 and back reads all 40 fields and rejects late count
       [model.BRIGHT_TONE_CTRL_THD_RECORDED_KEY]: "222", AE_TAG_HSV6_MT_THD: "333", [model.DARK_TONE_THD_RECORDED_KEY]: "444", AE_TAG_HSV6_DT_WET: "555" }, imageDataPending: false };
   const chosen = { ...props, filePath: "D:/fixture/ae_group_Param_7.h", resolvePath: "snapshot:7" };
   const settle = (start, input, kind = "all") => {
-    for (const gate of gates.slice(start, start + 40)) {
+    for (const gate of gates.slice(start, start + 42)) {
       const isSize = sizeQueryPaths.has(gate.query);
       if (kind === "arrays" && isSize || kind === "sizes" && !isSize) continue;
       assert.ok(input.has(gate.query), "every actual requested path is provided by this fixture");
@@ -397,16 +398,16 @@ test("manual 401 to padded 7 and back reads all 40 fields and rejects late count
     }
   };
   const grid = section => nodes(section, n => n.type?.name === "ThdTable")[0];
-  const expectedQueries = plans.flatMap(plan => [plan.bv, plan.b2d, plan.values, ...sizePathPairs[plan.values]]);
+  const expectedQueries = [...plans.flatMap(plan => [plan.bv, plan.b2d, plan.values, ...sizePathPairs[plan.values]]), "[4][306]", "[4][305]"];
   try {
-    r.render(view, props); assert.equal(gates.length, 40);
+    r.render(view, props); assert.equal(gates.length, 42);
     assert.deepEqual(gates.map(gate => gate.query), expectedQueries);
-    let tree = r.render(view, chosen); assert.equal(gates.length, 80);
-    assert.ok(gates.slice(40).every(gate => gate.path === "snapshot:7"));
-    settle(0, normal, "arrays"); settle(40, seven, "arrays"); await tick();
+    let tree = r.render(view, chosen); assert.equal(gates.length, 84);
+    assert.ok(gates.slice(42).every(gate => gate.path === "snapshot:7"));
+    settle(0, normal, "arrays"); settle(42, seven, "arrays"); await tick();
     tree = r.render(view, chosen);
     assert.equal(nodes(tree, n => n.type?.name === "ThdTable").length, 0, "no table can publish before its count reads settle");
-    settle(40, seven, "sizes"); await tick(); tree = r.render(view, chosen);
+    settle(42, seven, "sizes"); await tick(); tree = r.render(view, chosen);
     assert.equal(nodes(tree, n => n.props?.role === "alert").length, 0);
     const tone = toneSections(tree), face = faceSections(tree);
     assert.deepEqual(tone.map(section => [grid(section).props.rows.length, grid(section).props.columns.length]), [[7, 5], [8, 8], [8, 5], [7, 5]]);
@@ -419,19 +420,19 @@ test("manual 401 to padded 7 and back reads all 40 fields and rejects late count
     assert.equal(visibleText(faceSection(tree).props.children[1]), "BV 29 / M2D 31FT_THD:555|4321.0");
     settle(0, normal, "sizes"); await tick(); tree = r.render(view, chosen);
     assert.equal(grid(toneSections(tree)[0]).props.rows.length, 7, "late 401 size responses cannot retarget the manual 7 selection");
-    assert.equal(gates.length, 80);
+    assert.equal(gates.length, 84);
     const pending = { ...props, resolvePath: null, sourceRevision: 2, sourcePending: true };
-    tree = r.render(view, pending); assert.equal(gates.length, 80);
+    tree = r.render(view, pending); assert.equal(gates.length, 84);
     assert.equal(nodes(tree, n => n.type?.name === "ThdTable").length, 0);
     const back = { ...props, resolvePath: "snapshot:401-new", sourceRevision: 2 };
-    r.render(view, back); assert.equal(gates.length, 120);
-    settle(80, normal); await tick(); tree = r.render(view, back);
+    r.render(view, back); assert.equal(gates.length, 126);
+    settle(84, normal); await tick(); tree = r.render(view, back);
     assert.equal(nodes(tree, n => n.props?.role === "alert").length, 0);
     assert.ok(toneSections(tree).every(section => grid(section).props.rows.length === 8 && grid(section).props.columns.length === 8));
     assert.match(visibleText(nodes(toneSections(tree)[1], n => n.props?.className === "isp7s-thd-summary")[0]), /BTC_THD:222\|1850\.0/, "the disabled 7 result must not survive switching back to a configured file");
     const imagePending = r.render(view, { ...back, imageDataPending: true });
     assert.ok(nodes(imagePending, n => n.props?.className === "isp7s-thd-summary").every(summary => !visibleText(summary).includes("1350.0")));
-    assert.equal(gates.length, 120);
+    assert.equal(gates.length, 126);
   } finally { r.dispose(); }
 });
 
@@ -651,10 +652,10 @@ test("actual four CAE cards use their own tables and EXIF threshold keys, with B
     assert.deepEqual(jumps[1][1].paths, ["[4][318]", "[4][319]", "[4][320]"]);
     const middleSource = nodes(sections[2], n => n.type === "Button" && n.props["aria-label"] === "isp7s.hs_thd.middle_source")[0];
     middleSource.props.onClick(); assert.equal(jumps[2][0], "CAE.Middle Tone");
-    assert.deepEqual(jumps[2][1].paths, ["[4][292]", "[4][293]", "[4][294]"]);
+    assert.deepEqual(jumps[2][1].paths, ["[4][292]", "[4][293]", "[4][294]", "[4][306]"]);
     const darkSource = nodes(sections[3], n => n.type === "Button" && n.props["aria-label"] === "isp7s.hs_thd.dark_source")[0];
     darkSource.props.onClick(); assert.equal(jumps[3][0], "CAE.Dark Tone");
-    assert.deepEqual(jumps[3][1].paths, ["[4][297]", "[4][298]", "[4][299]"]);
+    assert.deepEqual(jumps[3][1].paths, ["[4][297]", "[4][298]", "[4][299]", "[4][305]"]);
     nodes(sections[0], n => n.type === "Button" && n.props["aria-label"] === "isp7s.hs_thd.layout")[0].props.onClick();
     tree = r.render(view, props); assert.equal(nodes(tree, n => n.props?.className === "isp7s-thd-cards")[0].props["data-vertical"], "true");
     tree = r.render(view, { ...props, tomlData: { ...props.tomlData, [model.BRIGHT_TONE_CTRL_THD_RECORDED_KEY]: "" } });
@@ -692,6 +693,7 @@ test("Face Tuning shows four compact independent BV/M2D cards with idx badges an
     "react-i18next": { useTranslation: () => ({ t: (key, params) => params ? key + ":" + JSON.stringify(params) : key }) },
     "@fluentui/react-components": { Button: "Button", Badge: "Badge", Dropdown: "Dropdown", Option: "Option" }, "@fluentui/react-icons": new Proxy({}, { get: (_, key) => String(key) }),
     "./useBrightToneThdTable": { useBrightToneThdTable: ({ paths }) => overrides.get(paths.values) ?? { table: tables.get(paths.values), loading: false, error: null } },
+    "@/ipc/cppParser": { cppGetFieldsAtPath: async () => [] },
     "./chart/SourceTableSaveButton": { FaceTableSaveButton: "Save" },
   });
   const view = r.load(pane + "CaeToneThdPage.tsx").CaeToneThdPage;
@@ -870,7 +872,7 @@ test("real CAE readers show explicit zero FT grids and missing-value dash grids 
   const results = tree => faceSections(tree).slice(1).map(section => nodes(section, n => n.props?.className === "isp7s-thd-result")[0].props.children);
   try {
     r.render(view, props); await tick(); let tree = r.render(view, props);
-    assert.equal(calls.length, 40); assert.deepEqual(results(tree), ["0.0", "0.0", "0.0"]);
+    assert.equal(calls.length, 42); assert.deepEqual(results(tree), ["0.0", "0.0", "0.0"]);
     assert.equal(nodes(faceSection(tree), n => n.props?.role === "alert").length, 0);
     assert.equal(faceSection(tree).props["aria-busy"], false);
     for (const grid of grids(tree)) {
@@ -892,7 +894,7 @@ test("real CAE readers show explicit zero FT grids and missing-value dash grids 
     tree = r.render(view, emptyProps);
     assert.equal(nodes(faceSection(tree), n => n.type?.name === "ThdTable").length, 0, "switching source revision immediately hides prior zero grids");
     await tick(); tree = r.render(view, emptyProps);
-    assert.equal(calls.length, 80); assert.deepEqual(results(tree), ["—", "—", "—"]);
+    assert.equal(calls.length, 84); assert.deepEqual(results(tree), ["—", "—", "—"]);
     assert.equal(nodes(faceSection(tree), n => n.props?.role === "alert").length, 0, "absence is a dash display state, not invalid numeric data");
     assert.equal(faceSection(tree).props["aria-busy"], false);
     const faceGrid = nodes(faceSections(tree)[0], n => n.type?.name === "ThdTable")[0];
@@ -913,14 +915,14 @@ test("real CAE readers show explicit zero FT grids and missing-value dash grids 
     assert.equal(visibleText(faceSection(tree).props.children[1]), "BV 1000 / M2D 450FT_THD:777|3350.0");
     mode = "face-missing"; const missingProps = { ...props, sourceRevision: 3 };
     r.render(view, missingProps); await tick(); tree = r.render(view, missingProps);
-    assert.equal(calls.length, 120);
+    assert.equal(calls.length, 126);
     assert.equal(nodes(faceSections(tree)[0], n => n.props?.role === "alert").length, 1, "Face THD still uses strict source validation");
     assert.ok(grids(tree).every(grid => grid.props.rows.length === 8 && grid.props.columns.length === 8 && grid.props.values.flat().every(Number.isNaN)), "no prior Face dimensions survive a revision without a valid reference");
     assert.deepEqual(results(tree), ["—", "—", "—"]);
     tree = r.render(view, { ...missingProps, sourceLoadError: "failed current document" });
     assert.ok(faceSections(tree).every(section => nodes(section, n => n.props?.role === "alert")[0].props.children === "isp7s.hs_thd.read_failed"));
     assert.equal(nodes(faceSection(tree), n => n.type?.name === "ThdTable").length, 0, "source read errors are never converted into zero or empty data");
-    assert.equal(calls.length, 120);
+    assert.equal(calls.length, 126);
   } finally { r.dispose(); }
 });
 
@@ -956,16 +958,16 @@ test("eight CAE tables independently settle and clear old generations with array
   const props = { filePath: "A.h", resolvePath: "snapshot:A", sourceRevision: 1, sourcePending: false,
     tomlData: { AE_TAG_FACE_20_REAL_BV_X1000: "1000", AE_TAG_DRV6_B2D: "200", AE_TAG_DRV6_B2M: "400", AE_TAG_DRV6_M2D: "450", AE_TAG_HSV6_DT_WET: "777" }, imageDataPending: false };
   const settle = (round, group, valid = true) => {
-    for (const gate of gates.slice(round, round + 24)) {
+    for (const gate of gates.slice(round, round + 26)) {
       const fields = Object.values(group).find(entries => entries[0].path.startsWith(gate.query + "."));
       if (fields) gate.resolve(valid ? fields : fields.map(field => ({ ...field, value: "INVALID" })));
     }
   };
   const gridCounts = sections => sections.map(section => nodes(section, n => n.type?.name === "ThdTable").length);
   try {
-    r.render(view, props); assert.equal(gates.length, 24);
+    r.render(view, props); assert.equal(gates.length, 26);
     assert.deepEqual(gates.map(gate => gate.query), ["[4][287]", "[4][288]", "[4][289]", "[4][318]", "[4][319]", "[4][320]", "[4][292]", "[4][293]", "[4][294]", "[4][297]", "[4][298]", "[4][299]",
-      "[4][302]", "[4][303]", "[4][304]", "[4][342]", "[4][343]", "[4][344]", "[4][347]", "[4][348]", "[4][349]", "[4][352]", "[4][353]", "[4][354]"]);
+      "[4][302]", "[4][303]", "[4][304]", "[4][342]", "[4][343]", "[4][344]", "[4][347]", "[4][348]", "[4][349]", "[4][352]", "[4][353]", "[4][354]", "[4][306]", "[4][305]"]);
     settle(0, fixture()); settle(0, controlFixture(), false); settle(0, middleFixture()); settle(0, darkFixture(), false); await tick();
     let tree = r.render(view, props);
     assert.deepEqual(gridCounts(toneSections(tree)), [1, 0, 1, 0]);
@@ -976,28 +978,28 @@ test("eight CAE tables independently settle and clear old generations with array
     assert.deepEqual(gridCounts(faceSections(tree)), [1, 0, 1, 0]);
     assert.equal(faceSection(tree).props["aria-busy"], false);
     assert.match(visibleText(faceSection(tree).props.children[1]), /FT_THD:777\|3350\.0/);
-    assert.equal(gates.length, 24, "rerenders and displaying results do not duplicate table reads");
+    assert.equal(gates.length, 26, "rerenders and displaying results do not duplicate table reads");
     for (const [index, wanted, forbidden] of [[1, ["[4][342]", "[4][343]", "[4][344]"], "[4][318]"], [3, ["[4][352]", "[4][353]", "[4][354]"], "[4][297]"]]) {
       const error = nodes(faceSections(tree)[index], n => n.props?.role === "alert")[0].props.children;
       assert.ok(wanted.every(path => error.includes(path))); assert.ok(!error.includes(forbidden));
     }
     const pending = { ...props, resolvePath: null, sourcePending: true };
     assert.equal(nodes(r.render(view, pending), n => n.type?.name === "ThdTable").length, 0);
-    assert.equal(gates.length, 24);
+    assert.equal(gates.length, 26);
     const next = { ...props, filePath: "B.h", resolvePath: "snapshot:B", sourceRevision: 2 };
     tree = r.render(view, next);
-    assert.equal(gates.length, 48);
+    assert.equal(gates.length, 52);
     assert.equal(faceSection(tree).props["aria-busy"], true);
     assert.equal(nodes(tree, n => n.type?.name === "ThdTable").length, 0);
     assert.equal(nodes(tree, n => n.props?.role === "alert").length, 0);
-    settle(24, yellowFixture()); settle(24, blackFixture()); await tick();
+    settle(26, yellowFixture()); settle(26, blackFixture()); await tick();
     tree = r.render(view, next);
     assert.deepEqual(gridCounts(toneSections(tree)), [0, 0, 0, 0], "new FT tables settle without needing the old Tone sources");
     assert.deepEqual(gridCounts(faceSections(tree)), [0, 1, 0, 1]);
     assert.match(visibleText(faceSection(tree).props.children[1]), /FT_THD:777\|—/);
     const latest = { ...next, filePath: "C.h", resolvePath: "snapshot:C" };
-    r.render(view, latest); assert.equal(gates.length, 72);
-    for (const group of [fixture(), controlFixture(), middleFixture(), darkFixture(), faceFixture(), whiteFixture()]) settle(24, group);
+    r.render(view, latest); assert.equal(gates.length, 78);
+    for (const group of [fixture(), controlFixture(), middleFixture(), darkFixture(), faceFixture(), whiteFixture()]) settle(26, group);
     await tick(); tree = r.render(view, latest);
     assert.equal(nodes(tree, n => n.type?.name === "ThdTable").length, 0, "late B Face/FT/Tone tables cannot become C tables");
     assert.match(visibleText(faceSection(tree).props.children[1]), /FT_THD:777\|—/);
@@ -1020,13 +1022,13 @@ test("each Face Tuning table rejects invalid, failed and late same-source revisi
     const props = { filePath: "A.h", resolvePath: "snapshot:A", sourceRevision: 1, sourcePending: false,
       tomlData: { AE_TAG_FACE_20_REAL_BV_X1000: "1000", AE_TAG_DRV6_M2D: "450", AE_TAG_HSV6_DT_WET: "777" }, imageDataPending: false };
     const settle = (round, group, valid = true) => {
-      for (const gate of gates.slice(round, round + 24)) {
+      for (const gate of gates.slice(round, round + 26)) {
         const fields = Object.values(group).find(entries => entries[0].path.startsWith(gate.query + "."));
         if (fields) gate.resolve(valid ? fields : fields.map(field => ({ ...field, value: "INVALID" })));
       }
     };
     try {
-      r.render(view, props); assert.equal(gates.length, 24);
+      r.render(view, props); assert.equal(gates.length, 26);
       allGroups.forEach((group, index) => settle(0, group, index !== selected + 4)); await tick();
       let tree = r.render(view, props), card = faceSections(tree)[selected];
       assert.equal(nodes(tree, n => n.type?.name === "ThdTable").length, 7);
@@ -1037,13 +1039,13 @@ test("each Face Tuning table rejects invalid, failed and late same-source revisi
       assert.match(visibleText(faceSection(tree).props.children[1]), selected === 0 ? /FT_THD:777\|—/ : /FT_THD:777\|3350\.0/);
 
       const next = { ...props, sourceRevision: 2 }, latest = { ...props, sourceRevision: 3 };
-      r.render(view, next); r.render(view, latest); assert.equal(gates.length, 72);
-      settle(24, groups[selected]); await tick();
+      r.render(view, next); r.render(view, latest); assert.equal(gates.length, 78);
+      settle(26, groups[selected]); await tick();
       tree = r.render(view, latest);
       assert.equal(nodes(faceSections(tree)[selected], n => n.type?.name === "ThdTable").length, 0, "same capability still rejects an old revision");
       assert.match(visibleText(faceSection(tree).props.children[1]), /FT_THD:777\|—/);
       const doubled = groups[selected]; doubled.values = doubled.values.map(field => ({ ...field, value: String(Number(field.value) * 2) }));
-      settle(48, doubled); await tick();
+      settle(52, doubled); await tick();
       tree = r.render(view, latest);
       assert.equal(nodes(tree, n => n.type?.name === "ThdTable").length, 1, "each FT table can settle before every unrelated table");
       assert.equal(faceSections(tree)[selected].props["aria-busy"], false);
@@ -1053,8 +1055,8 @@ test("each Face Tuning table rejects invalid, failed and late same-source revisi
       assert.match(visibleText(faceSection(tree).props.children[1]), selected === 0 ? /FT_THD:777\|6700\.0/ : /FT_THD:777\|—/);
 
       const failed = { ...props, sourceRevision: 4 };
-      r.render(view, failed); assert.equal(gates.length, 96);
-      const active = gates.slice(72).filter(gate => queryPaths.includes(gate.query));
+      r.render(view, failed); assert.equal(gates.length, 104);
+      const active = gates.slice(78).filter(gate => queryPaths.includes(gate.query));
       assert.equal(active.length, 3);
       active[0].reject(Error("current FT read failed")); active[1].resolve([]); active[2].resolve([]); await tick();
       tree = r.render(view, failed);

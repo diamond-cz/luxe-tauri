@@ -1,9 +1,11 @@
 {
+  "isp7s.cae.max_gain_result": "MaxGain: {{value}}",
   "isp7s.cae.edit_hint": "Düzenlemek için tıklayın; Enter veya odak kaybı onaylar, Esc iptal eder. Sağ tıklama kaynak değerini seçer. Kaydet, geçerli parametre dosyasındaki tüm taslak değişiklikleri yazar.",
   "isp7s.cae.face_edit_hint": "Alt tabloyu düzenledikten sonra geçerli dosyadaki tüm taslak değişikliklerini yazmak için bu kartın kaydet düğmesini kullanın. FT_THD şimdilik Face THD (idx0) enterpolasyonudur; birleşik algoritma ve ısı haritası daha sonra eklenecektir.",
   "isp7s.param_match.image_id": "Görüntü EXIF AEDB ID: {{id}}",
   "isp7s.face_tuning.source_all": "Dört Face Tuning tablosunun parametre kaynağına git",
   "isp7s.face_tuning.empty": "Bu parametre tablosu yapılandırılmamış. Tablo düzeni korunur ve eksik değerler — ile gösterilir.",
+  "isp7s.face_tuning.max_tone_gain_failed": "Geçerli MaxToneGain parametreleri okunamadı; {{path}} yolunu kontrol edin.",
   "isp7s.face_tuning.interpolated": "Geçerli tablo enterpolasyon sonucu",
   "isp7s.face_tuning.layout": "Face Tuning için dört kartlı ızgara veya tek kart görünümüne geç",
   "isp7s.face_tuning.select": "Face Tuning alt kartını seç",

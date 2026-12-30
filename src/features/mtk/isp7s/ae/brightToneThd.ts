@@ -106,7 +106,7 @@ export function brightToneNumber(text: string | null | undefined): number {
   return Number.isFinite(value) ? value : NaN;
 }
 
-function arrayValues(fields: readonly FieldEntry[], path: string, limit: number): number[] {
+export function caeThdArrayValues(fields: readonly FieldEntry[], path: string, limit: number): number[] {
   if (fields.length === 0 || fields.length > limit) throw Error("isp7s.hs_thd.invalid_table");
   const values = new Map<number, number>();
   for (const field of fields) {
@@ -132,10 +132,10 @@ function tableFromValues(bv: number[], b2d: number[], flat: number[]): BrightTon
 }
 
 export function buildBrightToneThdTable(bvFields: readonly FieldEntry[], b2dFields: readonly FieldEntry[], valueFields: readonly FieldEntry[], paths: BrightToneThdPaths = BRIGHT_TONE_THD_PATHS): BrightToneThdTable {
-  const bv = arrayValues(bvFields, paths.bv, BRIGHT_TONE_MAX_AXIS);
-  const b2d = arrayValues(b2dFields, paths.b2d, BRIGHT_TONE_MAX_AXIS);
+  const bv = caeThdArrayValues(bvFields, paths.bv, BRIGHT_TONE_MAX_AXIS);
+  const b2d = caeThdArrayValues(b2dFields, paths.b2d, BRIGHT_TONE_MAX_AXIS);
   if (new Set(bv).size !== bv.length || new Set(b2d).size !== b2d.length) throw Error("isp7s.hs_thd.invalid_table");
-  return tableFromValues(bv, b2d, arrayValues(valueFields, paths.values, BRIGHT_TONE_MAX_CELLS));
+  return tableFromValues(bv, b2d, caeThdArrayValues(valueFields, paths.values, BRIGHT_TONE_MAX_CELLS));
 }
 
 export function isOptionalFaceThdPaths(paths: BrightToneThdPaths): boolean {
@@ -152,13 +152,13 @@ function isExplicitZeroTable(table: BrightToneThdTable): boolean {
 export function buildCaeToneThdTable(bvFields: readonly FieldEntry[], b2dFields: readonly FieldEntry[], valueFields: readonly FieldEntry[], paths: BrightToneThdPaths, sizes?: BrightToneThdSizeFields): BrightToneThdTable | null {
   const sizePaths = brightToneThdSizePaths(paths);
   if (!sizePaths) return buildBrightToneThdTable(bvFields, b2dFields, valueFields, paths);
-  const bv = bvFields.length ? arrayValues(bvFields, paths.bv, BRIGHT_TONE_MAX_AXIS) : null;
-  const b2d = b2dFields.length ? arrayValues(b2dFields, paths.b2d, BRIGHT_TONE_MAX_AXIS) : null;
-  const flat = valueFields.length ? arrayValues(valueFields, paths.values, BRIGHT_TONE_MAX_CELLS) : null;
+  const bv = bvFields.length ? caeThdArrayValues(bvFields, paths.bv, BRIGHT_TONE_MAX_AXIS) : null;
+  const b2d = b2dFields.length ? caeThdArrayValues(b2dFields, paths.b2d, BRIGHT_TONE_MAX_AXIS) : null;
+  const flat = valueFields.length ? caeThdArrayValues(valueFields, paths.values, BRIGHT_TONE_MAX_CELLS) : null;
   let rowCount: number | null = null, columnCount: number | null = null;
   if (sizes && (sizes.bv.length || sizes.b2d.length)) {
-    rowCount = arrayValues(sizes.bv, sizePaths.bv, 1)[0];
-    columnCount = arrayValues(sizes.b2d, sizePaths.b2d, 1)[0];
+    rowCount = caeThdArrayValues(sizes.bv, sizePaths.bv, 1)[0];
+    columnCount = caeThdArrayValues(sizes.b2d, sizePaths.b2d, 1)[0];
     if (![rowCount, columnCount].every(value => Number.isInteger(value) && value >= 0 && value <= BRIGHT_TONE_MAX_AXIS)) throw Error("isp7s.hs_thd.invalid_table");
   }
   if (!bv || !b2d || !flat) {

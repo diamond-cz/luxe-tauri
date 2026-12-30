@@ -12,6 +12,8 @@ import type { Isp7sSourceEditorBinding } from "./contracts";
 import { useBrightToneThdTable } from "./useBrightToneThdTable";
 import { ThdTable } from "./CaeThdTable";
 import { runSourceNavigation } from "@/services/sourceTransitions";
+import { MAX_TONE_GAIN_PATH, DARK_TONE_MAX_GAIN_PATH, interpolateMaxToneGain } from "@/features/mtk/isp7s/ae/maxToneGain";
+import { useMaxToneGain } from "./useMaxToneGain";
 
 const numberText = (value: number) => Number.isFinite(value) ? String(value) : "—";
 const thdSourcePaths = (paths: BrightToneThdPaths) => [paths.bv, paths.b2d, paths.values];
@@ -72,6 +74,8 @@ export function CaeToneThdPage({ filePath, resolvePath, sourceRevision, sourcePe
   const yellow = useBrightToneThdTable({ filePath, resolvePath, sourceRevision, pending: sourcePending, paths: YELLOW_FT_PATHS, sourceEditor });
   const white = useBrightToneThdTable({ filePath, resolvePath, sourceRevision, pending: sourcePending, paths: WHITE_FT_PATHS, sourceEditor });
   const black = useBrightToneThdTable({ filePath, resolvePath, sourceRevision, pending: sourcePending, paths: BLACK_FT_PATHS, sourceEditor });
+  const maxToneGain = useMaxToneGain({ enabled: true, filePath, resolvePath, sourceRevision, pending: sourcePending, sourceEditor });
+  const darkMaxToneGain = useMaxToneGain({ enabled: true, filePath, resolvePath, sourceRevision, pending: sourcePending, sourceEditor, gainPath: DARK_TONE_MAX_GAIN_PATH });
   const image = brightToneReadouts(tomlData, imageDataPending);
   const readImage = (key: string) => imageDataPending ? NaN : brightToneNumber(tomlData[key]);
   const faceAxis = readImage(FACE_TUNING_EXIF_KEYS.axis);
@@ -87,17 +91,18 @@ export function CaeToneThdPage({ filePath, resolvePath, sourceRevision, sourcePe
     return { ...card, error, table, result: interpolateBrightToneThd(table, image.bv, faceAxis) };
   });
   const faceResult = faceCards[0].result;
+  const gainResult = interpolateMaxToneGain(faceCards[faceIndex].table?.bv ?? [], maxToneGain.values, image.bv);
   const emptyFaceTable = !sourcePending && faceCards.some(card => card.state.empty && !card.error)
     ? emptyFaceTuningTable(faceCards[0].table) : null;
   const cards = [
     { title: "Bright Tone", label: "BT_THD", axisLabel: "B2D", axis: image.b2d, recorded: image.recorded,
-      paths: BRIGHT_TONE_THD_PATHS, state: bright, sourceTitle: t("isp7s.hs_thd.source") },
+      paths: BRIGHT_TONE_THD_PATHS, state: bright, sourceTitle: t("isp7s.hs_thd.source"), gain: null },
     { title: "Bright Tone Ctrl", label: "BTC_THD", axisLabel: "B2D", axis: image.b2d, recorded: readImage(BRIGHT_TONE_CTRL_THD_RECORDED_KEY),
-      paths: BRIGHT_TONE_CTRL_THD_PATHS, state: control, sourceTitle: t("isp7s.hs_thd.ctrl_source") },
+      paths: BRIGHT_TONE_CTRL_THD_PATHS, state: control, sourceTitle: t("isp7s.hs_thd.ctrl_source"), gain: null },
     { title: "Middle Tone", label: "MT_THD", axisLabel: "B2M", axis: readImage(MIDDLE_TONE_THD_EXIF_KEYS.axis), recorded: readImage(MIDDLE_TONE_THD_EXIF_KEYS.recorded),
-      paths: MIDDLE_TONE_THD_PATHS, state: middle, sourceTitle: t("isp7s.hs_thd.middle_source") },
+      paths: MIDDLE_TONE_THD_PATHS, state: middle, sourceTitle: t("isp7s.hs_thd.middle_source"), gain: { path: MAX_TONE_GAIN_PATH, state: maxToneGain } },
     { title: "Dark Tone", label: "DT_THD", axisLabel: "B2D", axis: image.b2d, recorded: readImage(DARK_TONE_THD_RECORDED_KEY),
-      paths: DARK_TONE_THD_PATHS, state: dark, sourceTitle: t("isp7s.hs_thd.dark_source") },
+      paths: DARK_TONE_THD_PATHS, state: dark, sourceTitle: t("isp7s.hs_thd.dark_source"), gain: { path: DARK_TONE_MAX_GAIN_PATH, state: darkMaxToneGain } },
   ];
   const actions = (title: string, sourceTitle: string, paths: string[], face = false, dirty = false) => <div className="isp7s-thd-actions">
     <FaceTableSaveButton key={filePath} dirty={dirty} onSave={sourceEditor?.onSave} className="isp7s-chart-card-action" />
@@ -117,25 +122,32 @@ export function CaeToneThdPage({ filePath, resolvePath, sourceRevision, sourcePe
     const table = editing?.table ?? card.state.table;
     const visibleError = sourceLoadError ? "isp7s.hs_thd.read_failed" : editing ? null : error;
     const result = interpolateBrightToneThd(visibleError ? null : table, image.bv, card.axis);
-    return <section key={card.title} className="isp7s-thd-card" aria-label={card.title} aria-busy={loading}>
+    const gain = card.gain;
+    const cardGainResult = gain ? interpolateMaxToneGain(visibleError ? [] : table?.bv ?? [], gain.state.values, image.bv) : null;
+    return <section key={card.title} className="isp7s-thd-card" aria-label={card.title} aria-busy={loading || Boolean(gain?.state.loading)}>
       <header className="isp7s-thd-header" style={{ background: metricHeaderBackground }}>
         <strong>{card.title}</strong>
-        {actions(card.title, card.sourceTitle, thdSourcePaths(card.paths), false, Boolean(editing?.dirty || pendingCard(card.title)))}
+        {actions(card.title, card.sourceTitle, [...thdSourcePaths(card.paths), ...(gain ? [gain.path] : [])], false, Boolean(editing?.dirty || gain?.state.dirty || pendingCard(card.title)))}
       </header>
       <div className="isp7s-thd-summary">
         <strong>BV {numberText(image.bv)} / {card.axisLabel} {numberText(card.axis)}</strong>
         <span>{card.label}:<span className="isp7s-thd-recorded">{numberText(card.recorded)}</span>|<strong>{formatBrightToneResult(result.value)}</strong></span>
       </div>
       {visibleError && <div className="isp7s-thd-message" role="alert">{t(visibleError, { bvPath: card.paths.bv, b2dPath: card.paths.b2d, valuePath: card.paths.values })}</div>}
-      {table && !visibleError ? <ThdTable columns={table.b2d} rows={table.bv} values={table.values} rowLabel="BV" columnLabel={card.axisLabel} activeRows={result.rows} activeColumns={result.columns} editing={sourceLoadError ? null : editing} label={card.title} inputKey={inputKey(card.title)} onPendingChange={onPendingChange} />
+      {table && !visibleError ? <ThdTable columns={table.b2d} rows={table.bv} values={table.values} rowLabel="BV" columnLabel={card.axisLabel} activeRows={result.rows} activeColumns={result.columns} editing={sourceLoadError ? null : editing} label={card.title} inputKey={inputKey(card.title)} onPendingChange={onPendingChange}
+          compact={Boolean(gain)} maxToneGain={gain ? { values: gain.state.values, activeRows: cardGainResult?.rows ?? [], editing: gain.state.editing } : undefined} />
         : !visibleError && <div className="isp7s-thd-message" role="status">{t(loading ? "isp7s.hs_thd.loading" : "isp7s.ae_select_directory")}</div>}
-      <div className="isp7s-thd-message" role="note">{t(sourceEditor ? "isp7s.cae.edit_hint" : "isp7s.hs_thd.read_only")}</div>
+      <div className="isp7s-thd-message" role="note">
+        {cardGainResult && <strong className="isp7s-max-tone-gain-result">{t("isp7s.cae.max_gain_result", { value: formatBrightToneResult(cardGainResult.value) })}</strong>}
+        {gain?.state.error && <span role="alert" className="isp7s-max-tone-gain-error">{t("isp7s.face_tuning.max_tone_gain_failed", { path: gain.path })}</span>}
+        {t(sourceEditor ? "isp7s.cae.edit_hint" : "isp7s.hs_thd.read_only")}
+      </div>
     </section>;
   };
   return <div className="isp7s-thd-viewport" data-isp7s-chart-scroll="true">
     <div className="isp7s-thd-cards" data-vertical={vertical ? "true" : undefined}>
       {cards.map(card => renderCard(card))}
-      <section className="isp7s-thd-card isp7s-face-tuning-card" aria-label="Face Tuning" aria-busy={faceCards.some(card => card.state.loading)}>
+      <section className="isp7s-thd-card isp7s-face-tuning-card" aria-label="Face Tuning" aria-busy={faceCards.some(card => card.state.loading) || faceSingle && maxToneGain.loading}>
         <header className="isp7s-thd-header" style={{ background: metricHeaderBackground }}>
           <div className="isp7s-thd-title">
             <strong>Face Tuning</strong>
@@ -152,31 +164,37 @@ export function CaeToneThdPage({ filePath, resolvePath, sourceRevision, sourcePe
               </Option>)}
             </Dropdown>}
           </div>
-          {actions("Face Tuning", t("isp7s.face_tuning.source_all"), faceCards.flatMap(card => thdSourcePaths(card.paths)), true, faceCards.some(card => card.state.editing?.dirty || pendingCard(card.title)))}
+          {actions("Face Tuning", t("isp7s.face_tuning.source_all"), [...faceCards.flatMap(card => thdSourcePaths(card.paths)), ...(faceSingle ? [MAX_TONE_GAIN_PATH] : [])], true,
+            maxToneGain.dirty || faceCards.some(card => card.state.editing?.dirty || pendingCard(card.title)))}
         </header>
         <div className="isp7s-thd-summary">
           <strong>BV {numberText(image.bv)} / M2D {numberText(faceAxis)}</strong>
           <span>FT_THD:<span className="isp7s-thd-recorded">{numberText(faceRecorded)}</span>|<strong>{formatBrightToneResult(faceResult.value)}</strong></span>
         </div>
-        <div className="isp7s-face-tuning-tables">
+        <div className="isp7s-face-tuning-tables" data-single={faceSingle ? "true" : undefined}>
           <div className="isp7s-face-tuning-grid" data-single={faceSingle ? "true" : undefined}>
             {faceCards.map((card, index) => {
               if (faceSingle && index !== faceIndex) return null;
               const displayTable = card.table ?? (index > 0 && card.state.empty && !card.error ? emptyFaceTable : null);
               return <section key={card.title} className="isp7s-thd-card isp7s-ft-card" aria-label={card.title} aria-busy={card.state.loading}
-                data-edge-bottom={faceSingle || index >= 2 ? "true" : undefined}>
+                data-edge-bottom={!faceSingle && index >= 2 ? "true" : undefined}>
                 <header className="isp7s-thd-header" style={{ background: metricHeaderBackground }}>
                   <div className="isp7s-thd-title"><strong>{card.title}</strong><Badge appearance="tint" size="small">idx{index}</Badge></div>
                   <strong className="isp7s-thd-result" title={t(card.state.empty && !card.error ? "isp7s.face_tuning.empty" : "isp7s.face_tuning.interpolated")}>{formatBrightToneResult(card.result.value)}</strong>
                 </header>
                 {card.error && <div className="isp7s-thd-message" role="alert">{t(card.error, { bvPath: card.paths.bv, b2dPath: card.paths.b2d, valuePath: card.paths.values })}</div>}
-                {displayTable ? <ThdTable columns={displayTable.b2d} rows={displayTable.bv} values={displayTable.values} rowLabel="BV" columnLabel="M2D" activeRows={card.result.rows} activeColumns={card.result.columns} placeholder={!card.table} editing={card.error ? null : card.state.editing} label={`Face Tuning.${card.title}`} inputKey={inputKey(card.title)} onPendingChange={onPendingChange} />
+                {displayTable ? <ThdTable columns={displayTable.b2d} rows={displayTable.bv} values={displayTable.values} rowLabel="BV" columnLabel="M2D" activeRows={card.result.rows} activeColumns={card.result.columns} placeholder={!card.table} editing={card.error ? null : card.state.editing} label={`Face Tuning.${card.title}`} inputKey={inputKey(card.title)} onPendingChange={onPendingChange}
+                    maxToneGain={faceSingle ? { values: maxToneGain.values, activeRows: gainResult.rows, editing: maxToneGain.editing } : undefined} />
                   : !card.error && <div className="isp7s-thd-message" role="status">{t(card.state.loading ? "isp7s.hs_thd.loading" : "isp7s.ae_select_directory")}</div>}
               </section>;
             })}
           </div>
         </div>
-        <div className="isp7s-thd-message" role="note">{t(sourceEditor ? "isp7s.cae.face_edit_hint" : "isp7s.face_tuning.read_only")}</div>
+        <div className="isp7s-thd-message" role="note">{faceSingle ? <>
+          <strong className="isp7s-max-tone-gain-result">MaxToneGain: {formatBrightToneResult(gainResult.value)}</strong>
+          {maxToneGain.error && <span role="alert" className="isp7s-max-tone-gain-error">{t("isp7s.face_tuning.max_tone_gain_failed", { path: MAX_TONE_GAIN_PATH })}</span>}
+          <span>{t(sourceEditor ? "isp7s.cae.face_edit_hint" : "isp7s.face_tuning.read_only")}</span>
+        </> : t(sourceEditor ? "isp7s.cae.face_edit_hint" : "isp7s.face_tuning.read_only")}</div>
       </section>
     </div>
   </div>;

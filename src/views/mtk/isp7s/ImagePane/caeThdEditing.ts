@@ -4,16 +4,23 @@ import { brightToneNumber, type BrightToneThdPaths, type BrightToneThdTable } fr
 import type { Isp7sSourceEditorBinding } from "./contracts";
 import { locateParaCheckField } from "./paraCheckSource";
 
-export interface CaeThdSource {
+export interface CaeSourceReference {
+  origin?: Pick<Isp7sSourceEditorBinding, "filePath" | "importRevision" | "sessionId" | "revision" | "text">;
+}
+export interface CaeThdSource extends CaeSourceReference {
   table: BrightToneThdTable;
   paths: BrightToneThdPaths;
   fields: { bv: FieldEntry[]; b2d: FieldEntry[]; values: FieldEntry[]; sizes: FieldEntry[] };
-  origin?: Pick<Isp7sSourceEditorBinding, "filePath" | "importRevision" | "sessionId" | "revision" | "text">;
 }
 export type CaeThdTarget = { kind: "bv" | "b2d" | "values"; index: number };
 export interface CaeThdCell {
   field: FieldEntry;
   value: string;
+}
+export interface CaeGainEditing {
+  cell: (index: number) => CaeThdCell | null;
+  commit: (index: number, value: string) => boolean;
+  jump: (index: number, label: string) => void;
 }
 export interface CaeThdEditing {
   table: BrightToneThdTable;
@@ -23,7 +30,7 @@ export interface CaeThdEditing {
   jump: (target: CaeThdTarget, label: string) => void;
 }
 
-export function sameCaeThdDocument(source: CaeThdSource, editor: Isp7sSourceEditorBinding): boolean {
+export function sameCaeThdDocument(source: CaeSourceReference, editor: Isp7sSourceEditorBinding): boolean {
   const origin = source.origin;
   return Boolean(origin && origin.filePath === editor.filePath && origin.importRevision === editor.importRevision && origin.sessionId === editor.sessionId);
 }
@@ -31,6 +38,15 @@ export function sameCaeThdDocument(source: CaeThdSource, editor: Isp7sSourceEdit
 export function caeThdField(source: CaeThdSource, target: CaeThdTarget): FieldEntry | null {
   if (!Number.isSafeInteger(target.index) || target.index < 0) return null;
   return source.fields[target.kind][target.index] ?? null;
+}
+
+export function projectCaeSourceField(source: CaeSourceReference, editor: Isp7sSourceEditorBinding, field: FieldEntry) {
+  if (!source.origin || !sameCaeThdDocument(source, editor)) return null;
+  const before = locateParaCheckField(source.origin.text, source.origin.text, field);
+  const target = locateParaCheckField(source.origin.text, editor.text, field);
+  if (!before || before.value !== field.value || !target || !Number.isFinite(brightToneNumber(target.value))) return null;
+  const saved = locateParaCheckField(source.origin.text, editor.savedText, field);
+  return { field, value: target.value, dirty: !saved || saved.value !== target.value };
 }
 
 /** Numeric edits may move byte columns, but may never change the surrounding source structure. */
@@ -44,12 +60,10 @@ export function projectCaeThdSource(source: CaeThdSource, editor: Isp7sSourceEdi
   const cells = new Map<string, CaeThdCell>();
   let dirty = false;
   for (const group of [source.fields.bv, source.fields.b2d, source.fields.values]) for (const field of group) {
-    const before = locateParaCheckField(original, original, field);
-    const target = locateParaCheckField(original, editor.text, field);
-    if (!before || before.value !== field.value || !target || !Number.isFinite(brightToneNumber(target.value))) return null;
-    cells.set(field.path, { field, value: target.value });
-    const saved = locateParaCheckField(original, editor.savedText, field);
-    if (!saved || saved.value !== target.value) dirty = true;
+    const cell = projectCaeSourceField(source, editor, field);
+    if (!cell) return null;
+    cells.set(field.path, cell);
+    if (cell.dirty) dirty = true;
   }
   const cell = (target: CaeThdTarget) => {
     const field = caeThdField(source, target);
@@ -64,11 +78,10 @@ export function projectCaeThdSource(source: CaeThdSource, editor: Isp7sSourceEdi
   return { table, dirty, cell };
 }
 
-export function caeThdPatch(source: CaeThdSource, editor: Isp7sSourceEditorBinding, target: CaeThdTarget, nextValue: string): SourcePatchTransaction | null {
+export function caeSourceFieldPatch(source: CaeSourceReference, editor: Isp7sSourceEditorBinding, field: FieldEntry, nextValue: string): SourcePatchTransaction | null {
   const value = nextValue.trim();
   if (!source.origin || !sameCaeThdDocument(source, editor) || editor.getText() !== editor.text || !Number.isFinite(brightToneNumber(value))) return null;
-  const field = caeThdField(source, target);
-  const location = field && locateParaCheckField(source.origin.text, editor.text, field);
+  const location = locateParaCheckField(source.origin.text, editor.text, field);
   if (!location || !Number.isFinite(brightToneNumber(location.value))) return null;
   const encoder = new TextEncoder();
   return { sessionId: editor.sessionId, revision: editor.revision,
@@ -76,11 +89,20 @@ export function caeThdPatch(source: CaeThdSource, editor: Isp7sSourceEditorBindi
       endUtf8: encoder.encode(editor.text.slice(0, location.end)).length, expectedText: location.value, text: value }] };
 }
 
-export function jumpCaeThdCell(source: CaeThdSource, editor: Isp7sSourceEditorBinding, target: CaeThdTarget, label: string): boolean {
-  if (!source.origin || !sameCaeThdDocument(source, editor)) return false;
+export function caeThdPatch(source: CaeThdSource, editor: Isp7sSourceEditorBinding, target: CaeThdTarget, nextValue: string): SourcePatchTransaction | null {
   const field = caeThdField(source, target);
-  const location = field && locateParaCheckField(source.origin.text, editor.getText(), field);
-  if (!field || !location) return false;
+  return field ? caeSourceFieldPatch(source, editor, field, nextValue) : null;
+}
+
+export function jumpCaeSourceField(source: CaeSourceReference, editor: Isp7sSourceEditorBinding, field: FieldEntry, label: string): boolean {
+  if (!source.origin || !sameCaeThdDocument(source, editor)) return false;
+  const location = locateParaCheckField(source.origin.text, editor.getText(), field);
+  if (!location) return false;
   editor.onSourceJump(label, { paths: [field.path], line_ranges: [[field.line, field.line]], jump_to: "first", highlight: "ranges" }, { selection: location.selection });
   return true;
+}
+
+export function jumpCaeThdCell(source: CaeThdSource, editor: Isp7sSourceEditorBinding, target: CaeThdTarget, label: string): boolean {
+  const field = caeThdField(source, target);
+  return Boolean(field && jumpCaeSourceField(source, editor, field, label));
 }
