@@ -61,6 +61,34 @@ ISP7S CAE MaxGain在原40项阈值读取外只增加 `[4][306]`、`[4][305]` 两
 
 本次 Isp6s 优化的直接教训是：虚拟列表不能修复渲染反馈循环；应先用 DevTools 的 React/Performance 记录确认空闲时是否仍在提交、布局或绘制，再决定是否增加虚拟化。
 
+## 多 reader 的脏稿解析租约
+
+`features/source/sharedSourceParser.ts` 将 `useSourceDraft` 原每reader独立的native parse调度合并到单个共享租约入口。身份为canonical path/sessionId/version，同版本多个reader不重复提交全文、不产生互相竞争的busy retry；不同文件/版本用一个全局worker串行进入原Rust单槽admission。至多32个活跃或在途条目（含已取消但未settle的native任务），排队只借用既有hook snapshot reservation所保护的正文引用，不复制源码/dirty/history或增加无限完成cache。解析完成后entry丢弃输入引用，仅保留在用结果DTO/handle；最后owner释放native快照，旧输出由原snapshot预算约束。
+
+reader cleanup未开始时释放排队意图，已开始时只取消其发布资格并停止busy重试，native invoke未完成前仍保留原逻辑文本reservation；所有reader取消后同key重挂载开启新entry，旧finally不能移除新entry。独立bcompare不再因和CAE同时解析同一草稿而消耗两棵native树，也不扩大原32MiB snapshot预算；实际CPU/内存/交互改善未量化。`latestSourceParser` 原有忙碌重试只在当前worker内使用，写入/退出队列不改变。
+
+## 当前头文件外部刷新
+
+`src/services/headerFileRefresh.ts` 仅跟踪 `useSourceDraft` 已成功加载且挂载中的 `.h` canonical会话（沿原store最多16个会话），每路径只存listener集合，不存第二份正文/解析树。一个全局serial loop每轮完成后等待1500ms，隐藏页跳过IO，focus/visibility恢复可唤醒；无全目录预读、文件系统watcher、新线程池或依赖。最后reader卸载清timer/事件，已发invoke的真实生命周期结束后再释放当前snapshot reservation与未采用baseline。实际IO不能abort，不以取消标记声称已经中断。
+
+Rust `refresh_document_file` 单次最多16MiB读取/精确字节比较，未变化无新lease/解析，变化才复用原严格解码与64MiB/32项baseline预算；前端每次只持一份在途新快照，发布仍受原64MiB逻辑文本/16会话预算。变化才清磁盘parser缓存；所有会话草稿、dirty/history和baseline仍在原store/DocumentFiles，旧会话引用、input epoch、write fence和reader集合代次共同拒迟到。dirty/IME/待提交/保存期间跳过自动发布，不做强制文本替换。该设计的磁盘吞吐、低配机CPU和WebView2内存收益未实测，不能将有界/无重复解析等同零开销。
+
+## 数字同步而非整卡重建
+
+ISP7S图表key只包含文件/session，不将外部refresh推进的loadVersion作为重挂载信号。`sameNumericSourceStructure` 复用既有 `paraCheckSource` 最多三份文本行索引，验证完整行/token结构且拒绝预处理/数组维度或designator/表达式变更；CAE与增益投影原字段/尺寸校验仍保留。证明成功的数字变化只更新当前值/dirty/插值与严格revision回调，不重新进行42项字段查询；bcompare重新定位被比较字段的UTF-8列，不再因纯数值改动取整份parse_cpp_file。
+
+没有新缓存、timer、observer、正文副本或独立状态权威。每挂载页仍是原8表+2增益和1比较快照，沿原64/4096轴/数组及16MiB文件边界；numeric fast path会延长这一个来源text引用的寿命，常态各卡共享同一字符串，遇到不同代次的失败/恢复可能持不同来源，结构重解析/换文件/卸载后释放，不是多版本集合。不能把document store的64MiB逻辑计数当作含全部UI索引/来源、native AST和WebView heap的总上限。源码模式仅在明确用户跳转时聚焦/滚动，能力更新保持范围数组相同时的引用；路径元数据仍以当前revision重验。
+
+测试统计的是native端口调用、组件type/key、输入焦点state及scroll/focus调用，不是浏览器paint次数。React仍会协调变化的值和回调，浏览器仍要局部绘制；不通过修改DOM/innerHTML、停止订阅、忽略callback的memo或复用过期handle来冒充“无重绘”。native/WebView2/GPU收益与真实选区仍需实际产物测量。
+
+## 输入反馈的有界生命周期
+
+`sourceFeedbackStore` 只有一个可替换通知，无消息队列/历史、正文、定时器、持久化或第二文档权威。`SourceInputNotice` 独立订阅该槽位，不让App/MTK工作区订阅反馈状态；持久错误用原Toast duration=0，不重复挂载或动画。关闭回执按notice ID精确匹配，普通输入反馈不能冲掉I/O/恢复信息；保存成功也只消费自己发布的通知回执。
+
+inputBuffers仅增加完成通知和只读settling分类，不改变注册、input epoch、ACK、冻结投影或写入接纳。App通知和可见bcompare各一个completion订阅，卸载解绑；App通知无消息时直接返回，对比面板无状态变化时复用原状态引用，无全局DOM监听器、poll或后台任务。bcompare每个当前scope只登记配置字段的pending/error键，换文件/import/session/字段计划或卸载时释放；保存异步catch/finally按request和来源身份拒旧。错误状态不再进入numericSnapshot/parser-effect依赖，避免一次校验失败引起整份参数重复读取和错误闪烁。
+
+共享Toast新增的关闭按钮只操作通知，不改变输入；海量数字单元格只在失败动作时使用现有i18n单例取文案，不为每个格子增加语言订阅。其既有临时用法同时清理主timer、淡出timer和RAF，防止组件卸载后的延迟onClose。错误显示必然有局部React/DOM更新，但没有新增图片/解析缓存，也未实测零paint或焦点行为。
+
 ## 验证方法
 
 - 在相同页面和相同数据集下，记录打开页面、切换页面、隐藏窗口、空闲 30 秒后的宿主与 WebView2 各子进程工作集和 CPU 增量；重复多轮，关注基线是否持续上升。

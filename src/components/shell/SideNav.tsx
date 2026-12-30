@@ -61,6 +61,7 @@ function NavButton({ to, icon, hint, badge = false }: NavButtonProps) {
     <HoverTooltip content={hint} positioning="right-center" inline>
       <NavLink
         to={to}
+        data-source-input-barrier
         onClick={(event) => { event.preventDefault(); navigate(to); }}
         aria-label={hint}
         className="relative flex h-10 w-10 items-center justify-center rounded-md transition-colors"

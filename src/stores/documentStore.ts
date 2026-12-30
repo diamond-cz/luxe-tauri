@@ -15,6 +15,7 @@ interface DocumentState {
   cancelLoad: (path: string, generation: number) => void;
   settleLoad: (path: string, generation: number) => void;
   completeLoad: (path: string, text: string, importRevision: number, ticket: LoadTicket, baseline?: DocumentFileBaseline) => void;
+  refresh: (path: string, previous: DocumentSession, text: string, baseline: DocumentFileBaseline) => boolean;
   patch: (path: string, transaction: SourcePatchTransaction) => void;
   edit: (path: string, text: string, revision: number) => void;
   travel: (path: string, direction: "undo" | "redo") => void;
@@ -93,6 +94,19 @@ export function createDocumentStore(limits: { textBytes?: number; singleTextByte
       const next = openDocument(path, text, importRevision, previous, baseline);
       return { sessions: fit(state.sessions, path, next) };
     }),
+    refresh: (path, previous, text, baseline) => {
+      let accepted = false;
+      set(state => {
+        if (state.sessions[path] !== previous || sourceDraftDirty(previous.draft) || baseline.canonical_path !== path) return state;
+        checkText(text);
+        // Force a new disk load while preserving the user's import generation.
+        const next = openDocument(path, text, previous.importRevision + 1, previous, baseline);
+        const sessions = fit(state.sessions, path, { ...next, importRevision: previous.importRevision });
+        accepted = true;
+        return { sessions };
+      });
+      return accepted;
+    },
     patch: (path, transaction) => set(state => {
       const current = state.sessions[path];
       if (!current) throw new Error("missing-document-session");

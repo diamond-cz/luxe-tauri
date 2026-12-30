@@ -4,15 +4,32 @@ export interface SourceInputBuffer {
   pending: () => boolean;
   composing: () => boolean;
   flush: () => boolean | Promise<boolean>;
+  settling?: () => boolean;
 }
 const buffers = new Map<symbol, SourceInputBuffer>();
+const completionListeners = new Set<() => void>();
+export function subscribeSourceInputCompletion(listener: () => void): () => void {
+  completionListeners.add(listener);
+  return () => { completionListeners.delete(listener); };
+}
+function completed() {
+  for (const listener of completionListeners) {
+    try { listener(); } catch (error) { console.warn("source input feedback listener", error); }
+  }
+}
+export function sourceInputBlockReason(): "composition" | "invalid_input" | "settling" | null {
+  const active = [...buffers.values()];
+  if (active.some(buffer => buffer.composing())) return "composition";
+  const pending = active.filter(buffer => buffer.pending());
+  return pending.length ? pending.every(buffer => buffer.settling?.()) ? "settling" : "invalid_input" : null;
+}
 let inputEpoch = 0;
 export function sourceInputChanged(): void { inputEpoch++; }
 export function registerSourceInput(buffer: SourceInputBuffer): () => void {
   const id = Symbol("source-input");
   buffers.set(id, buffer);
   inputEpoch++;
-  return () => { if (buffers.delete(id)) inputEpoch++; };
+  return () => { if (buffers.delete(id)) { inputEpoch++; completed(); } };
 }
 export class SourceInputBlocked extends Error {
   constructor(readonly code: "composition" | "invalid_input" | "changed_during_flush" | "unsaved") { super(code); }
@@ -58,7 +75,7 @@ export function createSourceInputBuffer(options: () => SourceInputOptions) {
   const flush = (): Promise<boolean> => {
     if (composing) return Promise.resolve(false);
     if (inFlight) return inFlight;
-    if (!pending()) return Promise.resolve(true);
+    if (!pending()) { completed(); return Promise.resolve(true); }
     const submitted = options().value();
     const submittedGeneration = generation;
     // Invoke synchronously so an input event before a microtask cannot change what
@@ -70,6 +87,7 @@ export function createSourceInputBuffer(options: () => SourceInputOptions) {
       const unchanged = generation === submittedGeneration && options().value() === submitted;
       if (accepted === true && unchanged) { acknowledged = submitted; editCommit = undefined; }
       inFlight = undefined;
+      completed();
       resolve(accepted === true && unchanged);
     };
     try { Promise.resolve((editCommit ?? options().commit)()).then(settle, () => settle(false)); }
@@ -77,7 +95,7 @@ export function createSourceInputBuffer(options: () => SourceInputOptions) {
     return result;
   };
   const activate = () => {
-    unregister ??= registerSourceInput({ pending: () => Boolean(inFlight) || pending(), composing: () => composing, flush });
+    unregister ??= registerSourceInput({ pending: () => Boolean(inFlight) || pending(), composing: () => composing, settling: () => Boolean(inFlight), flush });
   };
   const changed = () => { activate(); editCommit ??= options().commit; generation++; acknowledged = undefined; sourceInputChanged(); };
   return {
@@ -97,7 +115,7 @@ export function createSourceInputBuffer(options: () => SourceInputOptions) {
     compositionStart() { changed(); composing = true; },
     compositionEnd() { composing = false; generation++; sourceInputChanged(); },
     composing: () => composing,
-    reset() { generation++; editCommit = undefined; acknowledged = options().value(); composing = false; sourceInputChanged(); },
+    reset() { generation++; editCommit = undefined; acknowledged = options().value(); composing = false; sourceInputChanged(); completed(); },
     dispose() { generation++; unregister?.(); unregister = undefined; },
   };
 }

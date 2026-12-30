@@ -22,6 +22,8 @@ export interface DocumentFileSnapshot {
   encoding: string;
   newline: "lf" | "crlf" | "mixed";
 }
+export type DocumentFileRefresh = DocumentFileSnapshot | null;
+
 export interface DocumentFileSaved { disk_token: string }
 export interface DocumentCopyTarget { canonical_path: string; target_token: string; exists: boolean }
 

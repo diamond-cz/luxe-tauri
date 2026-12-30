@@ -81,7 +81,7 @@ function runtime(imports = {}) {
       old?.cleanup?.(); effects[at] = { deps, pending: fn }; } },
   };
   react.useLayoutEffect = react.useEffect;
-  return { load: tsModuleRuntime({ react, "@/services/sourceTransitions": { runSourceNavigation: async action => { action(); return true; } }, ...imports }), render(view, props) {
+  return { load: tsModuleRuntime({ react, "@/locales/i18n": { i18n: { t: key => key } }, "@/services/sourceTransitions": { runSourceNavigation: async action => { action(); return true; } }, ...imports }), render(view, props) {
     for (let i = 0; i < 12; i++) {
       index = 0; dirty = false; const result = view(props);
       effects.forEach(effect => { if (effect?.pending) { const fn = effect.pending; delete effect.pending; effect.cleanup = fn(); } });

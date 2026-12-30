@@ -29,6 +29,11 @@ export interface Isp7sSourceOverride {
   details?: Isp7sChartSourceJumpDetails;
 }
 
+export interface Isp7sSourceJumpRequest extends Isp7sSourceOverride {
+  filePath: string;
+  key: number;
+}
+
 export interface Isp7sChartPreviewTarget {
   label: string;
 }

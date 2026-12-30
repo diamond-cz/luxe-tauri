@@ -24,7 +24,7 @@ function runtime(imports = {}) {
     useCallback(fn, deps) { return react.useMemo(() => fn, deps); },
     useLayoutEffect: effect("layout"), useEffect: effect("passive"),
   };
-  return { load: tsModuleRuntime({ react, ...imports }), render(component, props) {
+  return { load: tsModuleRuntime({ react, "@/locales/i18n": { i18n: { t: key => key } }, ...imports }), render(component, props) {
     for (let i = 0; i < 16; i++) {
       index = 0; changed = false;
       const tree = component(props);

@@ -12,8 +12,8 @@ export function selectableAeHeaders(directory: Isp7sAeDirectory): Isp7sAeHeader[
 
 // One active scan and one latest pending request, no completed-result cache.
 // Stale requests can finish native IO but cannot publish a directory or selection.
-export function createAeDirectoryLoader(scan: (path: string) => Promise<Isp7sAeDirectory>) {
-  type Request = { path: string; generation: number; resolve: (value: Isp7sAeDirectory | null) => void; reject: (reason: unknown) => void };
+export function createAeDirectoryLoader<Input = string>(scan: (path: Input) => Promise<Isp7sAeDirectory>) {
+  type Request = { path: Input; generation: number; resolve: (value: Isp7sAeDirectory | null) => void; reject: (reason: unknown) => void };
   let generation = 0, active = false, pending: Request | undefined;
   async function pump(request: Request) {
     active = true;
@@ -29,7 +29,7 @@ export function createAeDirectoryLoader(scan: (path: string) => Promise<Isp7sAeD
     }
   }
   return {
-    load(path: string) {
+    load(path: Input) {
       const id = ++generation;
       pending?.resolve(null); pending = undefined;
       return new Promise<Isp7sAeDirectory | null>((resolve, reject) => {

@@ -1,6 +1,6 @@
 import { call } from "./client";
 import { i18n } from "@/locales/i18n";
-import type { DocumentFileResponse, DocumentFileIdentity, DocumentFileSnapshot, DocumentFileSaved, DocumentCopyTarget } from "@/types/ipc";
+import type { DocumentFileResponse, DocumentFileRefresh, DocumentFileIdentity, DocumentFileSnapshot, DocumentFileSaved, DocumentCopyTarget } from "@/types/ipc";
 
 export class DocumentFileError extends Error {
   constructor(readonly code: string, readonly detail: string, readonly nativeCode?: number | null, readonly recovery: string[] = []) {
@@ -16,6 +16,8 @@ export const resolveDocumentFile = async (path: string) =>
   documentValue(await call<DocumentFileResponse<DocumentFileIdentity>>("resolve_document_file", { path }));
 export const openDocumentFile = async (path: string) =>
   documentValue(await call<DocumentFileResponse<DocumentFileSnapshot>>("open_document_file", { path }));
+export const refreshDocumentFile = async (diskToken: string) =>
+  documentValue(await call<DocumentFileResponse<DocumentFileRefresh>>("refresh_document_file", { diskToken }));
 export const releaseDocumentFile = (diskToken: string) =>
   call<void>("release_document_file", { diskToken });
 export const saveDocumentFile = async (path: string, expectedDiskToken: string, contents: string) =>

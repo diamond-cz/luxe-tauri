@@ -13,6 +13,7 @@ import { GlobalTitleTooltip } from "@/components/common/HoverTooltip";
 import { useShellBootstrap } from "@/hooks/useShellBootstrap";
 import { useIdleMemoryTrim } from "@/hooks/useIdleMemoryTrim";
 import { useSettingsStore } from "@/stores/settingsStore";
+import { SourceInputNotice } from "@/components/common/SourceInputNotice";
 import { protectSourceClick } from "@/services/sourceTransitions";
 import { saveStateSection } from "@/ipc/stateIo";
 
@@ -38,6 +39,7 @@ export default function App() {
         <MemoryRouter initialEntries={["/home"]}>
           <ShellRoot />
           <GlobalTitleTooltip />
+          <SourceInputNotice />
         </MemoryRouter>
       </ErrorBoundary>
     </FluentProvider>

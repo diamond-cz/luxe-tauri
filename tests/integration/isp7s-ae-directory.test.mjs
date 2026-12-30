@@ -93,6 +93,20 @@ test("real directory hook selects .h, preserves ISP6S and saved ID, denies unsaf
   } finally { h.dispose(); }
 });
 
+test("a new project imported from Tone hides old AE paths and rejects captured old selections until rescan completes", async () => {
+  const h = hookHarness({ ae_directory: "D:/A/ae" });
+  try {
+    h.render(); await tick(); h.pending[0].resolve(directory("A")); await tick();
+    const old = h.render(); assert.equal(old.headers.length, 3);
+    h.visual.getState().patch({ ae_directory: "D:/B" });
+    const pending = h.render(); await tick();
+    assert.equal(pending.catalogue, null); assert.equal(pending.headers.length, 0); assert.equal(pending.selected, null);
+    assert.equal(pending.directory, "D:/B"); assert.equal(await old.selectParam(10), false);
+    h.pending[1].resolve({ ...directory("B"), project_directory: "D:/B" }); await tick();
+    assert.equal(h.render().catalogue.project_directory, "D:/B");
+  } finally { h.dispose(); }
+});
+
 test("ISP6S and inactive tabs never start restores or accept late directory dialogs", async () => {
   const h = hookHarness({ ae_directory: "D:/saved/ae" });
   try {
@@ -149,7 +163,7 @@ test("database path shares the accepted directory snapshot, ignores obsolete sca
 test("real ImagePane themes ParamID and filename while preserving header selection, empty/zero and retry states", () => {
   const calls = [];
   const react = { useState: initial => [typeof initial === "function" ? initial() : initial, () => {}], useRef: current => ({ current }), useCallback: fn => fn, useEffect() {}, useLayoutEffect() {} };
-  const load = tsModuleRuntime({ react, zustand: vanilla,
+  const load = tsModuleRuntime({ react, zustand: vanilla, "@/locales/i18n": { i18n: { t: key => key } },
     "@fluentui/react-components": { Button: "Button", Select: "Select", Tooltip: "FileTooltip" },
     "@fluentui/react-icons": new Proxy({}, { get: (_, k) => String(k) }),
     "react-i18next": { useTranslation: () => ({ t: k => k }) },

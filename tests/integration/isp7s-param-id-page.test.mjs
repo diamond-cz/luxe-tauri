@@ -113,6 +113,7 @@ test("ParamID cards display exact comment labels in column one and decimal IDs i
 
 test("real ImagePane removes the visible dropdown label and mounts ParamID instead of the old Touch chart", () => {
   const load = tsModuleRuntime({
+    "@/locales/i18n": { i18n: { t: key => key } },
     react: { useState: value => [value, () => {}], useRef: current => ({ current }), useCallback: fn => fn, useEffect() {}, useLayoutEffect() {} },
     zustand: vanilla, "@fluentui/react-components": { Button: "Button", Select: "Select" },
     "@fluentui/react-icons": new Proxy({}, { get: (_, key) => String(key) }), "react-i18next": { useTranslation: () => ({ t: key => key }) },
@@ -158,7 +159,7 @@ test("project root wording, ABL-like styles and raw ParamID parsing limits are d
   assert.equal(rules.get(".isp7s-param-id-value").color, "var(--colorBrandForeground1)");
   const source = read("src/views/mtk/MtkView.tsx");
   assert.match(source, /<Isp7sSelectBar[\s\S]*?onRegisterWorkspaceDividerAlign=\{registerWorkspaceDividerAlign\}/);
-  assert.match(read("src/views/mtk/isp7s/Isp7sSelectBar.tsx"), /useRootPickerAlignment\(tabIdx === 0, onRegisterWorkspaceDividerAlign\)/);
+  assert.match(read("src/views/mtk/isp7s/Isp7sSelectBar.tsx"), /useRootPickerAlignment\(tabIdx <= 1, onRegisterWorkspaceDividerAlign\)/);
   assert.match(read("src/views/mtk/isp7s/Isp7sAeVisual.tsx"), /paramIdTable=\{paramIdTable\}/);
   assert.match(read("src-tauri/src/config/isp7s_ae_directory.rs"), /name\.eq_ignore_ascii_case\("ae_group_ParamID\.h"\)/);
   assert.match(read("src-tauri/src/config/isp7s_param_ids.rs"), /MAX_ROWS: usize = 4096/);

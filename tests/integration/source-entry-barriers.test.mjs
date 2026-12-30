@@ -135,7 +135,8 @@ test("real updater rechecks the barrier after download and before install", asyn
   try {
     c.buffer.compositionStart(); download.resolve(); await installing;
     assert.equal(installs, 0); assert.equal(store.getState().status, "error");
-    assert.ok(runtime.notices.includes("document.error.input_pending"));
+    assert.ok(runtime.notices.includes("document.feedback.composition"));
+    assert.deepEqual(runtime.nativeMessages, []);
     c.reset(); store.setState({ status: "available", update }); await service.installAvailableUpdate();
     assert.equal(installs, 1);
   } finally { c.buffer.dispose(); }

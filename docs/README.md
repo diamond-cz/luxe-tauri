@@ -4,7 +4,7 @@
 
 | 领域 | 文档 | 内容 |
 | --- | --- | --- |
-| 功能 | [ISP7S 独立工作区](features/ISP7S_WORKSPACE.md) | ISP7S AE 业务分叉、状态/样式/schema 隔离、公共文件安全边界与验证限制 |
+| 功能 | [ISP7S 独立工作区](features/ISP7S_WORKSPACE.md) | ISP7S AE/Tone 共用图片详情、LTM/TNC 参数匹配、状态/样式/schema 隔离及文件安全与验证限制 |
 | 功能 | [Face 表格与热力图](features/FACE_TABLE_HEATMAP.md) | 表格编辑、热力图、Normal Target 的 HS 插值/EXIF来源与图片列表联动约定 |
 | 功能 | [ToneMap LCE Target](features/TONE_LCE_TARGET.md) | 顶部双图横向适配、TOML分割比例、公式栏与Target/LVTarget/Prob层级、计算链与验证 |
 | 工程 | [ToneTool LCE 曲线分析](engineering/TONE_TOOL_CURVE_ANALYSIS.md) | REA 归档证据、Python 3.5 静态字节码、P/O/Gain、对数上下界和项目实现边界 |

@@ -25,7 +25,7 @@ export function Isp7sIspSelect({ onSelect }: { onSelect: (isp: IspId) => void })
     document.addEventListener("keydown", escape);
     return () => { document.removeEventListener("pointerdown", dismiss); document.removeEventListener("keydown", escape); };
   }, [open]);
-  return <div ref={root} className="isp7s-isp-select" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
+  return <div ref={root} className="isp7s-isp-select" data-source-input-barrier onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
     style={{ background: highlighted ? "var(--colorNeutralBackground3)" : "var(--colorNeutralBackground2)",
       borderColor: highlighted ? "var(--colorNeutralStroke1)" : "var(--colorNeutralStroke2)",
       color: highlighted ? "var(--colorNeutralForeground1)" : "var(--colorNeutralForeground2)" }}>

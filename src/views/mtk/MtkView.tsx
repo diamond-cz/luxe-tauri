@@ -13,6 +13,7 @@ import { ISP_LIST, ISP_TABS } from "@/features/mtk/config/ispTabs";
 import type { IspId } from "@/features/mtk/model/isp";
 import { IspSelectBar } from "./IspSelectBar";
 import { Isp7sSelectBar } from "./isp7s/Isp7sSelectBar";
+import { useToneParameterDirectory } from "./isp7s/useToneParameterDirectory";
 import { useAeParameterDirectory } from "./isp7s/useAeParameterDirectory";
 import { isDebugParserExecutable } from "./debugParserPath";
 
@@ -33,7 +34,10 @@ export function MtkView() {
   const setCurrentIsp  = useMtkStore((s) => s.setCurrentIsp);
   const setCurrentTab  = useMtkStore((s) => s.setCurrentTab);
   const setInnerSplit  = useMtkStore((s) => s.setInnerSplit);
-  const aeDirectory = useAeParameterDirectory(ISP_LIST[mtk.current_isp]?.id === "ISP7S" && mtk.current_tab === 0);
+  const aeParameters = useAeParameterDirectory(ISP_LIST[mtk.current_isp]?.id === "ISP7S" && mtk.current_tab <= 1);
+  const tonePage = ISP_LIST[mtk.current_isp]?.id === "ISP7S" && mtk.current_tab === 1;
+  const toneDirectory = useToneParameterDirectory(tonePage);
+  const aeDirectory = tonePage ? toneDirectory : aeParameters;
   const debugParserPath = useMtkStore((s) => s.debugParserPath);
   const setDebugParserPath = useMtkStore((s) => s.setDebugParserPath);
   const setCppPath = useMtkStore((s) => s.setCppPath);
@@ -49,7 +53,7 @@ export function MtkView() {
   const tabIdx = Math.max(0, Math.min(mtk.current_tab, tabs.length - 1));
   const tab    = tabs[tabIdx];
   const key    = `${ispId}|${tabIdx}`;
-  const imageTabIdx = ispId === "ISP6S" && (tabIdx === 0 || tabIdx === 1) ? 0 : tabIdx;
+  const imageTabIdx = (ispId === "ISP6S" || ispId === "ISP7S") && (tabIdx === 0 || tabIdx === 1) ? 0 : tabIdx;
   const imageKey = `${ispId}|${imageTabIdx}`;
 
   useEffect(() => () => {
@@ -163,7 +167,7 @@ export function MtkView() {
     if (mtk.cpp_path && !paths["ISP6S|0"]) paths["ISP6S|0"] = mtk.cpp_path;
     for (const [savedKey, path] of Object.entries(paths)) {
       const [savedIsp, savedTab] = savedKey.split("|");
-      if (savedIsp === "ISP7S" && savedTab === "0") continue;
+      if (savedIsp === "ISP7S" && (savedTab === "0" || savedTab === "1")) continue;
       const savedTabIdx = savedIsp === "ISP6S" && savedTab === "CA-LTM" ? "CA-LTM" : Number(savedTab);
       if (!path || !(savedTabIdx === "CA-LTM" || ISP_TABS[savedIsp as IspId]?.[savedTabIdx]?.fileHint)
         || restoredCppPaths.current[savedKey] === path) continue;
@@ -278,7 +282,7 @@ export function MtkView() {
         onPickerRatiosChange={setInnerSplit}
         onToast={setToast}
       />}
-      {ispId === "ISP7S" && aeDirectory.error && <div role="alert" className="px-3 py-1 text-xs" style={{ color: "var(--colorPaletteRedForeground1)" }}>{t("isp7s.ae_import_failed")}: {t(aeDirectory.error, { defaultValue: aeDirectory.error })}</div>}
+      {ispId === "ISP7S" && aeDirectory.error && <div role="alert" className="px-3 py-1 text-xs" style={{ color: "var(--colorPaletteRedForeground1)" }}>{t(tonePage ? "isp7s.tone_import_failed" : "isp7s.ae_import_failed")}: {t(aeDirectory.error, { defaultValue: aeDirectory.error })}</div>}
 
       {/* Placeholder tabs (ISP7S 三 channel, etc.) get a single-message body. */}
       {tab.fileHint === null ? (
@@ -312,12 +316,17 @@ export function MtkView() {
                   onWorkspaceDividerChange={reportWorkspaceDivider}
                 />
               </Suspense>
-            ) : ispId === "ISP7S" && tabIdx === 0 ? (
+            ) : ispId === "ISP7S" && (tabIdx === 0 || tabIdx === 1) ? (
               <Suspense fallback={<Hint hint={t("isp7s.loading")} />}>
                 <Isp7sAeVisual
                   key="ISP7S|0"
                   isp="ISP7S"
                   tabIdx={0}
+                  tonePage={tonePage}
+                  aeComparisonHeaders={aeParameters.headers}
+                  aeComparisonRevision={aeParameters.revision}
+                  toneTab={toneDirectory.tab}
+                  onToneTabChange={toneDirectory.selectTab}
                   filePath={aeDirectory.selected?.path ?? null}
                   parsed={Boolean(aeDirectory.selected)}
                   cppImportRevision={aeDirectory.revision}

@@ -5,7 +5,20 @@ import ts from "typescript";
 const root = new URL("../../", import.meta.url);
 const read = path => readFileSync(new URL(path, root), "utf8").replaceAll("\r\n", "\n");
 const fixture = JSON.parse(read("tests/fixtures/document-copy-original.json"));
-const file = "src-tauri/src/document_files.rs", current = read(file), original = fixture[file];
+// The external-refresh addition is checked independently by header-file-refresh
+// and real Rust TEMP tests. Keep the original copy/save core oracle intact.
+function withoutRefreshRust(source) {
+  const start = source.indexOf("    /// Read-only exact-byte probe.");
+  const end = source.indexOf("    pub fn open(", start);
+  assert.ok(start >= 0 && end > start);
+  source = source.slice(0, start) + source.slice(end);
+  source = source.replace("        self.open_bytes(path, bytes)\n    }\n\n    fn open_bytes(\n        &mut self,\n        path: PathBuf,\n        bytes: Vec<u8>,\n    ) -> Result<OpenDocument, DocumentFailure> {\n", "");
+  const testStart = source.indexOf("    #[test]\n    fn refresh_compares_bytes_");
+  const testEnd = source.indexOf("    #[test]\n    fn copy_uses_checked_target", testStart);
+  assert.ok(testStart >= 0 && testEnd > testStart);
+  return source.slice(0, testStart) + source.slice(testEnd);
+}
+const file = "src-tauri/src/document_files.rs", current = withoutRefreshRust(read(file)), original = fixture[file];
 const oldStart = original.indexOf("    pub fn save_copy("), oldEnd = original.indexOf("    pub fn save(\n", oldStart);
 const start = current.indexOf("    fn save_copy_with("), end = current.indexOf("    pub fn save(\n", start);
 const bodyStart = source => source.indexOf("        let source = self");
@@ -46,8 +59,30 @@ test("static regression: original suppressed cleanup failure lacks recovery, fix
   assert.ok(body.includes(".recovery = Some((failure.native_code, failure.recovery.clone()))"));
 });
 
-test("static original recovery helper and whole frontend hook/typed commands/runtime stay unchanged", () => {
-  for (const path of ["src-tauri/src/safe_replace.rs", "src/hooks/useSourceDraft.ts", "src-tauri/src/commands/text_cmds.rs", "src/ipc/text.ts"]) assert.equal(read(path), fixture[path]);
+test("static original recovery and complete save/copy hook paths stay unchanged outside the explicit read-only header refresh addition", () => {
+  assert.equal(read("src-tauri/src/safe_replace.rs"), fixture["src-tauri/src/safe_replace.rs"]);
+  const hook = read("src/hooks/useSourceDraft.ts")
+    .replace('import { retainHeaderRefresh } from "@/services/headerFileRefresh";\n', "")
+    .replace('  const [externalError, setExternalError] = useState<string | null>(null);\n  useEffect(() => {\n    setExternalError(null);\n    return filePath && draft ? retainHeaderRefresh(filePath, setExternalError) : undefined;\n  }, [filePath, draft?.sessionId]);\n', "")
+    .replace("error: error ?? externalError,", "error,");
+  const oldHook = fixture["src/hooks/useSourceDraft.ts"];
+  // Shared parse ownership is exercised by sharedSourceParser/document-canonical
+  // regressions. Keep the complete canonical disk loader and all patch/write/
+  // history paths byte-identical to the old oracle outside that declared change.
+  const between = (source, start, end) => source.slice(source.indexOf(start), source.indexOf(end));
+  assert.equal(between(hook, "function sourceOperation(", "export function useSourceDraft("),
+    between(oldHook, "function sourceOperation(", "export function useSourceDraft("));
+  assert.equal(between(hook, "  useEffect(() => {\n    if (!displayPath)", "  useEffect(() => {\n    if (!draft || !dirty)"),
+    between(oldHook, "  useEffect(() => {\n    if (!displayPath)", "  useEffect(() => {\n    if (!draft || !dirty)"));
+  assert.equal(hook.slice(hook.indexOf("  const onPatch =")), oldHook.slice(oldHook.indexOf("  const onPatch =")));
+  const command = read("src-tauri/src/commands/text_cmds.rs");
+  const refreshStart = command.indexOf("#[tauri::command]\npub async fn refresh_document_file");
+  const refreshEnd = command.indexOf("#[tauri::command]\npub async fn prepare_document_copy", refreshStart);
+  assert.ok(refreshStart >= 0 && refreshEnd > refreshStart);
+  assert.equal(command.slice(0, refreshStart) + command.slice(refreshEnd), fixture["src-tauri/src/commands/text_cmds.rs"]);
+  const ipc = read("src/ipc/text.ts").replace("DocumentFileResponse, DocumentFileRefresh,", "DocumentFileResponse,")
+    .replace('export const refreshDocumentFile = async (diskToken: string) =>\n  documentValue(await call<DocumentFileResponse<DocumentFileRefresh>>("refresh_document_file", { diskToken }));\n', "");
+  assert.equal(ipc, fixture["src/ipc/text.ts"]);
   const page = "src/views/mtk/isp6s/ImagePane/ParamMapMode.tsx";
   // Type contracts now live in contracts.ts; compare complete emitted runtime,
   // not a rewritten golden or selected UI fragments. The architecture test guards type ownership.

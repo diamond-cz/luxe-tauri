@@ -11,13 +11,20 @@ static AE_DIRECTORY_SCAN: tokio::sync::Semaphore = tokio::sync::Semaphore::const
 #[tauri::command]
 pub async fn scan_isp7s_ae_directory(
     path: String,
+    group: Option<String>,
 ) -> AppResult<crate::config::isp7s_ae_directory::AeDirectory> {
     let permit = AE_DIRECTORY_SCAN
-        .try_acquire()
+        .acquire()
+        .await
         .map_err(|_| AppError::Invalid("isp7s.ae_directory_busy".into()))?;
     tauri::async_runtime::spawn_blocking(move || {
         let _permit = permit;
-        crate::config::isp7s_ae_directory::scan(std::path::Path::new(&path))
+        match group.as_deref() {
+            None => crate::config::isp7s_ae_directory::scan(std::path::Path::new(&path)),
+            Some(group) => {
+                crate::config::isp7s_ae_directory::scan_tone(std::path::Path::new(&path), group)
+            }
+        }
     })
     .await
     .map_err(|error| AppError::Other(format!("join error: {error}")))?

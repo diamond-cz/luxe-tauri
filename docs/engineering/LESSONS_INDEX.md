@@ -4,14 +4,19 @@
 
 本页只索引历史记录，不将候选、计划、旧 CI 或旧工具链结果改写为当前已验收结论。当前边界以 [架构说明](ARCHITECTURE.md)、[测试与仓库维护](MAINTENANCE.md) 和具体记录为准。
 
-共 384 条日期记录；同月内保持账本原有顺序。使用编辑器或浏览器查找功能搜索功能名、故障或日期。
+共 389 条日期记录；同月内保持账本原有顺序。使用编辑器或浏览器查找功能搜索功能名、故障或日期。
 
-- [2026-12](#2026-12)（192 条）
+- [2026-12](#2026-12)（197 条）
 - [2026-11](#2026-11)（130 条）
 - [2026-10](#2026-10)（62 条）
 
 ## 2026-12
 
+- [2026-12-30：非法输入持久提示与导航非模态反馈](IMPLEMENTATION_LESSONS.md#2026-12-30非法输入持久提示与导航非模态反馈)
+- [2026-12-30：参数同步保留界面与数字快路径](IMPLEMENTATION_LESSONS.md#2026-12-30参数同步保留界面与数字快路径)
+- [2026-12-30：bcompare 保存 ACK 与 CAE 共享解析修复](IMPLEMENTATION_LESSONS.md#2026-12-30bcompare-保存-ack-与-cae-共享解析修复)
+- [2026-12-30：bcompare 固定 AE 来源与当前头文件外部刷新](IMPLEMENTATION_LESSONS.md#2026-12-30bcompare-固定-ae-来源与当前头文件外部刷新)
+- [2026-12-30：Tone LTM/TNC 与 AE 保持同一图片详情工作区](IMPLEMENTATION_LESSONS.md#2026-12-30tone-ltmtnc-与-ae-保持同一图片详情工作区)
 - [2026-12-30：Windows canonical 路径前缀仅在展示层转换](IMPLEMENTATION_LESSONS.md#2026-12-30windows-canonical-路径前缀仅在展示层转换)
 - [2026-12-30：参数编号与文件名的鲜明主题样式](IMPLEMENTATION_LESSONS.md#2026-12-30参数编号与文件名的鲜明主题样式)
 - [2026-12-30：Middle / Dark MaxGain 插值结果显示](IMPLEMENTATION_LESSONS.md#2026-12-30middle--dark-maxgain-插值结果显示)

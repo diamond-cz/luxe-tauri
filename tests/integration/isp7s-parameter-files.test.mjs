@@ -108,8 +108,8 @@ test("old path callbacks and delayed clipboard results cannot notify a newer fil
 test("DB identity is part of the existing bounded directory response and passes through the real workspace props", () => {
   const rust = read("src-tauri/src/config/isp7s_ae_directory.rs"), types = read("src/types/isp7s.ts");
   assert.match(rust, /pub parameter_db_path: Option<PathBuf>/);
-  const db = rust.slice(rust.indexOf("fn parameter_database("), rust.indexOf("pub fn parameter_id("));
-  assert.match(db, /\[directory, project_directory\]/); assert.match(db, /join\("ParameterDB_ae\.db"\)/);
+  const db = rust.slice(rust.indexOf("fn parameter_database("), rust.indexOf("pub(crate) fn parameter_id_for("));
+  assert.match(db, /\[directory, project_directory\]/); assert.match(db, /join\(name\)/); assert.match(rust, /scan_group\(path, "ae", "ae_group_Param", "ParameterDB_ae\.db"\)/);
   assert.match(db, /symlink_metadata/); assert.match(db, /is_file\(\)/); assert.match(db, /is_symlink\(\)/); assert.match(db, /canonicalize/);
   assert.doesNotMatch(db, /read_dir|read_source|read_to|File::open|sqlite/i, "DB probing is two metadata checks, not recursive scanning or content parsing");
   assert.match(types, /parameter_db_path\?: string \| null/);

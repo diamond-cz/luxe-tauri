@@ -299,13 +299,13 @@ export function SourceCodeView({
     return () => {
       cancelled = true;
     };
-  }, [highlightRangeKey, highlightRanges, parserPath, sourcePathsByLine, sourceSections]);
+  }, [highlightRangeKey, highlightRanges, parserPath, sourcePathsByLine, sourceSections, draft?.version]);
 
   useLayoutEffect(() => {
     if (!jumpLine || !scrollerRef.current) return;
     const scroller = scrollerRef.current;
     scroller.scrollTo({ top: centeredLineScrollTop(scroller, jumpLine), behavior: "auto" });
-  }, [jumpLine, jumpKey, draft?.loadVersion]);
+  }, [jumpLine, jumpKey, draft?.filePath, draft?.sessionId]);
 
   useLayoutEffect(() => {
     if (!sourceSelection || !draft || !textareaRef.current) return;
@@ -354,7 +354,7 @@ export function SourceCodeView({
     }
     setActiveLine(sourceSelection.line);
     setActiveColumn(sourceSelection.columnStart ?? new TextEncoder().encode(lineText.slice(0, tokenStart)).length);
-  }, [jumpKey, draft?.loadVersion, sourceSelection]);
+  }, [jumpKey, draft?.filePath, draft?.sessionId, sourceSelection]);
 
   useLayoutEffect(() => {
     const file = draft?.filePath;
@@ -365,7 +365,7 @@ export function SourceCodeView({
     scroller.scrollTop = saved.top;
     scroller.scrollLeft = saved.left;
     restoredFileRef.current = file;
-  }, [draft?.filePath, draft?.loadVersion, scrollSession]);
+  }, [draft?.filePath, draft?.sessionId, scrollSession]);
 
   useEffect(() => {
     if (!jumpLine) return;
@@ -401,7 +401,7 @@ export function SourceCodeView({
     return () => {
       cancelled = true;
     };
-  }, [activeLine, activeColumn, draft?.filePath, resolveFilePath, sourcePathsByLine, sourceSections]);
+  }, [activeLine, activeColumn, draft?.filePath, draft?.version, resolveFilePath, sourcePathsByLine, sourceSections]);
 
   if (loadError) {
     return (
@@ -523,6 +523,7 @@ export function SourceCodeView({
                   icon={<Copy24Regular />}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={copyActiveLinePaths}
+                  data-source-input-passive
                   aria-label={pathCopied ? "已复制当前行 paths" : "复制当前行 paths"}
                   style={linePathActionButtonStyle(pathCopied)}
                 />
@@ -539,6 +540,7 @@ export function SourceCodeView({
                       disabled={activeAreaIndex <= 0}
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={() => jumpToArea(activeAreaIndex - 1)}
+                      data-source-input-passive
                       aria-label="跳转到上一个源码区域"
                       style={linePathActionButtonStyle(false)}
                     />
@@ -551,6 +553,7 @@ export function SourceCodeView({
                       disabled={activeAreaIndex >= sourceAreas.length - 1}
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={() => jumpToArea(activeAreaIndex + 1)}
+                      data-source-input-passive
                       aria-label="跳转到下一个源码区域"
                       style={linePathActionButtonStyle(false)}
                     />
@@ -573,6 +576,7 @@ export function SourceCodeView({
               appearance="subtle"
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => onPreviewChart(area.chartTargetLabel)}
+              data-source-input-barrier
               aria-label={`跳转到 ${area.label} 图表区域`}
               style={highlightCardJumpButtonStyle}
             >

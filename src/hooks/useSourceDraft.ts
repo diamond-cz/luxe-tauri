@@ -1,14 +1,20 @@
+import { retainHeaderRefresh } from "@/services/headerFileRefresh";
 import { assertSourceInputsSettled, flushSourceInputs, sourceInputEpoch } from "@/features/source/inputBuffers";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { retainDocument, retainDocumentSnapshot, retainDocumentResolution, assertCanonicalDocument, loadCanonicalDocument, configureDocumentReleases, useDocumentStore } from "@/stores/documentStore";
 import { assertDocumentTextSize, serializeSourceText, sourceDraftDirty } from "@/features/source/documentSession";
 import { DocumentFileError, resolveDocumentFile, openDocumentFile, releaseDocumentFile, saveDocumentFile, prepareDocumentCopy, saveDocumentCopy } from "@/ipc/text";
 import type { SourcePatchTransaction } from "@/features/source/sourcePatches";
-import { latestSourceParser } from "@/features/source/latestSourceParser";
+import { createSharedSourceParser } from "@/features/source/sharedSourceParser";
 import type { SourceCodeDraft } from "@/features/source/documentSession";
 import { sourceTextTransaction } from "@/features/source/sourcePatches";
 import { queueDocumentWrite, runDocumentOperation, type DocumentOperation } from "@/features/source/documentWrites";
 import { cppClearCache, parseSourceSnapshot, releaseSourceSnapshot } from "@/ipc/cppParser";
+
+const sharedSourceParser = createSharedSourceParser<SourceCodeDraft, Awaited<ReturnType<typeof parseSourceSnapshot>>>(
+  snapshot => parseSourceSnapshot(snapshot.filePath, snapshot.sessionId, snapshot.version, snapshot.text),
+  result => { void releaseSourceSnapshot(result.handle).catch(error => console.warn("release shared source snapshot", error)); },
+);
 
 configureDocumentReleases(token => { void releaseDocumentFile(token).catch(error => console.warn("release retired document baseline", error)); });
 
@@ -30,6 +36,11 @@ export function useSourceDraft(displayPath: string, importRevision: number) {
   const draft = session?.draft ?? null;
   const currentDraft = draft;
   const [error, setError] = useState<string | null>(null);
+  const [externalError, setExternalError] = useState<string | null>(null);
+  useEffect(() => {
+    setExternalError(null);
+    return filePath && draft ? retainHeaderRefresh(filePath, setExternalError) : undefined;
+  }, [filePath, draft?.sessionId]);
   const [tempDraft, setTempDraft] = useState<{ version: number; path: string; sourcePath: string } | null>(null);
   const [tempPending, setTempPending] = useState(false);
   const dirty = sourceDraftDirty(currentDraft);
@@ -38,11 +49,6 @@ export function useSourceDraft(displayPath: string, importRevision: number) {
   const chartPath = filePath ? (dirty ? (tempReady ? tempDraft!.path : null) : filePath) : null;
   const chartRevision = dirty ? (tempReady ? tempDraft!.version : 0) : currentDraft?.version ?? 0;
   const current = useCallback(() => useDocumentStore.getState().sessions[filePath]?.draft, [filePath]);
-  const parseQueue = useRef<ReturnType<typeof latestSourceParser<SourceCodeDraft, Awaited<ReturnType<typeof parseSourceSnapshot>>>>>();
-  parseQueue.current ??= latestSourceParser(
-    (snapshot) => parseSourceSnapshot(snapshot.filePath, snapshot.sessionId, snapshot.version, snapshot.text),
-    (result) => { void releaseSourceSnapshot(result.handle).catch((error) => console.warn("release canceled parse result", error)); },
-  );
 
   useEffect(() => {
     // A successful peer load supersedes this reader's prior load failure.
@@ -91,21 +97,22 @@ export function useSourceDraft(displayPath: string, importRevision: number) {
     catch (reason) { setError(new DocumentFileError("capacity", String(reason)).message); setTempPending(false); return; }
     let canceled = false;
     let started = false;
-    let ownedHandle: string | undefined;
+    let lease: ReturnType<typeof sharedSourceParser.acquire> | undefined;
     setTempPending(true);
     const timer = setTimeout(() => {
       started = true;
-      parseQueue.current!.load(draft).then((result) => {
+      void (async () => {
+        lease = sharedSourceParser.acquire(draft);
+        const result = await lease.result;
         if (!result) return;
         const latest = current();
         if (canceled || result.document_id !== filePath || result.session_id !== latest?.sessionId || result.revision !== latest.version) {
-          void releaseSourceSnapshot(result.handle).catch((error) => console.warn("release obsolete source snapshot", error));
+          lease.release();
           return;
         }
-        ownedHandle = result.handle;
         setError(null);
         setTempDraft({ version: result.revision, path: result.handle, sourcePath: filePath });
-      }).catch((reason) => {
+      })().catch((reason) => {
         if (!canceled) {
           setTempDraft(null);
           setError(reason instanceof Error && "code" in reason && reason.code === "parse_busy"
@@ -118,8 +125,7 @@ export function useSourceDraft(displayPath: string, importRevision: number) {
       canceled = true;
       clearTimeout(timer);
       if (!started) releaseSnapshot();
-      parseQueue.current!.cancel();
-      if (ownedHandle) void releaseSourceSnapshot(ownedHandle).catch((error) => console.warn("release source snapshot", error));
+      lease?.release();
     };
   }, [dirty, draft?.sessionId, draft?.version, filePath, current]);
 
@@ -248,7 +254,7 @@ export function useSourceDraft(displayPath: string, importRevision: number) {
   const redoHistoryRef = useRef<string[]>([]);
   undoHistoryRef.current = session?.past ?? [];
   redoHistoryRef.current = session?.future ?? [];
-  return { displayPath, draft: currentDraft, error, dirty, tempReady, tempPending,
+  return { displayPath, draft: currentDraft, error: error ?? externalError, dirty, tempReady, tempPending,
     resolvePath, chartPath, chartRevision, getText, onTextChange, onSave, onSaveAs, onRestore,
     onUndo, onRedo, onPatch, undoHistoryRef, redoHistoryRef };
 }

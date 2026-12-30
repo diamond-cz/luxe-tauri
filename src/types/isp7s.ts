@@ -1,6 +1,9 @@
 import type { CardSourceSpec } from "@/ipc/cppParser";
 import type { ImageTableModeColumns } from "./ipc";
 
+export type Isp7sToneTab = "LTM" | "TNC";
+export type Isp7sToneGroup = "ltm" | "tnc";
+
 export interface Isp7sAeHeader {
   name: string;
   path: string;
@@ -15,6 +18,7 @@ export interface Isp7sParamIdTable {
   path: string;
   rows: Isp7sParamIdRow[];
 }
+/** Bounded header catalogue shared by the AE and Tone scanner variants. */
 export interface Isp7sAeDirectory {
   directory: string;
   /** Optional for compatibility with catalogues from the initial directory importer. */

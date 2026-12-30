@@ -29,7 +29,7 @@ function runtime(imports = {}) {
       old?.cleanup?.(); effects[at] = { deps, pending: fn }; } },
   };
   react.useLayoutEffect = react.useEffect;
-  return { load: tsModuleRuntime({ react, "react-i18next": { useTranslation: () => ({ t: (key, params) => params ? key + ":" + JSON.stringify(params) : key }) },
+  return { load: tsModuleRuntime({ react, "@/locales/i18n": { i18n: { t: key => key } }, "react-i18next": { useTranslation: () => ({ t: (key, params) => params ? key + ":" + JSON.stringify(params) : key }) },
     "@fluentui/react-components": Object.fromEntries(["Button", "Badge", "Dropdown", "Option"].map(name => [name, name])),
     "@fluentui/react-icons": new Proxy({}, { get: (_, name) => String(name) }),
     "@/services/sourceTransitions": { runSourceNavigation: async action => { action(); return true; } },
@@ -44,6 +44,7 @@ function runtime(imports = {}) {
     }, dispose() { disposed = true; effects.forEach(effect => { effect?.cleanup?.(); if (effect) delete effect.cleanup; }); }, get lateWrites() { return lateWrites; } };
 }
 
+const readOnlyUi = () => tsModuleRuntime({ "@/locales/i18n": { i18n: { t: key => key } } });
 const model = () => tsModuleRuntime()("src/features/mtk/isp7s/ae/maxToneGain.ts");
 const fields = (values, path = "[4][306]") => values.map((value, index) => ({ path: `${path}.${index}`, value: String(value), line: 1, column_start: index * 4,
   column_end: index * 4 + String(value).length, index, depth: 1, comment: "", value_type: "number" }));
@@ -333,7 +334,7 @@ test("Middle/Dark MaxGain result labels interpolate the formatted value in all f
 });
 
 test("MaxGain precedes BV in colgroup, header and every row without shifting M2D or gain source indexes", () => {
-  const view = tsModuleRuntime()("src/views/mtk/isp7s/ImagePane/CaeThdTable.tsx").ThdTable;
+  const view = readOnlyUi()("src/views/mtk/isp7s/ImagePane/CaeThdTable.tsx").ThdTable;
   const props = { columns: [1000, 2000], rows: [-100, 100], values: [[1, 2], [3, 4]], rowLabel: "BV", columnLabel: "M2D", activeRows: [], activeColumns: [] };
   const tree = view({ ...props, maxToneGain: { values: [1536, 3072], activeRows: [1] } });
   const cols = nodes(tree, n => n.type === "col");
@@ -359,7 +360,7 @@ test("MaxGain precedes BV in colgroup, header and every row without shifting M2D
 });
 
 test("compact leading MaxGain and BV columns preserve every B2M/B2D matrix and gain source index", () => {
-  const view = tsModuleRuntime()("src/views/mtk/isp7s/ImagePane/CaeThdTable.tsx").ThdTable;
+  const view = readOnlyUi()("src/views/mtk/isp7s/ImagePane/CaeThdTable.tsx").ThdTable;
   for (const columnLabel of ["B2M", "B2D"]) {
     const commits = [], jumps = [], props = { columns: [1000, 2000], rows: [-100, 100], values: [[1, 2], [3, 4]], rowLabel: "BV", columnLabel,
       compact: true, activeRows: [1], activeColumns: [0], maxToneGain: { values: [0, 3072, 9999], activeRows: [1], editing: {
@@ -389,7 +390,7 @@ test("compact leading MaxGain and BV columns preserve every B2M/B2D matrix and g
 });
 
 test("compact width budgets shrink the actual table minimum without clipping overflow or changing other CAE tables", () => {
-  const view = tsModuleRuntime()("src/views/mtk/isp7s/ImagePane/CaeThdTable.tsx").ThdTable;
+  const view = readOnlyUi()("src/views/mtk/isp7s/ImagePane/CaeThdTable.tsx").ThdTable;
   const rules = new Map();
   postcss.parse(readFileSync(new URL("../../src/views/mtk/isp7s/isp7s.css", import.meta.url), "utf8")).walkRules(rule => {
     rules.set(rule.selector, Object.fromEntries(rule.nodes.filter(node => node.type === "decl").map(node => [node.prop, node.value])));

@@ -37,8 +37,14 @@ export function useBrightToneThdTable({ filePath, resolvePath, sourceRevision, p
   const [snapshot, setSnapshot] = useState<{ filePath: string; resolvePath: string; sourceRevision: number; pathKey: string;
     table: BrightToneThdTable | null; source: CaeThdSource | null; error: string | null } | null>(null);
   const sessionId = sourceEditor?.sessionId, revision = sourceEditor?.revision, text = sourceEditor?.text, importRevision = sourceEditor?.importRevision;
+  const source = snapshot?.filePath === filePath && snapshot.pathKey === pathKey ? snapshot.source : null;
+  const projection = useMemo(() => source && sourceEditor ? projectCaeThdSource(source, sourceEditor) : null,
+    [source, sessionId, revision, text, sourceEditor?.savedText, sourceEditor?.filePath, sourceEditor?.importRevision]);
+  const reuseProjection = Boolean(projection && !snapshot?.error);
   useEffect(() => {
-    if (!filePath || !resolvePath || pending) return;
+    // A proven literal-only update can reuse this table's fields. Keep both
+    // the grid and its inputs mounted while the shared parser catches up.
+    if (!filePath || !resolvePath || pending || reuseProjection) return;
     let active = true;
     const editor = editorRef.current;
     const origin = editor && editor.filePath === filePath && editor.resolveFilePath === resolvePath && editor.revision === sourceRevision
@@ -51,11 +57,8 @@ export function useBrightToneThdTable({ filePath, resolvePath, sourceRevision, p
         error: reason instanceof Error && reason.message === "isp7s.hs_thd.invalid_table" ? reason.message : "isp7s.hs_thd.read_failed" }));
     });
     return () => { active = false; };
-  }, [filePath, resolvePath, sourceRevision, pending, bv, b2d, values, pathKey, sessionId, revision, text, importRevision]);
+  }, [filePath, resolvePath, sourceRevision, pending, bv, b2d, values, pathKey, sessionId, revision, text, importRevision, reuseProjection]);
   const current = !pending && snapshot?.filePath === filePath && snapshot.resolvePath === resolvePath && snapshot.sourceRevision === sourceRevision && snapshot.pathKey === pathKey ? snapshot : null;
-  const source = snapshot?.filePath === filePath && snapshot.pathKey === pathKey ? snapshot.source : null;
-  const projection = useMemo(() => source && sourceEditor ? projectCaeThdSource(source, sourceEditor) : null,
-    [source, sessionId, revision, text, sourceEditor?.savedText, sourceEditor?.filePath, sourceEditor?.importRevision]);
   const editing: CaeThdEditing | null = projection && source && sourceEditor && current?.error !== "isp7s.hs_thd.read_failed" ? {
     ...projection,
     commit: (target, value) => {
@@ -72,5 +75,5 @@ export function useBrightToneThdTable({ filePath, resolvePath, sourceRevision, p
   } : null;
   return { table: current?.table ?? null, error: current?.error ?? null, editing,
     empty: Boolean(current && !current.table && !current.error),
-    loading: Boolean(filePath && (!resolvePath || pending || !current)) };
+    loading: Boolean(filePath && !editing && (!resolvePath || pending || !current)) };
 }

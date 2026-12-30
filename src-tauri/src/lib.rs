@@ -168,6 +168,7 @@ pub fn run() {
             commands::image_sync_cmds::complete_image_sync_selection,
             commands::text_cmds::resolve_document_file,
             commands::text_cmds::open_document_file,
+            commands::text_cmds::refresh_document_file,
             commands::text_cmds::save_document_file,
             commands::text_cmds::release_document_file,
             commands::text_cmds::prepare_document_copy,

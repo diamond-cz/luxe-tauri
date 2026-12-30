@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { Isp7sToneTab } from "@/types/isp7s";
+import { ToneGroupTabs } from "./ToneGroupTabs";
 import type { Isp7sAeHeader, Isp7sParamIdTable } from "@/types/isp7s";
 import { normalizeIsp7sChartTab } from "@/features/mtk/isp7s/ae/chartTabs";
 import type { AeParamMatchStatus } from "@/features/mtk/isp7s/ae/imageParamMatch";
@@ -17,6 +19,7 @@ import { WorkspaceHideButton } from "@/views/mtk/isp7s/WorkspaceColumns";
 import { CaeToneThdPage } from "./CaeToneThdPage";
 import { ParamIdPage } from "./ParamIdPage";
 import { ParameterFileBadge, type ParameterFileNotice } from "./ParameterFileBadge";
+import type { Isp7sSourceJumpRequest } from "./contracts";
 import { AeChartTabs } from "./AeChartTabs";
 import { ChartMapMode } from "./ChartMapMode";
 import { ToneChartMapMode } from "./ToneChartMapMode";
@@ -29,6 +32,11 @@ import {
 } from "@fluentui/react-icons";
 
 interface Props {
+  onSourceJumpHandled?: () => void;
+  sourceJumpRequest?: Isp7sSourceJumpRequest | null;
+  tonePage?: boolean;
+  toneGroupTab?: Isp7sToneTab;
+  onToneTabChange?: (tab: Isp7sToneTab) => void;
   parameterHeaders: Isp7sAeHeader[];
   paramIdTable?: Isp7sParamIdTable | null;
   parameterDbPath?: string | null;
@@ -72,10 +80,12 @@ const TABS: { id: Isp7sPreviewMode; label: string; Icon: React.ComponentType<{ c
 ];
 
 export function ImagePane({
-  mode, parameterHeaders, paramIdTable, parameterDbPath, onNotice, selectedParamId, onParamIdChange, paramMatchStatus, onRetryParamMatch, toneMode = false, toneParsed, caLtmParsed, caLtmPath, caLtmRevision = 0, caLtmStatus, caLtmMessage, onMode, filePath, importRevision, onCppPathChange, schema, entry, entries, imageDataRevision = 0, imageDataPending = false, visibleHeatmapPaths, selectedHeatmapPaths = [], tomlData, onSelectHeatmapImages, onCalculatorSourcePathChange, onSourceEditorBindingChange, scrollSession, onHide,
+  mode, sourceJumpRequest, onSourceJumpHandled, tonePage = false, toneGroupTab = "LTM", onToneTabChange, parameterHeaders, paramIdTable, parameterDbPath, onNotice, selectedParamId, onParamIdChange, paramMatchStatus, onRetryParamMatch, toneMode = false, toneParsed, caLtmParsed, caLtmPath, caLtmRevision = 0, caLtmStatus, caLtmMessage, onMode, filePath, importRevision, onCppPathChange, schema, entry, entries, imageDataRevision = 0, imageDataPending = false, visibleHeatmapPaths, selectedHeatmapPaths = [], tomlData, onSelectHeatmapImages, onCalculatorSourcePathChange, onSourceEditorBindingChange, scrollSession, onHide,
 }: Props) {
   const { t } = useTranslation();
   const selectedHeader = parameterHeaders.find(header => header.param_id === selectedParamId);
+  const paramMatchLabel = paramMatchStatus ? t(tonePage && paramMatchStatus.kind === "no-directory"
+    ? "isp7s.tone_select_directory" : `isp7s.param_match.${paramMatchStatus.kind}`, { id: paramMatchStatus.id }) : "";
   const rootRef = useRef<HTMLDivElement | null>(null);
   const chartWrapRef = useRef<HTMLDivElement | null>(null);
   const dropPathsRef = useRef<string[]>([]);
@@ -84,8 +94,8 @@ export function ImagePane({
   const toneSource = useSourceDraft(filePath, importRevision);
   const caSource = useSourceDraft(toneMode ? caLtmPath ?? "" : "", caLtmRevision);
   const chartTab = useIsp7sVisualStore(state => state.visual.chart_map_tab);
-  const caeThdActive = !toneMode && normalizeIsp7sChartTab(chartTab) === "CAE";
-  const paramIdActive = !toneMode && normalizeIsp7sChartTab(chartTab) === "ParamID";
+  const caeThdActive = !tonePage && !toneMode && normalizeIsp7sChartTab(chartTab) === "CAE";
+  const paramIdActive = !tonePage && !toneMode && normalizeIsp7sChartTab(chartTab) === "ParamID";
   const toneTab = useIsp7sVisualStore((state) => state.visual.tone_chart_map_tab);
   const effectiveMode: Exclude<Isp7sPreviewMode, "para_check"> =
     mode === "chart_map" ? "chart_map" : "param_map";
@@ -190,6 +200,22 @@ export function ImagePane({
     });
   }, [activeFilePath, onMode]);
 
+  const consumedJump = useRef<number | null>(null);
+  useEffect(() => {
+    if (!sourceJumpRequest || sourceJumpRequest.filePath !== filePath || tonePage
+      || consumedJump.current === sourceJumpRequest.key) return;
+    let cancelled = false;
+    void runSourceNavigation(() => {
+      if (cancelled) return;
+      consumedJump.current = sourceJumpRequest.key;
+      setSourceOverride({ label: sourceJumpRequest.label, spec: sourceJumpRequest.spec,
+        details: sourceJumpRequest.details, filePath });
+      onMode("param_map");
+      onSourceJumpHandled?.();
+    });
+    return () => { cancelled = true; };
+  }, [sourceJumpRequest, filePath, tonePage, onMode, onSourceJumpHandled]);
+
   const handleToneSourceJump = useCallback((label: string, spec: CardSourceSpec, details?: Isp7sChartSourceJumpDetails) => {
     void runSourceNavigation(() => {
       setSourceOverride({ label, spec, details, filePath });
@@ -273,6 +299,7 @@ export function ImagePane({
                   appearance={active ? "primary" : "subtle"}
                   icon={<Icon className="h-4 w-4" />}
                   onClick={() => handleMode(id)}
+                  data-source-input-barrier
                   aria-label={label}
                   aria-pressed={active}
                   style={{ width: 28, minWidth: 28, height: 28, padding: 0 }}
@@ -285,27 +312,29 @@ export function ImagePane({
       </div>
 
       <div className="isp7s-param-selector-row">
-        <label className="isp7s-param-id-control">
+        <label className="isp7s-param-id-control" data-source-input-barrier>
           <Select size="small" appearance="filled-darker" className="isp7s-param-id-select"
             select={{ className: "isp7s-param-id-input" }} icon={{ className: "isp7s-param-id-chevron" }}
-            aria-label="ae_group_ParamID" value={selectedParamId === null ? "" : String(selectedParamId)}
+            aria-label={tonePage ? `tone_group${toneGroupTab.toLowerCase()}_ParamID` : "ae_group_ParamID"} value={selectedParamId === null ? "" : String(selectedParamId)}
             disabled={parameterHeaders.length === 0} onChange={(_, data) => onParamIdChange(Number(data.value))}>
-            {parameterHeaders.length === 0 && <option value="">—</option>}
+            {selectedParamId === null && <option value="">—</option>}
             {parameterHeaders.map(header => <option key={header.path} value={String(header.param_id)}>{header.param_id}</option>)}
           </Select>
         </label>
         {selectedHeader && <ParameterFileBadge key={selectedHeader.path} name={selectedHeader.name} path={selectedHeader.path} onNotice={onNotice} />}
-        {parameterDbPath && <ParameterFileBadge key={parameterDbPath} name="ParameterDB_ae.db" path={parameterDbPath} database onNotice={onNotice} />}
+        {parameterDbPath && <ParameterFileBadge key={parameterDbPath} name={tonePage ? "ParameterDB_tone.db" : "ParameterDB_ae.db"} path={parameterDbPath} database onNotice={onNotice} />}
         {paramMatchStatus && <span role="status" aria-live="polite" className="isp7s-param-match-status"
-          data-match-state={paramMatchStatus.kind} title={t(`isp7s.param_match.${paramMatchStatus.kind}`, { id: paramMatchStatus.id })}>
-          {t(`isp7s.param_match.${paramMatchStatus.kind}`, { id: paramMatchStatus.id })}
+          data-match-state={paramMatchStatus.kind} title={paramMatchLabel}>
+          {paramMatchLabel}
         </span>}
         {paramMatchStatus?.kind === "blocked" && <Button size="small" appearance="subtle" onClick={onRetryParamMatch} className="isp7s-param-match-retry">{t("isp7s.param_match.retry")}</Button>}
       </div>
-      {!toneMode && <AeChartTabs />}
+      {tonePage ? <ToneGroupTabs selected={toneGroupTab} onSelect={onToneTabChange} /> : !toneMode && <AeChartTabs />}
       <div className="min-h-0 flex-1 overflow-hidden" aria-busy={imageDataPending}>
         {paramIdActive && <ParamIdPage table={paramIdTable ?? null} />}
-        {!paramIdActive && effectiveMode === "chart_map" && (chartVisible || caeThdActive) && (
+        {tonePage && effectiveMode === "chart_map" && <div className="flex h-full items-center justify-center text-xs"
+          style={{ color: "var(--colorNeutralForeground3)" }} role="status">{t("isp7s.tone_chart_pending", { tab: toneGroupTab })}</div>}
+        {!tonePage && !paramIdActive && effectiveMode === "chart_map" && (chartVisible || caeThdActive) && (
           <div ref={chartWrapRef}
                aria-busy={toneSourcePending || (caLtmActive && caSourcePending)}
                style={{ width: "100%", height: "100%" }}
@@ -316,7 +345,7 @@ export function ImagePane({
                  }
                }}>
             {toneMode ? <ToneChartMapMode
-              key={toneSource.draft ? `${toneSource.draft.sessionId}:${toneSource.draft.loadVersion}` : filePath}
+              key={toneSource.draft ? `${filePath}:${toneSource.draft.sessionId}` : filePath}
               filePath={toneSource.chartPath ?? ""}
               sourcePending={toneSourcePending}
               sourceEditor={toneSource.draft ? {
@@ -358,7 +387,7 @@ export function ImagePane({
               imageDataPending={imageDataPending}
               onSourceJump={handleSourceJump}
             /> : <ChartMapMode
-              key={toneSource.draft ? `${toneSource.draft.sessionId}:${toneSource.draft.loadVersion}` : filePath}
+              key={toneSource.draft ? `${filePath}:${toneSource.draft.sessionId}` : filePath}
               sourceEditor={toneSource.draft ? {
                 sessionId: toneSource.draft.sessionId, revision: toneSource.draft.version,
                 text: toneSource.draft.text, onPatch: toneSource.onPatch,
@@ -388,12 +417,12 @@ export function ImagePane({
             />}
           </div>
         )}
-        {!paramIdActive && !caeThdActive && effectiveMode === "chart_map" && !chartVisible && !toneMode && (
+        {!tonePage && !paramIdActive && !caeThdActive && effectiveMode === "chart_map" && !chartVisible && !toneMode && (
           <div className="flex h-full items-center justify-center text-xs" style={{ color: "var(--colorNeutralForeground3)" }}>
             {toneSource.tempPending ? "\u6b63\u5728\u540c\u6b65\u6e90\u7801\u8349\u7a3f..." : t("isp7s.ae_select_directory")}
           </div>
         )}
-        {effectiveMode === "chart_map" && toneMode && !chartVisible && (
+        {!tonePage && effectiveMode === "chart_map" && toneMode && !chartVisible && (
           <div className="flex h-full items-center justify-center text-xs" style={{ color: "var(--colorNeutralForeground3)" }}>
             请在上方导入 Tone.cpp 或 CA-LTM.cpp 参数文件
           </div>
@@ -402,7 +431,7 @@ export function ImagePane({
           <ParamMapMode
             key={activeFilePath}
             filePath={activeFilePath}
-            resolveFilePath={activeSource.resolvePath}
+            resolveFilePath={activeSource.dirty && !activeSource.tempReady ? "" : activeSource.resolvePath}
             schema={schema}
             sourceOverride={sourceOverride?.filePath === activeFilePath ? sourceOverride : undefined}
             draft={activeSource.draft}

@@ -1,8 +1,8 @@
-# ISP7S 独立 AE 工作区
+# ISP7S 独立 AE / Tone 工作区
 
 ## 范围与初始基线
 
-ISP7S AE 从当前 ISP6S 页面分叉为独立源码，不以包装组件或运行时分支复用 ISP6S 业务页面。顶部为 `AE / Tone / Pline`：只有 AE 接入工作区，Tone / Pline 仍是待开发标签。
+ISP7S AE 从当前 ISP6S 页面分叉为独立源码，不以包装组件或运行时分支复用 ISP6S 业务页面。顶部为 `AE / Tone / Pline`：AE 与 Tone 共用左侧图片及详情工作区，Pline 仍是待开发标签。
 
 AE 包含图片列表、仅有 `EXIF / bcompare` 的详情面板，以及源码/图表映射卡片。AE 参数通过目录选择或拖拽导入，自动扫描 `ae/cstruct/ae_group_Param` 的头文件；不再加载单个 AE.cpp，也不再显示 DP 解析工具路径。
 
@@ -34,7 +34,7 @@ ISP7S 业务模块不应导入 `views/mtk/isp6s`、`features/mtk/isp6s` 或 `isp
 - 图片目录、选中图片：既有 `mtkStore` 的 `ISP7S|0`，不映射到 `ISP6S|0` 或 `ISP6S|1`。
 - AE 参数项目根目录及选中 ID：`isp7s_ae_visual.ae_directory / ae_param_id`，扫描目录清单仅在当前页面持有。新的 scanner 同时返回真实 ae 目录和其父项目根目录，保存/显示项目根（如 GL）；旧已保存的 ae 目录仍可恢复，成功重扫后规范为项目根。旧 `mtk.cpp_paths["ISP7S|0"]` 不自动恢复；成功导入目录后清除该旧单文件绑定，不删除磁盘文件。
 - 路径展示通过 `features/mtk/isp7s/ae/parameterPath.ts` 的 `formatParameterPath` 隐藏 Windows canonical 路径的系统前缀：盘符形式显示为 `D:\...`，UNC 显示为 `\\server\share\...`。顶部目录文字/title、头文件及DB悬浮提示/复制反馈使用可读值；扫描、持久化、文档身份、保存和剪贴板仍用原始canonical值，保留长路径语义，未知设备命名空间原样显示。
-- AE / Tone 图片选择配对暂不启用，列表隐藏无可用对端的同步开关。外部图片联动仍复用公共服务的唯一匹配/歧义拒绝规则。
+- AE / Tone 共用 `ISP7S|0` 的图片目录、选择和左侧组件实例，不建立第二份 Tone 图片索引或触发重复导入；列表无需两个工作区之间的选择配对，同步开关继续隐藏。外部图片联动仍进入原 `ISP7S|0` 索引，保留公共服务的唯一匹配/歧义拒绝规则。
 - 视觉配置：`state.toml` 的 `isp7s_ae_visual`。顶部“设置项目参数根目录(支持拖拽)”组件通过 MtkView 原分隔线回报/注册通道定位，按实际 workspace 分隔线中心加半个 12px 间距对齐源码卡片左缘，右缘同为 12px 外边距；拖动分栏、移动窗口和根栏 resize 后重算，未找到有效分割位置时用两栏回退。观察器只测量根栏、不反向 resize 工作区，变化小于 0.5px 不发布；卸载/切换占位标签解除注册和 observer。独立于 ISP6S 文件/DP 栏，不读写原 `mtk.inner_splitter`；先前预留的 `picker_ratios` 字段兼容保留。
 - 图片列表列配置：`isp7s_image_table_columns.isp7s`，预留 `.tone`；原 `image_table_columns` 不被 ISP7S 保存入口修改。
 - 视觉配置缺失时使用独立默认值；旧 TOML 无需迁移 ISP6S 设置到 ISP7S。
@@ -49,6 +49,54 @@ ISP7S 业务模块不应导入 `views/mtk/isp6s`、`features/mtk/isp6s` 或 `isp
 源码的 canonical 路径、正文、dirty/history、patch、输入缓冲、保存/另存为、退出屏障继续由原文档基础设施管理，不复制第二个 documentStore 或文件保存系统。不同页面如果显式打开同一个实际文件，编辑的是同一文档；同一个图片目录的 EXIF 替换也会影响同一批磁盘 sidecar。页面隔离不等于复制磁盘文件。
 
 内存与异步生命周期沿复制基线：ISP7S 会话最多 16 个，每会话最多 8 个源码滚动位置；它是独立会话缓存，不持有第二套图片目录索引。原图片/解析服务预算、文档总预算和 `trimMemory(true)` 清理入口保持共享，不因分叉绕过限制。未测量复制模块对 bundle、WebView heap、CPU 或 GPU 的实际影响。
+
+## Tone LTM / TNC 参数入口
+
+- 顶部切换 AE / Tone 保留同一个 `Isp7sAeVisual key="ISP7S|0"`、同一左右/详情分栏、图片列表组件及 EXIF/bcompare 详情组件。图片目录、选中行、搜索/详情标签和已读 EXIF 作用域不随源模式重建；不启用历史复制代码中的 `toneMode` 布局/列配置。bcompare 始终读取当前图片对应的 AE 编号头，不借用右侧 LTM/TNC 源码或其编辑绑定；通过独立 AE 文档 reader 共享原 canonical store，保持输入/保存与精确来源校验。Tone 中按图片 AEDB 精确选 AE 头（含0），缺失/无匹配不以 Tone 文件替代；右键源码跳转显式回 AE 并携带原字段位置，旧图片/旧文件回调拒绝。
+- Tone 源码卡片第三栏只显示 `LTM / TNC`，不显示 AE 的 CAE/MainT/HS/NS/Face/Face_FLT/ParamID；每次进入顶部 Tone 默认 LTM 和图表占位模式。两个图表映射界面尚未实现，不挂载旧 Tone.cpp/CA-LTM 图表。
+- LTM 扫描项目根下 `tone/cstruct/tone_groupltm_Param`，按 `tone_groupltm_Param_<数字>.h` 枚举；TNC 使用 `tone/cstruct/tone_grouptnc_Param` 和 `tone_grouptnc_Param_<数字>.h`。只从当前组编号头建立目录，不展开 include；支持头仅检查、不参与编号匹配。仍支持从 tone/cstruct/精确组目录导入并规范到项目根。
+- 两组均复用 `useSelectedImageParamId → useImageAeParamMatch` 按当前图精确 `AE_TAG_AEDB_ID` 匹配，包括编号 0；目录完成后不猜测最小编号，等待匹配或用户手选，缺失/非法/无匹配显示原状态。两组 DB 身份均为 `tone/ParameterDB_tone.db`，缺少时允许项目根同名文件回退；只检查路径/metadata，不读取或解析 DB，缺失时不伪造徽标。
+- `scan_isp7s_ae_directory` 保持原注册与响应形状，新增可选 `group: "ltm" | "tnc"`；省略仍扫描 AE，其他字符串拒绝。所有组复用同一个原生 semaphore 串行扫描，AE/Tone 各自前端 loader 仍最多 active+latest，无完成结果缓存；快速切组/换根/退出/StrictMode replay 拒绝迟到结果。原生已开始 IO 不能被物理取消。
+- `useToneParameterDirectory.ts` 只保存当前组目录、选择、加载/错误状态；LTM/TNC 和 Tone 编号不持久化，不覆盖 AE 的 `ae_param_id`。项目根仍复用历史字段 `isp7s_ae_visual.ae_directory` 及原状态写入队列，不新增 TOML schema。Tone 中换根后旧 AE 清单立即隐藏，切回 AE 扫描新根，不再短暂显示旧项目 .h。
+- 源码模式仍走原 `useSourceDraft/ParamMapMode` 与 canonical 文档、输入屏障、编码/undo/保存保护。片段解析只扩展已知 LTM/TNC 文件名及各自 `tone_groupltm_Param_groupltm+++` / `tone_grouptnc_Param_grouptnc+++` 标记；内存补声明后恢复原行号和 UTF-8 列，变量名保留所属组。普通 C 声明和其他头文件不走片段适配。
+- Node 回归覆盖真实 hook/IPC/JSX 及左侧 identity/同 dataset/同 selection/详情标签保留，平台响应和 React 调度为窄适配，不能代表 Windows WebView 像素或原生落盘已验。新增 Rust TEMP 扫描及片段坐标测试需由 CI 编译执行，本地只做 rustfmt 静态检查。
+
+## 编号头文件的外部修改自动刷新
+
+- `useSourceDraft` 为已加载的 `.h` canonical 文档注册共享 `headerFileRefresh` 读取器。当前打开的 AE、LTM、TNC 等源码及独立 AE bcompare 复用同一条刷新链；同路径多个 reader 只探测一次，不因右侧切标签重建左侧对比来源。未打开的目录头文件不预读正文，进入其页面后再加载/检查。
+- WebView 可见时每轮结束后间隔 1500ms 串行检查当前 reader；focus/visibility 恢复额外触发检查。隐藏时不做磁盘探测，最后 reader 离开释放 timer/DOM 事件，已开始 invoke 只拒绝发布、不能物理取消。无全目录 watcher、全文完成cache或新依赖。
+- `refresh_document_file(diskToken)` 根据原有 baseline 精确比较受16MiB上限的磁盘字节，不单靠mtime/长度；未变返回null且不生成新lease，变化才沿原严格解码和baseline预算产生快照。前端清理磁盘parser缓存后，在同一个store内核对旧session引用、reader代次、输入epoch、保存fence并接纳新干净文档，推进version/loadVersion、保留importRevision；旧/未采纳token按原lease入口释放。
+- 有未保存草稿、IME/待提交输入或保存任务时不自动覆盖；读取期间发生编辑/undo/save或页面切换也拒绝迟到快照。磁盘临时删除、读锁或解码失败保留旧文档并显示已有错误提示，后续检查可恢复；保留原保存时的磁盘冲突保护，不自动合并外部修改与本地草稿。
+- Node测试覆盖真实hook/typed IPC/store/独立bcompare联动、共享去重、相同大小修改、dirty/输入/保存/卸载/恢复与lease释放；Rust字节/错误/lease测试仍需CI，不把这些适配测试当作真实WebView或外部编辑器验收。
+
+## bcompare 保存确认与共享脏稿解析
+
+- `ParaCheckMode.tsx` 在同一文件/import/session的解析等待期可用既有 `locateParaCheckField` 将旧字段定位到当前数字投影，仅作为只读显示；编辑/patch仍必须使用完全一致的parser revision。换文件、import或session不能借旧投影授权。结构变化不能定位时不以旧字段数值冒充新值。
+- `ParameterCell` 不将临时 `—`/不可编辑投影同步进输入buffer；已提交的数字保持到ACK完成，只有有效新投影才更新上一权威值。非法数字、IME或真正过期的输入继续阻止保存，不因readOnly暂变而静默ACK。保存按钮dirty同时考虑整个共享文档草稿，避免解析等待期间错误禁用。
+- 多个 `useSourceDraft` reader（例如右侧CAE与左侧独立AE bcompare）共享同一 `(canonical path, sessionId, version)` 的解析句柄。`features/source/sharedSourceParser.ts` 只管理至多32个leased/in-flight条目、一个全局解析worker及有界等待意图，不保存第二份正文/历史，也没有无reader的完成缓存；新版本/不同文档仍隔离，队列正文引用仍由原hook reservation预算约束。
+- 最后reader释放才退休native handle；未开始的过期任务直接丢弃，已开始的invoke必须真实settle后释放，取消后的同key remount不得认领旧结果。沿用 `latestSourceParser` 的有界busy retry；不扩大Rust admission，不以并发重试冲撞原生单worker。普通Save/SaveAs、磁盘token、输入epoch和退出fence核心保持原样。
+- 回归先在旧实现复现“同版本两个native parse”和“保存ACK前输入被替成破折号”两项失败，再验证完整hook/store/bcompare/CAE八表链：两字段连续Enter/保存、输入后直接点击保存、每版本仅一次native调用、保存后八表仍可读及句柄精确释放。React调度及native端口是适配，不代表真实WebView或文件落盘验收。
+
+## 参数数值同步与界面连续性
+
+同文件内的本地修改、保存ACK、外部工具改值不再等同于重新打开界面：
+
+- `ImagePane.tsx` 的图表key只绑定文件/session身份，不含loadVersion。外部刷新仍推进文档version/loadVersion以拒旧，但不因此丢失图表组件、布局或滚动子树；不同文件/真正新session仍隔离。CAE的表头、行、单元格继续使用稳定索引/业务key，而不是参数数值或revision作key。
+- `paraCheckSource.ts::sameNumericSourceStructure` 用原三文本行索引检查整个源的行/token结构，只有独立初始化/赋值数字字面量可以变化；注释、字符串、宏/预处理及续行、数组维度/designator、表达式或其他结构变化不进入快路径。`projectParaCheckFields` 同时核对原字段value与UTF-8位置，再把字段精确投影到当前文本，不能以旧revision授权新输入。
+- CAE八表、306/305两增益列在该证明和原尺寸/字段校验都成立时直接派生当前值、dirty和插值，不重新发42项字段查询，不在dirty→snapshot→保存后的canonical切换中清表或闪loading。bcompare同样重算当前9项的精确位置/值，纯数字更新不再拉取一次完整parse_cpp_file；新回调仍带当前session/revision，旧回调拒绝。
+- 结构/尺寸/宏等变化仍正常走解析器并校验新结果，不用“只更新数字”掩盖表格形状、字段路径或来源变化。没有关闭错误/输入/外改/保存保护，也没有用忽略回调的memo比较器来隐藏过期版本。
+- `ParamMapMode.tsx` 更新能力时只刷新高亮范围；逻辑导航未变化不重复增加jumpKey，待解析时不查询旧磁盘能力。`SourceCodeView.tsx` 的聚焦、选择和滚动只响应明确跳转或文件/session变化，不因loadVersion重放；行路径元数据仍跟随version更新。必要React协调和局部浏览器绘制仍存在，不能宣称零render/零paint。
+- 完整hook/store/native-probe适配回归证明本地改格、保存、外部改格和bcompare值替换保持单元格type/key与焦点state，CAE只一格value变化、42项字段查询和完整比较解析次数均不增加；独立测试覆盖图表key、源码textarea身份/滚动/聚焦调用及显式新跳转。它们不是实际DOM/WebView2绘制trace，真实焦点/选区、滚动与截图仍待原生验收。
+
+## 输入保护的非模态反馈
+
+- `sourceTransitions.ts` 不再用原生message警告框处理输入拒绝；composition、待提交失败、ACK进行中和flush代次变化使用不同五语言提示。退出时真正放弃未保存草稿的confirm仍保留；所有输入/文档/写队列/退出fence原样校验，关闭提示不等于放行、提交或丢弃输入。
+- `SourceInputNotice` 是App中的独立订阅叶子，复用原Toast，duration=0且可关闭，不抢焦点、不阻塞窗口、不启动自动消失timer。`sourceFeedbackStore` 只保留一条瞬态消息，不存输入/文档/历史、不写TOML。提交ACK、no-op确认、Esc或控件释放完成后，只有全部输入都settled才清输入类消息；旧关闭回执不能清新消息。文件I/O/恢复信息不被输入类提示覆盖，成功重试仅可关闭该次保存自己发布的通知，或由用户明确关闭。
+- bcompare将loadError与actionError/fieldErrors分开，参数解析成功只清读取错误。字段非法数字有持续红色边框、aria-invalid和完整title，并在详情面板显示字段名；pending和fieldErrors按字段登记，一格修正不能隐藏另一格的问题。格式修正并成功提交、恢复到已接受值后确认、或Esc取消才解除输入错误；读取结果到达不能再让保存错误闪一下就消失。
+- bcompare保存有request/文件/import/session隔离和重复点击保护；旧保存的catch/finally不能覆盖新文件状态或结束其正在进行的保存。CAE/源码保存也使用相同通知入口，保留原严格ACK、期望文本及磁盘token保护。右键只在flush成功且action receipt仍有效时跳转；失败提供非模态反馈，不用原生对话框打断。
+- 只有已经自行经过runSourceNavigation的侧边导航、ISP7S顶部/AE/Tone/详情标签、编号/源码模式与返回图表入口标记data-source-input-barrier，让它们等待合法输入ACK而不是在全局click capture抢先拒绝；普通折叠等入口仍受保护。只读复制/源码区域滚动和提示关闭标记passive，不得把该标记用于未经保护的文件切换或整页卸载。点击已经选中的普通标签不重复发起导航。
+- 外部图片联动遇到本地待提交输入仍返回local-selection并拒绝状态变更，但不主动覆盖本地提示或弹窗。输入完成订阅随notice/详情组件卸载解绑；Toast的默认临时模式也会清理自动消失和fade-out两个timer。
+- 回归覆盖非法Save后异步parse完成仍保留错误、右键非模态且无跳转/写入、修正/返回原值/Esc、多个非法格、旧Save结果、新旧通知回执、合法ACK等待、IME、真实退出确认和恢复诊断优先级。真实WebView焦点、读屏及截图仍需构建产物验收。
 
 ## AE 目录与头文件适配
 

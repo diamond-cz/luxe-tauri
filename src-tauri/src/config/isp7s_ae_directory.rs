@@ -1,4 +1,4 @@
-//! ISP7S AE directory catalogue. Only lightweight identities leave this module.
+//! ISP7S AE/Tone directory catalogues. Only lightweight identities leave this module.
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -29,9 +29,9 @@ pub struct AeDirectory {
 }
 
 /// Only inspect two exact files. The optional database is never opened or parsed.
-fn parameter_database(directory: &Path, project_directory: &Path) -> Option<PathBuf> {
+fn parameter_database(directory: &Path, project_directory: &Path, name: &str) -> Option<PathBuf> {
     [directory, project_directory].into_iter().find_map(|base| {
-        let candidate = base.join("ParameterDB_ae.db");
+        let candidate = base.join(name);
         let metadata = std::fs::symlink_metadata(&candidate).ok()?;
         if !metadata.is_file() || metadata.file_type().is_symlink() {
             return None;
@@ -41,9 +41,10 @@ fn parameter_database(directory: &Path, project_directory: &Path) -> Option<Path
     })
 }
 
-pub fn parameter_id(name: &str) -> Option<u32> {
+pub(crate) fn parameter_id_for(name: &str, folder: &str) -> Option<u32> {
     let lower = name.to_ascii_lowercase();
-    let number = lower.strip_prefix("ae_group_param_")?.strip_suffix(".h")?;
+    let prefix = format!("{}_", folder.to_ascii_lowercase());
+    let number = lower.strip_prefix(prefix.as_str())?.strip_suffix(".h")?;
     if number.is_empty() || !number.bytes().all(|byte| byte.is_ascii_digit()) {
         return None;
     }
@@ -53,14 +54,28 @@ pub fn parameter_id(name: &str) -> Option<u32> {
 /// Accept a GL root, ae root, cstruct root or the exact parameter directory.
 /// Never recurse into unrelated groups and never silently follow headers outside it.
 pub fn scan(path: &Path) -> AppResult<AeDirectory> {
+    scan_group(path, "ae", "ae_group_Param", "ParameterDB_ae.db")
+}
+
+/// Tone groups share AE's bounded scanner and canonical file identity contract.
+pub fn scan_tone(path: &Path, group: &str) -> AppResult<AeDirectory> {
+    let folder = match group {
+        "ltm" => "tone_groupltm_Param",
+        "tnc" => "tone_grouptnc_Param",
+        _ => return Err(AppError::Invalid("isp7s.tone_invalid_group".into())),
+    };
+    scan_group(path, "tone", folder, "ParameterDB_tone.db")
+}
+
+fn scan_group(path: &Path, category: &str, folder: &str, database: &str) -> AppResult<AeDirectory> {
     if !path.is_dir() {
         return Err(AppError::Invalid("isp7s.ae_directory_expected".into()));
     }
     let root = std::fs::canonicalize(path)?;
     let candidates = [
-        root.join("ae/cstruct/ae_group_Param"),
-        root.join("cstruct/ae_group_Param"),
-        root.join("ae_group_Param"),
+        root.join(category).join("cstruct").join(folder),
+        root.join("cstruct").join(folder),
+        root.join(folder),
         root.clone(),
     ];
     let parameter_directory = candidates
@@ -70,9 +85,18 @@ pub fn scan(path: &Path) -> AppResult<AeDirectory> {
                 && candidate
                     .file_name()
                     .and_then(|name| name.to_str())
-                    .is_some_and(|name| name.eq_ignore_ascii_case("ae_group_Param"))
+                    .is_some_and(|name| name.eq_ignore_ascii_case(folder))
         })
-        .ok_or_else(|| AppError::NotFound("isp7s.ae_parameter_directory_missing".into()))?;
+        .ok_or_else(|| {
+            AppError::NotFound(
+                if category == "ae" {
+                    "isp7s.ae_parameter_directory_missing"
+                } else {
+                    "isp7s.tone_parameter_directory_missing"
+                }
+                .into(),
+            )
+        })?;
     let parameter_directory = std::fs::canonicalize(parameter_directory)?;
     let mut param_id_table = None;
     let mut headers = Vec::new();
@@ -116,7 +140,7 @@ pub fn scan(path: &Path) -> AppResult<AeDirectory> {
             .file_name()
             .into_string()
             .map_err(|_| AppError::Invalid("isp7s.ae_header_name_invalid".into()))?;
-        let param_id = parameter_id(&name);
+        let param_id = parameter_id_for(&name, folder);
         if let Some(id) = param_id {
             if !ids.insert(id) {
                 return Err(AppError::Invalid("isp7s.ae_duplicate_id".into()));
@@ -128,7 +152,7 @@ pub fn scan(path: &Path) -> AppResult<AeDirectory> {
         if text.len() as u64 > MAX_HEADER_BYTES {
             return Err(AppError::Invalid("isp7s.ae_directory_limit".into()));
         }
-        if name.eq_ignore_ascii_case("ae_group_ParamID.h") {
+        if category == "ae" && name.eq_ignore_ascii_case("ae_group_ParamID.h") {
             if param_id_table.is_some() {
                 return Err(AppError::Invalid("isp7s.ae_duplicate_id".into()));
             }
@@ -144,7 +168,14 @@ pub fn scan(path: &Path) -> AppResult<AeDirectory> {
         });
     }
     if ids.is_empty() {
-        return Err(AppError::NotFound("isp7s.ae_no_parameters".into()));
+        return Err(AppError::NotFound(
+            if category == "ae" {
+                "isp7s.ae_no_parameters"
+            } else {
+                "isp7s.tone_no_parameters"
+            }
+            .into(),
+        ));
     }
     headers.sort_by(|a, b| {
         a.param_id
@@ -152,14 +183,14 @@ pub fn scan(path: &Path) -> AppResult<AeDirectory> {
             .cmp(&b.param_id.unwrap_or(u32::MAX))
             .then(a.name.cmp(&b.name))
     });
-    // Save the actual ae folder (rather than appending ae a second time).
+    // Keep the actual category folder rather than appending ae/tone a second time.
     let directory = parameter_directory
         .parent()
         .and_then(Path::parent)
         .unwrap_or(&root)
         .to_path_buf();
     let project_directory = directory.parent().unwrap_or(&directory).to_path_buf();
-    let parameter_db_path = parameter_database(&directory, &project_directory);
+    let parameter_db_path = parameter_database(&directory, &project_directory, database);
     Ok(AeDirectory {
         directory,
         project_directory,
@@ -337,6 +368,76 @@ mod tests {
         std::fs::write(&target, b"external fixture").unwrap();
         std::os::unix::fs::symlink(target, f.0.join("ae/ParameterDB_ae.db")).unwrap();
         assert!(scan(&f.0).unwrap().parameter_db_path.is_none());
+    }
+
+    #[test]
+    fn tone_groups_are_isolated_numeric_catalogues_with_one_database() {
+        let f = Fixture::new();
+        for (group, folder) in [
+            ("ltm", "tone_groupltm_Param"),
+            ("tnc", "tone_grouptnc_Param"),
+        ] {
+            let directory = f.0.join("tone/cstruct").join(folder);
+            std::fs::create_dir_all(&directory).unwrap();
+            for id in [401, 7, 0] {
+                std::fs::write(directory.join(format!("{folder}_{id}.h")), b"{1},").unwrap();
+            }
+            std::fs::write(directory.join(format!("{folder}ID.h")), b"support only").unwrap();
+            std::fs::write(directory.join("ae_group_Param_999.h"), b"not this group").unwrap();
+            for entry in [
+                &f.0,
+                &f.0.join("tone"),
+                &f.0.join("tone/cstruct"),
+                &directory,
+            ] {
+                let found = scan_tone(entry, group).unwrap();
+                assert_eq!(
+                    found.project_directory,
+                    std::fs::canonicalize(&f.0).unwrap()
+                );
+                assert_eq!(
+                    found
+                        .headers
+                        .iter()
+                        .filter_map(|h| h.param_id)
+                        .collect::<Vec<_>>(),
+                    vec![0, 7, 401]
+                );
+                assert!(found.param_id_table.is_none());
+                assert!(found.parameter_db_path.is_none());
+            }
+        }
+        let db = f.0.join("tone/ParameterDB_tone.db");
+        let bytes = b"\xff\x00Tone identity, not parsed";
+        std::fs::write(&db, bytes).unwrap();
+        for group in ["ltm", "tnc"] {
+            assert_eq!(
+                scan_tone(&f.0, group).unwrap().parameter_db_path,
+                Some(std::fs::canonicalize(&db).unwrap())
+            );
+        }
+        assert_eq!(std::fs::read(&db).unwrap(), bytes);
+        assert!(scan_tone(&f.0, "../ae").is_err());
+        assert!(scan_tone(&f.0.join("missing"), "ltm").is_err());
+        let ltm = f.0.join("tone/cstruct/tone_groupltm_Param");
+        std::fs::write(ltm.join("tone_groupltm_Param_0401.h"), b"{2},").unwrap();
+        assert!(scan_tone(&f.0, "ltm").is_err());
+        assert!(scan_tone(&f.0, "tnc").is_ok());
+    }
+
+    #[test]
+    fn tone_missing_or_empty_group_does_not_fall_back_to_ae() {
+        let f = Fixture::new();
+        f.put("ae_group_Param_401.h", b"{1},");
+        assert!(scan_tone(&f.0, "ltm").is_err());
+        let dir = f.0.join("tone/cstruct/tone_grouptnc_Param");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("tone_grouptnc_ParamID.h"), b"support only").unwrap();
+        assert!(scan_tone(&f.0, "tnc").is_err());
+        std::fs::write(dir.join("tone_grouptnc_Param_1.h"), b"{1},").unwrap();
+        let big = std::fs::File::create(dir.join("oversize.h")).unwrap();
+        big.set_len(MAX_HEADER_BYTES + 1).unwrap();
+        assert!(scan_tone(&f.0, "tnc").is_err());
     }
 
     #[test]

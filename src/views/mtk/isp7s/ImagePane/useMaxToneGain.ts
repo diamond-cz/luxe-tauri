@@ -4,6 +4,7 @@ import { cppGetFieldsAtPath } from "@/ipc/cppParser";
 import { brightToneNumber } from "@/features/mtk/isp7s/ae/brightToneThd";
 import { MAX_TONE_GAIN_PATH, maxToneGainValues, type MaxToneGainPath } from "@/features/mtk/isp7s/ae/maxToneGain";
 import type { Isp7sSourceEditorBinding } from "./contracts";
+import { sameNumericSourceStructure } from "./paraCheckSource";
 import { caeSourceFieldPatch, jumpCaeSourceField, projectCaeSourceField, sameCaeThdDocument, type CaeSourceReference, type CaeGainEditing } from "./caeThdEditing";
 
 type Snapshot = CaeSourceReference & {
@@ -23,8 +24,17 @@ export function useMaxToneGain({ enabled, filePath, resolvePath, sourceRevision,
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const sessionId = sourceEditor?.sessionId, revision = sourceEditor?.revision, text = sourceEditor?.text, importRevision = sourceEditor?.importRevision;
+  const source = snapshot?.gainPath === gainPath && snapshot.filePath === filePath && sourceEditor && sameCaeThdDocument(snapshot, sourceEditor) ? snapshot : null;
+  const projection = useMemo(() => {
+    if (!source || !sourceEditor || source.error || !source.fields.length || !source.origin
+      || !sameNumericSourceStructure(source.origin.text, sourceEditor.text)) return null;
+    const cells = source.fields.map(field => projectCaeSourceField(source, sourceEditor, field));
+    if (cells.some(cell => !cell)) return null;
+    return { values: cells.map(cell => brightToneNumber(cell!.value)), dirty: cells.some(cell => cell!.dirty),
+      cell: (index: number) => Number.isSafeInteger(index) && index >= 0 ? cells[index] ?? null : null };
+  }, [source, sessionId, revision, text, sourceEditor?.savedText, sourceEditor?.filePath, importRevision]);
   useEffect(() => {
-    if (!enabled || !filePath || !resolvePath || pending) return;
+    if (!enabled || !filePath || !resolvePath || pending || projection) return;
     const editor = editorRef.current, previous = snapshotRef.current;
     if (previous?.gainPath === gainPath && previous.filePath === filePath && previous.resolvePath === resolvePath && previous.sourceRevision === sourceRevision
       && (!editor || sameCaeThdDocument(previous, editor) && previous.origin?.revision === editor.revision)) return;
@@ -38,15 +48,7 @@ export function useMaxToneGain({ enabled, filePath, resolvePath, sourceRevision,
       if (active) setSnapshot({ filePath, resolvePath, sourceRevision, gainPath, fields: [], values: [], origin, error: true });
     });
     return () => { active = false; };
-  }, [enabled, filePath, resolvePath, sourceRevision, pending, sessionId, revision, text, importRevision, gainPath]);
-  const source = snapshot?.gainPath === gainPath && snapshot.filePath === filePath && sourceEditor && sameCaeThdDocument(snapshot, sourceEditor) ? snapshot : null;
-  const projection = useMemo(() => {
-    if (!source || !sourceEditor || source.error || !source.fields.length) return null;
-    const cells = source.fields.map(field => projectCaeSourceField(source, sourceEditor, field));
-    if (cells.some(cell => !cell)) return null;
-    return { values: cells.map(cell => brightToneNumber(cell!.value)), dirty: cells.some(cell => cell!.dirty),
-      cell: (index: number) => Number.isSafeInteger(index) && index >= 0 ? cells[index] ?? null : null };
-  }, [source, sessionId, revision, text, sourceEditor?.savedText, sourceEditor?.filePath, importRevision]);
+  }, [enabled, filePath, resolvePath, sourceRevision, pending, sessionId, revision, text, importRevision, gainPath, projection]);
   const current = !pending && snapshot?.gainPath === gainPath && snapshot.filePath === filePath && snapshot.resolvePath === resolvePath && snapshot.sourceRevision === sourceRevision
     && (!sourceEditor || sameCaeThdDocument(snapshot, sourceEditor)) ? snapshot : null;
   const editing: CaeGainEditing | null = projection && source && sourceEditor ? {
@@ -63,5 +65,5 @@ export function useMaxToneGain({ enabled, filePath, resolvePath, sourceRevision,
     },
   } : null;
   return { values: projection?.values ?? current?.values ?? [], editing, dirty: projection?.dirty ?? false,
-    error: Boolean(enabled && current?.error), loading: Boolean(enabled && filePath && (!resolvePath || pending || !current)) };
+    error: Boolean(enabled && current?.error), loading: Boolean(enabled && filePath && !projection && (!resolvePath || pending || !current)) };
 }

@@ -18,11 +18,11 @@ export function Isp7sSelectBar({ tabIdx, directory, loading, onDirectory, onIspC
 }) {
   const { t } = useTranslation();
   const directoryLabel = directory ? formatParameterPath(directory) : null;
-  const { rootRef, navigationWidth } = useRootPickerAlignment(tabIdx === 0, onRegisterWorkspaceDividerAlign);
+  const { rootRef, navigationWidth } = useRootPickerAlignment(tabIdx <= 1, onRegisterWorkspaceDividerAlign);
   const target = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
   useEffect(() => {
-    if (tabIdx !== 0) return;
+    if (tabIdx > 1) return;
     let disposed = false, stop: (() => void) | undefined;
     void getCurrentWindow().onDragDropEvent(({ payload }) => {
       if (payload.type === "leave") { setDragging(false); return; }
@@ -41,17 +41,17 @@ export function Isp7sSelectBar({ tabIdx, directory, loading, onDirectory, onIspC
     const picked = await open({ directory: true, multiple: false, title: t("isp7s.ae_import") });
     if (typeof picked === "string") onDirectory(picked);
   }
-  const columns = tabIdx !== 0 ? "minmax(0, 1fr)"
+  const columns = tabIdx > 1 ? "minmax(0, 1fr)"
     : navigationWidth === null ? "minmax(0, 1fr) minmax(0, 1fr)" : `${navigationWidth}px minmax(0, 1fr)`;
   return <div ref={rootRef} className="isp7s-import-bar" style={{ gridTemplateColumns: columns }}>
     <div className="isp7s-toolbar-navigation">
       <Isp7sIspSelect onSelect={onIspChange} />
       <div className="flex h-full shrink-0 items-stretch" role="tablist" aria-label="ISP7S">
-        {ISP_TABS.ISP7S.map((tab, index) => <Button key={tab.label} appearance="subtle" role="tab" aria-selected={index === tabIdx}
-          className={index === tabIdx ? "isp7s-top-tab-active" : undefined} onClick={() => onTabChange(index)}>{tab.label}</Button>)}
+        {ISP_TABS.ISP7S.map((tab, index) => <Button key={tab.label} appearance="subtle" role="tab" data-source-input-barrier aria-selected={index === tabIdx}
+          className={index === tabIdx ? "isp7s-top-tab-active" : undefined} onClick={() => { if (index !== tabIdx) onTabChange(index); }}>{tab.label}</Button>)}
       </div>
     </div>
-    {tabIdx === 0 && <div ref={target} className={`isp7s-directory-picker ${dragging ? "isp7s-directory-picker-drop" : ""}`}>
+    {tabIdx <= 1 && <div ref={target} className={`isp7s-directory-picker ${dragging ? "isp7s-directory-picker-drop" : ""}`}>
       <Button appearance="subtle" icon={<FolderOpen24Regular />} onClick={() => void pick()} title={directoryLabel ?? t("isp7s.ae_import")}
         aria-label={t("isp7s.ae_import")}>
         <span className="min-w-0 truncate">{t("isp7s.ae_import")}{directoryLabel ? ` · ${directoryLabel}` : ""}</span>

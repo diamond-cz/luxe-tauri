@@ -14,7 +14,9 @@ function harness(limits) {
     useState(initial) { const at = owner.index++, mount = owner; if (!(at in mount.slots)) mount.slots[at] = typeof initial === "function" ? initial() : initial;
       return [mount.slots[at], next => { mount.slots[at] = typeof next === "function" ? next(mount.slots[at]) : next; }]; },
     useRef(initial) { return owner.slots[owner.index++] ??= { current: initial }; },
-    useCallback: fn => fn,
+    useCallback(fn, deps) { const at = owner.index++, old = owner.slots[at];
+      if (!old || deps.some((value, i) => !Object.is(value, old.deps[i]))) owner.slots[at] = { deps, fn };
+      return owner.slots[at].fn; },
     useEffect(fn, deps) { const at = owner.index++, old = owner.effects[at];
       if (!old || deps.some((value, i) => !Object.is(value, old.deps[i]))) { old?.cleanup?.(); owner.effects[at] = { deps, pending: fn }; } },
   };
@@ -141,6 +143,28 @@ test("dirty alias reimport shares history; save R ACK cannot clean peer R+1; sta
     h.saves[0].resolve(); await saving; right = b.render(alias, 900);
     assert.equal(right.draft.text, "R+1"); assert.equal(right.draft.savedText, "R"); assert.equal(right.dirty, true); assert.equal(right.undoHistoryRef.current.length, 2);
     assert.equal(right.onPatch(old), false); assert.equal(a.render().draft.text, "R+1");
+  } finally { h.dispose(); }
+});
+
+test("AE chart and independent bcompare readers share one dirty snapshot and one native parse lease", async () => {
+  const h = harness(), chart = h.mount(), comparison = h.mount();
+  try {
+    const first = await open(h, chart, canonical);
+    comparison.render(alias); h.resolutions.at(-1).resolve(); await tick(); comparison.render(alias);
+    assert.equal(first.onTextChange("int x = 27;\n"), true);
+    chart.render(canonical); comparison.render(alias); h.runTimers();
+    assert.equal(h.parses.length, 1, "the process-wide native parser admits only one complete source, so duplicate owners must coalesce");
+    h.parses[0].resolve("shared-dirty-handle"); await tick();
+    assert.equal(chart.render(canonical).chartPath, "shared-dirty-handle");
+    assert.equal(comparison.render(alias).chartPath, "shared-dirty-handle");
+    comparison.unmount();
+    assert.deepEqual(h.handleReleases, [], "one reader cannot revoke the chart's handle");
+    assert.equal(chart.render(canonical).chartPath, "shared-dirty-handle");
+    const saving = chart.render(canonical).onSave(); await tick();
+    assert.equal(h.saves[0].contents, "int x = 27;\n");
+    h.saves[0].resolve(); await saving; chart.render(canonical); await tick();
+    assert.deepEqual(h.handleReleases, ["shared-dirty-handle"]);
+    assert.equal(chart.render(canonical).chartPath, canonical);
   } finally { h.dispose(); }
 });
 

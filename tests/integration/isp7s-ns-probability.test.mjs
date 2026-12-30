@@ -23,7 +23,7 @@ function harness() {
   };
   react.useLayoutEffect = react.useEffect;
   const groups = new Map();
-  const load = tsModuleRuntime({ react, "react-i18next": { useTranslation: () => ({ t: value => value }) },
+  const load = tsModuleRuntime({ react, "@/locales/i18n": { i18n: { t: key => key } }, "react-i18next": { useTranslation: () => ({ t: value => value }) },
     "@fluentui/react-icons": new Proxy({}, { get: (_, name) => String(name) }),
     "./FormulaHeader": { FormulaHelpPopover: "Help" }, "./NsProbabilityFormulaDetails": { NsProbabilityFormulaDetails: "Formula" },
     "@/ipc/cppParser": { cppGetFieldsAtPath: async (_, path) => groups.get(path) ?? [] },

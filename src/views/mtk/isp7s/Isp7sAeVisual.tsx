@@ -14,8 +14,13 @@ import { useIsp7sVisualStore } from "@/stores/isp7sVisualStore";
 import type { IspId } from "@/features/mtk/model/isp";
 import { TablePane } from "./TablePane/TablePane";
 import { ExifTable } from "./TablePane/ExifTable";
+import { AeParameterCompare } from "./ImagePane/AeParameterCompare";
+import { matchImageAeParam } from "@/features/mtk/isp7s/ae/imageParamMatch";
+import { runSourceNavigation } from "@/services/sourceTransitions";
+import type { Isp7sSourceJumpRequest } from "./ImagePane/contracts";
 import { ParaCheckMode } from "./ImagePane/ParaCheckMode";
 import type { Isp7sPreviewMode, Isp7sSourceEditorBinding } from "./ImagePane/contracts";
+import type { Isp7sToneTab } from "@/types/isp7s";
 import type { Isp7sAeHeader, Isp7sParamIdTable } from "@/types/isp7s";
 import type { ParseResult } from "@/types/cpp_parser";
 import { workspaceSession, type DetailsTab, type ScrollPosition, type WorkspaceSession } from "./workspaceSession";
@@ -36,6 +41,11 @@ interface Props {
   filePath:  string | null;
   /** true once the parameter file has been successfully parsed. */
   parsed:    boolean;
+  aeComparisonHeaders?: Isp7sAeHeader[];
+  aeComparisonRevision?: number;
+  tonePage?: boolean;
+  toneTab?: Isp7sToneTab;
+  onToneTabChange?: (tab: Isp7sToneTab) => void;
   toneMode?: boolean;
   toneParsed?: ParseResult | null;
   caLtmParsed?: ParseResult | null;
@@ -67,7 +77,7 @@ const TONE_DETAILS_TABS = AE_DETAILS_TABS;
 let isp7sSchemaPromise: Promise<Isp7sSchemaRoot> | null = null;
 
 export function Isp7sAeVisual({
-  isp, tabIdx, filePath, cppImportRevision, toneMode = false, toneParsed, caLtmParsed, caLtmPath, caLtmRevision, caLtmStatus, caLtmMessage, onImageDirChange, onCppPathChange, parameterHeaders, paramIdTable, parameterDbPath, selectedParamId, onParamIdChange, onNotice, onWorkspaceDividerChange,
+  isp, tabIdx, filePath, cppImportRevision, aeComparisonHeaders, aeComparisonRevision = 0, tonePage = false, toneTab = "LTM", onToneTabChange, toneMode = false, toneParsed, caLtmParsed, caLtmPath, caLtmRevision, caLtmStatus, caLtmMessage, onImageDirChange, onCppPathChange, parameterHeaders, paramIdTable, parameterDbPath, selectedParamId, onParamIdChange, onNotice, onWorkspaceDividerChange,
 }: Props) {
   const { t } = useTranslation();
   const workspaceKey = `${isp}|${tabIdx}`;
@@ -80,6 +90,14 @@ export function Isp7sAeVisual({
     session.detailsTab = initial;
     return initial;
   });
+  const [tonePreviewMode, setTonePreviewMode] = useState<Isp7sPreviewMode>("chart_map");
+  useLayoutEffect(() => { if (tonePage) setTonePreviewMode("chart_map"); }, [tonePage]);
+  const [comparisonJump, setComparisonJump] = useState<Isp7sSourceJumpRequest | null>(null);
+  const clearComparisonJump = useCallback(() => setComparisonJump(null), []);
+  useEffect(() => {
+    if (comparisonJump && !tonePage && comparisonJump.filePath !== filePath) setComparisonJump(null);
+  }, [comparisonJump, tonePage, filePath]);
+  const comparisonJumpKey = useRef(0);
   const [sourceEditorBinding, setSourceEditorBinding] = useState<Isp7sSourceEditorBinding | null>(null);
   const [imageSearchQuery, setImageSearchQuery] = useState("");
   const [heatmapSelection, setHeatmapSelection] = useState<{ entries: ImageEntry[]; paths: string[] } | null>(null);
@@ -135,7 +153,7 @@ export function Isp7sAeVisual({
   const imageDataRevision = imageDir.metadataRevision ?? 0;
   const selectionSyncEnabled = useIsp7sVisualStore((s) => s.selectionSyncEnabled);
   const setSelectionSyncEnabled = useIsp7sVisualStore((s) => s.setSelectionSyncEnabled);
-  const pairedWorkspaceKey: string | null = null; // ISP7S AE owns its directory; Tone/Pline remain placeholders.
+  const pairedWorkspaceKey: string | null = null; // AE/Tone use the same ISP7S|0 image workspace.
   const syncPairedScroll = (path: string, position: ScrollPosition | null,
     enabled = useIsp7sVisualStore.getState().selectionSyncEnabled) => {
     if (!enabled || !pairedWorkspaceKey) return;
@@ -168,6 +186,30 @@ export function Isp7sAeVisual({
   const paramMatch = useImageAeParamMatch({ headers: parameterHeaders, imagePath: currentEntry?.jpg_path ?? null,
     data: selectedParamMetadata.data, pending: selectedParamMetadata.pending, revision: imageDataRevision,
     selectedId: selectedParamId, onSelect: onParamIdChange, isImageCurrent: isMatchImageCurrent });
+
+  const patchVis = useIsp7sVisualStore((s) => s.patch);
+  const aeMatch = matchImageAeParam(aeComparisonHeaders ?? parameterHeaders, currentEntry?.jpg_path ?? null,
+    selectedParamMetadata.data, selectedParamMetadata.pending);
+  const comparisonHeader = tonePage && aeMatch.kind === "candidate"
+    ? aeComparisonHeaders?.find(header => header.param_id === aeMatch.id) : undefined;
+  const comparisonPath = tonePage ? comparisonHeader?.path ?? null : filePath;
+  const comparisonRevision = tonePage ? aeComparisonRevision : cppImportRevision;
+  const comparisonTarget = useMemo(() => ({ path: comparisonPath, revision: comparisonRevision, tonePage }), [comparisonPath, comparisonRevision, tonePage]);
+  const latestComparisonTarget = useRef(comparisonTarget);
+  latestComparisonTarget.current = comparisonTarget;
+  const onComparisonJump = useCallback<Isp7sSourceEditorBinding["onSourceJump"]>((label, spec, details) => {
+    if (!comparisonPath) return;
+    void runSourceNavigation(() => {
+      if (latestComparisonTarget.current !== comparisonTarget || !isMatchImageCurrent()) return;
+      if (tonePage && comparisonHeader?.param_id !== null && comparisonHeader?.param_id !== undefined) {
+        patchVis({ ae_param_id: comparisonHeader.param_id });
+      }
+      patchVis({ preview_mode: "param_map",
+        ...(useIsp7sVisualStore.getState().visual.chart_map_tab === "ParamID" ? { chart_map_tab: "CAE" } : {}) });
+      setComparisonJump({ filePath: comparisonPath, label, spec, details, key: ++comparisonJumpKey.current });
+      useMtkStore.getState().setCurrentTab(0);
+    });
+  }, [comparisonPath, comparisonHeader, tonePage, patchVis, comparisonTarget, isMatchImageCurrent]);
 
   useEffect(() => {
     if (!imageDir.dir) {
@@ -225,7 +267,6 @@ export function Isp7sAeVisual({
   const metadataProgress = imageDir.metadataPreparing ? imageDir.preparationProgress : currentExifParsing ? exifProgress : null;
 
   const visual   = useIsp7sVisualStore((s) => s.visual);
-  const patchVis = useIsp7sVisualStore((s) => s.patch);
 
   useEffect(() => {
     let cancelled = false;
@@ -389,8 +430,8 @@ export function Isp7sAeVisual({
     patchVis({ tone_preview_mode: mode === "param_map" ? "param_map" : "chart_map" });
   }, [patchVis]);
   const handleDetailsTabChange = useCallback((tab: DetailsTab) => {
-    session.detailsTab = tab;
-    setDetailsTab(tab);
+    if (session.detailsTab === tab) return;
+    void runSourceNavigation(() => { session.detailsTab = tab; setDetailsTab(tab); });
   }, [session]);
 
   if (err) {
@@ -473,6 +514,11 @@ export function Isp7sAeVisual({
     <div className="h-full w-full min-w-0">
       <Suspense fallback={<PaneFallback label="正在加载源代码卡片..." />}>
         <ImagePane
+          onSourceJumpHandled={clearComparisonJump}
+          sourceJumpRequest={!tonePage ? comparisonJump : null}
+          tonePage={tonePage}
+          toneGroupTab={toneTab}
+          onToneTabChange={onToneTabChange}
           parameterHeaders={parameterHeaders}
           paramIdTable={paramIdTable}
           parameterDbPath={parameterDbPath}
@@ -491,9 +537,9 @@ export function Isp7sAeVisual({
           caLtmStatus={caLtmStatus}
           caLtmMessage={caLtmMessage}
           importRevision={cppImportRevision}
-          mode={toneMode ? visual.tone_preview_mode ?? "chart_map"
+          mode={tonePage ? tonePreviewMode : toneMode ? visual.tone_preview_mode ?? "chart_map"
             : visual.preview_mode === "param_map" ? "param_map" : "chart_map"}
-          onMode={toneMode ? handleTonePreviewMode : handleNormalPreviewMode}
+          onMode={tonePage ? setTonePreviewMode : toneMode ? handleTonePreviewMode : handleNormalPreviewMode}
           filePath={filePath ?? ""}
           onCppPathChange={onCppPathChange}
           schema={schema}
@@ -546,9 +592,10 @@ export function Isp7sAeVisual({
                     tomlPath={currentEntry?.toml_path ?? null}
                     imageEntries={imageDir.entries}
                     imageDataRevision={imageDataRevision}
-                    filePath={filePath}
-                    cppImportRevision={cppImportRevision}
-                    sourceEditorBinding={detailsTab === "bcompare" ? sourceEditorBinding : null}
+                    filePath={comparisonPath}
+                    cppImportRevision={comparisonRevision}
+                    onComparisonJump={onComparisonJump}
+                    sourceEditorBinding={toneMode && detailsTab === "bcompare" ? sourceEditorBinding : null}
                   />
                 </Panel>
               </PanelGroup>
@@ -591,9 +638,10 @@ export function Isp7sAeVisual({
                 tomlPath={currentEntry?.toml_path ?? null}
                 imageEntries={imageDir.entries}
                 imageDataRevision={imageDataRevision}
-                filePath={filePath}
-                cppImportRevision={cppImportRevision}
-                sourceEditorBinding={detailsTab === "bcompare" ? sourceEditorBinding : null}
+                filePath={comparisonPath}
+                cppImportRevision={comparisonRevision}
+                onComparisonJump={onComparisonJump}
+                sourceEditorBinding={toneMode && detailsTab === "bcompare" ? sourceEditorBinding : null}
                 />
               </div>}
             </Panel>
@@ -625,6 +673,7 @@ interface DetailsPanelProps {
   imageDataRevision: number;
   filePath: string | null;
   cppImportRevision: number;
+  onComparisonJump: Isp7sSourceEditorBinding["onSourceJump"];
   sourceEditorBinding: Isp7sSourceEditorBinding | null;
 }
 
@@ -647,6 +696,7 @@ const DetailsPanel = memo(function DetailsPanel({
   filePath,
   cppImportRevision,
   sourceEditorBinding,
+  onComparisonJump,
 }: DetailsPanelProps) {
   const bodyRef = useRef<HTMLDivElement>(null);
 
@@ -695,7 +745,7 @@ const DetailsPanel = memo(function DetailsPanel({
            style={{ background: "var(--colorNeutralBackground2)", borderBottom: "1px solid var(--colorNeutralStroke2)" }}>
         {(toneMode ? TONE_DETAILS_TABS : AE_DETAILS_TABS).map((tab) => {
           const active = detailsTab === tab.id;
-          return <button key={tab.id} type="button" role="tab" aria-selected={active}
+          return <button key={tab.id} type="button" role="tab" aria-selected={active} data-source-input-barrier
             onClick={() => onTabChange(tab.id)}
             className="px-3 text-xs transition-colors"
             style={{ color: active ? "var(--colorNeutralForeground1)" : "var(--colorNeutralForeground3)", background: active ? "var(--colorNeutralBackground1)" : "transparent", border: 0, borderBottom: active ? "2px solid var(--colorBrandStroke1)" : "2px solid transparent", fontWeight: active ? 600 : 400 }}>
@@ -715,9 +765,10 @@ const DetailsPanel = memo(function DetailsPanel({
            }}>
 
         {detailsTab === "exif" && <ExifTable tomlPath={tomlPath} revision={imageDataRevision} dataset={imageEntries} />}
-        {detailsTab === "bcompare" && <ParaCheckMode filePath={filePath ?? ""} schema={schema} tomlData={tomlData}
-          toneMode={toneMode}
-          sourceEditor={sourceEditorBinding?.filePath === filePath && sourceEditorBinding.importRevision === cppImportRevision ? sourceEditorBinding : null} />}
+        {detailsTab === "bcompare" && (toneMode ? <ParaCheckMode filePath={filePath ?? ""} schema={schema} tomlData={tomlData}
+          toneMode
+          sourceEditor={sourceEditorBinding?.filePath === filePath && sourceEditorBinding.importRevision === cppImportRevision ? sourceEditorBinding : null} />
+          : <AeParameterCompare filePath={filePath ?? ""} importRevision={cppImportRevision} schema={schema} tomlData={tomlData} onSourceJump={onComparisonJump} />)}
       </div>
     </div>
   );

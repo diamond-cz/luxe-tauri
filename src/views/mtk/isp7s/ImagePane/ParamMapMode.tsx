@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { reportSourceBlocked } from "@/services/sourceTransitions";
 import type { WorkspaceSession } from "../workspaceSession";
 import { Button } from "@fluentui/react-components";
 import {
@@ -164,41 +165,60 @@ export function ParamMapMode({
   const [err, setErr] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const dismissSaveFeedback = useRef<(() => void) | null>(null);
+  const actionScope = useMemo(() => ({ filePath, sessionId: draft?.sessionId }), [filePath, draft?.sessionId]);
+  const latestActionScope = useRef(actionScope); latestActionScope.current = actionScope;
+  const saveRequest = useRef(0), saveInFlight = useRef(false);
+  useEffect(() => {
+    saveRequest.current++; saveInFlight.current = false; setSaving(false); dismissSaveFeedback.current = null;
+    return () => { saveRequest.current++; };
+  }, [actionScope]);
   const dirty = sourceDraftDirty(draft);
   const canRestore = sourceDraftCanRestore(draft);
   const activeLabel = sourceOverride?.label ?? activeCard;
+  const navigation = useMemo(() => ({ filePath, activeCard, activeCardKey, activeLabel, schema, sourceOverride }),
+    [filePath, activeCard, activeCardKey, activeLabel, schema, sourceOverride]);
+  const lastNavigation = useRef<typeof navigation | null>(null);
 
   const handleSave = async () => {
-    if (saving || !dirty) return;
+    if (saving || !dirty || saveInFlight.current) return;
+    saveInFlight.current = true;
+    const ticket = ++saveRequest.current;
+    const current = () => ticket === saveRequest.current && latestActionScope.current === actionScope;
     setSaving(true);
-    setActionMessage(null);
     try {
       await onSaveDraft();
+      if (!current()) return;
+      dismissSaveFeedback.current?.(); dismissSaveFeedback.current = null;
       setActionMessage("\u5df2\u4fdd\u5b58\u5230\u539f\u59cb\u53c2\u6570\u6587\u4ef6");
     } catch (e) {
-      setActionMessage(e instanceof Error ? e.message : String(e));
+      if (current()) setActionMessage(reportSourceBlocked(e, dismiss => { dismissSaveFeedback.current = dismiss; }));
     } finally {
-      setSaving(false);
+      if (current()) { saveInFlight.current = false; setSaving(false); }
     }
   };
 
   const handleSaveAs = async () => {
-    if (saving || !draft) return;
-    const selected = await saveDialog({
-      title: "\u53e6\u5b58\u4e3a\u65b0\u53c2\u6570\u6587\u4ef6",
-      defaultPath: buildSaveAsDefaultPath(filePath),
-      filters: [{ name: "Source", extensions: ["cpp", "c", "h", "hpp", "cxx", "cc"] }],
-    });
-    if (!selected) return;
-    setSaving(true);
-    setActionMessage(null);
+    if (saving || !draft || saveInFlight.current) return;
+    saveInFlight.current = true;
+    const ticket = ++saveRequest.current;
+    const current = () => ticket === saveRequest.current && latestActionScope.current === actionScope;
     try {
+      const selected = await saveDialog({
+        title: "\u53e6\u5b58\u4e3a\u65b0\u53c2\u6570\u6587\u4ef6",
+        defaultPath: buildSaveAsDefaultPath(filePath),
+        filters: [{ name: "Source", extensions: ["cpp", "c", "h", "hpp", "cxx", "cc"] }],
+      });
+      if (!selected || !current()) return;
+      setSaving(true);
       await onSaveDraftAs(selected);
+      if (!current()) return;
+      dismissSaveFeedback.current?.(); dismissSaveFeedback.current = null;
       setActionMessage("\u5df2\u53e6\u5b58\u4e3a\u65b0\u53c2\u6570\u6587\u4ef6");
     } catch (e) {
-      setActionMessage(e instanceof Error ? e.message : String(e));
+      if (current()) setActionMessage(reportSourceBlocked(e, dismiss => { dismissSaveFeedback.current = dismiss; }));
     } finally {
-      setSaving(false);
+      if (current()) { saveInFlight.current = false; setSaving(false); }
     }
   };
 
@@ -209,10 +229,12 @@ export function ParamMapMode({
   };
 
   useEffect(() => {
-    setActionMessage(null);
+    const shouldJump = lastNavigation.current !== navigation;
+    if (shouldJump) setActionMessage(null);
     if (!activeLabel) {
-      setRanges([]);
-      setJumpLine(1);
+      setRanges(previous => previous.length ? [] : previous);
+      if (shouldJump) setJumpLine(1);
+      lastNavigation.current = navigation;
       setErr(null);
       return;
     }
@@ -224,13 +246,19 @@ export function ParamMapMode({
       return;
     }
 
+    if (!resolveFilePath) return;
     let cancelled = false;
     cppResolveCardSource(resolveFilePath, spec)
       .then((hit) => {
         if (cancelled) return;
-        setRanges(hit.ranges.map(([a, b]) => [a, b] as [number, number]));
-        setJumpLine(sourceOverride?.details?.selection?.line ?? hit.jump_line);
-        setJumpKey((current) => current + 1);
+        const next = hit.ranges.map(([a, b]) => [a, b] as [number, number]);
+        setRanges(previous => previous.length === next.length && previous.every((range, index) => range[0] === next[index][0] && range[1] === next[index][1]) ? previous : next);
+        // A new capability/revision refreshes highlights, not user navigation.
+        if (shouldJump) {
+          setJumpLine(sourceOverride?.details?.selection?.line ?? hit.jump_line);
+          setJumpKey((current) => current + 1);
+          lastNavigation.current = navigation;
+        }
         setErr(null);
       })
       .catch((e) => {
@@ -239,7 +267,7 @@ export function ParamMapMode({
     return () => {
       cancelled = true;
     };
-  }, [resolveFilePath, activeCard, activeCardKey, activeLabel, schema, sourceOverride]);
+  }, [resolveFilePath, activeCard, activeCardKey, activeLabel, schema, sourceOverride, navigation]);
 
   return (
     <div className="flex h-full w-full flex-col">

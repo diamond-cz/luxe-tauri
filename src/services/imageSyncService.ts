@@ -36,7 +36,7 @@ function applyRemoteSelection(message: ImageSyncMessage): ImageSyncResult {
   const { imageDirKey, index } = match;
   // Receiver ACK is synchronous: never mutate route/selection during unaccepted
   // local input and then report accepted. Preserve the existing negative ACK kind.
-  if (!sourceTransitionReady()) return { accepted: false, reason: "local-selection" };
+  if (!sourceTransitionReady({ feedback: false })) return { accepted: false, reason: "local-selection" };
   const workspaceKey = routeToWorkspace(imageDirKey);
   if (!workspaceKey) return { accepted: false, reason: "image-not-indexed" };
   const image = useMtkStore.getState().imageDir[imageDirKey];

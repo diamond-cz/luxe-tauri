@@ -5,12 +5,16 @@ import { createRequire } from "node:module";
 import ts from "typescript";
 import { loadSourceInputRuntime } from "../helpers/source-input-runtime.mjs";
 import { loadPureTsModule } from "../helpers/load-pure-ts.mjs";
+import { tsModuleRuntime } from "../helpers/ts-module-runtime.mjs";
 const require = createRequire(import.meta.url);
 const writeQueue = await loadPureTsModule(new URL("../../src/features/source/documentWrites.ts", import.meta.url));
 const parserQueue = await loadPureTsModule(new URL("../../src/features/source/latestSourceParser.ts", import.meta.url));
 const patches = await loadPureTsModule(new URL("../../src/features/source/sourcePatches.ts", import.meta.url));
 const domain = await loadPureTsModule(new URL("../../src/features/source/documentSession.ts", import.meta.url));
 function load(path, overrides) {
+  if (path.endsWith("/useSourceDraft.ts")) return tsModuleRuntime(overrides, {
+    setTimeout: overrides.setTimeout ?? setTimeout, clearTimeout: overrides.clearTimeout ?? clearTimeout,
+  })(new URL(path, import.meta.url).href);
   const code = ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { i18n } from "@/locales/i18n";
+import { reportSourceBlocked } from "@/services/sourceTransitions";
 import { useSourceInputBuffer } from "@/hooks/useSourceInputBuffer";
 import { isSourceNumberText } from "./chartSourceFields";
 
@@ -46,6 +48,7 @@ export function EditableNumberTableCell({
   validateValue = isSourceNumberText,
   inputMode = "decimal",
 }: EditableNumberTableCellProps) {
+  const [validation, setValidation] = useState<string | null>(null);
   const [draftValue, setDraftValue] = useState(value);
   const [focused, setFocused] = useState(false);
   const committedDraftRef = useRef<string | null>(null);
@@ -69,6 +72,7 @@ export function EditableNumberTableCell({
   const resetDraft = () => {
     inputRef.current = value; buffer.reset();
     setDraftValue(value);
+    setValidation(null);
     pendingCallback.current?.(false);
     onPreview?.(value);
   };
@@ -80,12 +84,15 @@ export function EditableNumberTableCell({
     if (nextValue === value.trim() && !commitPreviewedValue) return true;
     if (committedDraftRef.current === nextValue) return true;
     if (!validateValue(nextValue)) {
+      setValidation(String(i18n.t("document.input.invalid_number", { label: ariaLabel })));
       return false;
     }
     const committed = onCommit?.(nextValue);
     if (committed !== true) {
+      setValidation(String(i18n.t("document.input.field_error", { label: ariaLabel, message: i18n.t("document.error.stale_projection") })));
       return false;
     }
+    setValidation(null);
     committedDraftRef.current = nextValue;
     pendingCallback.current?.(false);
     return true;
@@ -96,6 +103,7 @@ export function EditableNumberTableCell({
     inputRef.current = nextValue; buffer.changed();
     pendingCallback.current?.(nextValue.trim() !== value.trim());
     setDraftValue(nextValue);
+    if (nextValue.trim() === value.trim()) setValidation(null);
     onPreview?.(validateValue(nextValue.trim()) ? nextValue : value);
   };
 
@@ -103,6 +111,8 @@ export function EditableNumberTableCell({
     <div id={domId} className={className} style={frameStyle(state)}>
       <input
         aria-label={ariaLabel}
+        aria-invalid={Boolean(validation) || undefined}
+        title={validation ?? undefined}
         value={draftValue}
         readOnly={!editable}
         tabIndex={editable ? 0 : -1}
@@ -120,7 +130,10 @@ export function EditableNumberTableCell({
           event.preventDefault();
           const currentAction = buffer.actionReceipt();
           const submitted = commitBeforeSourceJump || editable ? inputRef.current.trim() : value;
-          void buffer.flush().then((accepted) => { if (accepted && currentAction()) onSourceJump(submitted); });
+          void buffer.flush().then((accepted) => {
+            if (accepted && currentAction()) onSourceJump(submitted);
+            else if (!accepted && currentAction()) reportSourceBlocked(Object.assign(new Error("input pending"), { code: "input_pending" }));
+          });
         }}
         onKeyDown={(event) => {
           if (event.key === "Enter" && !event.nativeEvent?.isComposing && !buffer.composing()) {
@@ -135,7 +148,7 @@ export function EditableNumberTableCell({
           }
         }}
         inputMode={inputMode}
-        style={inputStyle(state)}
+        style={{ ...inputStyle(state), ...(validation ? { boxShadow: "inset 0 0 0 1.5px var(--colorPaletteRedBorder2)" } : {}) }}
       />
     </div>
   );

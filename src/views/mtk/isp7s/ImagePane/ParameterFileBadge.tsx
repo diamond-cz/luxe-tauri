@@ -42,7 +42,7 @@ export function ParameterFileBadge({ name, path, database = false, onNotice }: {
       <span className="isp7s-param-path-value">{formatParameterPath(path)}</span>
       <span className="isp7s-param-path-hint">{t("isp7s.param_file.copy_hint")}</span>
     </> }}>
-    <span className="isp7s-param-file" data-file-kind={database ? "database" : "header"} tabIndex={0}
+    <span className="isp7s-param-file" data-source-input-passive data-file-kind={database ? "database" : "header"} tabIndex={0}
       onContextMenu={event => { event.preventDefault(); event.stopPropagation(); void copyPath(); }}
       onKeyDown={event => {
         if (event.key === "ContextMenu" || event.shiftKey && event.key === "F10"

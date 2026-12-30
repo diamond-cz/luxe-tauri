@@ -3,12 +3,14 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@fluentui/react-components";
 import { Save24Regular } from "@fluentui/react-icons";
 
+import { sourceInputBlockReason, subscribeSourceInputCompletion } from "@/features/source/inputBuffers";
+import { reportSourceBlocked } from "@/services/sourceTransitions";
 import { useSourceInputBuffer } from "@/hooks/useSourceInputBuffer";
 import { parseCppFile, type Isp7sSchemaRoot } from "@/ipc/cppParser";
 import type { FieldEntry } from "@/types/cpp_parser";
 import type { Isp7sSourceEditorBinding } from "./contracts";
 import { metricHeaderBackground } from "./chartSurfaceStyles";
-import { isParaCheckNumber, locateParaCheckField } from "./paraCheckSource";
+import { isParaCheckNumber, locateParaCheckField, projectParaCheckFields } from "./paraCheckSource";
 
 interface Props {
   filePath: string;
@@ -34,12 +36,26 @@ export function ParaCheckMode({ filePath, schema, tomlData, sourceEditor, toneMo
   const sourceName = filePath.split(/[\\/]/).filter(Boolean).at(-1) || t("isp7s.compare.no_file");
   const [snapshot, setSnapshot] = useState<SourceSnapshot | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<{ message: string; input: boolean } | null>(null);
+  const saveRequest = useRef(0);
+  const pendingSave = useRef(false);
+  const dismissSaveFeedback = useRef<(() => void) | null>(null);
   const [saving, setSaving] = useState(false);
-  const [pendingEdit, setPendingEdit] = useState(false);
-  const trackPendingEdit = useCallback((flush: (() => Promise<boolean>) | null) => {
-    setPendingEdit(Boolean(flush));
+  const [pendingEdits, setPendingEdits] = useState<ReadonlySet<string>>(() => new Set());
+  const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, string>>>({});
+  const trackPendingEdit = useCallback((key: string, flush: (() => Promise<boolean>) | null) => {
+    setPendingEdits(previous => {
+      if (previous.has(key) === Boolean(flush)) return previous;
+      const next = new Set(previous); if (flush) next.add(key); else next.delete(key); return next;
+    });
+    if (!flush) setFieldErrors(previous => {
+      if (!Object.hasOwn(previous, key)) return previous;
+      const next = { ...previous }; delete next[key]; return next;
+    });
   }, []);
+  const reportFieldError = useCallback((key: string, message: string) => setFieldErrors(previous =>
+    previous[key] === message ? previous : { ...previous, [key]: message }), []);
   const editorRef = useRef(sourceEditor);
   editorRef.current = sourceEditor;
   const resolveFilePath = sourceEditor?.resolveFilePath;
@@ -47,10 +63,33 @@ export function ParaCheckMode({ filePath, schema, tomlData, sourceEditor, toneMo
   const importRevision = sourceEditor?.importRevision;
   const sessionId = sourceEditor?.sessionId;
   const revision = sourceEditor?.revision;
+  const displaySnapshot = snapshot?.filePath === filePath && snapshot.importRevision === importRevision
+    && snapshot.sessionId === sessionId ? snapshot : null;
+  const numericSnapshot = useMemo<SourceSnapshot | null>(() => {
+    if (!displaySnapshot || sourceText === undefined || revision === undefined || loadError) return null;
+    if (displaySnapshot.revision === revision && displaySnapshot.text === sourceText) return displaySnapshot;
+    const watched = new Set(items.map(item => item.cpp_path));
+    const fields = projectParaCheckFields(displaySnapshot.text, sourceText, displaySnapshot.fields.filter(field => watched.has(field.path)));
+    return fields ? { ...displaySnapshot, revision, text: sourceText, fields } : null;
+  }, [displaySnapshot, sourceText, revision, items, loadError]);
+  const currentSnapshot = numericSnapshot ?? (displaySnapshot?.revision === revision ? displaySnapshot : null);
+  const rowSnapshot = numericSnapshot ?? displaySnapshot;
 
-  useEffect(() => { trackPendingEdit(null); }, [filePath, importRevision, trackPendingEdit]);
+  const itemKeys = items.map(item => item.cpp_path).join("\0");
+  useEffect(() => {
+    saveRequest.current++; pendingSave.current = false; dismissSaveFeedback.current = null; setSaving(false); setActionError(null);
+    setPendingEdits(new Set()); setFieldErrors({});
+    return () => { saveRequest.current++; };
+  }, [filePath, importRevision, sessionId, itemKeys]);
+  useEffect(() => subscribeSourceInputCompletion(() => {
+    if (sourceInputBlockReason()) return;
+    setActionError(previous => previous?.input ? null : previous);
+    setFieldErrors(previous => Object.keys(previous).length ? {} : previous);
+    setPendingEdits(previous => previous.size ? new Set() : previous);
+  }), []);
 
   useEffect(() => {
+    if (numericSnapshot) { setLoading(false); return; }
     if (!filePath || !resolveFilePath || sourceText === undefined || importRevision === undefined || sessionId === undefined || revision === undefined) {
       setLoading(false);
       return;
@@ -60,33 +99,35 @@ export function ParaCheckMode({ filePath, schema, tomlData, sourceEditor, toneMo
     parseCppFile(resolveFilePath).then((parsed) => {
       if (!cancelled) {
         setSnapshot({ filePath, importRevision, sessionId, revision, text: sourceText, fields: parsed.fields });
-        setError(null);
+        setLoadError(null);
       }
     }).catch((reason) => {
-      if (!cancelled) setError(reason instanceof Error ? reason.message : String(reason));
+      if (!cancelled) setLoadError(reason instanceof Error ? reason.message : String(reason));
     }).finally(() => {
       if (!cancelled) setLoading(false);
     });
     return () => { cancelled = true; };
-  }, [filePath, resolveFilePath, sourceText, importRevision, sessionId, revision]);
+  }, [filePath, resolveFilePath, sourceText, importRevision, sessionId, revision, numericSnapshot]);
 
-  const currentSnapshot = snapshot?.filePath === filePath && snapshot.importRevision === importRevision
-    && snapshot.sessionId === sessionId && snapshot.revision === revision ? snapshot : null;
   const rows = useMemo(() => items.map((item) => {
-    const field = currentSnapshot?.fields.find((candidate) => candidate.path === item.cpp_path) ?? null;
-    const target = field && sourceText !== undefined && currentSnapshot
-      ? locateParaCheckField(currentSnapshot.text, sourceText, field) : null;
-    const cppValue = target?.value ?? field?.value ?? "—";
+    // During a same-document parse, project numeric-only changes for display.
+    // Edit/patch authority still requires the exact current parser revision.
+    const field = rowSnapshot?.fields.find((candidate) => candidate.path === item.cpp_path) ?? null;
+    const target = field && sourceText !== undefined && rowSnapshot
+      ? locateParaCheckField(rowSnapshot.text, sourceText, field) : null;
+    const cppValue = target?.value ?? (currentSnapshot ? field?.value : undefined) ?? "—";
     const tomlValue = item.toml_key ? tomlData[item.toml_key] ?? "—" : "-";
     return {
       ...item, field, cppValue, tomlValue,
-      editable: Boolean(target && sourceEditor),
+      editable: Boolean(currentSnapshot && target && sourceEditor),
       match: toneMode && !item.toml_key || cppValue !== "—" && tomlValue !== "—" && cppValue === tomlValue,
-      dirty: Boolean(field && target && sourceEditor && currentSnapshot
-        && locateParaCheckField(currentSnapshot.text, sourceEditor.savedText, field)?.value !== target.value),
+      dirty: Boolean(field && target && sourceEditor && rowSnapshot
+        && locateParaCheckField(rowSnapshot.text, sourceEditor.savedText, field)?.value !== target.value),
     };
-  }), [items, currentSnapshot, sourceText, sourceEditor, tomlData, toneMode]);
-  const dirty = pendingEdit || rows.some((row) => row.dirty);
+  }), [items, currentSnapshot, rowSnapshot, sourceText, sourceEditor, tomlData, toneMode]);
+  const dirty = pendingEdits.size > 0 || Boolean(sourceEditor && sourceEditor.text !== sourceEditor.savedText) || rows.some((row) => row.dirty);
+  const error = actionError && !actionError.input ? actionError.message
+    : items.map(item => Object.hasOwn(fieldErrors, item.cpp_path) ? fieldErrors[item.cpp_path] : undefined).find(Boolean) ?? actionError?.message ?? loadError;
   const tableRowCount = 1 + rows.length + (items.length === 0 ? 1 : 0);
   const sourceStatus = items.length > 0 && !currentSnapshot
     ? !filePath ? `请先导入 ${sourceName} 参数文件` : loading ? "正在加载参数…" : "等待源码草稿加载…" : "";
@@ -111,7 +152,6 @@ export function ParaCheckMode({ filePath, schema, tomlData, sourceEditor, toneMo
         endUtf8: encoder.encode(currentSnapshot.text.slice(0, target.end)).length,
         expectedText: target.value, text: value }] });
     if (!accepted) return false;
-    setError(null);
     return true;
   };
 
@@ -120,7 +160,7 @@ export function ParaCheckMode({ filePath, schema, tomlData, sourceEditor, toneMo
     if (!editor || !currentSnapshot || editor.filePath !== currentSnapshot.filePath
       || editor.importRevision !== currentSnapshot.importRevision || editor.sessionId !== currentSnapshot.sessionId) return;
     const target = locateParaCheckField(currentSnapshot.text, editor.getText(), field);
-    if (!target) { setError("无法定位对应源码数值，请等待源码同步后重试"); return; }
+    if (!target) { setActionError({ message: String(t("document.input.field_error", { label, message: t("document.error.stale_projection") })), input: true }); return; }
     editor.onSourceJump(`${sourceName}.${label}`, {
       paths: [field.path], line_ranges: [[field.line, field.line]], jump_to: "first", highlight: "ranges",
     }, { selection: target.selection });
@@ -142,11 +182,20 @@ export function ParaCheckMode({ filePath, schema, tomlData, sourceEditor, toneMo
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               const editor = editorRef.current;
-              if (!editor) return;
+              if (!editor || pendingSave.current) return;
+              pendingSave.current = true;
+              const ticket = ++saveRequest.current;
+              const current = () => ticket === saveRequest.current && editorRef.current?.filePath === editor.filePath
+                && editorRef.current?.importRevision === editor.importRevision && editorRef.current?.sessionId === editor.sessionId;
               setSaving(true);
-              setError(null);
-              void editor.onSave().catch((reason) => setError(reason instanceof Error ? reason.message : String(reason)))
-                .finally(() => setSaving(false));
+              void editor.onSave().then(() => {
+                if (current()) { setActionError(null); dismissSaveFeedback.current?.(); dismissSaveFeedback.current = null; }
+              }).catch((reason) => {
+                if (!current()) return;
+                const message = reportSourceBlocked(reason, dismiss => { dismissSaveFeedback.current = dismiss; });
+                const input = reason instanceof Error && "code" in reason && ["input_pending", "invalid_input", "composition", "changed_during_flush"].includes(String(reason.code));
+                setActionError(previous => input && previous?.input ? previous : { message, input });
+              }).finally(() => { if (current()) { pendingSave.current = false; setSaving(false); } });
             }}
             style={{ ...saveButtonStyle, color: dirty && !saving ? "var(--colorBrandForeground1)" : undefined }}
             icon={<span className="relative inline-flex items-center justify-center">
@@ -175,7 +224,8 @@ export function ParaCheckMode({ filePath, schema, tomlData, sourceEditor, toneMo
                     imageValue={row.tomlValue}
                     sourceName={sourceName}
                     editable={row.editable}
-                    onPendingEdit={trackPendingEdit}
+                    onPendingEdit={flush => trackPendingEdit(row.cpp_path, flush)}
+                    onValidationError={message => reportFieldError(row.cpp_path, message)}
                     onCommit={(value) => row.field ? commitCell(row.field, value) : false}
                     onSourceJump={() => { if (row.field) jumpToCell(row.label, row.field); }}
                   />
@@ -191,7 +241,7 @@ export function ParaCheckMode({ filePath, schema, tomlData, sourceEditor, toneMo
   );
 }
 
-function ParameterCell({ value, label, imageValue, sourceName, editable, onCommit, onSourceJump, onPendingEdit }: {
+function ParameterCell({ value, label, imageValue, sourceName, editable, onCommit, onSourceJump, onPendingEdit, onValidationError }: {
   value: string;
   label: string;
   imageValue: string;
@@ -200,28 +250,49 @@ function ParameterCell({ value, label, imageValue, sourceName, editable, onCommi
   onCommit: (value: string) => boolean;
   onSourceJump: () => void;
   onPendingEdit: (flush: (() => Promise<boolean>) | null) => void;
+  onValidationError: (message: string) => void;
 }) {
+  const { t } = useTranslation();
+  const [validation, setValidation] = useState<string | null>(null);
   const [inputValue, setInputValue] = useState(value);
   const [focused, setFocused] = useState(false);
   const inputRef = useRef(value);
   const committedRef = useRef<string | null>(null);
+  const authoritativeValue = useRef(value);
+  if (editable) authoritativeValue.current = value;
   const buffer = useSourceInputBuffer({ value: () => inputRef.current,
     projection: [value, editable, onCommit, onSourceJump, label, sourceName],
-    pending: () => editable && inputRef.current.trim() !== value.trim(), commit: () => commit() });
+    pending: () => inputRef.current.trim() !== authoritativeValue.current.trim(), commit: () => commit() });
   const previousValueRef = useRef(value);
   useEffect(() => {
-    if (!buffer.composing() && (inputRef.current === previousValueRef.current || committedRef.current === inputRef.current.trim())) {
+    // A pending/error projection is not a new value. In particular, do not
+    // overwrite an accepted buffer before its asynchronous ACK has settled.
+    if (editable && !buffer.composing() && (inputRef.current === previousValueRef.current || committedRef.current === inputRef.current.trim())) {
       inputRef.current = value; setInputValue(value); committedRef.current = null;
     }
-    previousValueRef.current = value;
-  }, [value]);
-  const reset = () => { inputRef.current = value; setInputValue(value); committedRef.current = null; buffer.reset(); onPendingEdit(null); };
+    if (editable) {
+      previousValueRef.current = value;
+      if (inputRef.current.trim() === value.trim()) setValidation(null);
+    }
+  }, [value, editable]);
+  const reset = () => {
+    const next = editable ? value : authoritativeValue.current;
+    inputRef.current = next; setInputValue(next); committedRef.current = null; buffer.reset(); setValidation(null); onPendingEdit(null);
+  };
   const commit = () => {
     if (buffer.composing()) return false;
     const next = inputRef.current.trim();
     if (committedRef.current === next) return true;
-    if (!editable || next === value) { onPendingEdit(null); return true; }
-    if (!isParaCheckNumber(next) || onCommit(next) !== true) return false;
+    if (!editable) return next === authoritativeValue.current.trim();
+    if (next === value) { onPendingEdit(null); return true; }
+    if (!isParaCheckNumber(next)) {
+      const message = String(t("document.input.invalid_number", { label })); setValidation(message); onValidationError(message); return false;
+    }
+    if (onCommit(next) !== true) {
+      const message = String(t("document.input.field_error", { label, message: t("document.error.stale_projection") }));
+      setValidation(message); onValidationError(message); return false;
+    }
+    setValidation(null);
     committedRef.current = next;
     onPendingEdit(null);
     return true;
@@ -229,6 +300,8 @@ function ParameterCell({ value, label, imageValue, sourceName, editable, onCommi
   return (
     <input
       aria-label={`${sourceName} ${label} 参数文件`}
+      aria-invalid={Boolean(validation) || undefined}
+      title={validation ?? undefined}
       value={inputValue}
       readOnly={!editable}
       tabIndex={editable ? 0 : -1}
@@ -240,13 +313,17 @@ function ParameterCell({ value, label, imageValue, sourceName, editable, onCommi
         committedRef.current = null;
         buffer.changed();
         inputRef.current = event.target.value;
+        if (event.target.value.trim() === authoritativeValue.current.trim()) setValidation(null);
         setInputValue(event.target.value);
         onPendingEdit(event.target.value.trim() !== value ? buffer.flush : null);
       }}
       onContextMenu={(event) => {
         event.preventDefault(); event.stopPropagation();
         const currentAction = buffer.actionReceipt();
-        void buffer.flush().then((accepted) => { if (accepted && currentAction()) onSourceJump(); });
+        void buffer.flush().then((accepted) => {
+          if (accepted && currentAction()) onSourceJump();
+          else if (!accepted && currentAction()) reportSourceBlocked(Object.assign(new Error("input pending"), { code: "input_pending" }));
+        });
       }}
       onKeyDown={(event) => {
         if (event.key === "Enter" && !event.nativeEvent.isComposing && !buffer.composing()) { event.preventDefault(); void buffer.flush(); }
@@ -257,7 +334,8 @@ function ParameterCell({ value, label, imageValue, sourceName, editable, onCommi
         width: "100%", height: "100%", minWidth: 0, minHeight: 0, boxSizing: "border-box", padding: "0 2px",
         border: "none", outline: "none", background: "transparent", font: "inherit", textAlign: "center",
         ...comparisonTextStyle(imageValue !== "-" && (inputValue === "—" || imageValue === "—" || inputValue !== imageValue)),
-        boxShadow: focused && editable ? "inset 0 0 0 1.5px var(--colorBrandForeground1)" : undefined,
+        boxShadow: validation ? "inset 0 0 0 1.5px var(--colorPaletteRedBorder2)"
+          : focused && editable ? "inset 0 0 0 1.5px var(--colorBrandForeground1)" : undefined,
         cursor: editable ? "text" : "default",
       }}
     />

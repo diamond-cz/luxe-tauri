@@ -214,9 +214,44 @@ fn disk_text(text: &str, original: &[bool]) -> Result<String, DocumentFailure> {
 }
 
 impl DocumentFiles {
+    /// Read-only exact-byte probe. Unchanged files allocate no new baseline lease.
+    /// A changed file is decoded and leased through the same bounded open path.
+    pub fn refresh(&mut self, disk_token: &str) -> Result<Option<OpenDocument>, DocumentFailure> {
+        let baseline = self
+            .baselines
+            .get(disk_token)
+            .ok_or_else(|| DocumentFailure::new("conflict", "source lease expired"))?;
+        if let Some((native_code, paths)) = baseline.recovery.as_ref() {
+            let mut failure = DocumentFailure::new("recovery_required", "source requires recovery");
+            failure.native_code = *native_code;
+            failure.recovery = paths.clone();
+            return Err(failure);
+        }
+        let path = fs::canonicalize(&baseline.path)?;
+        if path != baseline.path {
+            return Err(DocumentFailure::new(
+                "conflict",
+                "source canonical target changed",
+            ));
+        }
+        let bytes = bounded_read(&path)?;
+        if bytes == baseline.bytes {
+            return Ok(None);
+        }
+        self.open_bytes(path, bytes).map(Some)
+    }
+
     pub fn open(&mut self, path: &Path) -> Result<OpenDocument, DocumentFailure> {
         let path = fs::canonicalize(path)?;
         let bytes = bounded_read(&path)?;
+        self.open_bytes(path, bytes)
+    }
+
+    fn open_bytes(
+        &mut self,
+        path: PathBuf,
+        bytes: Vec<u8>,
+    ) -> Result<OpenDocument, DocumentFailure> {
         let (text, encoding) = decode(&bytes).map_err(|e| DocumentFailure::new("encoding", e))?;
         let used: usize = self
             .baselines
@@ -633,6 +668,59 @@ mod tests {
         fs::write(&path, bytes).unwrap();
         path
     }
+    #[test]
+    fn refresh_compares_bytes_without_new_unchanged_leases_and_preserves_old_save_conflicts() {
+        let path = fixture(b"int value = 1;\r\n");
+        let mut files = DocumentFiles::default();
+        let original = files.open(&path).unwrap();
+        for _ in 0..4 {
+            assert!(files.refresh(&original.disk_token).unwrap().is_none());
+        }
+        assert_eq!(files.baselines.len(), 1);
+        // Same byte count; detection is independent of timestamp granularity.
+        fs::write(&path, b"int value = 9;\r\n").unwrap();
+        let changed = files.refresh(&original.disk_token).unwrap().unwrap();
+        assert_eq!(changed.text, "int value = 9;\r\n");
+        assert_eq!(changed.newline, "crlf");
+        assert_eq!(changed.canonical_path, original.canonical_path);
+        assert_ne!(changed.disk_token, original.disk_token);
+        assert_eq!(
+            files
+                .save(&path, &original.disk_token, "overwrite")
+                .unwrap_err()
+                .code,
+            "conflict"
+        );
+        assert!(files.refresh(&changed.disk_token).unwrap().is_none());
+        files.release(&changed.disk_token);
+        files.release(&original.disk_token);
+        assert!(files.baselines.is_empty());
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn refresh_missing_invalid_encoding_and_oversize_leave_the_old_baseline_untouched() {
+        let path = fixture(b"original");
+        let mut files = DocumentFiles::default();
+        let original = files.open(&path).unwrap();
+        fs::remove_file(&path).unwrap();
+        assert!(files.refresh(&original.disk_token).is_err());
+        fs::write(&path, [0xff, 0xfe, 0x00]).unwrap();
+        assert!(files.refresh(&original.disk_token).is_err());
+        let file = fs::File::create(&path).unwrap();
+        file.set_len((FILE_LIMIT + 1) as u64).unwrap();
+        drop(file);
+        assert!(files.refresh(&original.disk_token).is_err());
+        assert_eq!(files.baselines.len(), 1);
+        assert_eq!(files.baselines[&original.disk_token].bytes, b"original");
+        fs::write(&path, b"recreated").unwrap();
+        assert_eq!(
+            files.refresh(&original.disk_token).unwrap().unwrap().text,
+            "recreated"
+        );
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
     #[test]
     fn copy_uses_checked_target_and_never_changes_the_source_lease() {
         let path = fixture(b"source\r\n");

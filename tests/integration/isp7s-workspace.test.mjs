@@ -80,7 +80,7 @@ test("ISP7S typed schema and columns use dedicated commands on the original writ
   assert.equal(calls.at(-1).command, "get_isp7s_schema");
 });
 
-test("actual MTK JSX routes ISP7S AE independently and retains Tone/Pline placeholders", () => {
+test("actual MTK JSX keeps one ISP7S image workspace for AE/Tone and retains the Pline placeholder", () => {
   const react = { useState: value => [typeof value === "function" ? value() : value, () => {}],
     useRef: current => ({ current }), useCallback: fn => fn, useEffect() {},
     lazy: loader => Object.assign(() => null, { loader: String(loader) }), Suspense: "Suspense" };
@@ -88,6 +88,8 @@ test("actual MTK JSX routes ISP7S AE independently and retains Tone/Pline placeh
   const load = tsModuleRuntime({ react,
     "./isp7s/Isp7sSelectBar": { Isp7sSelectBar: "ISP7S Picker" },
     "./isp7s/useAeParameterDirectory": { useAeParameterDirectory: () => directory },
+    "./isp7s/useToneParameterDirectory": { useToneParameterDirectory: () => ({ ...directory, tab: "LTM", selectTab() {},
+      selected: { param_id: 2, path: "D:/tone/tone_groupltm_Param_2.h" } }) },
     zustand: { create: () => initializer => {
       const store = createStore(initializer);
       return Object.assign(selector => selector(store.getState()), store);
@@ -110,10 +112,16 @@ test("actual MTK JSX routes ISP7S AE independently and retains Tone/Pline placeh
   assert.equal(workspace.props.filePath, 'D:/ae/ae_group_Param_2.h');
   assert.equal(workspace.props.debugParserPath, undefined);
   assert.deepEqual(store.getState().mtk.inner_splitter, []);
-  for (const tab of [1, 2]) {
-    store.getState().setCurrentTab(tab);
-    assert.equal(nodes(view(), n => n.type?.loader).length, 0);
-  }
+  store.getState().setCurrentTab(1);
+  const toneWorkspace = nodes(view(), n => n.type?.loader?.includes("isp7s/Isp7sAeVisual"))[0];
+  assert.equal(toneWorkspace.type, workspace.type);
+  assert.equal(toneWorkspace.key, workspace.key, "AE/Tone must not remount their shared image/detail subtree");
+  assert.equal(toneWorkspace.props.tabIdx, 0);
+  assert.equal(toneWorkspace.props.tonePage, true);
+  assert.equal(toneWorkspace.props.toneTab, "LTM");
+  assert.equal(toneWorkspace.props.filePath, "D:/tone/tone_groupltm_Param_2.h");
+  store.getState().setCurrentTab(2);
+  assert.equal(nodes(view(), n => n.type?.loader).length, 0);
   store.getState().setCurrentIsp(1);
   tree = view();
   assert.equal(nodes(tree, n => n.type?.loader?.includes("isp6s/Isp6sAeVisual")).length, 1);
@@ -123,7 +131,8 @@ test("ISP7S styles have their own selectors and new commands/windows/resources a
   for (const file of ["src/views/mtk/isp7s/isp7s.css", "src/views/mtk/isp7s/TablePane/columnSettings.css"]) {
     postcss.parse(read(file)).walkRules(rule => {
       for (const [, name] of rule.selector.matchAll(/\.([A-Za-z_][\w-]*)/g)) {
-        assert.ok(name.startsWith("isp7s-") || ["dark", "light", "border-b", "border-t"].includes(name), `${file}: ${name}`);
+        const scopedFluentTooltip = name === "fui-Tooltip__content" && rule.selector === ".fui-Tooltip__content.isp7s-param-path-tooltip";
+        assert.ok(scopedFluentTooltip || name.startsWith("isp7s-") || ["dark", "light", "border-b", "border-t"].includes(name), `${file}: ${name}`);
       }
     });
   }

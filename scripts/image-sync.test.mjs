@@ -133,7 +133,8 @@ test('external sync rejects before route or selection mutation while local input
     assert.equal(h.completions.at(-1).accepted, false);
     assert.equal(h.completions.at(-1).reason, 'local-selection');
     assert.equal(h.useMtkStore.getState(), before); assert.equal(h.loads.length, 0);
-    assert.ok(h.sourceRuntime.notices.includes('document.error.input_pending'));
+    assert.deepEqual(h.sourceRuntime.notices, [], 'remote selection refuses without interrupting local editing');
+    assert.deepEqual(h.sourceRuntime.nativeMessages, []);
     buffer.compositionEnd(); h.receive(delivery(2)); await tick();
     assert.equal(h.completions.at(-1).accepted, false); assert.equal(h.useMtkStore.getState(), before);
     pending = false; buffer.reset(); h.receive(delivery(3)); await tick();

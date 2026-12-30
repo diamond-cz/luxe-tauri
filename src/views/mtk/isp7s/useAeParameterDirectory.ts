@@ -30,15 +30,21 @@ export function useAeParameterDirectory(enabled = true) {
 
   const importDirectory = useCallback(async (path: string) => {
     if (!enabledRef.current) return;
+    const expectedDirectory = useIsp7sVisualStore.getState().visual.ae_directory;
     let id = 0;
-    if (!await runSourceNavigation(() => { id = ++request.current; setLoading(true); setError(null); })) return;
+    const valid = () => enabledRef.current && id === request.current
+      && useIsp7sVisualStore.getState().visual.ae_directory === expectedDirectory;
+    if (!await runSourceNavigation(() => {
+      if (!enabledRef.current || useIsp7sVisualStore.getState().visual.ae_directory !== expectedDirectory) return;
+      id = ++request.current; setLoading(true); setError(null);
+    }) || !id || !valid()) return;
     try {
       const found = await loader.current!.load(path);
-      if (!found || id !== request.current) return;
+      if (!found || !valid()) return;
       const headers = selectableAeHeaders(found);
       if (!headers.length) throw Error("isp7s.ae_no_parameters");
       await runSourceNavigation(() => {
-        if (id !== request.current) return;
+        if (!valid()) return;
         const preferred = useIsp7sVisualStore.getState().visual.ae_param_id;
         const next = headers.find(header => header.param_id === preferred) ?? headers[0];
         currentCatalogue.current = found;
@@ -65,19 +71,22 @@ export function useAeParameterDirectory(enabled = true) {
     void importDirectory(savedDirectory);
   }, [enabled, savedDirectory, importDirectory]);
 
-  const headers = useMemo(() => catalogue ? selectableAeHeaders(catalogue) : [], [catalogue]);
+  // A project imported from Tone invalidates the old AE catalogue immediately.
+  const visibleCatalogue = catalogue && (catalogue.project_directory ?? catalogue.directory) === savedDirectory ? catalogue : null;
+  const headers = useMemo(() => visibleCatalogue ? selectableAeHeaders(visibleCatalogue) : [], [visibleCatalogue]);
   const selected = headers.find(header => header.param_id === selectedId) ?? null;
   const selectParam = useCallback(async (id: number, isCurrent: () => boolean = () => true): Promise<boolean> => {
     if (!headers.some(header => header.param_id === id)) return false;
     let accepted = false;
     await runSourceNavigation(() => {
-      if (enabledRef.current && currentCatalogue.current === catalogue && isCurrent()) {
+      if (enabledRef.current && currentCatalogue.current === catalogue
+        && (catalogue?.project_directory ?? catalogue?.directory) === useIsp7sVisualStore.getState().visual.ae_directory && isCurrent()) {
         useIsp7sVisualStore.getState().patch({ ae_param_id: id });
         accepted = true;
       }
     });
     return accepted;
   }, [catalogue, headers]);
-  return { directory: catalogue?.project_directory ?? catalogue?.directory ?? savedDirectory ?? null, catalogue, headers, selected, loading, error,
+  return { directory: savedDirectory ?? null, catalogue: visibleCatalogue, headers, selected, loading, error,
     revision, importDirectory, selectParam };
 }

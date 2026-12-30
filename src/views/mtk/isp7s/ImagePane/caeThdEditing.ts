@@ -2,7 +2,7 @@ import type { FieldEntry } from "@/types/cpp_parser";
 import type { SourcePatchTransaction } from "@/features/source/sourcePatches";
 import { brightToneNumber, type BrightToneThdPaths, type BrightToneThdTable } from "@/features/mtk/isp7s/ae/brightToneThd";
 import type { Isp7sSourceEditorBinding } from "./contracts";
-import { locateParaCheckField } from "./paraCheckSource";
+import { locateParaCheckField, sameNumericSourceStructure } from "./paraCheckSource";
 
 export interface CaeSourceReference {
   origin?: Pick<Isp7sSourceEditorBinding, "filePath" | "importRevision" | "sessionId" | "revision" | "text">;
@@ -51,7 +51,7 @@ export function projectCaeSourceField(source: CaeSourceReference, editor: Isp7sS
 
 /** Numeric edits may move byte columns, but may never change the surrounding source structure. */
 export function projectCaeThdSource(source: CaeThdSource, editor: Isp7sSourceEditorBinding) {
-  if (!sameCaeThdDocument(source, editor) || !source.origin) return null;
+  if (!sameCaeThdDocument(source, editor) || !source.origin || !sameNumericSourceStructure(source.origin.text, editor.text)) return null;
   const original = source.origin.text;
   for (const field of source.fields.sizes) {
     const target = locateParaCheckField(original, editor.text, field);

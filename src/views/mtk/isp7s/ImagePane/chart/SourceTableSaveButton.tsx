@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { reportSourceBlocked } from "@/services/sourceTransitions";
 import { Save24Regular } from "@fluentui/react-icons";
 import {
   groupSourceButtonStyle,
@@ -14,6 +15,9 @@ export function FaceTableSaveButton({
 }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dismissFeedback = useRef<(() => void) | null>(null);
+  const request = useRef(0), inFlight = useRef(false);
+  useEffect(() => () => { request.current++; }, []);
   if (hideWhenClean && !dirty) return null;
   return (
     <button
@@ -26,11 +30,16 @@ export function FaceTableSaveButton({
       data-source-input-barrier
       aria-label={dirty ? "保存表格修改" : "表格未修改"}
       onClick={() => {
-        if (!onSave) return;
+        if (!onSave || inFlight.current) return;
+        inFlight.current = true;
+        const ticket = ++request.current;
+        const current = () => request.current === ticket;
         setSaving(true);
-        setError(null);
-        void onSave().catch((reason) => setError(reason instanceof Error ? reason.message : String(reason)))
-          .finally(() => setSaving(false));
+        void onSave().then(() => {
+          if (current()) { setError(null); dismissFeedback.current?.(); dismissFeedback.current = null; }
+        }).catch((reason) => {
+          if (current()) setError(reportSourceBlocked(reason, dismiss => { dismissFeedback.current = dismiss; }));
+        }).finally(() => { if (current()) { inFlight.current = false; setSaving(false); } });
       }}
     >
       <Save24Regular className="h-4 w-4" />

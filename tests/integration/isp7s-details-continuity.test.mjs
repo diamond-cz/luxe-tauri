@@ -27,7 +27,7 @@ function runtime(imports = {}, globals = {}) {
       if (!previous || deps.some((value, i) => !Object.is(value, previous.deps[i]))) { previous?.cleanup?.(); current.effects[at] = { deps, pending: fn }; } },
   };
   react.useLayoutEffect = react.useEffect;
-  const load = tsModuleRuntime({ react, "react-i18next": { useTranslation: () => ({ t: key => key }) },
+  const load = tsModuleRuntime({ react, "@/locales/i18n": { i18n: { t: key => key } }, "react-i18next": { useTranslation: () => ({ t: key => key }) },
     "@fluentui/react-components": Object.fromEntries(["Button", "Input", "Tab", "TabList", "Badge", "Label", "Select"].map(name => [name, name])),
     "@fluentui/react-icons": new Proxy({}, { get: (_, name) => String(name) }), ...imports,
   }, { window: { localStorage: { getItem: () => null, setItem() {} } }, ...globals });
@@ -202,6 +202,98 @@ test("bcompare keeps fixed rows and font while AEDB changes source files and old
     assert.notEqual(nodes(tree, n => n.type?.name === "ParameterCell")[0].key, oldCells[0].key, "leaf editors retain source-specific identity even though the table frame is stable");
     assert.equal(nodes(tree, n => n.type?.name === "ParameterCell")[0].props.onCommit("888"), true);
     assert.equal(commits[0].sessionId, 2); assert.equal(commits[0].patches[0].expectedText, "107");
+  } finally { r.dispose(); }
+});
+
+test("bcompare save keeps its accepted numeric buffer through the pending parse frame and supports a second edit", async () => {
+  const reads = [], writes = [];
+  const r = runtime({ "@/ipc/cppParser": { parseCppFile: path => new Promise(resolve => reads.push({ path, resolve })) } });
+  const store = r.load("src/stores/documentStore.ts").createDocumentStore().useDocumentStore;
+  const input = r.load("src/features/source/inputBuffers.ts");
+  const filePath = "D:/ae/ae_group_Param_401.h", initial = "int values[] = { 21 };\n";
+  store.getState().open(filePath, initial, 1);
+  const draft = () => store.getState().sessions[filePath].draft;
+  const schema = { Image: {}, para_check: { items: [{ label: "FLOW", cpp_path: "[0].0", toml_key: "FLOW" }] } };
+  const editor = () => ({ filePath, importRevision: 1, sessionId: draft().sessionId, revision: draft().version,
+    resolveFilePath: "snapshot:" + draft().version, text: draft().text, savedText: draft().savedText, getText: () => draft().text,
+    onPatch(transaction) { try { store.getState().patch(filePath, transaction); return true; } catch { return false; } },
+    async onSave() { await input.flushSourceInputs(); const value = draft(); writes.push(value.text); store.getState().saved(filePath, value); },
+    onSourceJump() {},
+  });
+  const fields = text => { const value = /\{ (\d+) \}/.exec(text); return [{ path: "[0].0", value: value[1], line: 1,
+    column_start: value.index + 2, column_end: value.index + 2 + value[1].length, index: 0, depth: 1, comment: "", value_type: "number" }]; };
+  const view = r.load("src/views/mtk/isp7s/ImagePane/ParaCheckMode.tsx").ParaCheckMode;
+  const owner = r.mount(), cellOwner = r.mount(); let tree;
+  const render = () => {
+    tree = owner.render(view, { filePath, schema, tomlData: { FLOW: "21" }, sourceEditor: editor() });
+    const cell = nodes(tree, node => node.type?.name === "ParameterCell")[0];
+    return cellOwner.render(cell.type, cell.props);
+  };
+  try {
+    render(); reads[0].resolve({ fields: fields(initial) }); await tick();
+    for (const value of ["21250818", "20250818"]) {
+      let cell = render(); cell.props.onFocus(); cell.props.onChange({ target: { value } }); cell = render();
+      const save = nodes(tree, node => node.type === "Button")[0]; assert.equal(save.props.disabled, false);
+      save.props.onClick();
+      // React may render the new store revision before the Promise ACK settles.
+      // Its parser result is deliberately still pending in this frame.
+      cell = render();
+      assert.equal(cell.props.value, value, "never replace a committed input with a transient em dash");
+      await tick(); assert.equal(writes.length, value === "21250818" ? 1 : 2);
+      assert.ok(writes.at(-1).includes(value));
+      reads.at(-1).resolve({ fields: fields(draft().text) }); await tick(); render();
+      assert.equal(nodes(tree, node => node.props?.role === "alert").length, 0);
+      assert.equal(draft().text, draft().savedText);
+    }
+  } finally { r.dispose(); assert.equal(input.sourceInputBufferCount(), 0); }
+});
+
+test("bcompare parser-pending controls preserve invalid/IME input and do not silently authorize a save", async () => {
+  const r = runtime({ "@/ipc/cppParser": { parseCppFile: async () => ({ fields: [] }) } });
+  const input = r.load("src/features/source/inputBuffers.ts");
+  const view = r.load("src/views/mtk/isp7s/ImagePane/ParaCheckMode.tsx").ParaCheckMode, owner = r.mount();
+  const schema = { Image: {}, para_check: { items: [{ label: "FLOW", cpp_path: "[0].0" }] } };
+  const tree = owner.render(view, { filePath: "D:/ae/401.h", schema, tomlData: {}, sourceEditor: null });
+  const cell = nodes(tree, node => node.type?.name === "ParameterCell")[0];
+  for (const composing of [false, true]) {
+    const leaf = r.mount(); let commits = 0;
+    const props = { ...cell.props, value: "21", editable: true, onCommit: () => { commits++; return false; } };
+    let node = leaf.render(cell.type, props); node.props.onFocus();
+    if (composing) node.props.onCompositionStart();
+    node.props.onChange({ target: { value: composing ? "22" : "not-a-number" } });
+    node = leaf.render(cell.type, { ...props, value: "—", editable: false });
+    assert.equal(node.props.value, composing ? "22" : "not-a-number");
+    await assert.rejects(input.flushSourceInputs()); assert.equal(commits, 0);
+    node.props.onKeyDown({ key: "Escape", nativeEvent: { isComposing: false }, preventDefault() {}, currentTarget: { blur() {} } });
+    node = leaf.render(cell.type, { ...props, value: "23", editable: true });
+    assert.equal(node.props.value, "23", "Escape during a pending frame must not leave a placeholder stuck in the next valid projection");
+    await input.flushSourceInputs();
+    leaf.dispose();
+  }
+  r.dispose(); assert.equal(input.sourceInputBufferCount(), 0);
+});
+
+test("a delayed Save failure cannot replace a newer file's status or finish its pending Save", async () => {
+  const reads = [];
+  const r = runtime({ "@/ipc/cppParser": { parseCppFile: path => new Promise(resolve => reads.push({ path, resolve })) } });
+  const view = r.load("src/views/mtk/isp7s/ImagePane/ParaCheckMode.tsx").ParaCheckMode, owner = r.mount();
+  const feedback = r.load("src/stores/sourceFeedbackStore.ts").useSourceFeedbackStore;
+  const schema = { Image: {}, para_check: { items: [{ label: "FLOW", cpp_path: "[0].0" }] } };
+  let failA, finishB;
+  const editor = (filePath, sessionId, value, onSave) => ({ filePath, importRevision: 1, sessionId, revision: 0,
+    resolveFilePath: `snapshot:${sessionId}`, text: `{ ${value} },`, savedText: `{ ${value - 1} },`, getText: () => `{ ${value} },`, onPatch: () => false, onSave, onSourceJump() {} });
+  const a = editor("D:/A.h", 1, 101, () => new Promise((_, reject) => { failA = reject; }));
+  const b = editor("D:/B.h", 2, 201, () => new Promise(resolve => { finishB = resolve; }));
+  const fields = value => [{ path: "[0].0", line: 1, value: String(value), column_start: 2, column_end: 5 }];
+  const render = sourceEditor => owner.render(view, { filePath: sourceEditor.filePath, sourceEditor, schema, tomlData: {} });
+  const button = tree => nodes(tree, node => node.type === "Button")[0];
+  try {
+    render(a); reads[0].resolve({ fields: fields(101) }); await tick(); let tree = render(a); button(tree).props.onClick();
+    render(b); reads[1].resolve({ fields: fields(201) }); await tick(); tree = render(b); button(tree).props.onClick();
+    failA(Error("old file failed")); await tick(); tree = render(b);
+    assert.equal(button(tree).props.disabled, true); assert.equal(nodes(tree, node => node.props?.role === "alert").length, 0);
+    assert.equal(feedback.getState().notice, null);
+    finishB(); await tick(); tree = render(b); assert.equal(button(tree).props.disabled, false);
   } finally { r.dispose(); }
 });
 

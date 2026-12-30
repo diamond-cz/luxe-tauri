@@ -48,14 +48,16 @@ function harness(zeroCard = -1) {
       old?.cleanup?.(); owner.effects[at] = { deps, pending: fn }; } },
   };
   react.useLayoutEffect = react.useEffect;
-  const readCalls = [], notices = [];
+  const readCalls = [], notices = [], nativeDialogs = [];
   let fixture, liveText;
   const load = tsModuleRuntime({ react, "react-i18next": { useTranslation: () => ({ t: (key, params) => params ? key + ":" + JSON.stringify(params) : key }) },
     "@fluentui/react-components": { Button: "Button", Badge: "Badge", Dropdown: "Dropdown", Option: "Option" }, "@fluentui/react-icons": new Proxy({}, { get: (_, key) => String(key) }),
     "@/locales/i18n": { i18n: { t: key => key } },
-    "@tauri-apps/plugin-dialog": { message: async text => { notices.push(text); }, confirm: async () => false },
+    "@tauri-apps/plugin-dialog": { message: async text => { nativeDialogs.push(text); }, confirm: async () => false },
     "@/ipc/cppParser": { cppGetFieldsAtPath: async (path, query) => { readCalls.push([path, query]); return fixture.fields(liveText(), query); } },
   });
+  const feedback = load("src/stores/sourceFeedbackStore.ts").useSourceFeedbackStore;
+  feedback.subscribe((next, previous) => { if (next.notice && next.notice !== previous.notice) notices.push(next.notice.message); });
   const model = load("src/features/mtk/isp7s/ae/brightToneThd.ts"); fixture = fixtures(model, zeroCard);
   const { useDocumentStore: store } = load("src/stores/documentStore.ts").createDocumentStore();
   const filePath = "TEMP/公开-CAE-😀.h";
@@ -92,7 +94,7 @@ function harness(zeroCard = -1) {
   const section = (tree, title) => nodes(tree, n => n.type === "section" && n.props["aria-label"] === title)[0];
   const table = (tree, title) => { const element = nodes(section(tree, title), n => n.type?.name === "ThdTable")[0]; return element.type(element.props); };
   const cell = (tree, title, kind, index) => nodes(table(tree, title), n => n.type?.name === "EditableNumberTableCell" && n.props.ariaLabel.endsWith(kind + " " + index))[0];
-  return { load, fixture, store, draft, model, filePath, editor, props, page, mount, section, table, cell, input, jumps, writes, readCalls, notices,
+  return { load, fixture, store, draft, model, filePath, editor, props, page, mount, section, table, cell, input, jumps, writes, readCalls, notices, nativeDialogs, feedback,
     render: patch => page.render(view, props(patch)), failSave: value => { rejectSave = value; },
     dispose() { mounts.reverse().forEach(mount => mount.dispose()); assert.equal(input.sourceInputBufferCount(), 0); } };
 }
@@ -240,12 +242,15 @@ test("the real shared CAE save icon flushes pending input, retains dirty/error o
     h.failSave(true); button.props.onClick(); await tick();
     button = icon.render(save.type, save.props);
     assert.equal(button.props.title, "fixture-save-failed");
+    assert.equal(h.feedback.getState().notice.message, "fixture-save-failed");
+    assert.deepEqual(h.nativeDialogs, []);
     assert.equal(h.writes.length, 1); assert.ok(h.draft().text.includes("88")); assert.notEqual(h.draft().text, h.draft().savedText);
     tree = h.render({ sourcePending: true, resolvePath: null });
     element = h.cell(tree, "White FT", "values", 2); control.render(element.type, element.props);
     save = nodes(h.section(tree, "Face Tuning"), n => n.type?.name === "FaceTableSaveButton")[0];
     button = icon.render(save.type, save.props); h.failSave(false); button.props.onClick(); await tick();
     assert.equal(h.writes.length, 2); assert.equal(h.draft().text, h.draft().savedText);
+    assert.equal(h.feedback.getState().notice, null, "a successful retry dismisses only this save's own feedback");
     tree = h.render(); save = nodes(h.section(tree, "Face Tuning"), n => n.type?.name === "FaceTableSaveButton")[0];
     button = icon.render(save.type, save.props); assert.equal(button.props.disabled, true);
   } finally { h.dispose(); }
@@ -501,6 +506,7 @@ test("Face layout and idx changes use the real input barrier: invalid/IME cannot
     layoutButton(tree).props.onClick(); await tick(); tree = h.render();
     assert.equal(selector(tree), undefined); assert.equal(layoutButton(tree).props.icon.type, "TableSimple24Regular");
     assert.ok(h.notices.length > 0);
+    assert.deepEqual(h.nativeDialogs, [], "input refusal uses non-modal feedback, not a native dialog");
     input = nodes(control.render(element.type, element.props), n => n.type === "input")[0].props;
     key(input, "Escape");
     input = nodes(control.render(element.type, element.props), n => n.type === "input")[0].props;

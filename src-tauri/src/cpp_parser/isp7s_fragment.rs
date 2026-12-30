@@ -2,13 +2,22 @@
 use super::types::{ParseResult, StructNode};
 use std::path::Path;
 
-pub fn is_parameter_fragment(label: &str, source: &str) -> bool {
+fn parameter_group(label: &str) -> Option<(&'static str, &'static str)> {
     let name = Path::new(label)
         .file_name()
         .and_then(|name| name.to_str())
         .unwrap_or("");
-    crate::config::isp7s_ae_directory::parameter_id(name).is_some()
-        && source.contains("ae_group_Param_group+++")
+    [
+        ("ae_group_Param", "ae_group_Param_group+++"),
+        ("tone_groupltm_Param", "tone_groupltm_Param_groupltm+++"),
+        ("tone_grouptnc_Param", "tone_grouptnc_Param_grouptnc+++"),
+    ]
+    .into_iter()
+    .find(|(folder, _)| crate::config::isp7s_ae_directory::parameter_id_for(name, folder).is_some())
+}
+
+pub fn is_parameter_fragment(label: &str, source: &str) -> bool {
+    parameter_group(label).is_some_and(|(_, marker)| source.contains(marker))
         && code_edges(source).0 == Some(b'{')
 }
 
@@ -86,7 +95,10 @@ pub fn restore_coordinates(parsed: &mut ParseResult) {
         }
     }
     visit(&mut parsed.tree);
-    parsed.var_name = "ae_group_Param".into();
+    parsed.var_name = parameter_group(&parsed.file)
+        .map(|(folder, _)| folder)
+        .unwrap_or("ae_group_Param")
+        .into();
     parsed.var_type.clear();
 }
 
@@ -119,6 +131,42 @@ mod tests {
         }
         assert_eq!(parsed.comments[0].line, 1);
         assert_eq!(parsed.tree.children[0].values[0].line, 3);
+    }
+
+    #[test]
+    fn tone_fragments_keep_group_identity_utf8_coordinates_and_reject_wrong_markers() {
+        for (group, marker) in [
+            ("tone_groupltm_Param", "tone_groupltm_Param_groupltm+++"),
+            ("tone_grouptnc_Param", "tone_grouptnc_Param_grouptnc+++"),
+        ] {
+            let label = format!("{group}_401.h");
+            let source = format!("// 合成😀\r\n{{ // {marker}\r\n {{ 0, 27 }},\r\n}},\r\n");
+            assert!(super::is_parameter_fragment(&label, &source));
+            let parsed = parse_source(&label, &source).unwrap();
+            assert_eq!(parsed.var_name, group);
+            assert_eq!(parsed.fields.len(), 2);
+            assert_eq!(parsed.fields[0].path, "[0].0");
+            assert_eq!(parsed.fields[0].line, 3);
+            for field in &parsed.fields {
+                let line = source.lines().nth(field.line as usize - 1).unwrap();
+                assert_eq!(
+                    &line[field.column_start as usize..field.column_end as usize],
+                    field.value
+                );
+            }
+            assert!(!super::is_parameter_fragment(
+                "ae_group_Param_401.h",
+                &source
+            ));
+            assert!(!super::is_parameter_fragment(
+                &format!("{group}ID.h"),
+                &source
+            ));
+            assert!(!super::is_parameter_fragment(
+                &label,
+                "{ // ae_group_Param_group+++\n0 },"
+            ));
+        }
     }
 
     #[test]

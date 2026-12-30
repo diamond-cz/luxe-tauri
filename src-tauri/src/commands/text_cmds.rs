@@ -41,6 +41,21 @@ pub async fn open_document_file(path: String) -> DocumentResponse<OpenDocument> 
 }
 
 #[tauri::command]
+pub async fn refresh_document_file(disk_token: String) -> DocumentResponse<Option<OpenDocument>> {
+    match tauri::async_runtime::spawn_blocking(move || DOCUMENT_FILES.lock().refresh(&disk_token))
+        .await
+    {
+        Ok(result) => result.into(),
+        Err(error) => DocumentResponse::Error {
+            code: "task".into(),
+            message: error.to_string(),
+            native_code: None,
+            recovery: Vec::new(),
+        },
+    }
+}
+
+#[tauri::command]
 pub async fn prepare_document_copy(path: String) -> DocumentResponse<SaveAsTarget> {
     match tauri::async_runtime::spawn_blocking(move || {
         DOCUMENT_FILES.lock().prepare_copy(Path::new(&path))
