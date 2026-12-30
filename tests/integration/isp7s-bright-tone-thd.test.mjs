@@ -1074,7 +1074,7 @@ test("ImagePane routes all four tone cards to CAE and keeps HS on its existing i
     zustand: { create: () => initializer => { const store = createStore(initializer); return Object.assign(selector => selector(store.getState()), store); } },
     "react-i18next": { useTranslation: () => ({ t: key => key }) },
     "@fluentui/react-components": { Button: "Button", Select: "Select" }, "@fluentui/react-icons": new Proxy({}, { get: (_, key) => String(key) }),
-    "@tauri-apps/api/window": {}, "@/services/sourceTransitions": {},
+    "@tauri-apps/api/window": {}, "@/services/sourceTransitions": {}, "@/locales/i18n": { i18n: { t: key => key } },
     "@/hooks/useSourceDraft": { useSourceDraft: path => ({ chartPath: path, chartRevision: 7, draft: null, dirty: false }) },
     "@/components/common/HoverTooltip": { HoverTooltip: "Tooltip" }, "@/views/mtk/isp7s/WorkspaceColumns": { WorkspaceHideButton: "Hide" },
     "./AeChartTabs": { AeChartTabs: "Tabs" }, "./ChartMapMode": { ChartMapMode: "LegacyChart" }, "./ParamIdPage": { ParamIdPage: "ParamID" },

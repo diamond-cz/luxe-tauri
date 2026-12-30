@@ -468,6 +468,41 @@
   color: var(--colorBrandForeground1); font-family: var(--luxe-font-monospace); font-size: 12px; font-weight: 700;
 }
 
+/* ISP7S Tone LTM responds to the source pane, not the window viewport. */
+.isp7s-ltm-viewport { container: isp7s-ltm / inline-size; }
+.isp7s-ltm-section { min-width: 0; padding: 6px 10px 8px; border: 1px solid; border-radius: 6px; }
+.isp7s-ltm-section-header, .isp7s-ltm-section-detail {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; overflow-wrap: anywhere;
+}
+.isp7s-ltm-section-header { margin-bottom: 6px; }
+.isp7s-ltm-section-header h3 { margin: 0; }
+.isp7s-ltm-section-note { margin: 0; margin-inline-start: auto; text-align: end; }
+.isp7s-ltm-rows, .isp7s-ltm-row { display: grid; gap: 4px; min-width: 0; }
+.isp7s-ltm-row-label { align-self: end; overflow-wrap: anywhere; }
+.isp7s-ltm-values {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 48px), 1fr)); gap: 3px; min-width: 0;
+}
+.isp7s-ltm-lv-label { margin-bottom: 2px; }
+.isp7s-ltm-scalars {
+  display: grid; grid-template-columns: min(11rem, 52%) minmax(0, 1fr); align-items: center; gap: 4px 8px; margin: 0;
+}
+
+@container isp7s-ltm (min-width: 400px) {
+  .isp7s-ltm-values { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}
+@container isp7s-ltm (min-width: 784px) {
+  .isp7s-ltm-values { grid-template-columns: repeat(14, minmax(0, 1fr)); }
+}
+@container isp7s-ltm (min-width: 976px) {
+  .isp7s-ltm-row { grid-template-columns: 11.5rem minmax(0, 1fr); column-gap: 8px; }
+  .isp7s-ltm-row-label { padding-bottom: 4px; }
+}
+@container isp7s-ltm (max-width: 280px) {
+  .isp7s-ltm-version-line { flex-wrap: wrap; }
+  .isp7s-ltm-version-line > span { flex-basis: 100%; overflow-wrap: anywhere; }
+  .isp7s-ltm-scalars { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* ISP7S CAE threshold slice: rows are BV, columns are each card's B2D/B2M/M2D axis. */
 .isp7s-thd-viewport { height: 100%; min-height: 0; overflow: auto; padding: 8px 12px 12px; container-type: inline-size; }
 .isp7s-thd-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }

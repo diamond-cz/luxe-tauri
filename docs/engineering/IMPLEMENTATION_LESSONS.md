@@ -6,6 +6,28 @@
 
 快速定位：[按月经验导航](LESSONS_INDEX.md) · [当前架构](ARCHITECTURE.md) · [测试与仓库维护](MAINTENANCE.md) · [记录模板](#记录模板)。本页保留历史记录原貌，候选/计划/未验证项不自动升级为当前结论；新增日期记录后运行 `npm run docs:index` 同步导航。
 
+### 2026-12-30：ISP7S Tone LTM 随分割器宽度紧凑换行
+
+- **亮点**：`ToneLtmChartMap.tsx` 和 `isp7s.css` 移除 LTM 三组固定最小宽度表格的横向滚动层，改用 `isp7s-ltm` 命名容器查询。宽栏保留左列参数名，变窄后依次切为参数名上置、14 格 / 7 格 / 自动列数；每格同时携带自己的 LV 标签和同一编辑控件，纯 CSS 重排不新增尺寸观察器、不重挂载输入。两张 LV 表标题在先，Raw Clip 既有提示移到标题栏右端，可跟随窄栏换行。
+- **痛点**：原 `minWidth: 1060` 在源码卡片仍有可用空间时就产生三个独立滚动条。极窄自动列数还受垂直滚动条占宽影响：最初 Edge 夹具把 345px 的理想列数写成 6，实际可用宽度只容纳 5，后改为检查可用宽度递减时正确换行，而非写死自动列数。
+- **闭坑**：根据分割器后的源码卡片宽度判断，不能用全窗媒体查询；确保 LV 标签和输入用同一个格且按原顺序换行。保持 `useToneLtmSource`、解析、输入 ACK、保存、主题颜色及插值不变；不通过 `overflow-x:hidden` 掩盖布局溢出。
+- **验证**：`toolchain:check`、`typecheck`、`version:check`、`docs:index`、`docs:check` 和 `git diff --check` 通过。三套定向 `node --test` **23/23**；全量 `npm test` **923/926**，仅已有 ISP6S AST 预算、NS 声明指纹、ISP7S 文字对比度三项失败。Edge headless 用实际 LTM JSX/CSS 与合成字段逐次调整同一个容器到 1050、980、800、650、405、345、230px，实测 14/14/14/7/7/5/3 列、无水平溢出、已有焦点仍在原输入、标题顺序与 Raw Clip 提示右对齐正确；不是 Tauri 桌面验收，未实拖分割器、未做深浅主题截图或 Rust/Tauri 编译。
+
+### 2026-12-30：ISP7S Tone LTM 可编辑字段与 EXIF 插值
+
+- **亮点**：`ToneLtmChartMap.tsx` 复用数字输入、标准保存图标与当前 `useSourceDraft`。`useToneLtmSource.ts` 只保留当前来源的一份有界字段快照（至多 59 个映射字段），使用原有数字投影／UTF-8 定位校验；Enter/失焦写同一草稿，保存走现有输入 ACK、编码、磁盘冲突和写入队列。已证明只变独立数值时不额外查询，不因临时句柄未就绪卸载输入。
+- **亮点**：版本对照和两个 LV 插值复用 `ImagePane` 已接入的选图 TOML，无额外 EXIF 读取。版本不同同时标色和文字提示；各 LV 表按 `SW_LTM_lv/10` 分别插值并标出参与列，整数只取一格，越界钳制，缺节点不补零。保持 Fluent 深浅主题与原布局，未改 TNC。
+- **痛点**：图中选择变化期间原 TOML 可能暂留上一张图；必须用 `imageDataPending` 抑制旧版本差异、旧 LV 结果和命中列。重复数值不能靠字符串查找，同一源码行里先提交另一个输入还会移动目标列。右键先走共享屏障，完成 ACK 后以当前文本按字节重新定位并检查导入、会话、组件与跳转代次。真实头只读核对过字段，不写客户文件。
+- **闭坑**：快路径必须使用已有 `sameNumericSourceStructure` 全文结构证明；注释/声明或形状变化等要等待当前解析句柄，旧结果不可写入。等宽参数格只接受明确的十进制整数，避免 `08` 等意外 C 八进制拼写；非法编辑不允许跳转或保存。新模块复用 `chartNumberCell` 后，两个独立 CAE 入口测试需补既有 i18n 单例端口 mock；只补端口，未放宽任何 CAE 行为断言。
+- **验证**：固定 Node 24.15.0/npm 11.12.1 的 `toolchain:check`、`typecheck`、`version:check`、`docs:index`、`docs:check` 和 `git diff --check`；Tone/LTM、CAE、源码同步五个文件定向 `node --test` **72/72**。全量 `npm test` **922/925**，仅已知 ISP6S AST 预算、NS 声明指纹与 ISP7S 文字对比度三项失败。新增回归执行实际图表/输入/保存图标和 canonical store，覆盖输入未失焦直接保存、非法值阻止跳转、同一行重复数值的 UTF-8 选中、排队跳转换源拒绝、两个插值独立与按已提交编辑重算。未跑 Rust/Tauri 编译，也未在 Windows WebView2 实测鼠标、主题、实际源码选区或真实落盘。
+
+### 2026-12-30：ISP7S Tone LTM 图表映射
+
+- **亮点**：`ToneLtmChartMap.tsx` 只在 Tone/LTM 图表模式挂载，沿用 `ImagePane` 的滚动生命周期和 `useSourceDraft` 已有的磁盘路径／草稿句柄，一次 typed IPC 查询 `[3]`。`ltmParameters.ts` 将返回的字段投影成 3 个标量和 4 行、每行 14 格的固定视图；按实际下标填值，保留 `0` 和缺位，不留全量解析树、不缓存多个文件。参数区采用 Fluent 中性主题令牌及项目等宽字体，LV0–LV13 表头与值共用列宽，窄栏可横向滚动；TNC 与源码编辑不变。
+- **痛点**：需求中的三个 `[3][]` 没有子索引。本地真实 LTM20 头文件的字段顺序确认 `use_predicted_ct`、`predicted_wb_gain`、`predicted_wb_gain_lv` 分别对应 `[3][6].0`、`[3][7].0`、`[3][8]`；同一头的较早区块也能出现同名字段，不能全文按名称搜值。截图仅用于布局，版本和数组不作默认值，LV7/8 不写死业务高亮。
+- **闭坑**：数组索引不能依赖 IPC 到达顺序或源码是否换行；匹配精确叶子路径。文件、导入、会话、解析版本改变时立刻隐藏旧值，异步 cleanup 拒绝迟到结果，不宣称物理取消 native IPC。未选择、读取失败与无映射值有单独提示，新增文案覆盖五种语言。不增加原生命令、权限、依赖、文件写入或持久化配置。
+- **验证**：Node 24.15.0 / npm 11.12.1（显式 `node …/npm-cli.js`，PATH 中原启动器会落到 Node 24.14.1）；`toolchain:check`、`typecheck`、`version:check` 和 `git diff --check` 通过。LTM / Tone 定向 `node --test` 12/12 通过；全量 `npm test` 917/920，通过的用例包含字段顺序、占位、零值、单次 IPC、过期请求、草稿句柄、空和失败状态、页面接线和语言资源，剩余仍为既有 ISP6S AST 预算、NS 声明指纹、ISP7S 文字对比度三项。未运行 Rust/Tauri 编译、未在 Windows WebView2 验收深浅色、窄栏横向滚动或真实导入界面。
+
 ### 2026-12-30：非法输入持久提示与导航非模态反馈
 
 - **亮点**：`sourceTransitions.ts` 将输入拒绝从原生message改为统一 `reportSourceBlocked`；新增单槽瞬态 `sourceFeedbackStore` 及App叶子 `SourceInputNotice`，复用原Toast duration=0/可关闭，不抢焦点、不自动一闪消失。composition、invalid_input、settling和changed_during_flush分别五语言呈现；原dirty退出confirm仍保留，关闭提示不修改input epoch/输入/文档或授权跳转。错误notice带ID回执，旧关闭/旧动作不能清新消息；I/O/恢复路径不被普通输入提示覆盖，成功保存只消费自己发布的反馈回执。

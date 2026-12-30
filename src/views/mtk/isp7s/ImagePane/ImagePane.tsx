@@ -23,6 +23,7 @@ import type { Isp7sSourceJumpRequest } from "./contracts";
 import { AeChartTabs } from "./AeChartTabs";
 import { ChartMapMode } from "./ChartMapMode";
 import { ToneChartMapMode } from "./ToneChartMapMode";
+import { ToneLtmChartMap } from "./ToneLtmChartMap";
 import { ParamMapMode } from "./ParamMapMode";
 import type { Isp7sPreviewMode, Isp7sSourceEditorBinding, Isp7sChartSourceJumpDetails, Isp7sChartPreviewTarget, Isp7sSourceOverride } from "./contracts";
 import {
@@ -223,6 +224,12 @@ export function ImagePane({
     });
   }, [filePath, onMode]);
 
+  const publishLtmSourceJump = useCallback<Isp7sSourceEditorBinding["onSourceJump"]>((label, spec, details) => {
+    // The LTM reader resolves the token inside its navigation barrier.
+    setSourceOverride({ label, spec, details, filePath });
+    onMode("param_map");
+  }, [filePath, onMode]);
+
   const handleBackToChart = useCallback((target?: Isp7sChartPreviewTarget) => {
     void runSourceNavigation(() => {
       if (target?.label) {
@@ -332,9 +339,9 @@ export function ImagePane({
       {tonePage ? <ToneGroupTabs selected={toneGroupTab} onSelect={onToneTabChange} /> : !toneMode && <AeChartTabs />}
       <div className="min-h-0 flex-1 overflow-hidden" aria-busy={imageDataPending}>
         {paramIdActive && <ParamIdPage table={paramIdTable ?? null} />}
-        {tonePage && effectiveMode === "chart_map" && <div className="flex h-full items-center justify-center text-xs"
+        {tonePage && toneGroupTab === "TNC" && effectiveMode === "chart_map" && <div className="flex h-full items-center justify-center text-xs"
           style={{ color: "var(--colorNeutralForeground3)" }} role="status">{t("isp7s.tone_chart_pending", { tab: toneGroupTab })}</div>}
-        {!tonePage && !paramIdActive && effectiveMode === "chart_map" && (chartVisible || caeThdActive) && (
+        {effectiveMode === "chart_map" && (tonePage ? toneGroupTab === "LTM" : !paramIdActive && (chartVisible || caeThdActive)) && (
           <div ref={chartWrapRef}
                aria-busy={toneSourcePending || (caLtmActive && caSourcePending)}
                style={{ width: "100%", height: "100%" }}
@@ -344,7 +351,20 @@ export function ImagePane({
                    rememberSourceScroll(scrollSession, `${filePath}|chart_map`, { top: target.scrollTop, left: target.scrollLeft });
                  }
                }}>
-            {toneMode ? <ToneChartMapMode
+            {tonePage ? <ToneLtmChartMap
+              key={`${filePath}:${importRevision}:${toneSource.draft?.sessionId ?? ""}`}
+              filePath={filePath}
+              sourceEditor={toneSource.draft ? {
+                filePath, importRevision, resolveFilePath: toneSource.chartPath,
+                sessionId: toneSource.draft.sessionId, revision: toneSource.draft.version,
+                text: toneSource.draft.text, savedText: toneSource.draft.savedText, getText: toneSource.getText,
+                onPatch: toneSource.onPatch, onTextChange: toneSource.onTextChange,
+                onSave: toneSource.onSave, onSourceJump: publishLtmSourceJump,
+              } : null}
+              sourceFailed={Boolean(toneSource.error && !toneSource.tempPending)}
+              tomlData={tomlData}
+              imageDataPending={imageDataPending}
+            /> : toneMode ? <ToneChartMapMode
               key={toneSource.draft ? `${filePath}:${toneSource.draft.sessionId}` : filePath}
               filePath={toneSource.chartPath ?? ""}
               sourcePending={toneSourcePending}

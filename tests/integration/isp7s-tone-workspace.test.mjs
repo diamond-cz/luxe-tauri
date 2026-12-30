@@ -160,7 +160,7 @@ test("typed Tone IPC reuses the registered bounded scanner without extra permiss
   assert.match(command, /Some\(group\).*scan_tone/s);
 });
 
-test("Tone source card shows only LTM/TNC, the matched header and Tone DB, with chart placeholders and the existing source editor", () => {
+test("Tone source card mounts the LTM mapping only in LTM chart mode and keeps the TNC placeholder and source editor", () => {
   const load = tsModuleRuntime({
     "@/locales/i18n": { i18n: { t: key => key } },
     react: { useRef: current => ({ current }), useState: value => [value, () => {}], useEffect() {}, useLayoutEffect() {}, useCallback: fn => fn },
@@ -169,7 +169,7 @@ test("Tone source card shows only LTM/TNC, the matched header and Tone DB, with 
     "@fluentui/react-icons": { ChartMultiple24Regular: "ChartIcon", Code24Regular: "CodeIcon", CodeBlock24Regular: "CodeBlock" },
     "react-i18next": { useTranslation: () => ({ t: (key, args) => args?.tab ? `${args.tab} pending` : key }) },
     "@tauri-apps/api/window": {}, "@/services/sourceTransitions": {},
-    "@/hooks/useSourceDraft": { useSourceDraft: path => ({ chartPath: path, resolvePath: path, draft: null, dirty: false, undoHistoryRef: { current: [] }, redoHistoryRef: { current: [] } }) },
+    "@/hooks/useSourceDraft": { useSourceDraft: path => ({ chartPath: path, chartRevision: 12, resolvePath: path, draft: path ? { sessionId: 7, version: 12, text: "current", savedText: "saved" } : null, getText: () => "current", dirty: false, undoHistoryRef: { current: [] }, redoHistoryRef: { current: [] } }) },
     "@/components/common/HoverTooltip": { HoverTooltip: "Tooltip" },
     "@/views/mtk/isp7s/WorkspaceColumns": { WorkspaceHideButton: "Hide" },
     "./AeChartTabs": { AeChartTabs: "AE Tabs" }, "./ChartMapMode": { ChartMapMode: "AE Chart" },
@@ -178,8 +178,9 @@ test("Tone source card shows only LTM/TNC, the matched header and Tone DB, with 
   const view = load("src/views/mtk/isp7s/ImagePane/ImagePane.tsx").ImagePane;
   for (const tab of ["LTM", "TNC"]) {
     const data = catalogue("D:/GL", tab.toLowerCase()), header = data.headers[0];
-    const props = { tonePage: true, toneGroupTab: tab, mode: "chart_map", filePath: header.path, parameterHeaders: data.headers,
-      selectedParamId: 401, parameterDbPath: data.parameter_db_path, schema: { Image: {} }, entries: [], tomlData: {} };
+    const tomlData = { SW_LTM_lv: "79" };
+    const props = { tonePage: true, toneGroupTab: tab, mode: "chart_map", filePath: header.path, importRevision: 3, parameterHeaders: data.headers,
+      selectedParamId: 401, parameterDbPath: data.parameter_db_path, schema: { Image: {} }, entries: [], tomlData, imageDataPending: true };
     const tree = view(props);
     assert.equal(nodes(tree, n => n.type === "AE Tabs" || n.type === "AE Chart" || n.type === "Old Tone Chart").length, 0);
     const tabs = nodes(tree, n => n.type?.name === "ToneGroupTabs")[0];
@@ -188,10 +189,25 @@ test("Tone source card shows only LTM/TNC, the matched header and Tone DB, with 
     assert.equal(buttons.find(n => n.props["aria-selected"]).props.children, tab);
     const badges = nodes(tree, n => n.type?.name === "ParameterFileBadge");
     assert.deepEqual(badges.map(n => n.props.name), [header.name, "ParameterDB_tone.db"]);
-    assert.equal(nodes(tree, n => n.props?.role === "status")[0].props.children, `${tab} pending`);
+    const chart = nodes(tree, n => n.type?.name === "ToneLtmChartMap");
+    const status = nodes(tree, n => n.props?.role === "status");
+    if (tab === "LTM") {
+      const mounted = chart[0]?.props;
+      assert.equal(mounted?.filePath, header.path);
+      assert.equal(mounted.sourceFailed, false);
+      assert.equal(mounted.tomlData, tomlData);
+      assert.equal(mounted.imageDataPending, true);
+      const { filePath, resolveFilePath, importRevision, sessionId, revision, text, savedText } = mounted.sourceEditor;
+      assert.deepEqual({ filePath, resolveFilePath, importRevision, sessionId, revision, text, savedText },
+        { filePath: header.path, resolveFilePath: header.path, importRevision: 3, sessionId: 7, revision: 12, text: "current", savedText: "saved" });
+      assert.equal(status.length, 0);
+    } else {
+      assert.equal(chart.length, 0);
+      assert.equal(status[0].props.children, "TNC pending");
+    }
     const code = view({ ...props, mode: "param_map" });
     assert.equal(nodes(code, n => n.type === "Source Editor")[0].props.filePath, header.path);
-    assert.equal(nodes(code, n => n.props?.role === "status").length, 0);
+    assert.equal(nodes(code, n => n.props?.role === "status" || n.type?.name === "ToneLtmChartMap").length, 0);
   }
 });
 
@@ -311,5 +327,8 @@ test("Tone labels and errors exist in every supported locale", () => {
       assert.ok(strings[`isp7s.tone_${name}`]);
     }
     assert.match(strings["isp7s.tone_chart_pending"], /\{\{tab\}\}/);
+    for (const name of ["select_header", "read_failed", "no_values", "wb_gain_hint", "version_mismatch", "interpolation"]) {
+      assert.ok(strings[`isp7s.tone_ltm.${name}`]);
+    }
   }
 });

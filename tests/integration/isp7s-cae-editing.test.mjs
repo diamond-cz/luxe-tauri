@@ -109,7 +109,7 @@ test("actual ImagePane passes the existing source session, patch and save owners
     react: { useState: initial => [typeof initial === "function" ? initial() : initial, () => {}], useRef: current => ({ current }), useCallback: fn => fn, useEffect() {}, useLayoutEffect() {} },
     "react-i18next": { useTranslation: () => ({ t: key => key }) }, "@fluentui/react-components": { Button: "Button", Select: "Select" },
     "@fluentui/react-icons": new Proxy({}, { get: (_, key) => String(key) }), "@tauri-apps/api/window": {},
-    "@/hooks/useSourceDraft": { useSourceDraft: () => source }, "@/services/sourceTransitions": {},
+    "@/hooks/useSourceDraft": { useSourceDraft: () => source }, "@/services/sourceTransitions": {}, "@/locales/i18n": { i18n: { t: key => key } },
     "@/stores/isp7sVisualStore": { useIsp7sVisualStore: selector => selector({ visual: { chart_map_tab: "CAE", tone_chart_map_tab: "MainT" } }) },
     "@/components/common/HoverTooltip": { HoverTooltip: "Tooltip" }, "@/views/mtk/isp7s/WorkspaceColumns": { WorkspaceHideButton: "Hide" },
     "./AeChartTabs": { AeChartTabs: "Tabs" }, "./CaeToneThdPage": { CaeToneThdPage: "CAE" }, "./ChartMapMode": {}, "./ToneChartMapMode": {}, "./ParamMapMode": {}, "./ParamIdPage": {},
