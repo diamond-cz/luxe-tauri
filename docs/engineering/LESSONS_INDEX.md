@@ -4,14 +4,16 @@
 
 本页只索引历史记录，不将候选、计划、旧 CI 或旧工具链结果改写为当前已验收结论。当前边界以 [架构说明](ARCHITECTURE.md)、[测试与仓库维护](MAINTENANCE.md) 和具体记录为准。
 
-共 392 条日期记录；同月内保持账本原有顺序。使用编辑器或浏览器查找功能搜索功能名、故障或日期。
+共 394 条日期记录；同月内保持账本原有顺序。使用编辑器或浏览器查找功能搜索功能名、故障或日期。
 
-- [2026-12](#2026-12)（200 条）
+- [2026-12](#2026-12)（202 条）
 - [2026-11](#2026-11)（130 条）
 - [2026-10](#2026-10)（62 条）
 
 ## 2026-12
 
+- [2026-12-30：ISP7S Tone TNC 子标签移至同一行右侧](IMPLEMENTATION_LESSONS.md#2026-12-30isp7s-tone-tnc-子标签移至同一行右侧)
+- [2026-12-30：ISP7S Tone TNC 的 GTM / BCE 子标签](IMPLEMENTATION_LESSONS.md#2026-12-30isp7s-tone-tnc-的-gtm--bce-子标签)
 - [2026-12-30：ISP7S Tone LTM 随分割器宽度紧凑换行](IMPLEMENTATION_LESSONS.md#2026-12-30isp7s-tone-ltm-随分割器宽度紧凑换行)
 - [2026-12-30：ISP7S Tone LTM 可编辑字段与 EXIF 插值](IMPLEMENTATION_LESSONS.md#2026-12-30isp7s-tone-ltm-可编辑字段与-exif-插值)
 - [2026-12-30：ISP7S Tone LTM 图表映射](IMPLEMENTATION_LESSONS.md#2026-12-30isp7s-tone-ltm-图表映射)

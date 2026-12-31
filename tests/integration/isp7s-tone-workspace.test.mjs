@@ -160,7 +160,7 @@ test("typed Tone IPC reuses the registered bounded scanner without extra permiss
   assert.match(command, /Some\(group\).*scan_tone/s);
 });
 
-test("Tone source card mounts the LTM mapping only in LTM chart mode and keeps the TNC placeholder and source editor", () => {
+test("Tone source card mounts the LTM or TNC chart without changing the source editor", () => {
   const load = tsModuleRuntime({
     "@/locales/i18n": { i18n: { t: key => key } },
     react: { useRef: current => ({ current }), useState: value => [value, () => {}], useEffect() {}, useLayoutEffect() {}, useCallback: fn => fn },
@@ -183,14 +183,16 @@ test("Tone source card mounts the LTM mapping only in LTM chart mode and keeps t
       selectedParamId: 401, parameterDbPath: data.parameter_db_path, schema: { Image: {} }, entries: [], tomlData, imageDataPending: true };
     const tree = view(props);
     assert.equal(nodes(tree, n => n.type === "AE Tabs" || n.type === "AE Chart" || n.type === "Old Tone Chart").length, 0);
-    const tabs = nodes(tree, n => n.type?.name === "ToneGroupTabs")[0];
-    const actualTabs = tabs.type(tabs.props), buttons = nodes(actualTabs, n => n.props?.role === "tab");
-    assert.deepEqual(buttons.map(n => n.props.children), ["LTM", "TNC"]);
-    assert.equal(buttons.find(n => n.props["aria-selected"]).props.children, tab);
+    const tabs = nodes(tree, n => n.type?.name === "ToneGroupTabs");
+    assert.equal(tabs.length, tab === "LTM" ? 1 : 0);
+    if (tabs[0]) assert.equal(tabs[0].props.selected, "LTM");
     const badges = nodes(tree, n => n.type?.name === "ParameterFileBadge");
     assert.deepEqual(badges.map(n => n.props.name), [header.name, "ParameterDB_tone.db"]);
     const chart = nodes(tree, n => n.type?.name === "ToneLtmChartMap");
+    const tnc = nodes(tree, n => n.type?.name === "ToneTncChartMap");
     const status = nodes(tree, n => n.props?.role === "status");
+    assert.equal(tnc.length, tab === "TNC" ? 1 : 0);
+    assert.equal(status.length, 0);
     if (tab === "LTM") {
       const mounted = chart[0]?.props;
       assert.equal(mounted?.filePath, header.path);
@@ -200,15 +202,45 @@ test("Tone source card mounts the LTM mapping only in LTM chart mode and keeps t
       const { filePath, resolveFilePath, importRevision, sessionId, revision, text, savedText } = mounted.sourceEditor;
       assert.deepEqual({ filePath, resolveFilePath, importRevision, sessionId, revision, text, savedText },
         { filePath: header.path, resolveFilePath: header.path, importRevision: 3, sessionId: 7, revision: 12, text: "current", savedText: "saved" });
-      assert.equal(status.length, 0);
     } else {
       assert.equal(chart.length, 0);
-      assert.equal(status[0].props.children, "TNC pending");
     }
     const code = view({ ...props, mode: "param_map" });
     assert.equal(nodes(code, n => n.type === "Source Editor")[0].props.filePath, header.path);
-    assert.equal(nodes(code, n => n.props?.role === "status" || n.type?.name === "ToneLtmChartMap").length, 0);
+    assert.equal(nodes(code, n => n.type?.name === "ToneGroupTabs")[0].props.subTabs, undefined);
+    assert.equal(nodes(code, n => ["ToneLtmChartMap", "ToneTncChartMap"].includes(n.type?.name)).length, 0);
   }
+});
+
+test("TNC defaults to GTM and switches read-only panels without a source binding", () => {
+  let selected;
+  const load = tsModuleRuntime({
+    react: { useId: () => "tnc", useState: initial => [selected ?? initial, value => { selected = value; }] },
+    "@fluentui/react-components": { Tab: "Tab", TabList: "TabList" },
+    "react-i18next": { useTranslation: () => ({ t: (key, args) => args?.tab ?? key }) },
+  });
+  const { ToneTncChartMap } = load("src/views/mtk/isp7s/ImagePane/ToneTncChartMap.tsx");
+  const tree = ToneTncChartMap({});
+  const strip = nodes(tree, n => n.type?.name === "ToneGroupTabs")[0];
+  const bar = strip.type(strip.props);
+  const [primary, tabList] = bar.props.children.props.children;
+  assert.equal(primary.props.role, "tablist");
+  const buttons = nodes(primary, n => n.props?.role === "tab");
+  assert.deepEqual(buttons.map(n => n.props.children), ["LTM", "TNC"]);
+  assert.equal(buttons.find(n => n.props["aria-selected"]).props.children, "TNC");
+  assert.equal(tabList.type, "TabList");
+  const tabs = nodes(tabList, n => n.type === "Tab");
+  const panels = view => nodes(view, n => n.props?.role === "tabpanel");
+  assert.equal(tabList.props.selectedValue, "GTM");
+  assert.deepEqual(tabs.map(n => n.props.value), ["GTM", "BCE"]);
+  assert.deepEqual(panels(tree).map(n => n.props.hidden), [false, true]);
+  assert.deepEqual(tabs.map(n => n.props["aria-controls"]), panels(tree).map(n => n.props.id));
+  assert.deepEqual(nodes(panels(tree)[0], n => n.type === "li").map(n => n.props.children.split(".").at(-1)),
+    ["gtm_scope", "gtm_generations", "gtm_purpose", "gtm_statistics"]);
+  tabList.props.onTabSelect(null, { value: "BCE" });
+  assert.deepEqual(panels(ToneTncChartMap({})).map(n => n.props.hidden), [true, false]);
+  tabList.props.onTabSelect(null, { value: "GTM" });
+  assert.deepEqual(panels(ToneTncChartMap({})).map(n => n.props.hidden), [false, true]);
 });
 
 test("AE comparison source jumps consume only a current request after the input barrier and survive effect replay", () => {
@@ -327,6 +359,10 @@ test("Tone labels and errors exist in every supported locale", () => {
       assert.ok(strings[`isp7s.tone_${name}`]);
     }
     assert.match(strings["isp7s.tone_chart_pending"], /\{\{tab\}\}/);
+    for (const name of ["scope", "generations", "purpose", "statistics"]) {
+      assert.ok(strings[`isp7s.tone_tnc.gtm_${name}`]);
+    }
+    assert.match(strings["isp7s.tone_tnc.gtm_generations"], /\{\{v1\}\}.*\{\{v25\}\}/);
     for (const name of ["select_header", "read_failed", "no_values", "wb_gain_hint", "version_mismatch", "interpolation"]) {
       assert.ok(strings[`isp7s.tone_ltm.${name}`]);
     }

@@ -24,6 +24,7 @@ import { AeChartTabs } from "./AeChartTabs";
 import { ChartMapMode } from "./ChartMapMode";
 import { ToneChartMapMode } from "./ToneChartMapMode";
 import { ToneLtmChartMap } from "./ToneLtmChartMap";
+import { ToneTncChartMap } from "./ToneTncChartMap";
 import { ParamMapMode } from "./ParamMapMode";
 import type { Isp7sPreviewMode, Isp7sSourceEditorBinding, Isp7sChartSourceJumpDetails, Isp7sChartPreviewTarget, Isp7sSourceOverride } from "./contracts";
 import {
@@ -336,11 +337,11 @@ export function ImagePane({
         </span>}
         {paramMatchStatus?.kind === "blocked" && <Button size="small" appearance="subtle" onClick={onRetryParamMatch} className="isp7s-param-match-retry">{t("isp7s.param_match.retry")}</Button>}
       </div>
+      {tonePage && toneGroupTab === "TNC" && effectiveMode === "chart_map"
+        ? <ToneTncChartMap onToneTabChange={onToneTabChange} /> : <>
       {tonePage ? <ToneGroupTabs selected={toneGroupTab} onSelect={onToneTabChange} /> : !toneMode && <AeChartTabs />}
       <div className="min-h-0 flex-1 overflow-hidden" aria-busy={imageDataPending}>
         {paramIdActive && <ParamIdPage table={paramIdTable ?? null} />}
-        {tonePage && toneGroupTab === "TNC" && effectiveMode === "chart_map" && <div className="flex h-full items-center justify-center text-xs"
-          style={{ color: "var(--colorNeutralForeground3)" }} role="status">{t("isp7s.tone_chart_pending", { tab: toneGroupTab })}</div>}
         {effectiveMode === "chart_map" && (tonePage ? toneGroupTab === "LTM" : !paramIdActive && (chartVisible || caeThdActive)) && (
           <div ref={chartWrapRef}
                aria-busy={toneSourcePending || (caLtmActive && caSourcePending)}
@@ -471,6 +472,7 @@ export function ImagePane({
           />
         )}
       </div>
+      </>}
     </div>
   );
 }

@@ -6,6 +6,20 @@
 
 快速定位：[按月经验导航](LESSONS_INDEX.md) · [当前架构](ARCHITECTURE.md) · [测试与仓库维护](MAINTENANCE.md) · [记录模板](#记录模板)。本页保留历史记录原貌，候选/计划/未验证项不自动升级为当前结论；新增日期记录后运行 `npm run docs:index` 同步导航。
 
+### 2026-12-30：ISP7S Tone TNC 子标签移至同一行右侧
+
+- **亮点**：`ToneGroupTabs.tsx` 允许在主标签组后接子标签组；`ToneTncChartMap.tsx` 将原本独立一行的 Fluent GTM/BCE 标签放到 TNC 右侧，给内容区腾出一行空间，继续沿用原主题和窄栏横向滚动容器。
+- **痛点**：主组和子组共用视觉行，但不能把两个 tablist 嵌套；保留独立键盘语义及 GTM/BCE 的标签与面板关联。
+- **闭坑**：仅 TNC 图表映射显示子标签，不改变默认 GTM、GTM/BCE 正文、LTM 或源码编辑及参数文件映射；不新增 IPC 或持久化。
+- **验证**：`typecheck` 和 Tone/LTM/工作区定向 `node --test` 24/24 通过，覆盖同一行结构、子标签切换及源码模式不显示子标签；`docs:index`、`docs:check`、`git diff --check` 通过。未重跑全量测试，未在 Windows 桌面实测窄栏或键盘，不编译 Tauri。
+
+### 2026-12-30：ISP7S Tone TNC 的 GTM / BCE 子标签
+
+- **亮点**：`ImagePane.tsx` 将 TNC 图表占位替换为 `ToneTncChartMap.tsx`，使用 Fluent TabList、语义主题令牌和可访问的 panel 关联。默认 GTM；BCE 保留独立占位。GTM 四条说明覆盖 TNC 组成、版本、作用和统计来源，五语言齐全。
+- **痛点**：参考图区分 TNC 的 Tone/Color 与 Tone 下的 GTM/BCE；不能把 GTM/BCE 当成新的参数目录，也不能把 ISP7S 的 CAE 亮度统计描述为 GTM 独立采集。
+- **闭坑**：子标签不切换 TNC 参数文件、不触发读取或改动草稿，不改变 LTM、TNC 源码映射及持久化契约。旧通用图表占位文案在 BCE 继续共用。
+- **验证**：`toolchain:check`、`typecheck`、`version:check`、`docs:index`、`docs:check` 和 `git diff --check` 通过；Tone/LTM/工作区定向测试 24/24，完整 `npm test` 924/927，仍仅三项已知失败（ISP6S AST 预算、NS 声明指纹、ISP7S 文字对比度）。未在 Windows 桌面端实测主题、鼠标或键盘互动；未本地编译 Tauri。
+
 ### 2026-12-30：ISP7S Tone LTM 随分割器宽度紧凑换行
 
 - **亮点**：`ToneLtmChartMap.tsx` 和 `isp7s.css` 移除 LTM 三组固定最小宽度表格的横向滚动层，改用 `isp7s-ltm` 命名容器查询。宽栏保留左列参数名，变窄后依次切为参数名上置、14 格 / 7 格 / 自动列数；每格同时携带自己的 LV 标签和同一编辑控件，纯 CSS 重排不新增尺寸观察器、不重挂载输入。两张 LV 表标题在先，Raw Clip 既有提示移到标题栏右端，可跟随窄栏换行。

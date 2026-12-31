@@ -53,7 +53,7 @@ ISP7S 业务模块不应导入 `views/mtk/isp6s`、`features/mtk/isp6s` 或 `isp
 ## Tone LTM / TNC 参数入口
 
 - 顶部切换 AE / Tone 保留同一个 `Isp7sAeVisual key="ISP7S|0"`、同一左右/详情分栏、图片列表组件及 EXIF/bcompare 详情组件。图片目录、选中行、搜索/详情标签和已读 EXIF 作用域不随源模式重建；不启用历史复制代码中的 `toneMode` 布局/列配置。bcompare 始终读取当前图片对应的 AE 编号头，不借用右侧 LTM/TNC 源码或其编辑绑定；通过独立 AE 文档 reader 共享原 canonical store，保持输入/保存与精确来源校验。Tone 中按图片 AEDB 精确选 AE 头（含0），缺失/无匹配不以 Tone 文件替代；右键源码跳转显式回 AE 并携带原字段位置，旧图片/旧文件回调拒绝。
-- Tone 源码卡片第三栏只显示 `LTM / TNC`，不显示 AE 的 CAE/MainT/HS/NS/Face/Face_FLT/ParamID；每次进入顶部 Tone 默认 LTM 和图表映射。LTM 展示当前编号头的参数，TNC 仍为图表占位，两者都不挂载旧 Tone.cpp/CA-LTM 图表。
+- Tone 源码卡片第三栏只显示 `LTM / TNC`，不显示 AE 的 CAE/MainT/HS/NS/Face/Face_FLT/ParamID；每次进入顶部 Tone 默认 LTM 和图表映射。LTM 展示当前编号头的参数；TNC 图表映射在 `TNC` 的同一行右侧显示 `GTM / BCE` 子标签，默认 GTM，说明 TNC 组成、ISP6S/ISP7S 版本差异、GTM 用途与 CAE 统计来源。BCE 保留独立图表占位。子标签只切换当前视图，不改变 TNC 参数编号或源码映射；两组都不挂载旧 Tone.cpp/CA-LTM 图表。
 - LTM 扫描项目根下 `tone/cstruct/tone_groupltm_Param`，按 `tone_groupltm_Param_<数字>.h` 枚举；TNC 使用 `tone/cstruct/tone_grouptnc_Param` 和 `tone_grouptnc_Param_<数字>.h`。只从当前组编号头建立目录，不展开 include；支持头仅检查、不参与编号匹配。仍支持从 tone/cstruct/精确组目录导入并规范到项目根。
 - 两组均复用 `useSelectedImageParamId → useImageAeParamMatch` 按当前图精确 `AE_TAG_AEDB_ID` 匹配，包括编号 0；目录完成后不猜测最小编号，等待匹配或用户手选，缺失/非法/无匹配显示原状态。两组 DB 身份均为 `tone/ParameterDB_tone.db`，缺少时允许项目根同名文件回退；只检查路径/metadata，不读取或解析 DB，缺失时不伪造徽标。
 - `scan_isp7s_ae_directory` 保持原注册与响应形状，新增可选 `group: "ltm" | "tnc"`；省略仍扫描 AE，其他字符串拒绝。所有组复用同一个原生 semaphore 串行扫描，AE/Tone 各自前端 loader 仍最多 active+latest，无完成结果缓存；快速切组/换根/退出/StrictMode replay 拒绝迟到结果。原生已开始 IO 不能被物理取消。
