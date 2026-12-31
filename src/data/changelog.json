@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.2.21",
+    "date": "2026-12-31",
+    "items": [
+      { "type": "新增", "content": "新增独立的 ISP7S AE 与 Tone 工作区，支持从项目参数目录加载编号头文件，并按当前图片的 AEDB ID 自动匹配；新增 ParamID 对照。" },
+      { "type": "新增", "content": "ISP7S CAE 新增 Bright Tone、Bright Tone Ctrl、Middle Tone、Dark Tone 和 Face Tuning 参数卡片，支持 EXIF 对照、插值、MaxToneGain、参数编辑和右键源码定位。" },
+      { "type": "新增", "content": "CAE 八张参数表均支持热力图与表内散点图，按同一 AEDB ID 统计并联动左侧图片列表；Face Tuning 在四表模式统一控制、单表模式仅控制当前表。" },
+      { "type": "新增", "content": "Tone LTM 提供可编辑参数、EXIF 版本对照和 LV 插值，并随分割器宽度紧凑换行；TNC 新增 GTM/BCE 子标签和 GTM 说明。" },
+      { "type": "优化", "content": "记忆 ISP7S 标签、源码视图、布局和图表开关；减少同组切图及数值编辑时的重复计算、字段读取和表格闪烁。" },
+      { "type": "修复", "content": "完善共享源码草稿、撤销和保存保护；改进外部文件刷新、过期输入隔离、保存冲突提示与退出前写入处理。" },
+      { "type": "优化", "content": "整理图表、图像缩略图和状态写入模块的职责边界，补充回归测试，并统一 Windows 构建工具链。" }
+    ]
+  },
+  {
     "version": "0.2.20",
     "date": "2026-12-24",
     "items": [

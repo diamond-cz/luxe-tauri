@@ -6,6 +6,13 @@
 
 快速定位：[按月经验导航](LESSONS_INDEX.md) · [当前架构](ARCHITECTURE.md) · [测试与仓库维护](MAINTENANCE.md) · [记录模板](#记录模板)。本页保留历史记录原貌，候选/计划/未验证项不自动升级为当前结论；新增日期记录后运行 `npm run docs:index` 同步导航。
 
+### 2026-12-31：v0.2.21 发布准备
+
+- **亮点**：从 `src-tauri/tauri.conf.json` 提升到 0.2.21，复用 `version:sync` 同步 npm/Cargo 清单和锁文件；`src/data/changelog.json` 用中文汇总相对 v0.2.20 的 ISP7S AE／Tone、CAE 图表、状态记忆和源码编辑保护改动。
+- **痛点**：全量 Node 测试仍有三项既有失败（ISP6S AST 预算、NS 声明指纹、ISP7S 文字对比度）；未修改测试、阈值或发布流程来掩盖失败。
+- **闭坑**：只由既有 Windows 发布工作流构建、签名并校验附件，不本地编译、不提交密钥及产物。源码版本、标签和发布说明必须一致；标签推送不等同于正式 Release 已发布。
+- **验证**：`toolchain:check`、`version:sync`、`version:check`、`typecheck` 和发布子集 24/24 通过；全量 `npm test` 929/932；`releaseNotesFor('0.2.21')` 生成完整中文说明。`docs:index`、`docs:check` 和 `git diff --check` 纳入提交前检查。安装、桌面交互和真机更新未验证。
+
 ### 2026-12-30：CAE 散点叠加表体与 Face 双布局对齐
 
 - **亮点**：`CaeThdTable.tsx` 把 `CaeScatter.tsx` 渲染到首个数值格内，SVG 绝对定位以 `tbody` 为基准，共用原横向滚动。田视图各子表独立用自己的轴，口视图只挂载当前 idx，并用列宽变量排除 MaxGain 与 BV 表头列；图表开关仍放在 Face Tuning 主标题栏。
