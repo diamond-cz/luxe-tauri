@@ -57,6 +57,7 @@ import type { ScrollPosition } from "../workspaceSession";
 import { WorkspaceHideButton } from "@/views/mtk/isp7s/WorkspaceColumns";
 import { readGlobalImageTableFields, rememberGlobalImageTableFields, IMAGE_PARAM_ID_KEY } from "@/features/mtk/isp7s/imageTable/fieldCache";
 import { ImageParamName } from "./ImageParamName";
+import { ImageTableThumbnail, IMAGE_TABLE_THUMBNAIL_COLUMN_WIDTH } from "./ImageTableThumbnail";
 
 /** 空景筛选图标：线条树叶和右下角保护标记。 */
 function SceneLeafProtectIcon() {
@@ -145,8 +146,6 @@ const IMAGE_TABLE_CURRENT_BACKGROUND = "color-mix(in srgb, var(--colorBrandBackg
 const IMAGE_TABLE_MULTI_SELECTED_BACKGROUND = "color-mix(in srgb, var(--colorBrandBackground2) 34%, var(--colorNeutralBackground1))";
 const IMAGE_TABLE_SELECTED_COLUMN_STROKE = "color-mix(in srgb, var(--colorBrandStroke1) 60%, var(--colorNeutralStroke1))";
 const IMAGE_TABLE_ROW_HEIGHT = 54;
-const IMAGE_TABLE_THUMBNAIL_SIZE = 48;
-const IMAGE_TABLE_THUMBNAIL_COLUMN_WIDTH = IMAGE_TABLE_THUMBNAIL_SIZE + 6;
 const IMAGE_TABLE_HOVER_PREVIEW_DELAY_MS = 220;
 const IMAGE_TABLE_OVERSCAN = 12;
 const IMAGE_TABLE_LOAD_DEBOUNCE_MS = 8;
@@ -170,7 +169,6 @@ const globalToneImageWidths = new WeakMap<ImageEntry[], {
   revision: number;
   widths: Record<string, number>;
 }>();
-const imageTableThumbnailCache = new WeakMap<ImageEntry, string>();
 
 function getFaceCalculator(filePath: string | null, revision: string): Promise<FaceLinkTargetCalculator> {
   const key = `${revision}\u0000${filePath ?? ""}`;
@@ -950,49 +948,6 @@ function Thumb({ url, alt }: { url: string | null; alt: string }) {
       ) : (
         <Image24Regular className="h-4 w-4" />
       )}
-    </span>
-  );
-}
-
-function ImageTableThumbnail({ entry, columnWidth }: { entry: ImageEntry; columnWidth: number }) {
-  const [url, setUrl] = useState<string | null>(() => imageTableThumbnailCache.get(entry) ?? null);
-  const thumbnailSize = Math.max(1, Math.min(IMAGE_TABLE_THUMBNAIL_SIZE, columnWidth - 6));
-
-  useEffect(() => {
-    const cached = imageTableThumbnailCache.get(entry);
-    if (cached) {
-      setUrl(cached);
-      return;
-    }
-    let cancelled = false;
-    loadImageThumbnailBatch([entry.jpg_path], 52)
-      .then((batch) => {
-        if (!cancelled) {
-          const next = batch[entry.jpg_path] || null;
-          if (next) imageTableThumbnailCache.set(entry, next);
-          setUrl(next);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setUrl(null);
-        }
-      });
-    return () => { cancelled = true; };
-  }, [entry]);
-
-  return (
-    <span data-image-thumbnail-path={entry.jpg_path} data-image-thumbnail-name={entry.name} style={{
-      display: "inline-flex",
-      width: thumbnailSize,
-      height: thumbnailSize,
-      alignItems: "center",
-      justifyContent: "center",
-      overflow: "hidden",
-      background: "var(--colorNeutralBackground3)",
-      border: "1px solid var(--colorNeutralStroke2)",
-    }}>
-      {url ? <img src={url} alt={entry.name} style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} draggable={false} /> : <Image24Regular />}
     </span>
   );
 }

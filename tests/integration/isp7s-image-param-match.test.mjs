@@ -229,7 +229,8 @@ test("parameter ID and filename use contrasting semantic tokens in actual LUXE l
   });
   const input = rules.get(".isp7s-param-id-select .isp7s-param-id-input"), chip = rules.get(".isp7s-param-file");
   assert.ok(input); assert.ok(chip);
-  assert.equal(input.background, "transparent"); assert.equal(input.color, "var(--colorBrandForeground1)");
+  assert.equal(input.background, "transparent");
+  assert.equal(input.color, "var(--colorNeutralForeground1)");
   assert.equal(rules.get(".isp7s-param-id-select .isp7s-param-id-input:disabled").background, "transparent");
   assert.equal(rules.get(".isp7s-param-id-select .isp7s-param-id-input:hover:not(:disabled)").background, "var(--colorBrandBackground)");
   assert.equal(rules.get(".isp7s-param-id-select .isp7s-param-id-chevron").color, input.color);

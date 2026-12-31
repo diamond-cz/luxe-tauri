@@ -4,7 +4,7 @@ import { tsModuleRuntime } from "../helpers/ts-module-runtime.mjs";
 
 const modelPath = "src/features/mtk/isp7s/ae/caeStatistics.ts";
 const hookPath = "src/views/mtk/isp7s/ImagePane/useCaeStatistics.ts";
-const { appendCaeSample, emptyCaePoints, caeHeatmap, caeScatter, caeScatterPick } = tsModuleRuntime()(modelPath);
+const { appendCaeSample, emptyCaePoints, caeHeatmap, caeScatter, caeScatterPick, CAE_PLOT_WIDTH, CAE_PLOT_HEIGHT } = tsModuleRuntime()(modelPath);
 const row = (id, bv = "12", axis = "80") => ({ AE_TAG_AEDB_ID: id, AE_TAG_FACE_20_REAL_BV_X1000: bv,
   AE_TAG_DRV6_B2D: axis, AE_TAG_DRV6_B2M: "35", AE_TAG_DRV6_M2D: "60" });
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -31,6 +31,94 @@ test("only exact same AEDB samples feed both CAE statistics; zero is a valid ID"
   assert.deepEqual(caeScatterPick(scatter, first.x / 200, first.y / 80, 600, 132).samples.map(point => point[2]), ["image0.toml", "overlap"]);
   assert.equal(caeScatterPick(scatter, 0, 0, 600, 132), undefined);
   assert.equal(caeScatter([], table), null);
+});
+
+test("scatter buckets retain exact cell centers and interpolated positions on uneven and descending axes", () => {
+  const table = { bv: [2000, 500, -100], b2d: [-500, 0, 200, 2500, 4000, 5000, 8000] };
+  const { buckets: [center, between, edge] } = caeScatter([[500, -500, "center"], [1250, 1350, "between"],
+    [1250, 1350, "overlap"], [-1000, 10000, "edge"]], table);
+  assert.equal(center.x / CAE_PLOT_WIDTH, 0.5 / 7);
+  assert.equal(center.y / CAE_PLOT_HEIGHT, 0.5);
+  assert.equal(between.x / CAE_PLOT_WIDTH, 3 / 7);
+  assert.equal(between.y / CAE_PLOT_HEIGHT, 1 / 3);
+  assert.deepEqual(between.samples.map(point => point[2]), ["between", "overlap"]);
+  assert.equal(edge.x / CAE_PLOT_WIDTH, 6.5 / 7);
+  assert.equal(edge.y / CAE_PLOT_HEIGHT, 2.5 / 3);
+});
+
+test("scatter hover, spatial keys and overlap cycling use the rendered positions and shared selection", () => {
+  let focus = null, cursor = 0;
+  const slots = [];
+  const { CaeScatter } = tsModuleRuntime({ react: {
+    useState: () => [focus, value => { focus = typeof value === "function" ? value(focus) : value; }],
+    useMemo(fn, deps) {
+      const index = cursor++;
+      const previous = slots[index];
+      if (previous && deps.every((dep, index) => Object.is(dep, previous.deps[index]))) return previous.value;
+      const value = fn();
+      slots[index] = { deps, value };
+      return value;
+    },
+  }, "react-i18next": { useTranslation: () => ({ t: key => key }) } })("src/views/mtk/isp7s/ImagePane/CaeScatter.tsx");
+  const table = { bv: [0, 10], b2d: [0, 10] };
+  const points = [[0, 0, "base"], [10, 0, "below"], [0, 10, "right"], [0, 10, "overlap"]];
+  const selectedPaths = ["below"];
+  const selections = [];
+  const onSelectImages = (...args) => selections.push(args);
+  const render = (currentImagePath = "base", samples = points) => {
+    cursor = 0;
+    return CaeScatter({ points: samples, axis: "M2D", label: "Face THD", table, currentImagePath, selectedPaths, onSelectImages }).props.children;
+  };
+  const scroller = { scrollLeft: 0, getBoundingClientRect: () => ({ left: 20, right: 240 }) };
+  const currentTarget = { closest: () => scroller,
+    getBoundingClientRect: () => ({ left: 20 - scroller.scrollLeft, top: 10, right: 420 - scroller.scrollLeft, width: 400, height: 200 }) };
+  const key = (plot, key) => plot.props.onKeyDown({ key, currentTarget, ctrlKey: false, metaKey: false, preventDefault() {}, stopPropagation() {} });
+  const textContent = node => Array.isArray(node) ? node.map(textContent).join("")
+    : typeof node === "string" || typeof node === "number" ? String(node) : node?.props ? textContent(node.props.children) : "";
+  const readout = detail => {
+    const [coordinates, file] = detail.props.children.props.children;
+    return { coordinates: coordinates.props.children.map(textContent), file: file.props.children, fileClass: file.props.className };
+  };
+  const plotPaths = plot => {
+    const visit = node => Array.isArray(node) ? node.flatMap(visit)
+      : node?.type === "path" ? [node.props.className] : node?.props ? visit(node.props.children) : [];
+    return visit(plot);
+  };
+  let [, plot, detail] = render();
+  assert.equal(detail.props.children, undefined);
+  assert.match(plot.props["aria-label"], /^Face THD/);
+  key(plot, "ArrowRight");
+  [, plot, detail] = render();
+  assert.equal(readout(detail).file, "base");
+  key(plot, "ArrowRight");
+  [, plot, detail] = render();
+  assert.deepEqual(readout(detail), { coordinates: ["BV 0", "M2D 10", "1/2"], file: "right", fileClass: "isp7s-cae-scatter-filename" });
+  assert.ok(plotPaths(plot).includes("isp7s-cae-scatter-guides"));
+  assert.equal(scroller.scrollLeft, 92, "keyboard focus horizontally reveals an off-screen point");
+  assert.equal(detail.props.style["--isp7s-cae-visible-start"], "92px");
+  assert.equal(detail.props.style["--isp7s-cae-visible-end"], "312px");
+  key(plot, "Enter");
+  [, plot, detail] = render("right");
+  const pointer = { clientX: 228, clientY: 60, currentTarget, metaKey: true, stopPropagation() {} };
+  plot.props.onClick(pointer);
+  assert.deepEqual(selections, [
+    [["right"], { toggle: false, focusPath: "right" }],
+    [["overlap"], { toggle: true, focusPath: "overlap" }],
+  ]);
+  [, plot, detail] = render("overlap");
+  assert.deepEqual(readout(detail).coordinates, ["BV 0", "M2D 10", "2/2"]);
+  assert.equal(readout(detail).file, "overlap");
+  key(plot, "Escape");
+  [, plot, detail] = render();
+  assert.equal(detail.props.children, undefined);
+  plot.props.onPointerMove({ ...pointer, clientX: 28, clientY: 160 });
+  [, plot, detail] = render();
+  assert.deepEqual(readout(detail), { coordinates: ["BV 10", "M2D 0", ""], file: "below", fileClass: "sr-only" });
+  assert.ok(plotPaths(plot).includes("isp7s-cae-scatter-focus-ring"));
+  assert.ok(!plotPaths(plot).includes("isp7s-cae-scatter-guides"));
+  assert.equal(render("base", [[10, 10, "new cohort"]])[2].props.children, undefined);
+  plot.props.onPointerLeave();
+  assert.equal(render()[2].props.children, undefined);
 });
 
 test("table memo ignores unchanged interpolation indices and only rebuilds counts when cohort or axes change", () => {

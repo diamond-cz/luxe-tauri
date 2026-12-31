@@ -4,8 +4,8 @@ import type { Isp7sAeVisual } from "@/types/isp7s";
 import { CAE_AEDB_KEY, type CaeAxis, type SelectCaeImages } from "@/features/mtk/isp7s/ae/caeStatistics";
 import { imageAeParamId } from "@/features/mtk/isp7s/ae/imageParamMatch";
 import { useCaeStatistics } from "./useCaeStatistics";
-import { Badge, Button, Dropdown, Option } from "@fluentui/react-components";
-import { Code24Regular, DataHistogram24Regular, DataScatterRegular, LayoutColumnTwo24Regular, LayoutRowTwo24Regular, Square24Regular, TableSimple24Regular } from "@fluentui/react-icons";
+import { Badge, Button, Dropdown, Option, Popover, PopoverSurface, PopoverTrigger } from "@fluentui/react-components";
+import { Code24Regular, DataHistogram24Regular, DataScatterRegular, LayoutColumnTwo24Regular, LayoutRowTwo24Regular, QuestionCircle16Regular, Square24Regular, TableSimple24Regular } from "@fluentui/react-icons";
 import { useTranslation } from "react-i18next";
 import { BRIGHT_TONE_THD_PATHS, BRIGHT_TONE_CTRL_THD_PATHS, BRIGHT_TONE_CTRL_THD_RECORDED_KEY,
   MIDDLE_TONE_THD_PATHS, DARK_TONE_THD_PATHS, MIDDLE_TONE_THD_EXIF_KEYS, DARK_TONE_THD_RECORDED_KEY,
@@ -26,6 +26,28 @@ const FACE_TUNING_TITLES = ["Face THD", "Yellow FT", "White FT", "Black FT"] as 
 
 type CaeOptions = Pick<Isp7sAeVisual, "cae_vertical" | "cae_face_single" | "cae_face_index" | "chart_face_heatmap_modes">;
 const caeModeKey = (title: string) => `CAE.${title}`;
+
+function CaeCardHelp({ label, hint, status, gain, error }: { label: string; hint: string; status: string | null; gain?: string; error?: string }) {
+  const [open, setOpen] = useState<"hover" | "pinned" | null>(null);
+  return <Popover open={open !== null} openOnHover mouseLeaveDelay={220} size="small" withArrow unstable_disableAutoFocus
+    positioning={{ position: "above", align: "end", strategy: "fixed" }}
+    onOpenChange={(event, data) => {
+      if (event.type === "click") setOpen(previous => previous === "pinned" ? null : "pinned");
+      else if (event.type === "mouseenter" || event.type === "mouseleave") setOpen(previous => previous === "pinned" ? previous : data.open ? "hover" : null);
+      else setOpen(data.open ? "pinned" : null);
+    }}>
+    <PopoverTrigger disableButtonEnhancement>
+      <Button type="button" appearance="subtle" size="small" className="isp7s-thd-help-button"
+        aria-label={label} icon={<QuestionCircle16Regular />} data-source-input-passive />
+    </PopoverTrigger>
+    <PopoverSurface className="isp7s-thd-help" aria-label={label} data-source-input-passive>
+      {(status || gain || error) && <div className="isp7s-thd-help-status">
+        {status && <div>{status}</div>}{gain && <div>{gain}</div>}{error && <div className="isp7s-max-tone-gain-error">{error}</div>}
+      </div>}
+      {hint}
+    </PopoverSurface>
+  </Popover>;
+}
 
 export interface CaeToneThdPageProps {
   options?: CaeOptions;
@@ -59,9 +81,10 @@ export function CaeToneThdPage({ filePath, resolvePath, sourceRevision, sourcePe
   };
   const vertical = view.cae_vertical === true, faceSingle = view.cae_face_single === true;
   const faceIndex = Math.max(0, FACE_TUNING_TITLES.findIndex((_, index) => index === view.cae_face_index));
+  const visibleFaceTitles = faceSingle ? [FACE_TUNING_TITLES[faceIndex]] : FACE_TUNING_TITLES;
   const mode = (title: string) => view.chart_face_heatmap_modes?.[caeModeKey(title)];
-  const enabled = ["Bright Tone", "Bright Tone Ctrl", "Middle Tone", "Dark Tone", ...FACE_TUNING_TITLES]
-    .some(title => mode(title)?.enabled || mode(title)?.show_scatter);
+  const hasStats = (title: string) => mode(title)?.enabled || mode(title)?.show_scatter;
+  const enabled = ["Bright Tone", "Bright Tone Ctrl", "Middle Tone", "Dark Tone", ...FACE_TUNING_TITLES].some(hasStats);
   const imageId = imageDataPending ? null : imageAeParamId(tomlData[CAE_AEDB_KEY]);
   const cohortId = filePath && imageId !== null && selectedParamId === imageId ? imageId : null;
   const stats = useCaeStatistics(entries, imageDataRevision, cohortId, enabled, imageDataPending ? selectedParamId : null, currentImagePath);
@@ -184,18 +207,21 @@ export function CaeToneThdPage({ filePath, resolvePath, sourceRevision, sourcePe
   const scatter = (title: string, axis: CaeAxis) => mode(title)?.show_scatter && points(axis)?.length ? {
     scatterPoints: points(axis), currentImagePath, selectedHeatmapPaths, onScatterSelect: selectImages,
   } : {};
-  const statsReadout = (title: string, axis: CaeAxis) => {
-    const flags = mode(title);
-    if (!flags?.enabled && !flags?.show_scatter) return null;
-    const samples = points(axis);
-    return <div role="status" className="isp7s-thd-message">
-      {(imageDataPending && !stats.verifiedPending) || stats.loading ? t("isp7s.hs_thd.loading") : stats.id === null ? t("isp7s.cae.cohort_required")
-        : stats.failed ? t("isp7s.cae.cohort_failed") : t("isp7s.cae.cohort_count", { id: stats.id, count: samples?.length ?? 0 })}
-    </div>;
-  };
+  const statsReadout = (axis: CaeAxis) => (imageDataPending && !stats.verifiedPending) || stats.loading ? t("isp7s.hs_thd.loading")
+    : stats.id === null ? t("isp7s.cae.cohort_required") : stats.failed ? t("isp7s.cae.cohort_failed")
+    : t("isp7s.cae.cohort_count", { id: stats.id, count: points(axis)?.length ?? 0 });
+  const cardFooter = ({ status, hint, gain, error }: { status: string | null; hint: string; gain?: string; error?: string }) =>
+    <footer className="isp7s-thd-footer">
+      <div className="isp7s-thd-footer-status">
+        {status && <span role="status" title={status}>{status}</span>}
+        {gain && <strong className="isp7s-max-tone-gain-result" title={gain}>{gain}</strong>}
+        {error && <span role="alert" className="isp7s-max-tone-gain-error" title={error}>{error}</span>}
+      </div>
+      <CaeCardHelp label={t("isp7s.cae.help")} hint={hint} status={status} gain={gain} error={error} />
+    </footer>;
   const actions = (title: string, sourceTitle: string, paths: string[], face = false, dirty = false) => <div className="isp7s-thd-actions">
     <FaceTableSaveButton key={filePath} dirty={dirty} onSave={sourceEditor?.onSave} className="isp7s-chart-card-action" />
-    {statsButtons(face ? (faceSingle ? [FACE_TUNING_TITLES[faceIndex]] : FACE_TUNING_TITLES) : [title])}
+    {statsButtons(face ? visibleFaceTitles : [title])}
     <Button appearance="subtle" size="small" className="isp7s-thd-icon" disabled={!resolvePath || sourcePending || Boolean(sourceLoadError) || !onSourceJump}
       icon={<Code24Regular />} title={sourceTitle} aria-label={sourceTitle}
       onClick={() => onSourceJump?.(`CAE.${title}`, { paths, jump_to: "first", highlight: "ranges" })} />
@@ -227,12 +253,10 @@ export function CaeToneThdPage({ filePath, resolvePath, sourceRevision, sourcePe
           compact={Boolean(gain)} {...heatmap(card.title, axis)} {...scatter(card.title, axis)}
           maxToneGain={gain ? { values: gain.state.values, activeRows: cardGainResult?.rows ?? [], editing: gain.state.editing } : undefined} />
         : !visibleError && <div className="isp7s-thd-message" role="status">{t(loading ? "isp7s.hs_thd.loading" : "isp7s.ae_select_directory")}</div>}
-      {statsReadout(card.title, axis)}
-      <div className="isp7s-thd-message" role="note">
-        {cardGainResult && <strong className="isp7s-max-tone-gain-result">{t("isp7s.cae.max_gain_result", { value: formatBrightToneResult(cardGainResult.value) })}</strong>}
-        {gain?.state.error && <span role="alert" className="isp7s-max-tone-gain-error">{t("isp7s.face_tuning.max_tone_gain_failed", { path: gain.path })}</span>}
-        {t(sourceEditor ? "isp7s.cae.edit_hint" : "isp7s.hs_thd.read_only")}
-      </div>
+      {cardFooter({ status: hasStats(card.title) ? statsReadout(axis) : null,
+        hint: t(sourceEditor ? "isp7s.cae.edit_hint" : "isp7s.hs_thd.read_only"),
+        gain: cardGainResult ? t("isp7s.cae.max_gain_result", { value: formatBrightToneResult(cardGainResult.value) }) : undefined,
+        error: gain?.state.error ? t("isp7s.face_tuning.max_tone_gain_failed", { path: gain.path }) : undefined })}
     </section>;
   };
   return <div className="isp7s-thd-viewport" data-isp7s-chart-scroll="true">
@@ -278,16 +302,14 @@ export function CaeToneThdPage({ filePath, resolvePath, sourceRevision, sourcePe
                     {...heatmap(card.title, "m2d")} {...scatter(card.title, "m2d")}
                     maxToneGain={faceSingle ? { values: maxToneGain.values, activeRows: gainResult.rows, editing: maxToneGain.editing } : undefined} />
                   : !card.error && <div className="isp7s-thd-message" role="status">{t(card.state.loading ? "isp7s.hs_thd.loading" : "isp7s.ae_select_directory")}</div>}
-                {statsReadout(card.title, "m2d")}
               </section>;
             })}
           </div>
         </div>
-        <div className="isp7s-thd-message" role="note">{faceSingle ? <>
-          <strong className="isp7s-max-tone-gain-result">MaxToneGain: {formatBrightToneResult(gainResult.value)}</strong>
-          {maxToneGain.error && <span role="alert" className="isp7s-max-tone-gain-error">{t("isp7s.face_tuning.max_tone_gain_failed", { path: MAX_TONE_GAIN_PATH })}</span>}
-          <span>{t(sourceEditor ? "isp7s.cae.face_edit_hint" : "isp7s.face_tuning.read_only")}</span>
-        </> : t(sourceEditor ? "isp7s.cae.face_edit_hint" : "isp7s.face_tuning.read_only")}</div>
+        {cardFooter({ status: visibleFaceTitles.some(hasStats) ? statsReadout("m2d") : null,
+          hint: t(sourceEditor ? "isp7s.cae.face_edit_hint" : "isp7s.face_tuning.read_only"),
+          gain: faceSingle ? `MaxToneGain: ${formatBrightToneResult(gainResult.value)}` : undefined,
+          error: faceSingle && maxToneGain.error ? t("isp7s.face_tuning.max_tone_gain_failed", { path: MAX_TONE_GAIN_PATH }) : undefined })}
       </section>
     </div>
   </div>;

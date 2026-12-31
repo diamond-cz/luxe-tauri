@@ -10,7 +10,7 @@ const chart = "src/views/mtk/isp6s/ImagePane/chart/";
 const baseline = JSON.parse(readFileSync(new URL("tests/fixtures/chart-shared-declarations.json", root), "utf8"));
 const nameOf = node => node.name?.text ?? (ts.isVariableStatement(node) ? node.declarationList.declarations[0].name.text : null);
 
-test("all 64 original NS card/shared declarations keep their emitted implementation and exactly one owner", () => {
+test("all 64 NS card/shared declarations match the migration or reviewed implementation and have one owner", () => {
   assert.equal(baseline.base, "69f03bd");
   const found = new Set();
   for (const file of new Set(Object.values(baseline.declarations).map(item => item.owner))) {
@@ -23,7 +23,9 @@ test("all 64 original NS card/shared declarations keep their emitted implementat
       const runtime = ts.transpileModule(node.getText(source), { compilerOptions: {
         target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.Preserve, removeComments: true,
       } }).outputText.replaceAll("\r\n", "\n");
-      assert.equal(createHash("sha256").update(runtime).digest("hex"), expected.sha256, `${file}#${name}: relocation must not change runtime`);
+      const expectedHash = expected.reviewedSha256 ?? expected.sha256;
+      if (expected.reviewedSha256) assert.ok(expected.review?.trim(), `${file}#${name}: record the reason for the reviewed change`);
+      assert.equal(createHash("sha256").update(runtime).digest("hex"), expectedHash, `${file}#${name}: emitted implementation changed`);
     }
   }
   assert.equal(found.size, 64);

@@ -738,13 +738,14 @@ test("Face Tuning shows four compact independent BV/M2D cards with idx badges an
     });
     assert.equal(parent.props.className, "isp7s-thd-card isp7s-face-tuning-card");
     assert.equal(parent.props["aria-busy"], false);
-    const [header, summary, body, note] = parent.props.children;
+    const [header, summary, body, footer] = parent.props.children;
     assert.equal(header.type, "header"); assert.equal(nodes(header.props.children[0], n => n.type === "strong")[0].props.children, "Face Tuning");
     assert.equal(summary.props.className, "isp7s-thd-summary");
     assert.equal(visibleText(summary), "BV 1000 / M2D 450FT_THD:777|3350.0", "new FT tables must not silently change the parent's idx0-only result");
     assert.equal(body.props.className, "isp7s-face-tuning-tables");
     assert.equal(nodes(body, n => n.type === "section").length, 4);
-    assert.equal(note.props.role, "note"); assert.equal(note.props.children, "isp7s.face_tuning.read_only");
+    assert.equal(footer.type, "footer");
+    assert.equal(nodes(footer, n => n.type?.name === "CaeCardHelp")[0].props.hint, "isp7s.face_tuning.read_only");
     assert.equal(nodes(tree, n => n.type?.type?.name === "ThdTable").length, 8);
     assert.equal(nodes(tree, n => n.props?.className === "isp7s-thd-summary").length, 5);
     nodes(header, n => n.type === "Button" && n.props["aria-label"] === "isp7s.face_tuning.source_all")[0].props.onClick();

@@ -37,10 +37,10 @@ import {
 } from "@/views/mtk/isp6s/ImagePane/chart/styles";
 
 export function NsProbabilityCard(props: NsProbabilityCardProps) {
-  const { onSaveSourceDraft, onSourceJump, onExpandedChange } = props;
+  const { onSaveSourceDraft, onSourceJump } = props;
   const { t } = useTranslation();
   const parameterTablesRef = useRef<HTMLDivElement>(null);
-  const { expanded, setExpanded, editableSource, bv, cdf, sourceProb, sourceBvProb, sourceCdfProb,
+  const { expanded, toggleExpanded, editableSource, bv, cdf, sourceProb, sourceBvProb, sourceCdfProb,
     bvProb, cdfProb, computedProb, canEdit, tableDirty, previewCurveCell, updateCurveCell } = useNsProbabilityController(props);
   return (
     <section style={{ ...thresholdCardStyle, borderRadius: 12 }}>
@@ -67,11 +67,7 @@ export function NsProbabilityCard(props: NsProbabilityCardProps) {
             type="button"
             aria-label={expanded ? "Collapse NS Probability" : "Expand NS Probability"}
             className="chart-card-action"
-            onClick={() => setExpanded((current) => {
-              const next = !current;
-              onExpandedChange?.(next);
-              return next;
-            })}
+            onClick={toggleExpanded}
             style={groupSourceButtonStyle(true)}
           >
             {expanded ? <ChevronUp24Regular className="h-4 w-4" /> : <ChevronDown24Regular className="h-4 w-4" />}

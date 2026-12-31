@@ -142,6 +142,12 @@ test("CAE chart controls restore persisted choices and both modes share the same
     tree = render(); await tick(); tree = render();
     assert.equal(reads, 1);
     assert.deepEqual(controls(tree).map(button => button.props["aria-pressed"]), [true, true]);
+    const footer = nodes(h.section(tree, "Bright Tone"), n => n.type === "footer")[0];
+    const [status] = nodes(footer, n => n.props?.role === "status");
+    const [help] = nodes(footer, n => n.type?.name === "CaeCardHelp");
+    assert.equal(status.props.children, 'isp7s.cae.cohort_count:{"id":9,"count":1}');
+    assert.equal(help.props.status, status.props.children);
+    assert.equal(help.props.hint, "isp7s.cae.edit_hint");
     let hitCells = nodes(h.table(tree, "Bright Tone"), n => n.props?.["data-cae-hit"]);
     assert.deepEqual(hitCells.map(node => node.props["data-cae-hit"]), [1, 1, 1, 1]);
     const countButton = nodes(hitCells[0], n => n.type === "button")[0];
@@ -380,7 +386,7 @@ test("Face grid/single selection keeps data owners and hidden-card dirty state w
     h.render(); await tick(); let tree = h.render();
     assert.equal(h.readCalls.length, 42);
     assert.equal(layoutButton(tree).props.icon.type, "TableSimple24Regular");
-    assert.equal(nodes(h.section(tree, "Face Tuning"), n => n.props?.role === "note").length, 1, "only the parent retains a note band");
+    assert.equal(nodes(h.section(tree, "Face Tuning"), n => n.type === "footer").length, 1, "only the parent has a status and help footer");
     layoutButton(tree).props.onClick(); await tick(); tree = h.render();
     assert.deepEqual(visibleTitles(tree), ["Face THD"]); assert.equal(selector(tree).props.value, "idx0");
     assert.equal(layoutButton(tree).props.icon.type, "Square24Regular");

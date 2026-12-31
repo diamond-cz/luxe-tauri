@@ -29,6 +29,7 @@
   "isp7s.cae.edit_hint": "左クリックで編集し、Enterまたはフォーカス移動で確定、Escで取消します。右クリックでソースの数値を選択します。保存は現在のパラメーターファイル内のすべての下書き変更を書き込みます。",
   "isp7s.cae.heatmap": "CAE ヒートマップ",
   "isp7s.cae.scatter": "CAE 散布図",
+  "isp7s.cae.help": "表の操作ガイド",
   "isp7s.cae.cohort_required": "現在のパラメーターヘッダーと AEDB ID が一致する画像を選択してください。",
   "isp7s.cae.cohort_failed": "この AEDB ID の画像統計を読み込めませんでした。",
   "isp7s.cae.cohort_count": "AEDB ID {{id}} · 有効な画像 {{count}} 枚",

@@ -29,6 +29,7 @@
   "isp7s.cae.edit_hint": "Düzenlemek için tıklayın; Enter veya odak kaybı onaylar, Esc iptal eder. Sağ tıklama kaynak değerini seçer. Kaydet, geçerli parametre dosyasındaki tüm taslak değişiklikleri yazar.",
   "isp7s.cae.heatmap": "CAE ısı haritası",
   "isp7s.cae.scatter": "CAE dağılım grafiği",
+  "isp7s.cae.help": "Tablo kullanım kılavuzu",
   "isp7s.cae.cohort_required": "AEDB kimliği geçerli parametre başlığıyla eşleşen bir görsel seçin.",
   "isp7s.cae.cohort_failed": "Bu AEDB kimliğine ait görsel istatistikleri okunamadı.",
   "isp7s.cae.cohort_count": "AEDB kimliği {{id}} · {{count}} geçerli görsel",

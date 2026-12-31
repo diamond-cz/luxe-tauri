@@ -1,6 +1,6 @@
 {
   "src/views/mtk/isp6s/ImagePane/ChartMapMode.tsx": {
-    "nodes": 96142,
+    "nodes": 96078,
     "functions": { "ChartMapMode": 9591 }
   },
   "src/views/mtk/isp6s/TablePane/TablePane.tsx": {
@@ -8,7 +8,7 @@
     "functions": { "ImageTab": 12382 }
   },
   "src/views/mtk/isp6s/ImagePane/NsProbabilityCard.tsx": {
-    "nodes": 1257,
-    "functions": { "NsProbabilityCard": 818, "NsProbabilityInterpolationTable": 439 }
+    "nodes": 1243,
+    "functions": { "NsProbabilityCard": 804, "NsProbabilityInterpolationTable": 439 }
   }
 }

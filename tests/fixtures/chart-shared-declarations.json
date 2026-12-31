@@ -4,7 +4,9 @@
   "declarations": {
     "NsProbabilityCard": {
       "owner": "src/views/mtk/isp6s/ImagePane/NsProbabilityCard.tsx",
-      "sha256": "58de42aa60570ea9a918683cc07cabaf7002e872c3e4134c27684a3d2280c16a"
+      "sha256": "58de42aa60570ea9a918683cc07cabaf7002e872c3e4134c27684a3d2280c16a",
+      "reviewedSha256": "6ebccd103898fe9d50ce9f9978c12238b6a7224f0d34f0812e05b7e599fedb52",
+      "review": "Button styling from 1d29f82 and delegation of the expand toggle to useNsProbabilityController."
     },
     "NsProbabilityInterpolationTable": {
       "owner": "src/views/mtk/isp6s/ImagePane/NsProbabilityCard.tsx",
@@ -24,7 +26,9 @@
     },
     "FaceTableSaveButton": {
       "owner": "src/views/mtk/isp6s/ImagePane/chart/SourceTableSaveButton.tsx",
-      "sha256": "5276fa73cad7ad33f6e2394ae83255e626d2bece64cce102f0fc8664e0d5849d"
+      "sha256": "5276fa73cad7ad33f6e2394ae83255e626d2bece64cce102f0fc8664e0d5849d",
+      "reviewedSha256": "60ddcf978820c41b0dc72c29ba0f74606da5576d1192c40376c5290b07fed820",
+      "review": "Button class and clean-state styling from 1d29f82."
     },
     "layoutNsProbabilityPointLabel": {
       "owner": "src/views/mtk/isp6s/ImagePane/chart/ProbabilityCurveChart.tsx",

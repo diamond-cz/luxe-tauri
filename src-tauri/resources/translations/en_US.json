@@ -29,6 +29,7 @@
   "isp7s.cae.edit_hint": "Click to edit; Enter or blur commits, Esc cancels. Right-click to select the source value. Save writes all draft changes in the current parameter file.",
   "isp7s.cae.heatmap": "CAE heatmap",
   "isp7s.cae.scatter": "CAE scatter plot",
+  "isp7s.cae.help": "Table controls",
   "isp7s.cae.cohort_required": "Select an image whose AEDB ID matches the current parameter header.",
   "isp7s.cae.cohort_failed": "Could not read image statistics for this AEDB ID.",
   "isp7s.cae.cohort_count": "AEDB ID {{id}} · {{count}} valid images",

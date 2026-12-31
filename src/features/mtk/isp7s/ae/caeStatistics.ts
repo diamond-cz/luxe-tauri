@@ -87,9 +87,10 @@ export function caeScatter(points: readonly CaePoint[], table: CaeTableAxes) {
     const horizontal = column ? (column(axis)[2] + 0.5) / table.b2d.length : rawPosition(axis, minAxis, maxAxis);
     const vertical = row ? (row(bv)[2] + 0.5) / table.bv.length : rawPosition(bv, minBv, maxBv);
     const xPad = column ? 0 : CAE_PLOT_PAD, yPad = row ? 0 : CAE_PLOT_PAD;
-    const x = Math.round(xPad + horizontal * (CAE_PLOT_WIDTH - 2 * xPad));
-    const y = Math.round(yPad + vertical * (CAE_PLOT_HEIGHT - 2 * yPad));
-    const key = y * CAE_PLOT_WIDTH + x;
+    const x = xPad + horizontal * (CAE_PLOT_WIDTH - 2 * xPad);
+    const y = yPad + vertical * (CAE_PLOT_HEIGHT - 2 * yPad);
+    // Group nearby samples without rounding the drawn position off the table axes.
+    const key = Math.round(y) * CAE_PLOT_WIDTH + Math.round(x);
     const bucket = buckets.get(key);
     if (bucket) bucket.samples.push(point);
     else buckets.set(key, { x, y, samples: [point] });
@@ -108,6 +109,22 @@ export function caeScatterPick(buckets: readonly CaeScatterBucket[], x: number, 
     const dy = (bucket.y / CAE_PLOT_HEIGHT - y) * height;
     const d = dx * dx + dy * dy;
     if (d < distance) { distance = d; best = bucket; }
+  }
+  return best;
+}
+
+export function caeScatterNeighbor(buckets: readonly CaeScatterBucket[], from: CaeScatterBucket,
+  horizontal: boolean, direction: number, width: number, height: number) {
+  let best = from;
+  let distance = Infinity;
+  for (const bucket of buckets) {
+    const dx = (bucket.x - from.x) / CAE_PLOT_WIDTH * width;
+    const dy = (bucket.y - from.y) / CAE_PLOT_HEIGHT * height;
+    const forward = (horizontal ? dx : dy) * direction;
+    if (forward <= 0) continue;
+    const lateral = horizontal ? dy : dx;
+    const score = forward ** 2 + 4 * lateral ** 2;
+    if (score < distance) { distance = score; best = bucket; }
   }
   return best;
 }

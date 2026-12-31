@@ -6,6 +6,34 @@
 
 快速定位：[按月经验导航](LESSONS_INDEX.md) · [当前架构](ARCHITECTURE.md) · [测试与仓库维护](MAINTENANCE.md) · [记录模板](#记录模板)。本页保留历史记录原貌，候选/计划/未验证项不自动升级为当前结论；新增日期记录后运行 `npm run docs:index` 同步导航。
 
+### 2026-12-31：修复图表预算、迁移指纹与参数编号对比度
+
+- **亮点**：`faceBvDrLayoutStyles.ts` 等价接收 15 个 Face BV/DR 布局与边框声明。`useNsProbabilityController.ts` 接收 NS 展开与折叠回调。`ChartMapMode.tsx` 和 `NsProbabilityCard.tsx` 的运行时 AST 分别收紧到 96,078 和 1,243。ISP7S 编号正文与下拉箭头的默认状态使用 `colorNeutralForeground1`，实际主题对比度为浅色 15.52∶1、深色 14.55∶1。
+- **痛点**：此前 Face 圆角及图标样式增加了运行时节点，NS 按钮样式改变了两处迁移指纹。深色主题原品牌前景与编号背景的对比度为 3.08∶1。
+- **闭坑**：`chart-shared-declarations.json` 保留原 69f03bd 指纹，两个经过审查的声明各记录新的精确指纹和变更原因。断言仍逐一校验 64 项及其唯一归属。编号对比度继续以 4.5∶1 为下限，并同时覆盖实际浅色、深色主题。
+- **验证**：15 个迁出声明逐项与迁出前一致。5 个定向 Node 测试文件 136/136，全量 `npm test` 936/936。`npm run toolchain:check`、`npm run typecheck`、`npm run version:check`、`npm run docs:index`、`npm run docs:check` 与 `git diff --check` 通过。Windows Tauri 中的深浅主题视觉验收未执行。
+
+### 2026-12-31：ISP7S 缩略图恢复与 CAE 单行底栏
+
+- **亮点**：`ImageTableThumbnail.tsx` 沿用原条目弱引用缓存和缩略图 IPC，检测到失效地址后淘汰并重新读取。`CaeToneThdPage.tsx` 把统计与增益状态汇总到一个底栏，问号可悬浮查看或点击固定，复用 Fluent Popover 和五语言文案。Face Tuning 将当前可见子表的统计放入父卡底栏。
+- **痛点**：不同 ISP 目录的扫描共用一套进程内临时缩略图目录，目录切换清理了文件，前端仍能命中长寿命图片条目的旧 URL。散点的空提示虽然隐藏了显示，仍有绝对定位盒和内边距，可能将数值区撑出额外的竖向滚动范围。
+- **闭坑**：每次挂载遇到缩略图加载错误最多重读一次，重新生成到同一路径时加入新的请求标识，过期响应不得回填。将散点叠层及空提示限制在数值区，宽表继续支持横向滚动。详细说明和被截断的状态可通过问号查看，悬浮打开时保持原编辑焦点。
+- **验证**：`npm run toolchain:check`、`npm run typecheck`、文档索引检查和 `git diff --check` 通过。7 个定向 Node 测试文件 79/79。Edge 无界面在深浅主题核对缩略图坏链恢复、散点开关前后滚动高度一致、单行状态及问号悬浮、固定和 Esc。全量 `npm test` 933/936，只有原 ISP6S AST 预算、NS 声明指纹及 ISP7S 参数文字对比度三项失败。Edge 使用模拟 IPC，实际 Windows Tauri 的目录切换和图片解码未验收。
+
+### 2026-12-31：CAE 紧凑悬浮提示与 ISP6S 输入拦截排查
+
+- **亮点**：`CaeScatter.tsx` 和 `isp7s.css` 将鼠标悬浮改为 `fd_th_tbl` 风格的单行坐标提示与散点描边。BV 与 B2D/B2M/M2D 数值复用 `formatComputedNumber`。重叠点继续显示序号，键盘浏览保留文件名与辅助线。
+- **痛点**：原鼠标提示的文件名与辅助线遮挡表格。ISP6S 的「操作未完成」可由未获提交确认的输入触发，通知的关闭按钮只清除通知。`App.tsx` 的同步点击保护仍会拦截未标记的 ISP6S 标签和型号选择，真正取消需由对应输入格处理 Escape。旧数字格未提供 `aria-invalid` 标记，失焦后难以识别。截图无法确定具体字段或提交失败分支。
+- **闭坑**：沿用当前表格可见区的提示边界与指针穿透，保留两类输入方式的信息差异。排查 ISP6S 导航前分别观察通知状态、输入缓冲状态及目标点击是否已到达导航回调。
+- **验证**：`npm run toolchain:check`、`npm run typecheck`、6 个定向 Node 测试文件 73/73、文档索引和 `git diff --check` 通过。Edge 无界面用真实组件验证两种主题、窄表滚动后的单行坐标及提示边界、鼠标描边和键盘信息。实际输入与导航模块的探针复现关闭通知后继续拦截、重置对应输入后下一次点击放行。未用用户图库复现截图所在字段，也未执行 Windows Tauri 桌面验收。
+
+### 2026-12-31：CAE 散点坐标轴、精确定位与键盘浏览
+
+- **亮点**：`CaeScatter.tsx` 和 `isp7s.css` 在原表体叠层内绘制参考图的带箭头轴线与虚线网格，用空心、实心和双环区分普通、已选和当前图片。悬停提示展示辅助线、文件名、BV、第二轴值和重叠点序号。方向键按屏幕上的点位移动，窄表会水平滚动到目标点，Enter 或空格沿用现有选图入口。
+- **痛点**：将绘图坐标与分组键一起取整会在宽表偏离实际格中心。按样本输入顺序移动焦点会跳向与方向键不符的点。提示以全表宽度限制时，窄表横向滚动后会被裁掉。
+- **闭坑**：`caeStatistics.ts` 保留归组代表点的精确投影，量化仅用于分组键。点位、命中和辅助线共享 SVG 坐标，表体起点继续排除 BV 标题和 MaxGain。提示宽度取当前可见表段，轴线、辅助线和提示保持指针穿透；样本或轴改变时清除旧焦点。
+- **验证**：`npm run toolchain:check`、`npm run typecheck`、`npm run docs:index`、`npm run docs:check` 和 `git diff --check` 通过。Edge 无界面用实际组件和 CSS 在深浅主题验证数值区四边对齐、虚线网格、空格命中、重叠点轮换及窄表键盘滚动和提示范围。全量 `npm test` 为 931/934，三项既有失败为 ISP6S AST 预算、NS 声明指纹及 ISP7S 参数 ID 和文件名对比度。Windows Tauri 真实图库与桌面焦点切换未验收。
+
 ### 2026-12-31：v0.2.21 发布准备
 
 - **亮点**：从 `src-tauri/tauri.conf.json` 提升到 0.2.21，复用 `version:sync` 同步 npm/Cargo 清单和锁文件；`src/data/changelog.json` 用中文汇总相对 v0.2.20 的 ISP7S AE／Tone、CAE 图表、状态记忆和源码编辑保护改动。

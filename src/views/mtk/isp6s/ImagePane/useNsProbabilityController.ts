@@ -27,7 +27,7 @@ export interface NsProbabilityCardProps {
 }
 
 export function useNsProbabilityController({ source, sourceEditor, sourceDraftText, sourceSavedText,
-  bvValue, cdfValue, probValue, bvProbValue, cdfProbValue, onComputedChange, initialExpanded, hasUnsavedChanges }: NsProbabilityCardProps) {
+  bvValue, cdfValue, probValue, bvProbValue, cdfProbValue, onComputedChange, initialExpanded, onExpandedChange, hasUnsavedChanges }: NsProbabilityCardProps) {
   const [expanded, setExpanded] = useState(initialExpanded ?? true);
   const [editableSource, setEditableSource] = useState(source);
   const cellPreviewRef = useRef<{ target: NsProbabilityCurveCellTarget; value: string } | null>(null);
@@ -64,6 +64,11 @@ export function useNsProbabilityController({ source, sourceEditor, sourceDraftTe
     setEditableSource(current => current ? updateNsProbabilitySourceField(current, field, trimmed) : current);
     return true;
   };
-  return { expanded, setExpanded, editableSource, bv, cdf, sourceProb, sourceBvProb, sourceCdfProb,
+  const toggleExpanded = () => setExpanded(current => {
+    const next = !current;
+    onExpandedChange?.(next);
+    return next;
+  });
+  return { expanded, toggleExpanded, editableSource, bv, cdf, sourceProb, sourceBvProb, sourceCdfProb,
     bvProb, cdfProb, computedProb, canEdit, tableDirty, previewCurveCell, updateCurveCell };
 }

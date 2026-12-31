@@ -29,6 +29,7 @@
   "isp7s.cae.edit_hint": "左鍵修改數值，Enter或移開焦點提交，Esc取消；右鍵定位並選取原始碼數值。儲存將寫入目前參數檔案的全部草稿修改。",
   "isp7s.cae.heatmap": "CAE 熱圖",
   "isp7s.cae.scatter": "CAE 散佈圖",
+  "isp7s.cae.help": "表格操作說明",
   "isp7s.cae.cohort_required": "請選擇 AEDB ID 與目前參數標頭一致的圖片。",
   "isp7s.cae.cohort_failed": "無法讀取同 AEDB ID 的圖片統計。",
   "isp7s.cae.cohort_count": "AEDB ID {{id}} · {{count}} 張有效圖片",

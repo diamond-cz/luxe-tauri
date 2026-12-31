@@ -252,9 +252,9 @@ test("Middle and Dark show independent BV-only MaxGain results in their note ban
     for (const [title, value] of [["Middle Tone", middle], ["Dark Tone", dark]]) {
       assert.equal(result(tree, title).length, 1);
       assert.equal(text(result(tree, title)[0]), `isp7s.cae.max_gain_result:${JSON.stringify({ value })}`);
-      const note = nodes(section(tree, title), n => n.props?.role === "note")[0];
-      assert.equal(nodes(note, n => n.props?.className === "isp7s-max-tone-gain-result").length, 1);
-      assert.ok(text(note).includes("isp7s.hs_thd.read_only"), "the original instruction stays below the result");
+      const footer = nodes(section(tree, title), n => n.type === "footer")[0];
+      assert.equal(nodes(footer, n => n.props?.className === "isp7s-max-tone-gain-result").length, 1);
+      assert.equal(nodes(footer, n => n.type?.name === "CaeCardHelp")[0].props.hint, "isp7s.hs_thd.read_only");
     }
   };
   try {

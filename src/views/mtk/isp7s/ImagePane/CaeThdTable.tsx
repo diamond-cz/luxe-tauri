@@ -102,7 +102,7 @@ function renderThdTable({ columns, rows, values, rowLabel, columnLabel, activeRo
           data-source-input-barrier aria-label={hint} onClick={() => onSelectImages?.(heatmap?.pathsAt(rowIndex, columnIndex) ?? [])}>{hit}</button> : hit
           : number(values[rowIndex]?.[columnIndex] ?? NaN, target);
         const scatter = rowIndex === 0 && columnIndex === 0 && scatterPoints?.length ? <CaeScatter points={scatterPoints}
-          axis={columnLabel} table={{ bv: rows, b2d: columns }} currentImagePath={currentImagePath}
+          label={label} axis={columnLabel} table={{ bv: rows, b2d: columns }} currentImagePath={currentImagePath}
           selectedPaths={selectedHeatmapPaths} onSelectImages={onScatterSelect} /> : null;
         return <td key={columnIndex} data-cae-hit={hit || undefined} data-active={active || undefined} title={hint}
           onContextMenu={countMode && editing?.cell(target) ? event => {

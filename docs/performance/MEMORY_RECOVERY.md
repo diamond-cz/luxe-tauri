@@ -47,6 +47,8 @@ native reader 64 KiB BufReader 在 SOS/EOI 停止，seek跳过非APP5/6/7标准E
 
 缓存预算以代码常量为准。当前 `TablePane.tsx` 的下拉缩略图上限为 160 项，局部字段缓存为 768 项，共享字段缓存为 4096 项；图片列表悬浮预览延迟请求源图生成 448px 图像，Rust 缓存最多保留 8 张，滚动、离开或卸载时前端清除引用并隔离过期结果；批量缩略图使用固定 2 线程 Rayon 池，避免按图片数量无限创建解码任务；`workspaceSession.ts` 最多保留 16 个工作区，每个工作区最多保留 8 个源码滚动位置。新增缓存应同时说明容量、淘汰条件和清理入口，避免只限制条目数却存入完整大对象。
 
+ISP7S 表格的 `ImageTableThumbnail.tsx` 保持每个弱引用图片条目最多一个缩略图 URL，条目释放后可回收，图片读取失败时淘汰对应地址。不同目录共用同进程的原生临时目录，文件寿命可能短于前端条目。每次挂载对坏链最多重新请求一次，返回同一文件路径时使用新的请求标识。组件卸载或换条目时忽略旧响应。
+
 ISP7S图片名称AEDB角标和快匹配共用从TablePane移至`features/mtk/isp7s/imageTable/fieldCache.ts`的既有LRU，完整行和单键投影合计仍最多4096项；原表格完整行没有第二份常驻副本，单键原文最长32字符。身份仍为entries数组+metadataRevision，版本变化拒旧记录，LRU淘汰或dataset不再引用后回收。`useSelectedImageParamId`命中可视行缓存时不另查询，未命中由`imageParamIdLoader`最多一active+一latest pending读取当前图的单个键，取消仅阻发布、不承诺物理中止IO；完成Promise和组件snapshot随原生命周期释放，不建立全目录新预读或JPEG解码任务。不能把Node测试里“全EXIF未完成时ID已匹配”当作桌面耗时测量。
 
 ISP7S CAE编辑从同一次有界数组请求保留FieldEntry和共享origin文字引用，`caeThdEditing`只派生当前canonical草稿的数字投影，不复制文档历史或直接落盘。源定位复用既有paraCheckSource的最多3份文本行索引，并在线性分词时预计算UTF-8列→token索引，避免4096格长数组中逐格扫描/反复编码整个前缀；数值输入复用仅激活后注册的source input buffer，无新增全局DOM监听器。占位网格不创建编辑输入；新源/结构变化使旧投影失效，unmount释放buffer/字段引用。八表字段预算和parser capability/revision资格保持，不增加独立解析缓存。

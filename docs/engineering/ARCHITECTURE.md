@@ -83,10 +83,11 @@ Node/npm 的固定版本、双源码审计的版本文件位置和包管理器�
 - `ProbabilityTableCells.tsx`：原概率表活动列与数值单元格适配；仍进入既有 `chartNumberCell.tsx` 的严格 ACK/IME/输入屏障，不建立第二份输入或文档状态。跳转类型只读 contracts，不依赖卡片 controller。
 - `SourceTableSaveButton.tsx`：原共享保存按钮（沿用 `FaceTableSaveButton` 导出名，避免同时改变调用合同），保持 dirty/pending/error/retry 与输入屏障属性。
 - `styles.ts`：原卡片/数值网格/曲线的局部样式和语义变量；无运行时导入。历史固定曲线配色仅等价迁移，不混入主题外观改造。
+- `faceBvDrLayoutStyles.ts`：Face BV/DR 卡片、表格框架和角标的布局样式，共用 HS 表格边框令牌。表格坐标、编辑和热力图交互由现有图表实现管理。
 
-`NsProbabilityCard.tsx` 从 1098 行缩为约 222 行，只保留卡片组合和插值表布局；`ChartMapMode.tsx` 直接引用共享模块，不通过 Card 做 barrel。`chartNumberCell`/`chartSourceFields` 等既有窄共享入口仍保留位置，不为新目录重复搬迁全部代码。P1 的两个预算不提高，并为缩小后的 NS Card 增加 1257 运行时 AST 节点预算。
+`NsProbabilityCard.tsx` 从 1098 行缩为约 222 行，保留卡片组合和插值表布局，展开和折叠的回调由 `useNsProbabilityController.ts` 提供。`ChartMapMode.tsx` 直接引用共享模块，`chartNumberCell` 和 `chartSourceFields` 继续提供局部共享入口。迁移布局样式和回调后，`ChartMapMode.tsx` 和 `NsProbabilityCard.tsx` 的运行时 AST 预算分别是 96,078 和 1,243 个节点。
 
-迁移基线 `tests/fixtures/chart-shared-declarations.json` 从 69f03bd 原完整模块记录 64 个声明的发射代码指纹与新 owner，测试拒绝丢失、重复或实现变更，不把重新生成 fixture 当作验证。实际完整模块回归继续覆盖 NS 编辑/保存/跳转；补充共享保存失败重试和测量变化/observer cleanup 测试。现有历史 AST 选择测试只扩展到真实迁出模块清单，不复制实现。测量/React 调度仍是窄适配，不代表真实 DOM/WebView2 已验。
+迁移基线 `tests/fixtures/chart-shared-declarations.json` 从 69f03bd 原完整模块记录 64 个声明的发射代码指纹与新 owner。经过审查的声明在原条目内增加 `reviewedSha256` 和 `review`，当前记录覆盖 `NsProbabilityCard` 的按钮样式及展开回调迁移，还有 `FaceTableSaveButton` 的按钮样式与干净状态呈现。测试仍逐项比较精确指纹，并校验声明总数及唯一 owner。完整模块回归覆盖 NS 编辑、展开、定位、保存失败重试及测量变化后的观察器清理。历史 AST 选择测试读取实际迁出模块，测量与 React 调度由窄适配器模拟。
 
 ### Rust 解码边界
 
