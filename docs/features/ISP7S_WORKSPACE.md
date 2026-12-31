@@ -53,11 +53,11 @@ ISP7S 业务模块不应导入 `views/mtk/isp6s`、`features/mtk/isp6s` 或 `isp
 ## Tone LTM / TNC 参数入口
 
 - 顶部切换 AE / Tone 保留同一个 `Isp7sAeVisual key="ISP7S|0"`、同一左右/详情分栏、图片列表组件及 EXIF/bcompare 详情组件。图片目录、选中行、搜索/详情标签和已读 EXIF 作用域不随源模式重建；不启用历史复制代码中的 `toneMode` 布局/列配置。bcompare 始终读取当前图片对应的 AE 编号头，不借用右侧 LTM/TNC 源码或其编辑绑定；通过独立 AE 文档 reader 共享原 canonical store，保持输入/保存与精确来源校验。Tone 中按图片 AEDB 精确选 AE 头（含0），缺失/无匹配不以 Tone 文件替代；右键源码跳转显式回 AE 并携带原字段位置，旧图片/旧文件回调拒绝。
-- Tone 源码卡片第三栏只显示 `LTM / TNC`，不显示 AE 的 CAE/MainT/HS/NS/Face/Face_FLT/ParamID；每次进入顶部 Tone 默认 LTM 和图表映射。LTM 展示当前编号头的参数；TNC 图表映射在 `TNC` 的同一行右侧显示 `GTM / BCE` 子标签，默认 GTM，说明 TNC 组成、ISP6S/ISP7S 版本差异、GTM 用途与 CAE 统计来源。BCE 保留独立图表占位。子标签只切换当前视图，不改变 TNC 参数编号或源码映射；两组都不挂载旧 Tone.cpp/CA-LTM 图表。
+- Tone 源码卡片第三栏只显示 `LTM / TNC`，不显示 AE 的 CAE/MainT/HS/NS/Face/Face_FLT/ParamID；首次进入默认 LTM 和图表映射，此后恢复上次的组、视图及 TNC 子标签。LTM 展示当前编号头的参数；TNC 图表映射在 `TNC` 的同一行右侧显示 `GTM / BCE` 子标签，默认 GTM，说明 TNC 组成、ISP6S/ISP7S 版本差异、GTM 用途与 CAE 统计来源。BCE 保留独立图表占位。子标签只切换当前视图，不改变 TNC 参数编号或源码映射；两组都不挂载旧 Tone.cpp/CA-LTM 图表。
 - LTM 扫描项目根下 `tone/cstruct/tone_groupltm_Param`，按 `tone_groupltm_Param_<数字>.h` 枚举；TNC 使用 `tone/cstruct/tone_grouptnc_Param` 和 `tone_grouptnc_Param_<数字>.h`。只从当前组编号头建立目录，不展开 include；支持头仅检查、不参与编号匹配。仍支持从 tone/cstruct/精确组目录导入并规范到项目根。
 - 两组均复用 `useSelectedImageParamId → useImageAeParamMatch` 按当前图精确 `AE_TAG_AEDB_ID` 匹配，包括编号 0；目录完成后不猜测最小编号，等待匹配或用户手选，缺失/非法/无匹配显示原状态。两组 DB 身份均为 `tone/ParameterDB_tone.db`，缺少时允许项目根同名文件回退；只检查路径/metadata，不读取或解析 DB，缺失时不伪造徽标。
 - `scan_isp7s_ae_directory` 保持原注册与响应形状，新增可选 `group: "ltm" | "tnc"`；省略仍扫描 AE，其他字符串拒绝。所有组复用同一个原生 semaphore 串行扫描，AE/Tone 各自前端 loader 仍最多 active+latest，无完成结果缓存；快速切组/换根/退出/StrictMode replay 拒绝迟到结果。原生已开始 IO 不能被物理取消。
-- `useToneParameterDirectory.ts` 只保存当前组目录、选择、加载/错误状态；LTM/TNC 和 Tone 编号不持久化，不覆盖 AE 的 `ae_param_id`。项目根仍复用历史字段 `isp7s_ae_visual.ae_directory` 及原状态写入队列，不新增 TOML schema。Tone 中换根后旧 AE 清单立即隐藏，切回 AE 扫描新根，不再短暂显示旧项目 .h。
+- `useToneParameterDirectory.ts` 只在内存保存当前组目录、编号选择和加载/错误状态；LTM/TNC 标签保存为 `tone_group_tab`，Tone 参数编号不持久化且不覆盖 AE 的 `ae_param_id`。项目根仍复用历史字段 `isp7s_ae_visual.ae_directory` 及原状态写入队列。Tone 中换根后旧 AE 清单立即隐藏，切回 AE 扫描新根，不再短暂显示旧项目 .h。
 - 源码模式仍走原 `useSourceDraft/ParamMapMode` 与 canonical 文档、输入屏障、编码/undo/保存保护。片段解析只扩展已知 LTM/TNC 文件名及各自 `tone_groupltm_Param_groupltm+++` / `tone_grouptnc_Param_grouptnc+++` 标记；内存补声明后恢复原行号和 UTF-8 列，变量名保留所属组。普通 C 声明和其他头文件不走片段适配。
 - `ToneLtmChartMap.tsx` 经 `useToneLtmSource.ts` 使用当前 canonical 路径或脏稿句柄，一次读取 LTM20 的 `[3]` 字段。`ltmParameters.ts` 将 `[3][2].0` 映射到 `param_version`、`[3][3–5]` 映射到 `lct_multiplier` / `contrast_strength_lct` / `contrast_strength_y`、`[3][6].0` / `[3][7].0` 映射到 `use_predicted_ct` / `predicted_wb_gain`，`[3][8]` 映射到 `predicted_wb_gain_lv`。数组按点号后的下标填入，不压缩缺位；LV 表显示 LV0–LV13，缺值为 `—`，真实 `0` 保留。LTM 使用源码卡片的局部容器宽度：宽栏行名与数值并排，变窄先将行名放到上方，再将 14 格改为两排 7 格，最窄时按可用宽度继续换行。每个 LV 标签和数值为同一个格，布局变化不重挂载输入，也不新增横向滚动容器。
 - LTM 图表中的十进制整数字段左键可编辑，Enter/失焦提交草稿，Esc 取消；版本行右侧保存图标保存当前 `.h` 的全部草稿改动。右键先经过共享输入屏障，再按当前文本的 UTF-8 列范围定位并选中该数值。接受的纯数值变更保持输入及表格挂载，结构变更重新读取字段；旧文件/会话和过期结果不会复用。
@@ -166,6 +166,13 @@ bcompare 标题和跳转名称使用当前真实文件名（例如 `ae_group_Par
 字段存在不代表与图片版本相同；真实数值不一致仍按既有规则标红，不为了消除红字替换数值。
 
 ## CAE：四张 Tone 数据卡片与 Face Tuning 预览
+
+### CAE 图表统计与工作区恢复
+
+- ISP7S 的 AE 图表标签和既有卡片开关继续走 `isp7s_ae_visual`；Tone 组/TNC 子标签、Tone 视图模式、工作区隐藏侧、详情标签及 EXIF 模块、CAE 排列和 Face 单表编号也通过同一 TOML 写入队列恢复。CAE 按卡片分别保存热力图/散点图开关（`chart_face_heatmap_modes` 的 `CAE.*` 键）。不保存加载态、样本和临时输入。
+- Bright Tone、Bright Tone Ctrl、Middle Tone、Dark Tone 各有两个图表开关。Face Tuning 的两个开关统一放在主标题栏右侧：田视图同时控制 Face THD、Yellow FT、White FT、Black FT，口视图只控制当前 idx，仍分别保存每表状态。统计以当前图片的有效 `AE_TAG_AEDB_ID` 为准，参数头编号必须与它一致；同目录中其余编号、缺失/非法 AEDB 或缺少该表所需坐标的图片不参与。编号 `0` 合法。按表使用现有 BV/B2D、BV/B2M 或 BV/M2D 字段。
+- CAE 热力图沿用 `fd_th_tbl` 的插值节点计数：区间内一张图对参与插值的每个角格各计一次，精确命中/越界按实际单节点处理，重复轴不绘图。颜色用同一对数色阶。右键热力图按钮切换「命中数 / 参数值」，命中数格左键选中其图片，右键仍能定位源码；参数值模式可编辑。散点图叠加在各表的数值矩阵内，与表格共用横向滚动。坐标区不包含 BV 行标题和口视图的 MaxGain 列，按各子表自己的轴节点布置。只有散点命中区接收选图点击，其余格子继续编辑、选热力图命中或右键跳源码。左键散点选图和定位，Ctrl/⌘ 多选，重叠点重复点击可轮换。
+- `useCaeStatistics.ts` 复用现有批量 EXIF 字段读取，每批最多 512 个去重 TOML 路径，只保留当前数据集、元数据版本及 AEDB 下的三个有效坐标/路径数组，没有不同 AEDB 的完成缓存或额外 EXIF 全文读取。选中另一张图、等待 EXIF 时，仅当该路径已被当前数据集、修订及 AEDB 批量验证时保持同一份图表，否则立即隐藏；等待期间不接受图表选图。重复/空轴不绘热力图；散点图对应轴无有效节点时仍按同组实测范围显示。表格按实际单元格状态更新，热力图矩阵不因同组切图、散点高亮或命中数/参数值切换重新归档。关闭所有 CAE 统计开关、换组、文件失配或卸载不再显示旧结果；在途批次返回后停止旧任务，不能物理取消已调用的 IPC。
 
 ISP7S 的 CAE 标签由独立 `ImagePane/CaeToneThdPage.tsx` 呈现四卡片，顺序为上排 `Bright Tone / Bright Tone Ctrl`、下排 `Middle Tone / Dark Tone`，均读取当前编号参数文件的各自路径。默认最多两列，不因宽屏变成三列或四列；窄容器（小于892px）自动单列，布局按钮也可切换全单列，DOM顺序始终不变。HS 标签仍由既有 `ChartMapMode.tsx` 中的 HS Target/Y/Weight/Area 渲染与逻辑负责；本轮不更新其字段路径或公式，也不改变 ISP6S 本身。
 

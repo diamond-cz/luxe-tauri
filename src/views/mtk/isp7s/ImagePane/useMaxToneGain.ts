@@ -7,6 +7,8 @@ import type { Isp7sSourceEditorBinding } from "./contracts";
 import { sameNumericSourceStructure } from "./paraCheckSource";
 import { caeSourceFieldPatch, jumpCaeSourceField, projectCaeSourceField, sameCaeThdDocument, type CaeSourceReference, type CaeGainEditing } from "./caeThdEditing";
 
+const EMPTY_GAIN_VALUES: number[] = [];
+
 type Snapshot = CaeSourceReference & {
   filePath: string; resolvePath: string; sourceRevision: number; gainPath: MaxToneGainPath;
   fields: FieldEntry[]; values: number[]; error: boolean;
@@ -51,7 +53,7 @@ export function useMaxToneGain({ enabled, filePath, resolvePath, sourceRevision,
   }, [enabled, filePath, resolvePath, sourceRevision, pending, sessionId, revision, text, importRevision, gainPath, projection]);
   const current = !pending && snapshot?.gainPath === gainPath && snapshot.filePath === filePath && snapshot.resolvePath === resolvePath && snapshot.sourceRevision === sourceRevision
     && (!sourceEditor || sameCaeThdDocument(snapshot, sourceEditor)) ? snapshot : null;
-  const editing: CaeGainEditing | null = projection && source && sourceEditor ? {
+  const editing = useMemo<CaeGainEditing | null>(() => projection && source && sourceEditor ? {
     cell: projection.cell,
     commit: (index, value) => {
       const editor = editorRef.current, cell = projection.cell(index);
@@ -63,7 +65,7 @@ export function useMaxToneGain({ enabled, filePath, resolvePath, sourceRevision,
       const editor = editorRef.current, cell = projection.cell(index);
       if (mounted.current && pathRef.current === gainPath && editor && cell && sameCaeThdDocument(source, editor)) jumpCaeSourceField(source, editor, cell.field, label);
     },
-  } : null;
-  return { values: projection?.values ?? current?.values ?? [], editing, dirty: projection?.dirty ?? false,
+  } : null, [projection, source, sessionId, revision, text]);
+  return { values: projection?.values ?? current?.values ?? EMPTY_GAIN_VALUES, editing, dirty: projection?.dirty ?? false,
     error: Boolean(enabled && current?.error), loading: Boolean(enabled && filePath && !projection && (!resolvePath || pending || !current)) };
 }

@@ -30,10 +30,12 @@ export function WorkspaceHideButton({ side, onHide }: { side: Side; onHide: () =
 
 /** Keep both cards mounted so collapsing never discards edits or Apply results. */
 export function WorkspaceColumns({
-  session, sourceSize, onSourceSizeChange, dividerId, renderImages, renderSource,
+  session, sourceSize, onSourceSizeChange, dividerId, renderImages, renderSource, savedSide, onSideChange,
 }: {
   session: WorkspaceSession;
   sourceSize: number;
+  savedSide?: "images" | "source" | null;
+  onSideChange?: (side: "images" | "source" | null) => void;
   onSourceSizeChange: (size: number) => void;
   dividerId: string;
   renderImages: (hide: () => void) => ReactNode;
@@ -49,10 +51,10 @@ export function WorkspaceColumns({
   const showButtonRef = useRef<HTMLButtonElement>(null);
   const focusAfterCollapseRef = useRef<"images" | "source" | null>(null);
   const expandedSourceSizeRef = useRef(sourceSize);
-  const [collapsedSide, setCollapsedSide] = useState(session.collapsedWorkspaceSide);
+  const initialSide = useRef(savedSide === undefined ? session.collapsedWorkspaceSide : savedSide).current;
+  const [collapsedSide, setCollapsedSide] = useState(initialSide);
   const [animatedPanel, setAnimatedPanel] = useState<{ side: "images" | "source"; width: number } | null>(null);
   const { transitioning, motion, collapse, expand, onTransitionEnd } = usePanelCollapseTransition();
-  const initialSide = useRef(session.collapsedWorkspaceSide).current;
   useLayoutEffect(() => {
     if (!transitioning && collapsedSide && focusAfterCollapseRef.current === collapsedSide) {
       focusAfterCollapseRef.current = null;
@@ -86,6 +88,7 @@ export function WorkspaceColumns({
           const [images, source] = sizes;
           const side = images === 0 ? "images" : source === 0 ? "source" : null;
           session.collapsedWorkspaceSide = side;
+          if (side !== savedSide) onSideChange?.(side);
           setCollapsedSide((current) => current === side ? current : side);
           // A collapsed layout (0/100 or 100/0) must never replace the restore ratio.
           if (images >= 30 && source >= 24 && source <= 70) {

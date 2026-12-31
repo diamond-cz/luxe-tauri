@@ -12,6 +12,22 @@ pub struct Isp7sAeVisual {
     pub ae_directory: Option<String>,
     #[serde(default)]
     pub ae_param_id: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tone_group_tab: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tone_tnc_tab: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workspace_details_tab: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workspace_exif_tab: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workspace_hidden_side: Option<String>,
+    #[serde(default)]
+    pub cae_vertical: bool,
+    #[serde(default)]
+    pub cae_face_single: bool,
+    #[serde(default)]
+    pub cae_face_index: usize,
     #[serde(default = "default_picker_ratios")]
     pub picker_ratios: Vec<f32>,
     #[serde(default)]
@@ -157,6 +173,14 @@ impl Default for Isp7sAeVisual {
         Self {
             ae_directory: None,
             ae_param_id: None,
+            tone_group_tab: None,
+            tone_tnc_tab: None,
+            workspace_details_tab: None,
+            workspace_exif_tab: None,
+            workspace_hidden_side: None,
+            cae_vertical: false,
+            cae_face_single: false,
+            cae_face_index: 0,
             picker_ratios: default_picker_ratios(),
             split_mode: false,
             split_ratio: default_split_ratio(),

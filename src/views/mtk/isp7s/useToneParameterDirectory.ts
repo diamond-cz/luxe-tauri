@@ -11,7 +11,7 @@ const makeLoader = () => createAeDirectoryLoader(({ path, tab }: { path: string;
 /** Only the current Tone catalogue; AE and both Tone groups share one project root. */
 export function useToneParameterDirectory(enabled: boolean) {
   const savedDirectory = useIsp7sVisualStore(state => state.visual.ae_directory);
-  const [tab, setTab] = useState<Isp7sToneTab>("LTM");
+  const tab: Isp7sToneTab = useIsp7sVisualStore(state => state.visual.tone_group_tab) === "TNC" ? "TNC" : "LTM";
   const [snapshot, setSnapshot] = useState<{ catalogue: Isp7sAeDirectory; tab: Isp7sToneTab; root: string; revision: number } | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
@@ -25,7 +25,7 @@ export function useToneParameterDirectory(enabled: boolean) {
   const restored = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (enabled) {
-      setTab("LTM"); setSnapshot(null); setSelectedId(null); setError(null); setLoading(false);
+      setSnapshot(null); setSelectedId(null); setError(null); setLoading(false);
     }
     return () => { request.current++; loader.current?.cancel(); restored.current = null; };
   }, [enabled]);
@@ -91,7 +91,8 @@ export function useToneParameterDirectory(enabled: boolean) {
     void runSourceNavigation(() => {
       if (!latest.current.enabled) return;
       request.current++; loader.current?.cancel();
-      setSnapshot(null); setSelectedId(null); setError(null); setLoading(false); setTab(next);
+      setSnapshot(null); setSelectedId(null); setError(null); setLoading(false);
+      useIsp7sVisualStore.getState().patch({ tone_group_tab: next });
     });
   }, []);
   return { tab, selectTab, directory: savedDirectory ?? null, catalogue: current?.catalogue ?? null, headers,

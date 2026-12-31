@@ -34,6 +34,14 @@ export interface Isp7sAeDirectory {
 export interface Isp7sAeVisual {
   ae_directory?: string | null;
   ae_param_id?: number | null;
+  tone_group_tab?: Isp7sToneTab;
+  tone_tnc_tab?: "GTM" | "BCE";
+  workspace_details_tab?: "exif" | "bcompare";
+  workspace_exif_tab?: string;
+  workspace_hidden_side?: "images" | "source" | null;
+  cae_vertical?: boolean;
+  cae_face_single?: boolean;
+  cae_face_index?: number;
   picker_ratios: number[];
   split_mode:                 boolean;
   split_ratio:                number;

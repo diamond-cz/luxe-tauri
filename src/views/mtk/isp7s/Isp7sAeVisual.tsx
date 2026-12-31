@@ -85,13 +85,12 @@ export function Isp7sAeVisual({
   const [schema, setSchema] = useState<Isp7sSchemaRoot | null>(null);
   const [err,    setErr]    = useState<string | null>(null);
   const [detailsTab, setDetailsTab] = useState<DetailsTab>(() => {
-    const saved = session.detailsTab;
+    const saved = useIsp7sVisualStore.getState().visual.workspace_details_tab ?? session.detailsTab;
     const initial = saved === "bcompare" ? "bcompare" : "exif";
     session.detailsTab = initial;
     return initial;
   });
-  const [tonePreviewMode, setTonePreviewMode] = useState<Isp7sPreviewMode>("chart_map");
-  useLayoutEffect(() => { if (tonePage) setTonePreviewMode("chart_map"); }, [tonePage]);
+  const tonePreviewMode = useIsp7sVisualStore(state => state.visual.tone_preview_mode) === "param_map" ? "param_map" : "chart_map";
   const [comparisonJump, setComparisonJump] = useState<Isp7sSourceJumpRequest | null>(null);
   const clearComparisonJump = useCallback(() => setComparisonJump(null), []);
   useEffect(() => {
@@ -431,8 +430,12 @@ export function Isp7sAeVisual({
   }, [patchVis]);
   const handleDetailsTabChange = useCallback((tab: DetailsTab) => {
     if (session.detailsTab === tab) return;
-    void runSourceNavigation(() => { session.detailsTab = tab; setDetailsTab(tab); });
-  }, [session]);
+    void runSourceNavigation(() => {
+      session.detailsTab = tab;
+      setDetailsTab(tab);
+      if (tab === "exif" || tab === "bcompare") patchVis({ workspace_details_tab: tab });
+    });
+  }, [session, patchVis]);
 
   if (err) {
     return (
@@ -539,7 +542,7 @@ export function Isp7sAeVisual({
           importRevision={cppImportRevision}
           mode={tonePage ? tonePreviewMode : toneMode ? visual.tone_preview_mode ?? "chart_map"
             : visual.preview_mode === "param_map" ? "param_map" : "chart_map"}
-          onMode={tonePage ? setTonePreviewMode : toneMode ? handleTonePreviewMode : handleNormalPreviewMode}
+          onMode={tonePage || toneMode ? handleTonePreviewMode : handleNormalPreviewMode}
           filePath={filePath ?? ""}
           onCppPathChange={onCppPathChange}
           schema={schema}
@@ -608,6 +611,8 @@ export function Isp7sAeVisual({
   return (
     <div ref={workspaceRootRef} className="flex h-full w-full min-w-0 flex-col">
     <WorkspaceColumns session={session} sourceSize={sourceColumnSize}
+      savedSide={visual.workspace_hidden_side === "source" || visual.workspace_hidden_side === "images" ? visual.workspace_hidden_side : null}
+      onSideChange={side => patchVis({ workspace_hidden_side: side })}
       onSourceSizeChange={updateSourceColumnSize}
       dividerId={WORKSPACE_DIVIDER_ID}
       renderSource={renderSourceCodePanel}

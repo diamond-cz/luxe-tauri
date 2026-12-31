@@ -27,6 +27,46 @@ fn old_state_loads_independent_isp7s_defaults() {
     assert_eq!(restored.isp7s_ae_visual.ae_param_id, Some(2));
 }
 
+#[test]
+fn isp7s_controls_roundtrip_independently_in_toml() {
+    let mut root: StateRoot = toml::from_str("").unwrap();
+    let visual = &mut root.isp7s_ae_visual;
+    assert_eq!(visual.tone_group_tab, None);
+    assert_eq!(visual.workspace_hidden_side, None);
+    assert!(!visual.cae_face_single);
+    visual.tone_group_tab = Some("TNC".into());
+    visual.tone_tnc_tab = Some("BCE".into());
+    visual.tone_preview_mode = "param_map".into();
+    visual.workspace_details_tab = Some("bcompare".into());
+    visual.workspace_exif_tab = Some("AWB".into());
+    visual.workspace_hidden_side = Some("source".into());
+    visual.cae_vertical = true;
+    visual.cae_face_single = true;
+    visual.cae_face_index = 3;
+    let mode = visual
+        .chart_face_heatmap_modes
+        .entry("CAE.Black FT".into())
+        .or_default();
+    mode.enabled = true;
+    mode.show_scatter = true;
+    let restored: StateRoot = toml::from_str(&toml::to_string(&root).unwrap()).unwrap();
+    let visual = restored.isp7s_ae_visual;
+    assert_eq!(visual.tone_group_tab.as_deref(), Some("TNC"));
+    assert_eq!(visual.tone_tnc_tab.as_deref(), Some("BCE"));
+    assert_eq!(visual.tone_preview_mode, "param_map");
+    assert_eq!(visual.workspace_details_tab.as_deref(), Some("bcompare"));
+    assert_eq!(visual.workspace_exif_tab.as_deref(), Some("AWB"));
+    assert_eq!(visual.workspace_hidden_side.as_deref(), Some("source"));
+    assert!(visual.cae_vertical && visual.cae_face_single);
+    assert_eq!(visual.cae_face_index, 3);
+    assert!(visual.chart_face_heatmap_modes["CAE.Black FT"].enabled);
+    assert!(visual.chart_face_heatmap_modes["CAE.Black FT"].show_scatter);
+    assert!(!restored
+        .isp6s_ae_visual
+        .chart_face_heatmap_modes
+        .contains_key("CAE.Black FT"));
+}
+
 #[tokio::test]
 async fn independent_columns_share_writer_but_never_overwrite_isp6s() {
     let nonce = std::time::SystemTime::now()

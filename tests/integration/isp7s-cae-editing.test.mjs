@@ -34,7 +34,7 @@ function fixtures(model, zeroCard = -1) {
   };
   return { plans, text, fields };
 }
-function harness(zeroCard = -1) {
+function harness(zeroCard = -1, statistics) {
   let owner;
   const mounts = [];
   const react = {
@@ -55,6 +55,7 @@ function harness(zeroCard = -1) {
     "@/locales/i18n": { i18n: { t: key => key } },
     "@tauri-apps/plugin-dialog": { message: async text => { nativeDialogs.push(text); }, confirm: async () => false },
     "@/ipc/cppParser": { cppGetFieldsAtPath: async (path, query) => { readCalls.push([path, query]); return fixture.fields(liveText(), query); } },
+    ...(statistics ? { "@/ipc/imageScan": { loadImageTomlFieldsBatchShared: statistics } } : {}),
   });
   const feedback = load("src/stores/sourceFeedbackStore.ts").useSourceFeedbackStore;
   feedback.subscribe((next, previous) => { if (next.notice && next.notice !== previous.notice) notices.push(next.notice.message); });
@@ -92,7 +93,7 @@ function harness(zeroCard = -1) {
     tomlData: { AE_TAG_FACE_20_REAL_BV_X1000: "25", AE_TAG_DRV6_B2D: "25", AE_TAG_DRV6_B2M: "25", AE_TAG_DRV6_M2D: "25" }, imageDataPending: false,
     sourceEditor: editor(), onSourceJump: (...args) => jumps.push(args), ...patch });
   const section = (tree, title) => nodes(tree, n => n.type === "section" && n.props["aria-label"] === title)[0];
-  const table = (tree, title) => { const element = nodes(section(tree, title), n => n.type?.name === "ThdTable")[0]; return element.type(element.props); };
+  const table = (tree, title) => { const element = nodes(section(tree, title), n => n.type?.type?.name === "ThdTable")[0]; return load(pane + "CaeThdTable.tsx").ThdTable(element.props); };
   const cell = (tree, title, kind, index) => nodes(table(tree, title), n => n.type?.name === "EditableNumberTableCell" && n.props.ariaLabel.endsWith(kind + " " + index))[0];
   return { load, fixture, store, draft, model, filePath, editor, props, page, mount, section, table, cell, input, jumps, writes, readCalls, notices, nativeDialogs, feedback,
     render: patch => page.render(view, props(patch)), failSave: value => { rejectSave = value; },
@@ -119,6 +120,103 @@ test("actual ImagePane passes the existing source session, patch and save owners
   assert.equal(editor.onPatch, onPatch); assert.equal(editor.onSave, onSave); assert.equal(editor.getText, getText);
   assert.equal(editor.text, "fixture"); assert.equal(editor.savedText, "saved"); assert.equal(editor.sessionId, 11); assert.equal(editor.revision, 4);
   assert.equal(editor.filePath, "fixture.h"); assert.equal(editor.importRevision, 3); assert.equal(editor.resolveFilePath, "snapshot:fixture");
+});
+
+test("CAE chart controls restore persisted choices and both modes share the same AEDB cohort", async () => {
+  let reads = 0;
+  const image = (id, bv) => ({ AE_TAG_AEDB_ID: id, AE_TAG_FACE_20_REAL_BV_X1000: bv, AE_TAG_DRV6_B2D: "25" });
+  const h = harness(-1, async paths => { reads++; assert.deepEqual(paths, ["first", "other"]); return { first: image("9", "10"), other: image("10", "90") }; });
+  try {
+    const selected = [];
+    let options = { chart_face_heatmap_modes: {}, cae_face_single: true, cae_face_index: 2, cae_vertical: true };
+    const context = { selectedParamId: 9, entries: [{ toml_path: "first" }, { toml_path: "other" }], tomlData: image("9", "10"),
+      onSelectHeatmapImages: (...args) => selected.push(args), patchOptions(update) { options = { ...options, ...update(options) }; } };
+    const render = overrides => h.render({ ...context, options, ...overrides });
+    const controls = tree => nodes(h.section(tree, "Bright Tone"), n => ["isp7s.cae.heatmap", "isp7s.cae.scatter"].includes(n.props?.["aria-label"]));
+    let tree = render(); await tick(); tree = render();
+    assert.ok(h.section(tree, "White FT"));
+    assert.equal(h.section(tree, "Face THD"), undefined);
+    assert.equal(reads, 0);
+    const [heat, scatter] = controls(tree);
+    heat.props.onClick(); scatter.props.onClick(); await tick();
+    tree = render(); await tick(); tree = render();
+    assert.equal(reads, 1);
+    assert.deepEqual(controls(tree).map(button => button.props["aria-pressed"]), [true, true]);
+    let hitCells = nodes(h.table(tree, "Bright Tone"), n => n.props?.["data-cae-hit"]);
+    assert.deepEqual(hitCells.map(node => node.props["data-cae-hit"]), [1, 1, 1, 1]);
+    const countButton = nodes(hitCells[0], n => n.type === "button")[0];
+    assert.ok(countButton);
+    countButton.props.onClick(); await tick();
+    assert.deepEqual(selected[0], [["first"], undefined]);
+    const grid = h.table(tree, "Bright Tone");
+    const plot = nodes(grid, n => n.type?.name === "CaeScatter")[0];
+    assert.equal(nodes(tree, n => n.type?.name === "CaeScatter").length, 0, "scatter is mounted within the table body");
+    assert.equal(nodes(grid, n => n.type === "tbody")[0].props.className, "isp7s-cae-scatter-body");
+    assert.deepEqual(plot.props.points, [[10, 25, "first"]]);
+    const graphic = h.mount().render(plot.type, plot.props);
+    const svg = nodes(graphic, n => n.type === "svg")[0];
+    // BV 10 / B2D 25 is between the first two knots in both axes.
+    svg.props.onClick({ clientX: 412, clientY: 250, stopPropagation() {}, currentTarget: { getBoundingClientRect: () =>
+      ({ left: 10, top: 10, width: 1200, height: 800 }) }, ctrlKey: true });
+    await tick();
+    assert.deepEqual(selected[1], [["first"], { toggle: true, focusPath: "first" }]);
+    controls(tree)[0].props.onContextMenu({ preventDefault() {} }); await tick();
+    tree = render();
+    hitCells = nodes(h.table(tree, "Bright Tone"), n => n.props?.["data-cae-hit"]);
+    assert.ok(nodes(hitCells[0], n => n.type?.name === "EditableNumberTableCell").length, "right click restores parameter editing without clearing colors");
+    assert.equal(reads, 1);
+    tree = render({ selectedParamId: 10 });
+    plot.props.onSelectImages(["first"]); await tick();
+    assert.equal(selected.length, 2, "old plot cannot select after source ID mismatch");
+    assert.equal(nodes(h.table(tree, "Bright Tone"), n => n.type?.name === "CaeScatter").length, 0);
+    assert.equal(nodes(h.table(tree, "Bright Tone"), n => n.props?.["data-cae-hit"]).length, 0);
+  } finally { h.dispose(); }
+});
+
+test("Face Tuning parent controls all four tables in grid mode and only the selected table in single mode", async () => {
+  const profiles = ["Face THD", "Yellow FT", "White FT", "Black FT"];
+  const h = harness(-1, async () => ({ fixture: { AE_TAG_AEDB_ID: "9", AE_TAG_FACE_20_REAL_BV_X1000: "10", AE_TAG_DRV6_M2D: "25" } }));
+  const entries = [{ toml_path: "fixture" }];
+  const tomlData = { AE_TAG_AEDB_ID: "9", AE_TAG_FACE_20_REAL_BV_X1000: "10", AE_TAG_DRV6_M2D: "25" };
+  let options = { chart_face_heatmap_modes: {}, cae_face_index: 2 };
+  const render = () => h.render({ entries, selectedParamId: 9, tomlData, options, patchOptions: update => { options = { ...options, ...update(options) }; } });
+  const controls = (tree, section, key) => nodes(h.section(tree, section).props.children[0],
+    n => n.props?.["aria-label"] === key);
+  try {
+    let tree = render(); await tick(); tree = render();
+    for (const title of profiles) assert.equal(controls(tree, title, "isp7s.cae.heatmap").length, 0);
+    assert.equal(controls(tree, "Face Tuning", "isp7s.cae.heatmap").length, 1);
+    controls(tree, "Face Tuning", "isp7s.cae.heatmap")[0].props.onClick();
+    controls(tree, "Face Tuning", "isp7s.cae.scatter")[0].props.onClick();
+    await tick();
+    for (const title of profiles) assert.deepEqual(options.chart_face_heatmap_modes["CAE." + title],
+      { enabled: true, show_hit_counts: true, show_scatter: true });
+    tree = render(); await tick(); tree = render();
+    for (const title of profiles) {
+      const table = h.table(tree, title);
+      assert.equal(nodes(table, n => n.type?.name === "CaeScatter").length, 1);
+      assert.equal(nodes(table, n => n.type === "th" && n.props.children === "MaxGain").length, 0);
+    }
+    controls(tree, "Face Tuning", "isp7s.cae.heatmap")[0].props.onContextMenu({ preventDefault() {} }); await tick();
+    assert.ok(profiles.every(title => !options.chart_face_heatmap_modes["CAE." + title].show_hit_counts));
+    controls(tree, "Face Tuning", "isp7s.face_tuning.layout")[0].props.onClick(); await tick();
+    tree = render();
+    assert.ok(h.section(tree, "White FT"));
+    assert.equal(h.section(tree, "Face THD"), undefined);
+    const white = h.table(tree, "White FT");
+    assert.equal(nodes(white, n => n.type === "th" && n.props.children === "MaxGain").length, 1);
+    assert.equal(nodes(white, n => n.type?.name === "CaeScatter").length, 1);
+    controls(tree, "Face Tuning", "isp7s.cae.scatter")[0].props.onClick(); await tick();
+    assert.equal(nodes(h.table(render(), "White FT"), n => n.type?.name === "CaeScatter").length, 0);
+    assert.deepEqual(profiles.map(title => options.chart_face_heatmap_modes["CAE." + title].show_scatter), [true, true, false, true]);
+    tree = render();
+    controls(tree, "Face Tuning", "isp7s.face_tuning.layout")[0].props.onClick(); await tick();
+    tree = render();
+    controls(tree, "Face Tuning", "isp7s.cae.scatter")[0].props.onClick(); await tick();
+    assert.ok(profiles.every(title => options.chart_face_heatmap_modes["CAE." + title].show_scatter));
+    controls(render(), "Face Tuning", "isp7s.cae.scatter")[0].props.onClick(); await tick();
+    assert.ok(profiles.every(title => !options.chart_face_heatmap_modes["CAE." + title].show_scatter));
+  } finally { h.dispose(); }
 });
 
 test("all eight CAE tables expose exact source-backed row, column and value cells; placeholders remain read-only", async () => {

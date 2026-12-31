@@ -179,7 +179,8 @@ test("real ImagePane themes ParamID and filename while preserving header selecti
   const props = { mode: "chart_map", filePath: headers[0].path,
     parameterHeaders: headers, selectedParamId: 2, paramMatchStatus: { kind: "matched", id: 2 }, onParamIdChange: id => calls.push(id), schema: { Image: {} }, entries: [], tomlData: {} };
   const tree = view(props);
-  const children = [tree.props.children].flat(Infinity).filter(Boolean);
+  const children = [tree.props.children].flat(Infinity).filter(Boolean).flatMap(child =>
+    child.type === Symbol.for("react.fragment") ? [child.props.children].flat(Infinity).filter(Boolean) : [child]);
   assert.equal(children[1].props.className, "isp7s-param-selector-row");
   assert.equal(children[2].type, "AE Tabs");
   const select = nodes(tree, n => n.type === "Select")[0];

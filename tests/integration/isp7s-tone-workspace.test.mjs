@@ -103,7 +103,7 @@ test("fast LTM/TNC switches retain only active plus latest and cannot publish st
   } finally { h.dispose(); }
 });
 
-test("entering Tone again always resets TNC to LTM and scan failures do not retain a previous group's file", async () => {
+test("entering Tone again restores TNC and scan failures do not retain a previous group's file", async () => {
   const h = harness();
   try {
     h.render(); await tick(); h.pending[0].resolve(catalogue()); await tick();
@@ -112,7 +112,7 @@ test("entering Tone again always resets TNC to LTM and scan failures do not reta
     let view = h.render(); assert.equal(view.catalogue, null); assert.equal(view.selected, null);
     assert.equal(view.error, "isp7s.tone_parameter_directory_missing"); assert.equal(view.loading, false);
     h.enabled = false; h.render(); h.enabled = true; view = h.render(); await tick();
-    assert.equal(view.tab, "LTM"); assert.equal(view.error, null); assert.equal(h.pending.at(-1).group, "ltm");
+    assert.equal(view.tab, "TNC"); assert.equal(view.error, null); assert.equal(h.pending.at(-1).group, "tnc");
   } finally { h.dispose(); }
 });
 
@@ -220,7 +220,8 @@ test("TNC defaults to GTM and switches read-only panels without a source binding
     "react-i18next": { useTranslation: () => ({ t: (key, args) => args?.tab ?? key }) },
   });
   const { ToneTncChartMap } = load("src/views/mtk/isp7s/ImagePane/ToneTncChartMap.tsx");
-  const tree = ToneTncChartMap({});
+  const render = () => ToneTncChartMap({ active: selected, onSelect: value => { selected = value; } });
+  const tree = render();
   const strip = nodes(tree, n => n.type?.name === "ToneGroupTabs")[0];
   const bar = strip.type(strip.props);
   const [primary, tabList] = bar.props.children.props.children;
@@ -238,9 +239,9 @@ test("TNC defaults to GTM and switches read-only panels without a source binding
   assert.deepEqual(nodes(panels(tree)[0], n => n.type === "li").map(n => n.props.children.split(".").at(-1)),
     ["gtm_scope", "gtm_generations", "gtm_purpose", "gtm_statistics"]);
   tabList.props.onTabSelect(null, { value: "BCE" });
-  assert.deepEqual(panels(ToneTncChartMap({})).map(n => n.props.hidden), [true, false]);
+  assert.deepEqual(panels(render()).map(n => n.props.hidden), [true, false]);
   tabList.props.onTabSelect(null, { value: "GTM" });
-  assert.deepEqual(panels(ToneTncChartMap({})).map(n => n.props.hidden), [false, true]);
+  assert.deepEqual(panels(render()).map(n => n.props.hidden), [false, true]);
 });
 
 test("AE comparison source jumps consume only a current request after the input barrier and survive effect replay", () => {

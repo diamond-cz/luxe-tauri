@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import postcss from "postcss";
 import { createRequire } from "node:module";
 import { tsModuleRuntime } from "../helpers/ts-module-runtime.mjs";
+const rawThd = tsModuleRuntime({ "@/locales/i18n": { i18n: { t: key => key } } })("src/views/mtk/isp7s/ImagePane/CaeThdTable.tsx").ThdTable;
+const renderThd = element => rawThd(element.props);
 
 const tick = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 function nodes(node, match) {
@@ -157,7 +159,7 @@ test("the selected single BV grid owns MaxToneGain interpolation, leading MaxGai
     for (const [index, result] of [[0, "250.0"], [1, "150.0"], [2, "125.0"], [3, "116.7"]]) {
       nodes(parent(tree).props.children[0], n => n.type === "Dropdown")[0].props.onOptionSelect({}, { optionValue: String(index) }); tree = r.render(view, props);
       assert.ok(output(tree).includes(result)); assert.equal(calls.length, 2);
-      const element = nodes(parent(tree).props.children[2], n => n.type?.name === "ThdTable")[0], rendered = element.type(element.props);
+      const element = nodes(parent(tree).props.children[2], n => n.type?.type?.name === "ThdTable")[0], rendered = renderThd(element);
       const headers = nodes(rendered, n => n.type === "th" && n.props.scope === "col");
       assert.equal(headers[0].props.children, "MaxGain"); assert.equal(headers[0].props.className, "isp7s-max-tone-gain");
       assert.equal(headers[1].props.className, "isp7s-thd-corner");
@@ -169,14 +171,14 @@ test("the selected single BV grid owns MaxToneGain interpolation, leading MaxGai
     tree = r.render(view, props); response = [];
     const absent = { ...props, sourceRevision: 2 }; r.render(view, absent); await tick(); tree = r.render(view, absent);
     assert.ok(output(tree).includes("—")); assert.equal(nodes(parent(tree), n => n.props?.role === "alert").length, 0);
-    let element = nodes(parent(tree).props.children[2], n => n.type?.name === "ThdTable")[0];
-    assert.ok(nodes(element.type(element.props), n => n.type === "td" && n.props.className === "isp7s-max-tone-gain").every(cell => cell.props.children === "—"));
+    let element = nodes(parent(tree).props.children[2], n => n.type?.type?.name === "ThdTable")[0];
+    assert.ok(nodes(renderThd(element), n => n.type === "td" && n.props.className === "isp7s-max-tone-gain").every(cell => cell.props.children === "—"));
     response = fields(["BAD"]); const invalid = { ...props, sourceRevision: 3 }; r.render(view, invalid); await tick(); tree = r.render(view, invalid);
     assert.ok(output(tree).includes("—")); assert.ok(nodes(parent(tree).props.children[3], n => n.props?.role === "alert")[0].props.children.includes("[4][306]"));
-    assert.equal(nodes(parent(tree).props.children[2], n => n.type?.name === "ThdTable").length, 1, "a bad gain column does not remove the existing threshold table");
+    assert.equal(nodes(parent(tree).props.children[2], n => n.type?.type?.name === "ThdTable").length, 1, "a bad gain column does not remove the existing threshold table");
     toggle(tree).props.onClick(); tree = r.render(view, invalid);
-    assert.equal(output(tree), ""); assert.equal(nodes(parent(tree).props.children[2], n => n.type?.name === "ThdTable").length, 4);
-    assert.ok(nodes(parent(tree).props.children[2], n => n.type?.name === "ThdTable").every(table => table.props.maxToneGain === undefined));
+    assert.equal(output(tree), ""); assert.equal(nodes(parent(tree).props.children[2], n => n.type?.type?.name === "ThdTable").length, 4);
+    assert.ok(nodes(parent(tree).props.children[2], n => n.type?.type?.name === "ThdTable").every(table => table.props.maxToneGain === undefined));
   } finally { r.dispose(); }
 });
 
@@ -196,13 +198,13 @@ test("Middle and Dark prepend compact MaxGain columns, reuse 306 with Face, and 
   const props = { filePath: "fixture.h", resolvePath: "snapshot:fixture", sourceRevision: 1, sourcePending: false,
     tomlData: { AE_TAG_FACE_20_REAL_BV_X1000: "50", AE_TAG_DRV6_B2M: "50", AE_TAG_DRV6_B2D: "50" }, imageDataPending: false };
   const section = (tree, title) => nodes(tree, n => n.type === "section" && n.props["aria-label"] === title)[0];
-  const table = (tree, title) => nodes(section(tree, title), n => n.type?.name === "ThdTable")[0];
-  const gainCells = element => nodes(element.type(element.props), n => n.type === "td" && n.props.className === "isp7s-max-tone-gain");
+  const table = (tree, title) => nodes(section(tree, title), n => n.type?.type?.name === "ThdTable")[0];
+  const gainCells = element => nodes(renderThd(element), n => n.type === "td" && n.props.className === "isp7s-max-tone-gain");
   try {
     r.render(view, props); await tick(); let tree = r.render(view, props);
     assert.deepEqual(calls.map(call => call[1]), ["[4][306]", "[4][305]"]);
     for (const [title, values] of [["Middle Tone", ["100", "200", "300"]], ["Dark Tone", ["700", "0"]]]) {
-      const element = table(tree, title), rendered = element.type(element.props);
+      const element = table(tree, title), rendered = renderThd(element);
       assert.equal(element.props.compact, true);
       const headers = nodes(rendered, n => n.type === "th" && n.props.scope === "col");
       assert.equal(headers[0].props.children, "MaxGain"); assert.equal(headers[1].props.className, "isp7s-thd-corner");
@@ -306,7 +308,7 @@ test("Middle/Dark gain results reject stale source reads and show dashes for pen
     gates[2].resolve(fields([999, 999])); gates[3].resolve(fields([999, 999], "[4][305]")); await tick(); expect(r.render(view, c), "—", "—");
     gates[4].resolve(fields([1000])); gates[5].resolve(fields(["MACRO"], "[4][305]")); await tick(); tree = r.render(view, c); expect(tree, "—", "—");
     assert.ok(text(nodes(section(tree, "Dark Tone"), n => n.props?.role === "alert")[0]).includes("[4][305]"));
-    for (const title of ["Middle Tone", "Dark Tone"]) assert.equal(nodes(section(tree, title), n => n.type?.name === "ThdTable").length, 1);
+    for (const title of ["Middle Tone", "Dark Tone"]) assert.equal(nodes(section(tree, title), n => n.type?.type?.name === "ThdTable").length, 1);
     const next = { ...c, sourceRevision: 2 }; r.render(view, next);
     gates[6].reject(Error("middle gain read failed")); gates[7].resolve([]); await tick(); tree = r.render(view, next); expect(tree, "—", "—");
     assert.ok(text(nodes(section(tree, "Middle Tone"), n => n.props?.role === "alert")[0]).includes("[4][306]"));
@@ -314,7 +316,7 @@ test("Middle/Dark gain results reject stale source reads and show dashes for pen
     const latest = { ...c, sourceRevision: 3 }; r.render(view, latest);
     gates[8].resolve(fields([10, 30])); gates[9].resolve(fields([100, 300], "[4][305]")); await tick();
     tree = r.render(view, { ...latest, sourceLoadError: "fixture source load failed" }); expect(tree, "—", "—");
-    assert.equal(nodes(tree, n => n.type?.name === "ThdTable").length, 0);
+    assert.equal(nodes(tree, n => n.type?.type?.name === "ThdTable").length, 0);
     tree = r.render(view, latest); expect(tree, "20.0", "200.0");
     tables.get("[4][294]").bv = [0, 0]; tree = r.render(view, latest); expect(tree, "—", "200.0");
     r.render(view, { ...latest, sourceRevision: 4 }); r.dispose(); gates.slice(10).forEach(gate => gate.resolve(fields([99, 99], gate.query))); await tick();

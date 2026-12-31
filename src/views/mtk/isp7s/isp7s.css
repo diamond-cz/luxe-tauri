@@ -534,6 +534,21 @@
 .isp7s-thd-table-scroll { min-width: 0; overflow-x: auto; }
 .isp7s-thd-table { --isp7s-thd-corner-background: color-mix(in srgb, var(--colorBrandBackground2) 20%, var(--colorNeutralBackground2)); width: 100%; min-width: calc(var(--isp7s-thd-axis-width, 76px) + var(--isp7s-thd-columns) * var(--isp7s-thd-column-min-width, 48px) + var(--isp7s-thd-extra-width, 0px)); border-collapse: separate; border-spacing: 0; table-layout: fixed; font-family: var(--luxe-font-monospace); font-variant-numeric: tabular-nums; font-size: 12px; border-top: 1px solid var(--normal-sheet-line); border-bottom: 1px solid var(--normal-sheet-line); }
 .isp7s-thd-table th, .isp7s-thd-table td { height: 28px; padding: 3px; text-align: center; border-right: 1px solid color-mix(in srgb, var(--normal-sheet-line) 50%, var(--colorNeutralStroke2)); border-bottom: 1px solid color-mix(in srgb, var(--normal-sheet-line) 50%, var(--colorNeutralStroke2)); color: var(--colorNeutralForeground1); background: var(--colorNeutralBackground1); overflow-wrap: anywhere; }
+.isp7s-cae-hit-button {
+  width: 100%; min-height: 24px; min-width: 0; padding: 0; border: none; background: transparent; color: inherit; font: inherit; cursor: pointer;
+}
+.isp7s-cae-hit-button:focus-visible, .isp7s-cae-scatter-plot:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: -2px; }
+.isp7s-cae-scatter-body { position: relative; }
+.isp7s-cae-scatter {
+  position: absolute; inset: 0; inset-inline-start: calc(var(--isp7s-thd-axis-width) + var(--isp7s-thd-extra-width));
+  pointer-events: none; z-index: 1;
+}
+.isp7s-cae-scatter-plot { display: block; width: 100%; height: 100%; pointer-events: none; }
+.isp7s-cae-scatter-plot[tabindex] { cursor: crosshair; }
+.isp7s-cae-scatter-detail {
+  position: absolute; margin: 4px; max-width: 30%; padding: 2px 4px; border-radius: 4px; overflow-wrap: anywhere;
+  font-size: 11px; color: var(--colorNeutralForeground1); background: var(--colorNeutralBackground1); box-shadow: var(--shadow4);
+}
 .isp7s-thd-table th { background: var(--hs-weight-bv-bg); color: var(--hs-weight-cell-fg); font-weight: 700; }
 .isp7s-thd-table .isp7s-max-tone-gain { background: var(--hs-weight-bv-bg); color: var(--hs-weight-cell-fg); font-weight: 700; }
 .isp7s-thd-table th.isp7s-max-tone-gain { background: var(--isp7s-thd-corner-background); }

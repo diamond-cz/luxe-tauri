@@ -127,7 +127,7 @@ function harness() {
       tomlData: { AE_TAG_FACE_20_REAL_BV_X1000: "50", AE_TAG_DRV6_B2D: "50", AE_TAG_DRV6_B2M: "50", AE_TAG_DRV6_M2D: "50" } });
     return { source, table: tableTree, inputs, page, notice: noticeTree };
   }
-  return { render, mount, jobs, handles, released, writes, store, path, nativeCalls, model, feedback, nativeDialogs, jumps,
+  return { render, mount, load, jobs, handles, released, writes, store, path, nativeCalls, model, feedback, nativeDialogs, jumps,
     externalEdit(query, index, value) {
       const field = fields(disk, query)[index], lines = disk.split("\n"), row = lines[field.line - 1];
       lines[field.line - 1] = row.slice(0, field.column_start) + String(value) + row.slice(field.column_end); disk = lines.join("\n");
@@ -143,7 +143,7 @@ test("two bcompare edits/save and an immediate pending-cell save keep all CAE ta
   const h = harness();
   const assertCae = tree => {
     assert.equal(nodes(tree, node => node.props?.role === "alert").length, 0, "CAE cannot inherit input-pending/parse-busy as a file-load failure");
-    assert.equal(nodes(tree, node => node.type?.name === "ThdTable").length, 8);
+    assert.equal(nodes(tree, node => node.type?.type?.name === "ThdTable").length, 8);
   };
   try {
     h.render(); await tick(); h.render(); await tick(); let view = h.render(); assertCae(view.page);
@@ -222,8 +222,9 @@ test("invalid Save feedback remains visible through parse completion; right-clic
 
 test("numeric local/save and external refresh patch the existing CAE/bcompare cells without field reloads or input remounts", async () => {
   const h = harness(), leaf = h.mount();
-  const cells = page => nodes(page, node => node.type?.name === "ThdTable").flatMap(table =>
-    nodes(table.type(table.props), node => node.type?.name === "EditableNumberTableCell"));
+  const { ThdTable } = h.load("src/views/mtk/isp7s/ImagePane/CaeThdTable.tsx");
+  const cells = page => nodes(page, node => node.type?.type?.name === "ThdTable").flatMap(table =>
+    nodes(ThdTable(table.props), node => node.type?.name === "EditableNumberTableCell"));
   const target = page => cells(page).find(cell => cell.props.ariaLabel === "Bright Tone values 0");
   try {
     h.render(); await tick(); h.render(); await tick(); let view = h.render();

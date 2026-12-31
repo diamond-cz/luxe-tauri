@@ -1,4 +1,5 @@
 import { memo, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useIsp7sVisualStore } from "@/stores/isp7sVisualStore";
 import { Button, Input, Tab, TabList } from "@fluentui/react-components";
 import { useTranslation } from "react-i18next";
 import { ChevronDown20Regular, Dismiss20Regular, Heart20Filled, Heart20Regular, Search24Regular } from "@fluentui/react-icons";
@@ -31,7 +32,7 @@ export const ExifTable = memo(function ExifTable({ tomlPath, revision = 0, datas
   const { t } = useTranslation();
   const id = useId();
   const [loaded, setLoaded] = useState<{ path: string; revision: number; dataset: typeof dataset; document: ImageExifDocument | null; error: boolean } | null>(null);
-  const [selectedName, setSelectedName] = useState("");
+  const [selectedName, setSelectedName] = useState(() => useIsp7sVisualStore.getState().visual.workspace_exif_tab ?? "");
   const [query, setQuery] = useState("");
   const [history, setHistory] = useState(readSearchHistory);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -150,7 +151,11 @@ export const ExifTable = memo(function ExifTable({ tomlPath, revision = 0, datas
     <div className="shrink-0 overflow-x-auto border-b" data-exif-module-tabs="true"
       style={{ borderColor: "var(--colorNeutralStroke2)", background: "color-mix(in srgb, var(--colorBrandBackground2) 18%, var(--colorNeutralBackground1))" }}>
       <TabList size="small" selectedValue={selected?.name ?? ""} aria-label={t("image_exif.sections")}
-        onTabSelect={(_, data) => setSelectedName(String(data.value))}>
+        onTabSelect={(_, data) => {
+          if (typeof data.value !== "string" || !tabs.some(tab => tab.name === data.value)) return;
+          setSelectedName(data.value);
+          useIsp7sVisualStore.getState().patch({ workspace_exif_tab: data.value });
+        }}>
         {tabs.map((tab) => <Tab key={tab.name} value={tab.name} id={`${id}-${tab.name}`} aria-controls={`${id}-panel`}>{tab.name}</Tab>)}
       </TabList>
     </div>

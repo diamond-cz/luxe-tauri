@@ -4,14 +4,18 @@
 
 本页只索引历史记录，不将候选、计划、旧 CI 或旧工具链结果改写为当前已验收结论。当前边界以 [架构说明](ARCHITECTURE.md)、[测试与仓库维护](MAINTENANCE.md) 和具体记录为准。
 
-共 394 条日期记录；同月内保持账本原有顺序。使用编辑器或浏览器查找功能搜索功能名、故障或日期。
+共 398 条日期记录；同月内保持账本原有顺序。使用编辑器或浏览器查找功能搜索功能名、故障或日期。
 
-- [2026-12](#2026-12)（202 条）
+- [2026-12](#2026-12)（206 条）
 - [2026-11](#2026-11)（130 条）
 - [2026-10](#2026-10)（62 条）
 
 ## 2026-12
 
+- [2026-12-30：CAE 散点叠加表体与 Face 双布局对齐](IMPLEMENTATION_LESSONS.md#2026-12-30cae-散点叠加表体与-face-双布局对齐)
+- [2026-12-30：Face Tuning 统计按钮集中与同组切图避免闪烁](IMPLEMENTATION_LESSONS.md#2026-12-30face-tuning-统计按钮集中与同组切图避免闪烁)
+- [2026-12-30：CAE 对齐 fd_th_tbl 命中统计与独立散点选图](IMPLEMENTATION_LESSONS.md#2026-12-30cae-对齐-fd_th_tbl-命中统计与独立散点选图)
+- [2026-12-30：ISP7S 控件状态恢复与 CAE 同 AEDB 图表](IMPLEMENTATION_LESSONS.md#2026-12-30isp7s-控件状态恢复与-cae-同-aedb-图表)
 - [2026-12-30：ISP7S Tone TNC 子标签移至同一行右侧](IMPLEMENTATION_LESSONS.md#2026-12-30isp7s-tone-tnc-子标签移至同一行右侧)
 - [2026-12-30：ISP7S Tone TNC 的 GTM / BCE 子标签](IMPLEMENTATION_LESSONS.md#2026-12-30isp7s-tone-tnc-的-gtm--bce-子标签)
 - [2026-12-30：ISP7S Tone LTM 随分割器宽度紧凑换行](IMPLEMENTATION_LESSONS.md#2026-12-30isp7s-tone-ltm-随分割器宽度紧凑换行)

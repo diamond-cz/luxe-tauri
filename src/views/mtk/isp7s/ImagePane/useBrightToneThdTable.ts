@@ -59,7 +59,7 @@ export function useBrightToneThdTable({ filePath, resolvePath, sourceRevision, p
     return () => { active = false; };
   }, [filePath, resolvePath, sourceRevision, pending, bv, b2d, values, pathKey, sessionId, revision, text, importRevision, reuseProjection]);
   const current = !pending && snapshot?.filePath === filePath && snapshot.resolvePath === resolvePath && snapshot.sourceRevision === sourceRevision && snapshot.pathKey === pathKey ? snapshot : null;
-  const editing: CaeThdEditing | null = projection && source && sourceEditor && current?.error !== "isp7s.hs_thd.read_failed" ? {
+  const editing = useMemo<CaeThdEditing | null>(() => projection && source && sourceEditor && current?.error !== "isp7s.hs_thd.read_failed" ? {
     ...projection,
     commit: (target, value) => {
       const latest = editorRef.current;
@@ -72,7 +72,7 @@ export function useBrightToneThdTable({ filePath, resolvePath, sourceRevision, p
       const latest = editorRef.current;
       if (mounted.current && latest && sameCaeThdDocument(source, latest)) jumpCaeThdCell(source, latest, target, label);
     },
-  } : null;
+  } : null, [projection, source, sessionId, revision, text, current?.error]);
   return { table: current?.table ?? null, error: current?.error ?? null, editing,
     empty: Boolean(current && !current.table && !current.error),
     loading: Boolean(filePath && !editing && (!resolvePath || pending || !current)) };

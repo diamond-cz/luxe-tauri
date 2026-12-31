@@ -6,6 +6,7 @@ import postcss from "postcss";
 import { tsModuleRuntime } from "../helpers/ts-module-runtime.mjs";
 
 const pane = "src/views/mtk/isp7s/ImagePane/";
+const renderThd = tsModuleRuntime({ "@/locales/i18n": { i18n: { t: key => key } } })(pane + "CaeThdTable.tsx").ThdTable;
 const domain = "src/features/mtk/isp7s/ae/brightToneThd.ts";
 const tick = async () => { for (let i = 0; i < 16; i++) await Promise.resolve(); };
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
@@ -397,7 +398,7 @@ test("manual 401 to padded 7 and back reads 40 threshold plus 2 gain fields and 
       gate.resolve(input.get(gate.query));
     }
   };
-  const grid = section => nodes(section, n => n.type?.name === "ThdTable")[0];
+  const grid = section => nodes(section, n => n.type?.type?.name === "ThdTable")[0];
   const expectedQueries = [...plans.flatMap(plan => [plan.bv, plan.b2d, plan.values, ...sizePathPairs[plan.values]]), "[4][306]", "[4][305]"];
   try {
     r.render(view, props); assert.equal(gates.length, 42);
@@ -406,7 +407,7 @@ test("manual 401 to padded 7 and back reads 40 threshold plus 2 gain fields and 
     assert.ok(gates.slice(42).every(gate => gate.path === "snapshot:7"));
     settle(0, normal, "arrays"); settle(42, seven, "arrays"); await tick();
     tree = r.render(view, chosen);
-    assert.equal(nodes(tree, n => n.type?.name === "ThdTable").length, 0, "no table can publish before its count reads settle");
+    assert.equal(nodes(tree, n => n.type?.type?.name === "ThdTable").length, 0, "no table can publish before its count reads settle");
     settle(42, seven, "sizes"); await tick(); tree = r.render(view, chosen);
     assert.equal(nodes(tree, n => n.props?.role === "alert").length, 0);
     const tone = toneSections(tree), face = faceSections(tree);
@@ -423,7 +424,7 @@ test("manual 401 to padded 7 and back reads 40 threshold plus 2 gain fields and 
     assert.equal(gates.length, 84);
     const pending = { ...props, resolvePath: null, sourceRevision: 2, sourcePending: true };
     tree = r.render(view, pending); assert.equal(gates.length, 84);
-    assert.equal(nodes(tree, n => n.type?.name === "ThdTable").length, 0);
+    assert.equal(nodes(tree, n => n.type?.type?.name === "ThdTable").length, 0);
     const back = { ...props, resolvePath: "snapshot:401-new", sourceRevision: 2 };
     r.render(view, back); assert.equal(gates.length, 126);
     settle(84, normal); await tick(); tree = r.render(view, back);
@@ -624,7 +625,7 @@ test("actual four CAE cards use their own tables and EXIF threshold keys, with B
     assert.ok(JSON.stringify(sections[3]).includes("DT_THD"));
     assert.ok(JSON.stringify(sections[3]).includes("601"));
     assert.ok(JSON.stringify(sections[3]).includes("135.0"));
-    const grids = nodes(tree, n => n.type?.name === "ThdTable");
+    const grids = nodes(tree, n => n.type?.type?.name === "ThdTable");
     assert.deepEqual(grids[0].props.columns, [100, 300]); assert.deepEqual(grids[0].props.rows, [-1000, 0, 2000]);
     assert.equal(grids[0].props.columnLabel, "B2D"); assert.equal(grids[0].props.rowLabel, "BV");
     assert.deepEqual(grids[0].props.values, [[100, 200], [400, 300], [400, 600]]);
@@ -640,7 +641,7 @@ test("actual four CAE cards use their own tables and EXIF threshold keys, with B
     assert.deepEqual(grids[3].props.columns, [100, 300]); assert.deepEqual(grids[3].props.rows, [-1000, 0, 2000]);
     assert.deepEqual(grids[3].props.values, [[50, 60], [80, 100], [160, 200]]);
     assert.equal(grids[3].props.rowLabel, "BV"); assert.equal(grids[3].props.columnLabel, "B2D");
-    const gridTree = grids[0].type(grids[0].props);
+    const gridTree = renderThd(grids[0].props);
     assert.deepEqual(nodes(gridTree, n => n.type === "th" && n.props.scope === "col").slice(1).map(n => n.props.children), ["100", "300"]);
     assert.deepEqual(nodes(gridTree, n => n.type === "th" && n.props.scope === "row").map(n => n.props.children), ["-1000", "0", "2000"]);
     assert.deepEqual(nodes(gridTree, n => n.type === "td").map(n => n.props.children), ["100", "200", "400", "300", "400", "600"]);
@@ -678,7 +679,7 @@ test("actual four CAE cards use their own tables and EXIF threshold keys, with B
     assert.ok(pendingSummaries.every(summary => !JSON.stringify(summary).includes("1000")), "pending EXIF hides the prior image coordinates on all four cards");
     tree = r.render(view, { ...props, sourceLoadError: "failed to open current header" });
     assert.equal(nodes(tree, n => n.props?.role === "alert")[0].props.children, "isp7s.hs_thd.read_failed");
-    assert.equal(nodes(tree, n => n.type?.name === "ThdTable").length, 0, "a document load error cannot leave any threshold table visible");
+    assert.equal(nodes(tree, n => n.type?.type?.name === "ThdTable").length, 0, "a document load error cannot leave any threshold table visible");
   } finally { r.dispose(); }
 });
 
@@ -719,15 +720,15 @@ test("Face Tuning shows four compact independent BV/M2D cards with idx badges an
       assert.equal(badge.props.appearance, "tint"); assert.equal(badge.props.size, "small");
       assert.equal(header.props.children[0].props.className, "isp7s-thd-title");
       assert.equal(nodes(card, n => n.props?.className === "isp7s-thd-summary").length, 0);
-      assert.equal(nodes(card, n => n.type === "Button" || n.type === "Save").length, 0, "no save, heatmap, source or layout icons on any nested card");
+      assert.equal(nodes(card, n => n.type === "Button" || n.type === "Save").length, 0, "statistics controls live in the parent header");
       assert.equal(nodes(header, n => n.props?.className === "isp7s-thd-result")[0].props.title, "isp7s.face_tuning.interpolated");
-      const grid = nodes(card, n => n.type?.name === "ThdTable")[0];
+      const grid = nodes(card, n => n.type?.type?.name === "ThdTable")[0];
       assert.equal(grid.props.columnLabel, "M2D"); assert.equal(grid.props.rowLabel, "BV");
       assert.equal(grid.props.rows, table.bv); assert.equal(grid.props.columns, table.b2d); assert.equal(grid.props.values, table.values);
-      assert.notEqual(grid.props.values, nodes(originals[index], n => n.type?.name === "ThdTable")[0].props.values);
+      assert.notEqual(grid.props.values, nodes(originals[index], n => n.type?.type?.name === "ThdTable")[0].props.values);
       assert.deepEqual(grid.props.activeRows, [[0, 1], [1, 2], [0, 1], [1, 2]][index]);
       assert.deepEqual(grid.props.activeColumns, [[1, 2], [0, 1], [1, 2], [1, 2]][index]);
-      const gridTree = grid.type(grid.props);
+      const gridTree = renderThd(grid.props);
       assert.deepEqual(nodes(gridTree, n => n.type === "th" && n.props.scope === "col").slice(1).map(n => n.props.children), groups[index + 4].b2d.map(field => field.value));
       assert.deepEqual(nodes(gridTree, n => n.type === "th" && n.props.scope === "row").map(n => n.props.children), groups[index + 4].bv.map(field => field.value));
       assert.deepEqual(nodes(gridTree, n => n.type === "td").map(n => n.props.children), groups[index + 4].values.map(field => field.value));
@@ -744,7 +745,7 @@ test("Face Tuning shows four compact independent BV/M2D cards with idx badges an
     assert.equal(body.props.className, "isp7s-face-tuning-tables");
     assert.equal(nodes(body, n => n.type === "section").length, 4);
     assert.equal(note.props.role, "note"); assert.equal(note.props.children, "isp7s.face_tuning.read_only");
-    assert.equal(nodes(tree, n => n.type?.name === "ThdTable").length, 8);
+    assert.equal(nodes(tree, n => n.type?.type?.name === "ThdTable").length, 8);
     assert.equal(nodes(tree, n => n.props?.className === "isp7s-thd-summary").length, 5);
     nodes(header, n => n.type === "Button" && n.props["aria-label"] === "isp7s.face_tuning.source_all")[0].props.onClick();
     assert.equal(jumps[0][0], "CAE.Face Tuning");
@@ -820,7 +821,7 @@ test("all Face Tuning results use exact BV/M2D, hide pending EXIF, and only idx0
     for (const value of [undefined, "", "bad", "Infinity"]) {
       const tree = check({ tomlData: { ...props.tomlData, AE_TAG_DRV6_M2D: value } }, "BV 1000 / M2D —FT_THD:777|—", empty);
       for (const section of faceSections(tree)) {
-        const grid = nodes(section, n => n.type?.name === "ThdTable")[0];
+        const grid = nodes(section, n => n.type?.type?.name === "ThdTable")[0];
         assert.deepEqual(grid.props.activeRows, []); assert.deepEqual(grid.props.activeColumns, []);
       }
       check({ tomlData: { ...props.tomlData, AE_TAG_HSV6_DT_WET: value } }, "BV 1000 / M2D 450FT_THD:—|3350.0", normal);
@@ -833,12 +834,12 @@ test("all Face Tuning results use exact BV/M2D, hide pending EXIF, and only idx0
     check({ tomlData: { ...props.tomlData, AE_TAG_DRV6_M2D: "444.44" } },
       "BV 1000 / M2D 444.44FT_THD:777|3344.4", ["3344.4", "344.4", "1088.9", "519.4"]);
     const pending = check({ imageDataPending: true }, "BV — / M2D —FT_THD:—|—", empty);
-    assert.equal(nodes(faceSection(pending), n => n.type?.name === "ThdTable").length, 4, "only old image results are hidden, not the parameter tables");
+    assert.equal(nodes(faceSection(pending), n => n.type?.type?.name === "ThdTable").length, 4, "only old image results are hidden, not the parameter tables");
     const parsing = check({ sourcePending: true }, "BV 1000 / M2D 450FT_THD:777|—", empty);
-    assert.equal(nodes(faceSection(parsing), n => n.type?.name === "ThdTable").length, 0);
+    assert.equal(nodes(faceSection(parsing), n => n.type?.type?.name === "ThdTable").length, 0);
     const failed = check({ sourceLoadError: "open failed" }, "BV 1000 / M2D 450FT_THD:777|—", empty);
     assert.ok(faceSections(failed).every(section => nodes(section, n => n.props?.role === "alert")[0].props.children === "isp7s.hs_thd.read_failed"));
-    assert.equal(nodes(faceSection(failed), n => n.type?.name === "ThdTable").length, 0);
+    assert.equal(nodes(faceSection(failed), n => n.type?.type?.name === "ThdTable").length, 0);
     for (let index = 0; index < 4; index++) {
       const key = plans[index].values, previous = states.get(key);
       states.set(key, { table: null, loading: false, error: "isp7s.hs_thd.invalid_table" });
@@ -868,7 +869,7 @@ test("real CAE readers show explicit zero FT grids and missing-value dash grids 
   const view = r.load(pane + "CaeToneThdPage.tsx").CaeToneThdPage;
   const props = { filePath: "A.h", resolvePath: "snapshot:A", sourceRevision: 1, sourcePending: false,
     tomlData: { AE_TAG_FACE_20_REAL_BV_X1000: "1000", AE_TAG_DRV6_M2D: "450", AE_TAG_HSV6_DT_WET: "777" }, imageDataPending: false };
-  const grids = tree => faceSections(tree).slice(1).map(section => nodes(section, n => n.type?.name === "ThdTable")[0]);
+  const grids = tree => faceSections(tree).slice(1).map(section => nodes(section, n => n.type?.type?.name === "ThdTable")[0]);
   const results = tree => faceSections(tree).slice(1).map(section => nodes(section, n => n.props?.className === "isp7s-thd-result")[0].props.children);
   try {
     r.render(view, props); await tick(); let tree = r.render(view, props);
@@ -879,7 +880,7 @@ test("real CAE readers show explicit zero FT grids and missing-value dash grids 
       assert.equal(grid.props.placeholder, false);
       assert.deepEqual(grid.props.rows, Array(8).fill(0)); assert.deepEqual(grid.props.columns, Array(8).fill(0));
       assert.deepEqual(grid.props.activeRows, []); assert.deepEqual(grid.props.activeColumns, []);
-      const rendered = grid.type(grid.props);
+      const rendered = renderThd(grid.props);
       assert.equal(nodes(rendered, n => n.type === "td").length, 64);
       assert.ok(nodes(rendered, n => n.type === "td").every(n => n.props.children === "0"));
       assert.ok(nodes(rendered, n => n.type === "th" && n.props.scope === "row").every(n => n.props.children === "0"));
@@ -892,12 +893,12 @@ test("real CAE readers show explicit zero FT grids and missing-value dash grids 
 
     mode = "empty"; const emptyProps = { ...props, sourceRevision: 2 };
     tree = r.render(view, emptyProps);
-    assert.equal(nodes(faceSection(tree), n => n.type?.name === "ThdTable").length, 0, "switching source revision immediately hides prior zero grids");
+    assert.equal(nodes(faceSection(tree), n => n.type?.type?.name === "ThdTable").length, 0, "switching source revision immediately hides prior zero grids");
     await tick(); tree = r.render(view, emptyProps);
     assert.equal(calls.length, 84); assert.deepEqual(results(tree), ["—", "—", "—"]);
     assert.equal(nodes(faceSection(tree), n => n.props?.role === "alert").length, 0, "absence is a dash display state, not invalid numeric data");
     assert.equal(faceSection(tree).props["aria-busy"], false);
-    const faceGrid = nodes(faceSections(tree)[0], n => n.type?.name === "ThdTable")[0];
+    const faceGrid = nodes(faceSections(tree)[0], n => n.type?.type?.name === "ThdTable")[0];
     for (const [index, grid] of grids(tree).entries()) {
       assert.equal(grid.props.placeholder, true);
       assert.equal(grid.props.rowLabel, "BV"); assert.equal(grid.props.columnLabel, "M2D");
@@ -905,7 +906,7 @@ test("real CAE readers show explicit zero FT grids and missing-value dash grids 
       assert.equal(grid.props.rows.length, 2); assert.equal(grid.props.columns.length, 3);
       assert.notEqual(grid.props.rows, faceGrid.props.rows); assert.notEqual(grid.props.values, faceGrid.props.values);
       assert.ok(grid.props.rows.every(Number.isNaN)); assert.ok(grid.props.columns.every(Number.isNaN)); assert.ok(grid.props.values.flat().every(Number.isNaN));
-      const rendered = grid.type(grid.props);
+      const rendered = renderThd(grid.props);
       assert.equal(rendered.props["data-placeholder"], true);
       assert.deepEqual(nodes(rendered, n => n.type === "td").map(n => n.props.children), Array(6).fill("—"));
       assert.ok(nodes(rendered, n => n.type === "th" && n.props.scope === "row").every(n => n.props.children === "—"));
@@ -921,7 +922,7 @@ test("real CAE readers show explicit zero FT grids and missing-value dash grids 
     assert.deepEqual(results(tree), ["—", "—", "—"]);
     tree = r.render(view, { ...missingProps, sourceLoadError: "failed current document" });
     assert.ok(faceSections(tree).every(section => nodes(section, n => n.props?.role === "alert")[0].props.children === "isp7s.hs_thd.read_failed"));
-    assert.equal(nodes(faceSection(tree), n => n.type?.name === "ThdTable").length, 0, "source read errors are never converted into zero or empty data");
+    assert.equal(nodes(faceSection(tree), n => n.type?.type?.name === "ThdTable").length, 0, "source read errors are never converted into zero or empty data");
     assert.equal(calls.length, 126);
   } finally { r.dispose(); }
 });
@@ -938,12 +939,14 @@ test("Face Tuning remains visible without a parameter directory and does not sta
     const tree = r.render(view, { filePath: "", resolvePath: null, sourceRevision: 0, sourcePending: false, tomlData: {}, imageDataPending: false });
     assert.equal(calls.length, 0); assert.equal(nodes(tree, n => n.type === "section").length, 9);
     assert.equal(faceSections(tree).length, 4);
-    assert.equal(nodes(tree, n => n.type?.name === "ThdTable").length, 0, "no fake Face values or guessed parameter paths");
+    assert.equal(nodes(tree, n => n.type?.type?.name === "ThdTable").length, 0, "no fake Face values or guessed parameter paths");
     assert.equal(nodes(faceSection(tree), n => n.props?.role === "status" && n.props.children === "isp7s.ae_select_directory").length, 4);
     const sources = nodes(faceSection(tree), n => n.type === "Button" && n.props["aria-label"]?.startsWith("isp7s.face_tuning.source"));
     assert.equal(sources.length, 1); assert.ok(sources.every(n => n.props.disabled));
     assert.equal(visibleText(faceSection(tree).props.children[1]), "BV — / M2D —FT_THD:—|—");
-    assert.equal(nodes(faceSections(tree)[0], n => n.type === "Button" || n.type === "Save").length, 0);
+    const stats = nodes(faceSection(tree).props.children[0], n => n.type === "Button" && ["isp7s.cae.heatmap", "isp7s.cae.scatter"].includes(n.props["aria-label"]));
+    assert.equal(stats.length, 2);
+    assert.ok(stats.every(button => button.props.disabled), "statistics require a parameter file");
   } finally { r.dispose(); }
 });
 
@@ -963,7 +966,7 @@ test("eight CAE tables independently settle and clear old generations with array
       if (fields) gate.resolve(valid ? fields : fields.map(field => ({ ...field, value: "INVALID" })));
     }
   };
-  const gridCounts = sections => sections.map(section => nodes(section, n => n.type?.name === "ThdTable").length);
+  const gridCounts = sections => sections.map(section => nodes(section, n => n.type?.type?.name === "ThdTable").length);
   try {
     r.render(view, props); assert.equal(gates.length, 26);
     assert.deepEqual(gates.map(gate => gate.query), ["[4][287]", "[4][288]", "[4][289]", "[4][318]", "[4][319]", "[4][320]", "[4][292]", "[4][293]", "[4][294]", "[4][297]", "[4][298]", "[4][299]",
@@ -984,13 +987,13 @@ test("eight CAE tables independently settle and clear old generations with array
       assert.ok(wanted.every(path => error.includes(path))); assert.ok(!error.includes(forbidden));
     }
     const pending = { ...props, resolvePath: null, sourcePending: true };
-    assert.equal(nodes(r.render(view, pending), n => n.type?.name === "ThdTable").length, 0);
+    assert.equal(nodes(r.render(view, pending), n => n.type?.type?.name === "ThdTable").length, 0);
     assert.equal(gates.length, 26);
     const next = { ...props, filePath: "B.h", resolvePath: "snapshot:B", sourceRevision: 2 };
     tree = r.render(view, next);
     assert.equal(gates.length, 52);
     assert.equal(faceSection(tree).props["aria-busy"], true);
-    assert.equal(nodes(tree, n => n.type?.name === "ThdTable").length, 0);
+    assert.equal(nodes(tree, n => n.type?.type?.name === "ThdTable").length, 0);
     assert.equal(nodes(tree, n => n.props?.role === "alert").length, 0);
     settle(26, yellowFixture()); settle(26, blackFixture()); await tick();
     tree = r.render(view, next);
@@ -1001,7 +1004,7 @@ test("eight CAE tables independently settle and clear old generations with array
     r.render(view, latest); assert.equal(gates.length, 78);
     for (const group of [fixture(), controlFixture(), middleFixture(), darkFixture(), faceFixture(), whiteFixture()]) settle(26, group);
     await tick(); tree = r.render(view, latest);
-    assert.equal(nodes(tree, n => n.type?.name === "ThdTable").length, 0, "late B Face/FT/Tone tables cannot become C tables");
+    assert.equal(nodes(tree, n => n.type?.type?.name === "ThdTable").length, 0, "late B Face/FT/Tone tables cannot become C tables");
     assert.match(visibleText(faceSection(tree).props.children[1]), /FT_THD:777\|—/);
     r.dispose(); gates.forEach(gate => gate.resolve([])); await tick();
     assert.equal(r.lateWrites, 0);
@@ -1031,8 +1034,8 @@ test("each Face Tuning table rejects invalid, failed and late same-source revisi
       r.render(view, props); assert.equal(gates.length, 26);
       allGroups.forEach((group, index) => settle(0, group, index !== selected + 4)); await tick();
       let tree = r.render(view, props), card = faceSections(tree)[selected];
-      assert.equal(nodes(tree, n => n.type?.name === "ThdTable").length, 7);
-      assert.equal(nodes(card, n => n.type?.name === "ThdTable").length, 0);
+      assert.equal(nodes(tree, n => n.type?.type?.name === "ThdTable").length, 7);
+      assert.equal(nodes(card, n => n.type?.type?.name === "ThdTable").length, 0);
       const error = nodes(card, n => n.props?.role === "alert")[0].props.children;
       assert.ok(queryPaths.every(path => error.includes(path)));
       assert.ok(error.startsWith("isp7s.hs_thd.invalid_table:"));
@@ -1042,12 +1045,12 @@ test("each Face Tuning table rejects invalid, failed and late same-source revisi
       r.render(view, next); r.render(view, latest); assert.equal(gates.length, 78);
       settle(26, groups[selected]); await tick();
       tree = r.render(view, latest);
-      assert.equal(nodes(faceSections(tree)[selected], n => n.type?.name === "ThdTable").length, 0, "same capability still rejects an old revision");
+      assert.equal(nodes(faceSections(tree)[selected], n => n.type?.type?.name === "ThdTable").length, 0, "same capability still rejects an old revision");
       assert.match(visibleText(faceSection(tree).props.children[1]), /FT_THD:777\|—/);
       const doubled = groups[selected]; doubled.values = doubled.values.map(field => ({ ...field, value: String(Number(field.value) * 2) }));
       settle(52, doubled); await tick();
       tree = r.render(view, latest);
-      assert.equal(nodes(tree, n => n.type?.name === "ThdTable").length, 1, "each FT table can settle before every unrelated table");
+      assert.equal(nodes(tree, n => n.type?.type?.name === "ThdTable").length, 1, "each FT table can settle before every unrelated table");
       assert.equal(faceSections(tree)[selected].props["aria-busy"], false);
       const expected = ["6700.0", "690.0", "2200.0", "1040.0"][selected];
       assert.equal(nodes(faceSections(tree)[selected], n => n.props?.className === "isp7s-thd-result")[0].props.children, expected);

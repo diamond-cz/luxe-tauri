@@ -13,6 +13,7 @@ export function tsModuleRuntime(imports = {}, globals = {}) {
     const module = { exports: {} }; cache.set(key, module);
     const native = createRequire(url);
     const require = id => {
+      if (id === "react" && Object.hasOwn(imports, id)) return { memo: native(id).memo, ...imports[id] };
       if (Object.hasOwn(imports, id)) return imports[id];
       if (id.startsWith(".") || id.startsWith("@/")) {
         const base = id.startsWith("@/") ? new URL(`src/${id.slice(2)}`, root) : new URL(id, url);

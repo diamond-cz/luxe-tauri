@@ -99,6 +99,11 @@ export function ImagePane({
   const caeThdActive = !tonePage && !toneMode && normalizeIsp7sChartTab(chartTab) === "CAE";
   const paramIdActive = !tonePage && !toneMode && normalizeIsp7sChartTab(chartTab) === "ParamID";
   const toneTab = useIsp7sVisualStore((state) => state.visual.tone_chart_map_tab);
+  const tncTab = useIsp7sVisualStore(state => state.visual.tone_tnc_tab) === "BCE" ? "BCE" : "GTM";
+  const caeVertical = useIsp7sVisualStore(state => state.visual.cae_vertical);
+  const caeFaceSingle = useIsp7sVisualStore(state => state.visual.cae_face_single);
+  const caeFaceIndex = useIsp7sVisualStore(state => state.visual.cae_face_index);
+  const caeHeatmapModes = useIsp7sVisualStore(state => state.visual.chart_face_heatmap_modes);
   const effectiveMode: Exclude<Isp7sPreviewMode, "para_check"> =
     mode === "chart_map" ? "chart_map" : "param_map";
   // Tone.cpp comparison jumps must stay on Tone.cpp even while the CA-LTM chart tab is selected.
@@ -338,7 +343,8 @@ export function ImagePane({
         {paramMatchStatus?.kind === "blocked" && <Button size="small" appearance="subtle" onClick={onRetryParamMatch} className="isp7s-param-match-retry">{t("isp7s.param_match.retry")}</Button>}
       </div>
       {tonePage && toneGroupTab === "TNC" && effectiveMode === "chart_map"
-        ? <ToneTncChartMap onToneTabChange={onToneTabChange} /> : <>
+        ? <ToneTncChartMap onToneTabChange={onToneTabChange} active={tncTab}
+            onSelect={tab => useIsp7sVisualStore.getState().patch({ tone_tnc_tab: tab })} /> : <>
       {tonePage ? <ToneGroupTabs selected={toneGroupTab} onSelect={onToneTabChange} /> : !toneMode && <AeChartTabs />}
       <div className="min-h-0 flex-1 overflow-hidden" aria-busy={imageDataPending}>
         {paramIdActive && <ParamIdPage table={paramIdTable ?? null} />}
@@ -392,6 +398,18 @@ export function ImagePane({
               onSelectHeatmapImages={onSelectHeatmapImages}
               onSourceJump={handleSourceJump}
             /> : caeThdActive ? <CaeToneThdPage
+              options={{ cae_vertical: caeVertical, cae_face_single: caeFaceSingle, cae_face_index: caeFaceIndex,
+                chart_face_heatmap_modes: caeHeatmapModes }}
+              patchOptions={update => {
+                const { visual, patch } = useIsp7sVisualStore.getState();
+                patch(update(visual));
+              }}
+              entries={entries}
+              imageDataRevision={imageDataRevision}
+              selectedParamId={selectedParamId}
+              currentImagePath={entry?.toml_path}
+              selectedHeatmapPaths={selectedHeatmapPaths}
+              onSelectHeatmapImages={onSelectHeatmapImages}
               filePath={filePath}
               resolvePath={toneSource.chartPath}
               sourceRevision={toneSource.chartRevision}

@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId } from "react";
 import { Tab, TabList } from "@fluentui/react-components";
 import { useTranslation } from "react-i18next";
 import type { Isp7sToneTab } from "@/types/isp7s";
@@ -8,16 +8,19 @@ const tabs = ["GTM", "BCE"] as const;
 const overview = ["scope", "generations", "purpose", "statistics"] as const;
 const noteStyle = { color: "var(--colorNeutralForeground2)" };
 
-export function ToneTncChartMap({ onToneTabChange }: { onToneTabChange?: (tab: Isp7sToneTab) => void }) {
+export function ToneTncChartMap({ onToneTabChange, active = "GTM", onSelect }: {
+  onToneTabChange?: (tab: Isp7sToneTab) => void;
+  active?: (typeof tabs)[number];
+  onSelect?: (tab: (typeof tabs)[number]) => void;
+}) {
   const { t } = useTranslation();
   const id = useId();
-  const [active, setActive] = useState<(typeof tabs)[number]>("GTM");
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <ToneGroupTabs selected="TNC" onSelect={onToneTabChange} subTabs={
         <TabList size="small" className="shrink-0" aria-label="TNC" selectedValue={active} data-source-input-passive
-          onTabSelect={(_, { value }) => { if (value === "GTM" || value === "BCE") setActive(value); }}>
+          onTabSelect={(_, { value }) => { if (value === "GTM" || value === "BCE") onSelect?.(value); }}>
           {tabs.map(tab => <Tab key={tab} value={tab} id={`${id}-${tab}-tab`} aria-controls={`${id}-${tab}-panel`}>{tab}</Tab>)}
         </TabList>
       } />
