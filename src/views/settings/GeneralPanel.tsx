@@ -10,6 +10,7 @@ import type { Settings } from "@/types/ipc";
 import { SectionTitle } from "@/components/settings/SectionTitle";
 import { SettingRow } from "@/components/settings/SettingRow";
 import { FontSettings } from "./FontSettings";
+import { TelemetrySettings } from "./TelemetrySettings";
 
 const SCALE_OPTIONS = [90, 100, 110, 125, 150] as const;
 const SELECT_WIDTH = 200;
@@ -185,6 +186,8 @@ export function GeneralPanel() {
           />
         </SettingRow>
       </section>
+
+      <TelemetrySettings />
     </div>
   );
 }

@@ -11,6 +11,7 @@ pub mod poetry;
 pub mod shortcuts;
 pub mod source_text;
 pub mod state;
+mod telemetry;
 pub mod tray;
 pub mod window_geom;
 mod webview_lifecycle;
@@ -61,6 +62,7 @@ pub fn run() {
             let store = AppState::load_store(handle).expect("state.toml load failed");
             let initial_shortcuts = store.snapshot().shortcuts.clone();
             app.manage(AppState::new(store));
+            commands::telemetry_cmds::setup(handle);
 
             let image_sync = crate::image_sync::ImageSyncHub::default();
             app.manage(image_sync.clone());
@@ -105,6 +107,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::state_cmds::load_state,
+            commands::telemetry_cmds::telemetry_status,
+            commands::telemetry_cmds::telemetry_set_preferences,
             commands::state_cmds::save_state_section,
             commands::state_cmds::save_image_table_mode,
             commands::state_cmds::flush_state_now,

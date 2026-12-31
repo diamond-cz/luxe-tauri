@@ -162,6 +162,8 @@ jobs:
       # beforeBuildCommand builds the frontend once. The resulting dist/ is
       # also required by tauri::generate_context! when running Rust tests.
       - name: Build application without installers
+        env:
+          LUXE_APTABASE_APP_KEY: ${{ secrets.LUXE_APTABASE_APP_KEY }}
         run: npm run tauri -- build --no-bundle --ci -- --locked
 
       - name: Test Rust

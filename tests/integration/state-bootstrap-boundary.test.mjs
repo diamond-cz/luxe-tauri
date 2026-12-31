@@ -12,7 +12,9 @@ const hostPath = "src-tauri/src/state.rs";
 const libPath = "src-tauri/src/lib.rs";
 const originalService = fixture[servicePath], service = read(servicePath), host = read(hostPath);
 // Additive ISP7S registrations are covered by isp7s-workspace.test.mjs; keep the original startup oracle intact.
-const lib = read(libPath).replace("            commands::isp7s_cmds::get_isp7s_schema,\n            commands::isp7s_cmds::scan_isp7s_ae_directory,\n            commands::isp7s_cmds::save_isp7s_image_table_mode,\n", "").replace("            commands::text_cmds::refresh_document_file,\n", "");
+const lib = read(libPath).replace("            commands::isp7s_cmds::get_isp7s_schema,\n            commands::isp7s_cmds::scan_isp7s_ae_directory,\n            commands::isp7s_cmds::save_isp7s_image_table_mode,\n", "").replace("            commands::text_cmds::refresh_document_file,\n", "")
+.replace("mod telemetry;\n", "").replace("            commands::telemetry_cmds::setup(handle);\n", "")
+  .replace(/^ {12}commands::telemetry_cmds::telemetry_(?:status|set_preferences),\n/gm, "");
 const begin = originalService.indexOf("    pub fn load(app: &AppHandle)");
 const end = originalService.indexOf("    /// Shared by development startup", begin);
 const oldLoad = originalService.slice(begin, end);

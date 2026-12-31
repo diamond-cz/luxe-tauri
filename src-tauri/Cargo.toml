@@ -44,6 +44,7 @@ tree-sitter-c = "0.21"
 
 # misc
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+sha2 = "=0.10.9"
 regex = "1"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 rayon = "=1.10.0"
@@ -52,14 +53,20 @@ memchr = "=2.8.0"
 turbojpeg = { version = "1.5.1", default-features = false, features = ["cmake", "require-simd"] }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 windows = { version = "0.61.3", features = [
+    "Storage_Streams",
+    "System_Profile",
     "Win32_Foundation",
     "Win32_Globalization",
     "Win32_Graphics_Gdi",
     "Win32_Security",
     "Win32_Security_Authorization",
+    "Win32_Security_Cryptography",
     "Win32_System_Com",
     "Win32_Storage_FileSystem",
     "Win32_System_Threading",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_WinRT",
     "Win32_UI_Shell",
 ] }
 tauri-plugin-updater = "2"

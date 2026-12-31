@@ -117,7 +117,27 @@ fn embed_mtk_headers() {
     .expect("write embedded MTK header catalog");
 }
 
+fn configure_telemetry() {
+    let local = Path::new(env!("CARGO_MANIFEST_DIR")).join("../.env.local");
+    println!("cargo:rerun-if-changed={}", local.display());
+    let contents = fs::read_to_string(local).unwrap_or_default();
+    let key = "LUXE_APTABASE_APP_KEY";
+    println!("cargo:rerun-if-env-changed={key}");
+    let value = env::var(key).ok().or_else(|| {
+        contents.lines().find_map(|line| {
+            let (name, value) = line.split_once('=')?;
+            (name.trim() == key).then(|| value.trim().to_owned())
+        })
+    });
+    if let Some(value) =
+        value.filter(|value| !value.is_empty() && !value.chars().any(char::is_control))
+    {
+        println!("cargo:rustc-env={key}={value}");
+    }
+}
+
 fn main() {
     embed_mtk_headers();
+    configure_telemetry();
     tauri_build::build()
 }

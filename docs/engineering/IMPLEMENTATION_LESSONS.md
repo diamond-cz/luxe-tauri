@@ -6,6 +6,75 @@
 
 快速定位：[按月经验导航](LESSONS_INDEX.md) · [当前架构](ARCHITECTURE.md) · [测试与仓库维护](MAINTENANCE.md) · [记录模板](#记录模板)。本页保留历史记录原貌，候选/计划/未验证项不自动升级为当前结论；新增日期记录后运行 `npm run docs:index` 同步导航。
 
+### 2026-12-31：遥测使用单一总开关
+
+- **亮点**：通用设置只保留一个遥测开关，设备厂商、型号、处理器名称和机器码直接放在表格里。前端 IPC 与 Rust 使用同一个布尔值控制采集和发送。
+- **痛点**：首次运行与已有用户关闭需要区分。仅在设置文件不存在时默认开启，已有关闭记录继续生效。存储不可用时不发送。
+- **闭坑**：关闭后收起表格，Rust 在硬件读取和事件构造前检查开关，且通过现有取消机制撤销仍可取消的在途请求。旧的两个上传开关在反序列化时忽略，下一次写入清除。
+- **验证**：全量 Node 测试 940/940，定向 Node 测试 12/12，TypeScript 类型检查、Rust 格式检查、Windows 锁定离线 Cargo 元数据、文档索引检查与 Git 空白检查通过。默认开启及关闭后重启的 Windows 单元测试、桌面交互及实际 Aptabase 入库待产物验证。
+
+### 2026-12-31：设备信息上传增加独立机器码授权
+
+- **亮点**：遥测卡片在设备信息上传开启后提供独立的机器码开关。Rust 沿用原 Windows 发布者标识派生规则，表格显示已授权的本机机器码，Aptabase 使用可选的 `props.machineCode`。
+- **痛点**：Aptabase MCP 实查最近 30 天仅有 1 条 Debug 启动事件，其自定义属性只有 `architecture`。Release 为 0，设备厂商、型号、处理器名称和机器码均未查询到。
+- **闭坑**：旧配置默认没有机器码授权。关闭设备信息上传或总开关会清除该授权。原始 Windows 标识留在本机，派生码无需写入本地遥测偏好。日限额不因授权变更重置。
+- **验证**：定向 Node 测试 12/12，TypeScript 类型检查、Rust 格式检查、Windows 锁定离线 Cargo 元数据、文档索引检查与 Git 空白检查通过。新增机器码的原生运行和 Aptabase 入库待新版产物验证。
+
+### 2026-12-31：遥测上报表格与可选设备字段
+
+- **亮点**：`TelemetrySettings.tsx` 使用一张双列表格展示事件和设备数据。Rust 的事件元数据同时用于预览和请求，设备信息上传走原有遥测偏好 IPC 和 Aptabase 事件入口。
+- **痛点**：旧遥测开关只授权基本启动统计，升级后原有配置不能直接发送更细的硬件字段。可选字段在旧配置中默认关闭，同一 UTC 日已发送时沿用原日限额。
+- **闭坑**：新增字段显式列出设备厂商、设备型号、处理器名称，并忽略空值。总开关关闭后清除设备信息授权，偏好变更通知在途请求取消。用户身份和机器码仍无读取入口。
+- **验证**：全量 Node 测试 940/940、定向测试 12/12，TypeScript 类型检查、Rust 格式检查、锁定离线 Windows Cargo 元数据、文档索引检查和 Git 空白检查通过。Rust 单元测试、Windows 桌面布局和 Aptabase 接收新增属性待新版产物验收。
+
+### 2026-12-31：统一 Aptabase 遥测文案
+
+- **亮点与痛点**：无新增亮点或痛点。五种语言的遥测开关和上报范围说明统一使用 Aptabase 服务名称，功能文档同步。
+- **闭坑**：用户文案通过五种语言的 JSON 更新，服务地址由原有遥测配置管理。
+- **验证**：遥测设置定向测试 3/3，文档索引检查和 Git 空白检查通过。新版 Windows Debug 产物的五种语言资源与仓库一致。已在简体中文 WebView2 窗口的「设置 → 通用」滚动到遥测卡片，通过 Windows UI Automation 核对开关说明和开启后的上报范围说明均可见，均使用 Aptabase 服务名称。
+
+### 2026-12-31：移除本机遥测标识并公开上报范围
+
+- **亮点**：移除 Rust 遥测模块对 Windows 发布者设备标识的读取、机器码生成和 IPC 字段。开启遥测后，卡片直接显示事件白名单、隐私说明和本机数据范围，五种语言同步。
+- **痛点**：本机机器码曾通过独立的 WinRT 标识链路生成，即使它从未进入 Aptabase 事件。Aptabase 仍按自己的隐私说明在网络接收时处理 IP 地址和 User-Agent，界面明确区分请求处理与 LUXE 的上报内容。
+- **闭坑**：遥测事件保留每次生成的临时随机会话 ID，且发送白名单与本机完整型号采集分开。旧偏好记录继续兼容，过时字段在下一次保存时移除。
+- **验证**：全量 Node 测试 940/940，定向 Node 测试 12/12，TypeScript 类型检查、Rust 格式检查、Windows 目标的锁定离线 Cargo 元数据、文档索引检查及 Git 空白检查通过。新版 WebView2 卡片和真实网络流量待产物验收。
+
+### 2026-12-31：移除遥测虚拟用户名
+
+- **亮点**：从遥测卡片、五种语言资源、IPC 与 Rust 偏好模型移除虚拟用户名，开启后仍可查看只读机器码。
+- **痛点**：旧 DPAPI 文件可能含有用户名，继续兼容读取开关与上报记录，已移除字段随下一次写入清理。
+- **闭坑**：Aptabase 日用户数以每日轮换标识计算。现有上报白名单保持本机机器码于本地，跨日设备去重需要独立的数据口径。
+- **验证**：定向 Node 测试 12/12，TypeScript 类型检查、Rust 格式检查、文档索引检查与 Git 空白检查通过。Rust 单元测试和 Windows 桌面交互待产物验收。
+
+### 2026-12-31：通用设置遥测卡片与上报字段预览
+
+- **亮点**：`GeneralPanel.tsx` 将遥测放在通用设置末尾。单张卡片包含开关、本机设备信息、昵称编辑和 Debug 状态；`TelemetrySettings.tsx` 展开的预览与事件构造共用 Rust 的 `AnalyticsDevice` 采集入口。
+- **痛点**：原设备信息和 MCP 操作分散在多个区块，关闭遥测后仍有设备信息占位。旧 IPC 状态在关闭时仍可返回已保存昵称，现由 Rust 在返回前按开关收起设备数据和 Debug 状态。
+- **闭坑**：上报 JSON 对系统和硬件字段使用显式白名单。新增物理内存由 Windows API 读取，并在 Rust 转为 GiB 区间；设备型号、完整 CPU 名称、机器码和昵称只用于本机。关闭时不读取硬件预览。Aptabase MCP 查询留在 Codex 客户端和运维文档。
+- **验证**：全量 `npm test` 940/940，定向 Node 测试 12/12，`npm run typecheck`、Rust `rustfmt --check`、锁定离线 Cargo 元数据、文档索引检查及 `git diff --check` 均通过。Rust 单元测试、Windows WebView2 实际布局和新版事件中的内存分档待产物验收。
+
+### 2026-12-31：Aptabase MCP 实际查询验收
+
+- **亮点**：以用户级 Codex Streamable HTTP 配置接入 Aptabase，使用 `stats:read` OAuth 授权。通过 Codex App Server 直调 `list_apps`、`get_metrics`、`get_breakdown` 和 `get_event_props`。
+- **痛点**：Luxe 当前套餐拒绝 `period: "all"`，单次查询上限为 30 天。
+- **闭坑**：Debug 查询显式传 `buildMode: "debug"`，用 `period: "30d"` 明确时间窗口。查询正式版显式传 `buildMode: "release"`。
+- **验证**：`codex mcp get aptabase` 核对配置，App Server 返回 OAuth 已连接，`list_apps` 仅返回 Luxe。Debug 汇总、`app_started` 事件及其属性、Release 对照查询均成功。文档索引生成及检查、`git diff --check` 均通过。
+
+### 2026-12-31：Aptabase 零部署遥测与 Debug 诊断
+
+- **亮点**：`src-tauri/src/telemetry/mod.rs` 只向 Aptabase US 发送主动启用的匿名启动统计，Debug 与 Release 分别按 UTC 日去重。沿用 DPAPI 和独占句柄保存开关、昵称及上报记录。`TelemetrySettings.tsx` 依据 Rust 构建信息显示 Debug 诊断和 Aptabase MCP 的复制及授权入口。
+- **痛点**：用户截图的顶部已统计 1 个事件，自定义图表仍在 Select Event；旧设置仅显示配置是否存在，无法区分网络失败、服务端拒绝和当日已发送。旧草稿的单日成功记录没有时间，迁移时沿用为 Debug 日限额。
+- **闭坑**：刷新只调用 `telemetry_status`。HTTP 成功记录与控制台查询分别验收。机器码、昵称和完整型号只用于本机显示，MCP 汇总查询走 Aptabase OAuth。Windows 无法落盘时保留本进程的成功记录并显示相应状态。
+- **验证**：定向 Node 测试 11/11，全量 `npm test` 939/939。`npm run typecheck`、锁定离线 Cargo 元数据、受影响 Rust 文件 `rustfmt --check` 与 `git diff --check` 通过。历史 Debug 收数来自用户截图。新版 Windows 安装包、WebView2 交互和真实 MCP OAuth 查询待验收。
+
+### 2026-12-31：匿名遥测与第一方设备档案
+
+- **亮点**：`TelemetrySettings.tsx` 接入通用设置，使用两个默认关闭的开关。Rust 通过 `telemetry/mod.rs` 控制发送，`telemetry/windows.rs` 派生只读机器码并用 DPAPI 保护当前 Windows 用户的配置。`services/device-registry/server.mjs` 提供 SQLite 登记、改名、查询和删除。
+- **痛点**：Aptabase 的会话 ID 有长度限制，最终使用短随机会话 ID。LUXE 现有 `state.toml` 在可移植配置与用户目录之间回退，且应用允许多开，遥测同意状态与设备凭证改由当前 Windows 用户的受保护文件和独占句柄集中管理。
+- **闭坑**：Aptabase 的事件字段白名单排除设备档案内容。第一方登记须经过一次性邀请码，更新和删除须验证设备凭证。撤回授权取消可取消请求，删除使用撤销记录拦截迟到的同一凭证写入。原始设备标识、本地 App Key 和档案管理凭证均有明确的存放边界。
+- **验证**：`npm test` 最终 937/937，通过前一次复跑仅出现既有 TEMP Git 工作区身份保护测试波动，单独和全量重跑均通过。定向档案、架构与状态测试 21/21，`npm run typecheck`、锁定 Windows 目标依赖元数据、受影响 Rust 文件 `rustfmt --check`、`git diff --check` 及文档索引检查通过。档案 HTTP 验证使用本地 SQLite 与模拟设备。原生 Rust 用例、真实 Aptabase 收数、Windows 安装包重装及生产档案地址尚未验收。
+
 ### 2026-12-31：修复图表预算、迁移指纹与参数编号对比度
 
 - **亮点**：`faceBvDrLayoutStyles.ts` 等价接收 15 个 Face BV/DR 布局与边框声明。`useNsProbabilityController.ts` 接收 NS 展开与折叠回调。`ChartMapMode.tsx` 和 `NsProbabilityCard.tsx` 的运行时 AST 分别收紧到 96,078 和 1,243。ISP7S 编号正文与下拉箭头的默认状态使用 `colorNeutralForeground1`，实际主题对比度为浅色 15.52∶1、深色 14.55∶1。

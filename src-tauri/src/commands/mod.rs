@@ -9,5 +9,6 @@ pub mod image_sync_cmds;
 pub mod poetry_cmds;
 pub mod shortcut_cmds;
 pub mod state_cmds;
+pub mod telemetry_cmds;
 pub mod text_cmds;
 pub mod window_cmds;
